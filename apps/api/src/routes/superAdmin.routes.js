@@ -4,6 +4,11 @@ import {
   listCompanies,
   toggleCompanyStatus,
   impersonateCompany,
+  updateCompanyEntitlements,
+  listSubscriptionRequests,
+  resolveSubscriptionRequest,
+  getSaasPlans,
+  updateSaasPlan,
 } from '../controllers/superAdmin.controller.js';
 import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { requireRole } from '../middlewares/rbac.middleware.js';
@@ -96,6 +101,11 @@ router.route('/companies')
  *         description: Status updated successfully
  */
 router.patch('/companies/:id/status', toggleCompanyStatus);
+router.get('/saas-plans', getSaasPlans);
+router.patch('/saas-plans/:planKey', updateSaasPlan);
+router.patch('/companies/:companyId/entitlements', updateCompanyEntitlements);
+router.get('/subscription-requests', listSubscriptionRequests);
+router.patch('/subscription-requests/:id/resolve', resolveSubscriptionRequest);
 
 /**
  * @openapi

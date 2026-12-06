@@ -80,32 +80,32 @@ export default function TaxSlabsDesk() {
   }, [activeConfig]);
 
   return (
-    <div className="space-y-6 font-sans text-[#16233B] select-none">
+    <div className="space-y-6 font-sans text-[#171717] select-none">
       
       {/* Feedback Banner */}
       {feedback && (
         <div className={`p-3 rounded text-xs font-mono border ${
-          feedback.ok ? 'bg-[#EBF7F0] border-[#C6EAD3] text-[#1E7E34]' : 'bg-[#FDEEEB] border-[#F5C2BA] text-[#B83E28]'
+          feedback.ok ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]' : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
         }`}>
           {feedback.text}
         </div>
       )}
 
       {/* Top Presets Ribbon */}
-      <div className="bg-white p-4 rounded-lg border border-[#E3DED4] shadow-2xs flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+      <div className="bg-white p-4 rounded-lg border border-[#EBEBEB] shadow-2xs flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
-          <span className="text-[9.5px] font-mono uppercase tracking-wider text-[#728294] font-bold">
+          <span className="text-[9.5px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold">
             STATUTORY TAX PRESETS
           </span>
-          <h3 className="text-sm font-bold text-[#16233B] mt-0.5">Built-in Regional Tax Brackets</h3>
-          <p className="text-xs text-[#5B6B79]">Pre-configured progressive income tax formulas according to statutory labor codes.</p>
+          <h3 className="text-sm font-bold text-[#171717] mt-0.5">Built-in Regional Tax Brackets</h3>
+          <p className="text-xs text-[#4D4D4D]">Pre-configured progressive income tax formulas according to statutory labor codes.</p>
         </div>
 
         <div className="flex gap-2">
           <button
             onClick={() => handleApplyPreset('PK')}
             disabled={applyingPreset}
-            className="px-3 py-1.5 bg-[#FAF8F5] hover:bg-[#FAF4E8] border border-[#D8D3C7] text-xs font-mono font-bold text-[#8C5D17] rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
+            className="px-3 py-1.5 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-xs font-mono font-bold text-[#0070F3] rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
           >
             🇵🇰 FBR Pakistan Slabs
           </button>
@@ -116,54 +116,54 @@ export default function TaxSlabsDesk() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
         {/* Active Slabs Table */}
-        <div className="lg:col-span-7 bg-white rounded-lg border border-[#E3DED4] shadow-2xs overflow-hidden">
-          <div className="p-4 border-b border-[#E3DED4] flex justify-between items-center bg-[#FAF8F5]">
+        <div className="lg:col-span-7 bg-white rounded-lg border border-[#EBEBEB] shadow-2xs overflow-hidden">
+          <div className="p-4 border-b border-[#EBEBEB] flex justify-between items-center bg-[#FAFAFA]">
             <div>
-              <span className="text-[9.5px] font-mono uppercase text-[#728294] font-bold">
+              <span className="text-[9.5px] font-mono uppercase text-[#4D4D4D] font-bold">
                 ENFORCED SCHEDULE ({activeConfig?.taxYear || '2026-2027'})
               </span>
-              <h3 className="text-sm font-bold text-[#16233B] mt-0.5">
+              <h3 className="text-sm font-bold text-[#171717] mt-0.5">
                 Progressive Salary Slabs ({activeConfig?.country || 'PK'})
               </h3>
             </div>
-            <span className="px-2 py-0.5 bg-[#EBF7F0] border border-[#C6EAD3] text-[#1E7E34] text-[9.5px] font-mono font-bold rounded">
+            <span className="px-2 py-0.5 bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] text-[9.5px] font-mono font-bold rounded">
               ACTIVE
             </span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs font-mono">
-              <thead className="bg-[#FAF8F5] border-b border-[#E3DED4] text-[10px] text-[#728294] uppercase">
+              <thead className="bg-[#FAFAFA] border-b border-[#EBEBEB] text-[10px] text-[#4D4D4D] uppercase">
                 <tr>
                   <th className="py-2.5 px-4">Bracket Range (PKR)</th>
                   <th className="py-2.5 px-3">Base Tax</th>
                   <th className="py-2.5 px-3 text-right">Marginal Rate</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F4F1EA]">
+              <tbody className="divide-y divide-[#F5F5F5]">
                 {loading ? (
                   <tr>
-                    <td colSpan={3} className="py-8 text-center text-[#728294]">
+                    <td colSpan={3} className="py-8 text-center text-[#4D4D4D]">
                       Loading tax slab schedule...
                     </td>
                   </tr>
                 ) : !activeConfig || !activeConfig.slabs || activeConfig.slabs.length === 0 ? (
                   <tr>
-                    <td colSpan={3} className="py-8 text-center text-[#728294]">
+                    <td colSpan={3} className="py-8 text-center text-[#4D4D4D]">
                       No active tax brackets found. Apply a regional preset above.
                     </td>
                   </tr>
                 ) : (
                   activeConfig.slabs.map((bracket, idx) => (
-                    <tr key={idx} className="hover:bg-[#FAF8F5]/60 transition-colors">
-                      <td className="py-3 px-4 text-[#16233B]">
+                    <tr key={idx} className="hover:bg-[#FAFAFA]/60 transition-colors">
+                      <td className="py-3 px-4 text-[#171717]">
                         {bracket.minIncome.toLocaleString()} &rarr;{' '}
                         {bracket.maxIncome ? `${bracket.maxIncome.toLocaleString()} PKR` : 'Above'}
                       </td>
-                      <td className="py-3 px-3 text-[#5B6B79]">
+                      <td className="py-3 px-3 text-[#4D4D4D]">
                         {bracket.fixedAmount > 0 ? `${bracket.fixedAmount.toLocaleString()} PKR` : '0 PKR'}
                       </td>
-                      <td className="py-3 px-3 text-right font-bold text-[#8C5D17]">
+                      <td className="py-3 px-3 text-right font-bold text-[#0070F3]">
                         {bracket.rate}%
                       </td>
                     </tr>
@@ -175,18 +175,18 @@ export default function TaxSlabsDesk() {
         </div>
 
         {/* Real-Time Tax Simulation Engine */}
-        <div className="lg:col-span-5 bg-white rounded-lg border border-[#E3DED4] p-5 shadow-2xs space-y-4">
+        <div className="lg:col-span-5 bg-white rounded-lg border border-[#EBEBEB] p-5 shadow-2xs space-y-4">
           <div>
-            <span className="text-[9.5px] font-mono uppercase tracking-wider text-[#728294] font-bold">
+            <span className="text-[9.5px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold">
               ESTIMATOR WORKBENCH
             </span>
-            <h3 className="text-sm font-bold text-[#16233B] mt-0.5">Simulate Progressive Tax</h3>
-            <p className="text-xs text-[#5B6B79]">Verify monthly withholding deductions against current progressive brackets.</p>
+            <h3 className="text-sm font-bold text-[#171717] mt-0.5">Simulate Progressive Tax</h3>
+            <p className="text-xs text-[#4D4D4D]">Verify monthly withholding deductions against current progressive brackets.</p>
           </div>
 
           <form onSubmit={handleSimulate} className="space-y-3 text-xs">
             <div>
-              <label className="text-[10px] font-mono uppercase text-[#728294] block mb-1">
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
                 Monthly Gross Compensation (PKR)
               </label>
               <div className="flex gap-2">
@@ -196,12 +196,12 @@ export default function TaxSlabsDesk() {
                   step="1000"
                   value={simulationGross}
                   onChange={(e) => setSimulationGross(e.target.value)}
-                  className="w-full p-2 border border-[#D8D3C7] rounded outline-none font-mono text-xs focus:border-[#8C5D17]"
+                  className="w-full p-2 border border-[#EBEBEB] rounded outline-none font-mono text-xs focus:border-[#0070F3]"
                 />
                 <button
                   type="submit"
                   disabled={simulating}
-                  className="px-3.5 py-2 bg-[#8C5D17] hover:bg-[#784F14] text-white font-mono font-bold rounded cursor-pointer shrink-0 disabled:opacity-50"
+                  className="px-3.5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white font-mono font-bold rounded cursor-pointer shrink-0 disabled:opacity-50"
                 >
                   {simulating ? '...' : 'Compute'}
                 </button>
@@ -210,25 +210,25 @@ export default function TaxSlabsDesk() {
           </form>
 
           {simulationResult && (
-            <div className="pt-3 border-t border-[#E3DED4] space-y-3 font-mono">
-              <div className="grid grid-cols-2 gap-2 bg-[#FAF8F5] p-3 rounded border border-[#E3DED4]">
+            <div className="pt-3 border-t border-[#EBEBEB] space-y-3 font-mono">
+              <div className="grid grid-cols-2 gap-2 bg-[#FAFAFA] p-3 rounded border border-[#EBEBEB]">
                 <div>
-                  <span className="text-[9.5px] text-[#728294] block uppercase">Monthly Tax</span>
-                  <span className="text-base font-bold text-[#B83E28]">
+                  <span className="text-[9.5px] text-[#4D4D4D] block uppercase">Monthly Tax</span>
+                  <span className="text-base font-bold text-[#EE0000]">
                     {Math.round(simulationResult.monthlyTax || simulationResult.taxPerMonth || 0).toLocaleString()} PKR
                   </span>
                 </div>
                 <div>
-                  <span className="text-[9.5px] text-[#728294] block uppercase">Annual Tax</span>
-                  <span className="text-base font-bold text-[#16233B]">
+                  <span className="text-[9.5px] text-[#4D4D4D] block uppercase">Annual Tax</span>
+                  <span className="text-base font-bold text-[#171717]">
                     {Math.round(simulationResult.annualTax || simulationResult.taxPerYear || 0).toLocaleString()} PKR
                   </span>
                 </div>
               </div>
 
-              <div className="p-3 bg-[#EBF7F0] border border-[#C6EAD3] rounded flex justify-between items-center text-xs">
-                <span className="text-[#1E7E34] font-bold">Estimated Net In-Hand:</span>
-                <span className="text-sm font-bold text-[#1E7E34]">
+              <div className="p-3 bg-[#D3E5FF] border border-[#D3E5FF] rounded flex justify-between items-center text-xs">
+                <span className="text-[#0070F3] font-bold">Estimated Net In-Hand:</span>
+                <span className="text-sm font-bold text-[#0070F3]">
                   {Math.round((Number(simulationGross) || 0) - (simulationResult.monthlyTax || simulationResult.taxPerMonth || 0)).toLocaleString()} PKR
                 </span>
               </div>

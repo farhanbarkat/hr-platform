@@ -9,11 +9,14 @@ import {
   getTicketDetails,
   updateTicketTriage,
   addTicketComment,
+  getHelpdeskAgents,
 } from '../controllers/helpdesk.controller.js';
+import { requireModule } from '../middlewares/entitlement.middleware.js';
 
 const router = Router();
 
 router.use(verifyJWT, tenantMiddleware);
+router.use(requireModule('HELPDESK'));
 
 // Employee ESS Routes
 router.post('/raise', raiseTicket);
@@ -25,8 +28,20 @@ router.get(
   requirePermission('helpdesk.read'),
   getTriageQueue
 );
+router.get('/tickets', requirePermission('helpdesk.read'), getTriageQueue);
+router.get('/agents', requirePermission('helpdesk.read'), getHelpdeskAgents);
 router.patch(
   '/:ticketId/triage',
+  requirePermission('helpdesk.update'),
+  updateTicketTriage
+);
+router.patch(
+  '/tickets/:ticketId/assign',
+  requirePermission('helpdesk.update'),
+  updateTicketTriage
+);
+router.patch(
+  '/tickets/:ticketId/status',
   requirePermission('helpdesk.update'),
   updateTicketTriage
 );
@@ -34,5 +49,6 @@ router.patch(
 // Shared / Collaborative Thread Routes
 router.get('/:ticketId', getTicketDetails);
 router.post('/:ticketId/comments', addTicketComment);
+router.post('/tickets/:ticketId/comments', requirePermission('helpdesk.comment'), addTicketComment);
 
 export default router;

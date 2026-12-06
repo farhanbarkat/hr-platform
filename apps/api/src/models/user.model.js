@@ -11,10 +11,56 @@ const userSchema = new mongoose.Schema(
       trim: true,
       index: true,
     },
+    firstName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    lastName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     password: {
       type: String,
-      required: true,
+      required: false,
+      default: null,
       select: false,
+    },
+    status: {
+      type: String,
+      enum: ['invited', 'active', 'disabled'],
+      default: 'active',
+      index: true,
+    },
+    inviteTokenHash: {
+      type: String,
+      select: false,
+      default: null,
+    },
+    inviteExpiresAt: {
+      type: Date,
+      select: false,
+      default: null,
+    },
+    passwordResetTokenHash: {
+      type: String,
+      select: false,
+      default: null,
+    },
+    passwordResetExpiresAt: {
+      type: Date,
+      select: false,
+      default: null,
+    },
+    invitedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    invitedAt: {
+      type: Date,
+      default: null,
     },
     companyId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -24,7 +70,7 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HR', 'MANAGER', 'EMPLOYEE'],
+      enum: ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HR', 'MANAGER', 'HELPDESK', 'EMPLOYEE'],
       default: 'EMPLOYEE',
     },
     // ✅ Custom Role ID yahan add karein taake User level par bhi sync rahe
@@ -82,11 +128,12 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.pre('save', async function () {
-  if (!this.isModified('password')) return;
+  if (!this.isModified('password') || !this.password) return;
   this.password = await bcrypt.hash(this.password, 12);
 });
 
 userSchema.methods.isPasswordCorrect = async function (candidatePassword) {
+  if (!this.password) return false;
   return await bcrypt.compare(candidatePassword, this.password);
 };
 

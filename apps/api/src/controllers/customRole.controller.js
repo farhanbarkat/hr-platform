@@ -12,6 +12,55 @@ import {
 } from '../config/permissions.js';
 import { rbacService } from '../services/rbac.service.js';
 
+const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const STARTER_TEMPLATES = [
+  {
+    id: 'starter-hr-operations',
+    name: 'Starter Template: HR Operations',
+    description: 'Manage employee directory, attendance, shifts, and leave approvals (no payroll disbursement).',
+    basedOnSystemRole: 'HR',
+    permissions: [
+      'employee.read', 'employee.create', 'employee.update',
+      'attendance.read', 'attendance.update', 'attendance.view_team',
+      'leave.read', 'leave.approve_hr', 'leave.manage_balances', 'leave.manage_holidays', 'leave.view_team',
+      'company.read', 'company.configure',
+    ],
+  },
+  {
+    id: 'starter-payroll-finance',
+    name: 'Starter Template: Payroll & Finance Officer',
+    description: 'Execute monthly payroll, manage salary holds, loans, advances, and expense settlements.',
+    basedOnSystemRole: 'EMPLOYEE',
+    permissions: [
+      ...Object.values(PERMISSIONS.PAYROLL),
+      ...Object.values(PERMISSIONS.FINANCE),
+      'loan.approve',
+      'salary.manage',
+    ].filter(Boolean),
+  },
+  {
+    id: 'starter-team-lead',
+    name: 'Starter Template: Department Team Lead',
+    description: "Approve direct reports' leaves, assign rosters, and manage team tasks.",
+    basedOnSystemRole: 'MANAGER',
+    permissions: [
+      'leave.view_team', 'leave.approve_manager',
+      'attendance.view_team',
+      'employee.read',
+      'department.read',
+      'task.read', 'task.create', 'task.update', 'task.assign',
+    ].filter((permission) => isValidPermission(permission)),
+  },
+  {
+    id: 'starter-helpdesk',
+    name: 'Starter Template: Help Desk Support',
+    description: 'Triage, assign, and resolve employee support tickets only.',
+    basedOnSystemRole: 'EMPLOYEE',
+    permissions: [...Object.values(PERMISSIONS.HELPDESK)],
+  },
+];
+
 /**
  * 1. UI Matrix & Defaults Data
  * GET /api/v1/custom-roles/permissions-catalog
@@ -54,7 +103,8 @@ export const createCustomRole = asyncHandler(async (req, res) => {
 
   const existingRole = await CustomRole.findOne({
     companyId,
-    name: { $regex: new RegExp(`^${name.trim()}$`, 'i') },
+    isSystemTemplate: false,
+    name: { $regex: new RegExp(`^${escapeRegex(name.trim())}$`, 'i') },
   });
 
   if (existingRole) {
@@ -68,6 +118,7 @@ export const createCustomRole = asyncHandler(async (req, res) => {
     basedOnSystemRole,
     permissions: [...new Set(permissions.map((p) => p.trim()))],
     createdBy: req.user._id,
+    isSystemTemplate: false,
   });
 
   return res.status(201).json(
@@ -81,14 +132,41 @@ export const createCustomRole = asyncHandler(async (req, res) => {
  */
 export const getCompanyCustomRoles = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user.companyId;
+  const scope = String(req.query.scope || 'custom').toLowerCase();
 
-  const roles = await CustomRole.find({ companyId })
+  if (scope === 'templates') {
+    const templates = STARTER_TEMPLATES.map((template) => ({
+      _id: template.id,
+      ...template,
+      companyId,
+      isSystemTemplate: true,
+      isActive: true,
+    }));
+    return res.status(200).json(
+      new ApiResponse(200, templates, 'System starter templates retrieved successfully.')
+    );
+  }
+
+  const roles = await CustomRole.find({ companyId, isSystemTemplate: false })
     .populate('createdBy', 'name email')
     .sort({ createdAt: -1 })
     .lean();
 
+  const roleIds = roles.map((role) => role._id);
+  const assignedCounts = await Employee.aggregate([
+    { $match: { companyId, customRoleId: { $in: roleIds } } },
+    { $group: { _id: '$customRoleId', count: { $sum: 1 } } },
+  ]);
+  const countsByRole = Object.fromEntries(
+    assignedCounts.map((entry) => [String(entry._id), entry.count])
+  );
+  const rolesWithCounts = roles.map((role) => ({
+    ...role,
+    assignedUserCount: countsByRole[String(role._id)] || 0,
+  }));
+
   return res.status(200).json(
-    new ApiResponse(200, roles, 'Custom roles retrieved successfully.')
+    new ApiResponse(200, rolesWithCounts, 'Custom roles retrieved successfully.')
   );
 });
 
@@ -105,12 +183,16 @@ export const updateCustomRole = asyncHandler(async (req, res) => {
   if (!role) {
     throw new ApiError(404, 'Custom role not found.');
   }
+  if (role.isSystemTemplate) {
+    throw new ApiError(403, 'System starter templates cannot be edited.');
+  }
 
   if (name && name.trim()) {
     const duplicate = await CustomRole.findOne({
       companyId,
       _id: { $ne: id },
-      name: { $regex: new RegExp(`^${name.trim()}$`, 'i') },
+      isSystemTemplate: false,
+      name: { $regex: new RegExp(`^${escapeRegex(name.trim())}$`, 'i') },
     });
     if (duplicate) {
       throw new ApiError(409, `Another custom role with name '${name.trim()}' already exists.`);
@@ -136,6 +218,40 @@ export const updateCustomRole = asyncHandler(async (req, res) => {
 
   return res.status(200).json(
     new ApiResponse(200, role, 'Custom role updated successfully.')
+  );
+});
+
+/**
+ * 5. Delete a Custom Role
+ * DELETE /api/v1/custom-roles/:id
+ */
+export const deleteCustomRole = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user.companyId;
+  const role = await CustomRole.findOne({
+    _id: req.params.id,
+    companyId,
+    isSystemTemplate: false,
+  });
+  if (!role) {
+    throw new ApiError(404, 'Custom role not found.');
+  }
+
+  const assignedCount = await Employee.countDocuments({
+    companyId,
+    customRoleId: role._id,
+  });
+  if (assignedCount > 0) {
+    throw new ApiError(
+      409,
+      `Cannot delete '${role.name}' because it is assigned to ${assignedCount} employee(s).`
+    );
+  }
+
+  await role.deleteOne();
+  rbacService.invalidateCompanyCache(companyId);
+
+  return res.status(200).json(
+    new ApiResponse(200, null, `Custom role '${role.name}' deleted successfully.`)
   );
 });
 

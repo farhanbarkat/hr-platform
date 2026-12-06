@@ -49,6 +49,38 @@
 
 ---
 
+### POST /auth/password/forgot
+**Purpose:** Send a one-time password reset link to any active employee, company administrator, HR/manager, or super administrator account.
+
+**Request:**
+```json
+{ "email": "user@company.com" }
+```
+
+**Response:** Always returns a generic success message for a valid email-shaped request to avoid account enumeration.
+```json
+{
+  "statusCode": 200,
+  "data": {},
+  "message": "If an active account matches that email, a password reset link has been sent.",
+  "success": true
+}
+```
+
+The email link targets `/reset-password?token=<token>` and expires after 30 minutes. Email delivery requires the configured notification queue and provider.
+
+### POST /auth/password/reset
+**Purpose:** Consume a reset token and set a new password.
+
+**Request:**
+```json
+{ "token": "<token from email>", "password": "new-password-at-least-10-characters" }
+```
+
+On success, the token is invalidated and existing refresh sessions are revoked.
+
+---
+
 ### POST /auth/2fa/verify-login
 **Purpose:** Step 2 — verify TOTP or recovery code
 
@@ -56,12 +88,12 @@
 
 **Request (TOTP):**
 ```json
-{ "code": "123456" }
+{ "code": "123456", "challengeToken": "<challenge token from login response>" }
 ```
 
 **Request (Recovery Code):**
 ```json
-{ "recoveryCode": "a1b2c3d4" }
+{ "recoveryCode": "a1b2c3d4", "challengeToken": "<challenge token from login response>" }
 ```
 
 **Response:**
@@ -112,7 +144,7 @@
 
 **Request:**
 ```json
-{ "code": "123456" }
+{ "code": "123456", "challengeToken": "<challenge token from login response>" }
 ```
 
 **Response:**
@@ -290,6 +322,100 @@
   "success": true
 }
 ```
+
+---
+
+## SaaS Subscription & Tenant Entitlements
+
+Canonical plans:
+
+| Plan | Seats | Monthly price (PKR) | Included modules |
+|---|---:|---:|---|
+| `STARTER` | 25 | 7,000 | `CORE_HR`, `ATTENDANCE`, `LEAVES`, `EVENTS` |
+| `BUSINESS_PRO` (Business Pro) | 50 | 15,000 | Starter modules plus `SHIFTS_ROSTER`, `TASKS`, `HELPDESK`, `EXPENSES` |
+| `ENTERPRISE` | 200 | 60,000 | Business Pro modules plus `LOANS_ADVANCES`, `PAYROLL`, `REPORTS` |
+
+Starter is discounted by PKR 500 from its PKR 7,500 seat value at PKR 300 per seat.
+
+### GET /company/subscription
+**Purpose:** Retrieve the current tenant's live subscription, seat usage, enabled modules, plan presets, and pending request.
+
+**Headers:** `Authorization: Bearer <accessToken>`
+
+**Response data:** `{ company, activeEmployees, maxEmployees, trialDaysRemaining, planPresets, planConfig, moduleKeys, pendingRequest }`
+
+### GET /super-admin/saas-plans
+**Purpose:** Retrieve the three canonical SaaS plan defaults (SUPER_ADMIN only).
+
+**Response data:** `{ plans: { STARTER, BUSINESS_PRO, ENTERPRISE } }`; each plan contains `maxEmployees`, `monthlyPricePkr`, and `enabledModules`.
+
+### PATCH /super-admin/saas-plans/:planKey
+**Purpose:** Edit a canonical plan's default seats, monthly PKR rate, and module set (SUPER_ADMIN only). `planKey` must be `STARTER`, `BUSINESS_PRO`, or `ENTERPRISE`.
+
+**Request:**
+```json
+{
+  "maxEmployees": 25,
+  "monthlyPricePkr": 6000,
+  "enabledModules": ["CORE_HR", "ATTENDANCE", "LEAVES", "EVENTS"]
+}
+```
+
+Edits are stored as the shared plan catalog and are used by Company Admin plan cards, new company registration, and subsequent standard plan assignments. Existing company-specific entitlement values remain tenant-owned; use the tenant entitlement drawer to assign a different seat count, price, or module set, which is recorded as `CUSTOM`.
+
+### POST /company/subscription/request-upgrade
+**Purpose:** Submit a plan, seat, or module request for Super Admin review (COMPANY_ADMIN or ADMIN).
+
+**Request:**
+```json
+{
+  "requestedPlan": "BUSINESS_PRO",
+  "requestedModules": ["SHIFTS_ROSTER"],
+  "requestedSeats": 50,
+  "note": "Please enable the Business Pro plan."
+}
+```
+
+`requestedPlan` accepts `STARTER`, `BUSINESS_PRO`, `ENTERPRISE`, or `CUSTOM_ADDON`. Seats, when provided, must be between 1 and 10,000. A second pending request for the same company and plan returns `409`.
+
+### GET /super-admin/subscription-requests?status=PENDING
+**Purpose:** List subscription requests with populated company and requester information (SUPER_ADMIN only).
+
+`status` accepts `PENDING`, `APPROVED`, or `REJECTED` and defaults to `PENDING`.
+
+### PATCH /super-admin/subscription-requests/:id/resolve
+**Purpose:** Approve or reject a pending request. Approvals update company entitlements and write an audit log (SUPER_ADMIN only).
+
+**Request:**
+```json
+{
+  "action": "APPROVE",
+  "customSeats": 150,
+  "customModules": ["PAYROLL"],
+  "adminNote": "Approved."
+}
+```
+
+`action` accepts `APPROVE` or `REJECT`; custom fields are optional.
+
+### PATCH /super-admin/companies/:companyId/entitlements
+**Purpose:** Immediately update a tenant's plan, subscription status, seat limit, modules, monthly price, and renewal date (SUPER_ADMIN only). Changes are audited.
+
+**Request:**
+```json
+{
+  "subscriptionPlan": "BUSINESS_PRO",
+  "subscriptionStatus": "ACTIVE",
+  "maxEmployees": 50,
+  "enabledModules": ["CORE_HR", "ATTENDANCE", "LEAVES", "EVENTS", "SHIFTS_ROSTER", "TASKS", "HELPDESK", "EXPENSES"],
+  "monthlyPricePkr": 10000,
+  "renewsAt": "2026-12-01"
+}
+```
+
+`subscriptionStatus` accepts `TRIAL`, `ACTIVE`, `PAST_DUE`, or `SUSPENDED`. Seat limits must be between 1 and 10,000. Updating a tenant's plan refreshes its entitlements from the database on subsequent authentication and tenant requests.
+
+Selecting `CUSTOM` allows a tenant-specific seat limit (1–10,000), monthly rate, and module combination without changing the three shared plan defaults.
 
 ---
 

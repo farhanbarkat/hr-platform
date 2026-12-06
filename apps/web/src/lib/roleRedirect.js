@@ -14,6 +14,7 @@ export const getRedirectPathByRole = (userOrRole) => {
   if (role === 'SUPER_ADMIN') {
     return '/super-admin/telemetry';
   }
+  if (role === 'HELPDESK') return '/helpdesk';
 
   // 2. Tenant Executive / Management with Permissions
   if (['COMPANY_ADMIN', 'ADMIN', 'HR', 'HR_MANAGER', 'MANAGER'].includes(role)) {

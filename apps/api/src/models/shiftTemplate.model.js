@@ -29,6 +29,19 @@ const shiftTemplateSchema = new Schema(
       type: Boolean,
       default: false,
     },
+    weeklyOffDays: {
+      type: [Number],
+      default: [0],
+    },
+    isFlexibleTiming: {
+      type: Boolean,
+      default: false,
+    },
+    requiredWorkMinutes: {
+      type: Number,
+      min: 1,
+      default: 480,
+    },
     isActive: {
       type: Boolean,
       default: true,

@@ -40,21 +40,21 @@ export default function AttendanceClockWidget() {
   };
 
   return (
-    <div className="bg-white border border-[#E3DED4] rounded-lg p-5 shadow-xs flex flex-col justify-between">
+    <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-xs flex flex-col justify-between">
       <div>
-        <span className="text-[9.5px] font-mono tracking-widest text-[#728294] uppercase font-semibold">
+        <span className="text-[9.5px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
           SELF-SERVICE DESK
         </span>
-        <h3 className="text-sm font-bold text-[#16233B] mt-1">Shift Time Tracker</h3>
-        <p className="text-xs text-[#728294] mt-0.5">Punch your daily operational shift timestamp.</p>
+        <h3 className="text-sm font-bold text-[#171717] mt-1">Shift Time Tracker</h3>
+        <p className="text-xs text-[#4D4D4D] mt-0.5">Punch your daily operational shift timestamp.</p>
       </div>
 
       {status && (
         <div
           className={`my-3 text-[11px] font-mono p-2.5 rounded border ${
             isError
-              ? 'bg-[#FDEEEB] border-[#F5C2BA] text-[#B83E28]'
-              : 'bg-[#EBF7F0] border-[#C6EAD3] text-[#1E7E34]'
+              ? 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
+              : 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]'
           }`}
         >
           {isError ? '⚠️ ' : '✓ '}
@@ -66,14 +66,14 @@ export default function AttendanceClockWidget() {
         <button
           onClick={() => handleAction('check-in')}
           disabled={loading}
-          className="flex-1 py-2 bg-[#1E7E34] hover:bg-[#18662A] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50 transition-colors"
+          className="flex-1 py-2 bg-[#0070F3] hover:bg-[#0070F3] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50 transition-colors"
         >
           {loading ? 'PUNCHING...' : 'CLOCK IN'}
         </button>
         <button
           onClick={() => handleAction('check-out')}
           disabled={loading}
-          className="flex-1 py-2 bg-[#B83E28] hover:bg-[#97321F] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50 transition-colors"
+          className="flex-1 py-2 bg-[#EE0000] hover:bg-[#C50000] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50 transition-colors"
         >
           {loading ? 'PUNCHING...' : 'CLOCK OUT'}
         </button>

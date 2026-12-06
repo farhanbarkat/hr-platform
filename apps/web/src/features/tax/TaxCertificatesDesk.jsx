@@ -89,21 +89,21 @@ export default function TaxCertificatesDesk() {
   };
 
   return (
-    <div className="space-y-6 font-sans text-[#16233B] select-none">
+    <div className="space-y-6 font-sans text-[#171717] select-none">
       
       {/* Feedback Banner */}
       {feedback && (
         <div className={`p-3 rounded text-xs font-mono border ${
-          feedback.ok ? 'bg-[#EBF7F0] border-[#C6EAD3] text-[#1E7E34]' : 'bg-[#FDEEEB] border-[#F5C2BA] text-[#B83E28]'
+          feedback.ok ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]' : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
         }`}>
           {feedback.text}
         </div>
       )}
 
       {/* Generation Bar */}
-      <div className="bg-white p-4 rounded-lg border border-[#E3DED4] shadow-2xs">
-        <h3 className="text-sm font-bold text-[#16233B]">Generate Statutory Annual Tax Certificate</h3>
-        <p className="text-xs text-[#5B6B79] mt-0.5">
+      <div className="bg-white p-4 rounded-lg border border-[#EBEBEB] shadow-2xs">
+        <h3 className="text-sm font-bold text-[#171717]">Generate Statutory Annual Tax Certificate</h3>
+        <p className="text-xs text-[#4D4D4D] mt-0.5">
           Dispatches asynchronous PDF compiler aggregating monthly payslips, taxable income, and withholdings.
         </p>
 
@@ -111,7 +111,7 @@ export default function TaxCertificatesDesk() {
           <select
             value={selectedEmployee}
             onChange={(e) => setSelectedEmployee(e.target.value)}
-            className="p-2 border border-[#D8D3C7] rounded outline-none bg-white text-[#16233B] min-w-[200px]"
+            className="p-2 border border-[#EBEBEB] rounded outline-none bg-white text-[#171717] min-w-[200px]"
           >
             <option value="">Current User / Self</option>
             {employees.map((emp) => (
@@ -124,7 +124,7 @@ export default function TaxCertificatesDesk() {
           <select
             value={selectedTaxYear}
             onChange={(e) => setSelectedTaxYear(e.target.value)}
-            className="p-2 border border-[#D8D3C7] rounded outline-none bg-white text-[#16233B]"
+            className="p-2 border border-[#EBEBEB] rounded outline-none bg-white text-[#171717]"
           >
             <option value="2025-2026">Tax Year 2025-2026</option>
             <option value="2026-2027">Tax Year 2026-2027</option>
@@ -134,7 +134,7 @@ export default function TaxCertificatesDesk() {
           <button
             type="submit"
             disabled={generating}
-            className="px-4 py-2 bg-[#8C5D17] hover:bg-[#784F14] text-white font-bold rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
+            className="px-4 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white font-bold rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
           >
             {generating ? 'Queueing Worker...' : '⚡ Generate Certificate'}
           </button>
@@ -142,17 +142,17 @@ export default function TaxCertificatesDesk() {
       </div>
 
       {/* Certificates Archive Table */}
-      <div className="bg-white rounded-lg border border-[#E3DED4] shadow-2xs overflow-hidden">
-        <div className="p-4 border-b border-[#E3DED4] bg-[#FAF8F5]">
-          <span className="text-[9.5px] font-mono uppercase text-[#728294] font-bold">
+      <div className="bg-white rounded-lg border border-[#EBEBEB] shadow-2xs overflow-hidden">
+        <div className="p-4 border-b border-[#EBEBEB] bg-[#FAFAFA]">
+          <span className="text-[9.5px] font-mono uppercase text-[#4D4D4D] font-bold">
             CERTIFICATE REGISTRY & ATTESTATIONS
           </span>
-          <h3 className="text-sm font-bold text-[#16233B] mt-0.5">Compiled Annual Certificates</h3>
+          <h3 className="text-sm font-bold text-[#171717] mt-0.5">Compiled Annual Certificates</h3>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs font-mono">
-            <thead className="bg-[#FAF8F5] border-b border-[#E3DED4] text-[10px] text-[#728294] uppercase">
+            <thead className="bg-[#FAFAFA] border-b border-[#EBEBEB] text-[10px] text-[#4D4D4D] uppercase">
               <tr>
                 <th className="py-2.5 px-4">Employee</th>
                 <th className="py-2.5 px-3">Tax Year</th>
@@ -162,16 +162,16 @@ export default function TaxCertificatesDesk() {
                 <th className="py-2.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F4F1EA]">
+            <tbody className="divide-y divide-[#F5F5F5]">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-[#728294]">
+                  <td colSpan={6} className="py-8 text-center text-[#4D4D4D]">
                     Loading certificate queue...
                   </td>
                 </tr>
               ) : certificates.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-[#728294]">
+                  <td colSpan={6} className="py-8 text-center text-[#4D4D4D]">
                     No tax certificates compiled yet.
                   </td>
                 </tr>
@@ -181,24 +181,24 @@ export default function TaxCertificatesDesk() {
                   const taxPaid = parseFloat(cert.totalTaxPaid?.toString() || 0);
 
                   return (
-                    <tr key={cert._id} className="hover:bg-[#FAF8F5]/60 transition-colors">
-                      <td className="py-3 px-4 font-sans font-bold text-[#16233B]">
+                    <tr key={cert._id} className="hover:bg-[#FAFAFA]/60 transition-colors">
+                      <td className="py-3 px-4 font-sans font-bold text-[#171717]">
                         {emp.firstName ? `${emp.firstName} ${emp.lastName || ''}` : 'Employee'}
                       </td>
-                      <td className="py-3 px-3 text-[#5B6B79]">{cert.taxYear}</td>
-                      <td className="py-3 px-3 font-semibold text-[#8C5D17]">
+                      <td className="py-3 px-3 text-[#4D4D4D]">{cert.taxYear}</td>
+                      <td className="py-3 px-3 font-semibold text-[#0070F3]">
                         {cert.certificateNumber || 'Processing...'}
                       </td>
-                      <td className="py-3 px-3 font-bold text-[#16233B]">
+                      <td className="py-3 px-3 font-bold text-[#171717]">
                         {taxPaid.toLocaleString()} PKR
                       </td>
                       <td className="py-3 px-3">
                         <span className={`text-[9px] font-bold px-2 py-0.5 rounded border ${
                           cert.status === 'COMPLETED'
-                            ? 'bg-[#EBF7F0] text-[#1E7E34] border-[#C6EAD3]'
+                            ? 'bg-[#D3E5FF] text-[#0070F3] border-[#D3E5FF]'
                             : cert.status === 'FAILED'
-                            ? 'bg-[#FDEEEB] text-[#B83E28] border-[#F5C2BA]'
-                            : 'bg-[#FAF4E8] text-[#8C5D17] border-[#E8D4B5]'
+                            ? 'bg-[#F7D4D6] text-[#EE0000] border-[#F7D4D6]'
+                            : 'bg-[#D3E5FF] text-[#0070F3] border-[#D3E5FF]'
                         }`}>
                           {cert.status}
                         </span>
@@ -207,12 +207,12 @@ export default function TaxCertificatesDesk() {
                         {cert.status === 'COMPLETED' ? (
                           <button
                             onClick={() => handleDownload(cert._id)}
-                            className="px-2.5 py-1 bg-white hover:bg-[#FAF8F5] border border-[#D8D3C7] text-[#16233B] rounded text-[10px] font-bold cursor-pointer"
+                            className="px-2.5 py-1 bg-white hover:bg-[#FAFAFA] border border-[#EBEBEB] text-[#171717] rounded text-[10px] font-bold cursor-pointer"
                           >
                             PDF ↓
                           </button>
                         ) : (
-                          <span className="text-[10px] text-[#728294]">Queued</span>
+                          <span className="text-[10px] text-[#4D4D4D]">Queued</span>
                         )}
                       </td>
                     </tr>

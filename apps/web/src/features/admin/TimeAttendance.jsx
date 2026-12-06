@@ -57,18 +57,18 @@ export default function TimeAttendance() {
   });
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#16233B] pb-12">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-12">
       
       {/* 1. Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E3DED4] gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EBEBEB] gap-4">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#728294] uppercase font-semibold">
+          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
             TELEMETRY ENGINE // TIME & ATTENDANCE
           </span>
-          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#16233B] mt-0.5">
+          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#171717] mt-0.5">
             Shift Attendance Ledger
           </h1>
-          <p className="text-xs text-[#5B6B79] mt-0.5">
+          <p className="text-xs text-[#4D4D4D] mt-0.5">
             Audit logs for operational shifts, biometric punches, and web clock events.
           </p>
         </div>
@@ -78,11 +78,11 @@ export default function TimeAttendance() {
             type="date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
-            className="px-3 py-1.5 bg-white border border-[#D8D3C7] rounded text-xs font-mono font-bold text-[#16233B] focus:outline-none focus:border-[#8C5D17] shadow-2xs cursor-pointer"
+            className="px-3 py-1.5 bg-white border border-[#EBEBEB] rounded text-xs font-mono font-bold text-[#171717] focus:outline-none focus:border-[#0070F3] shadow-2xs cursor-pointer"
           />
           <button
             onClick={fetchAttendance}
-            className="px-3 py-1.5 bg-[#FAF8F5] hover:bg-[#FAF4E8] border border-[#D8D3C7] text-[#8C5D17] text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
+            className="px-3 py-1.5 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-[#0070F3] text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
           >
             ↻ REFRESH
           </button>
@@ -91,49 +91,49 @@ export default function TimeAttendance() {
 
       {/* 2. Top Stats Ribbon */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white border border-[#E3DED4] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#728294] uppercase tracking-wider block">TOTAL LOGGED</span>
-          <div className="text-xl font-bold font-mono text-[#16233B] mt-1">{records.length}</div>
-          <div className="text-[10px] text-[#728294] mt-0.5">Shift punch records</div>
+        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">TOTAL LOGGED</span>
+          <div className="text-xl font-bold font-mono text-[#171717] mt-1">{records.length}</div>
+          <div className="text-[10px] text-[#4D4D4D] mt-0.5">Shift punch records</div>
         </div>
 
-        <div className="bg-white border border-[#E3DED4] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#728294] uppercase tracking-wider block">CURRENTLY ON FLOOR</span>
-          <div className="text-xl font-bold font-mono text-[#1E7E34] mt-1">{onFloorCount}</div>
-          <div className="text-[10px] text-[#1E7E34] mt-0.5">Active clocked-in staff</div>
+        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">CURRENTLY ON FLOOR</span>
+          <div className="text-xl font-bold font-mono text-[#0070F3] mt-1">{onFloorCount}</div>
+          <div className="text-[10px] text-[#0070F3] mt-0.5">Active clocked-in staff</div>
         </div>
 
-        <div className="bg-white border border-[#E3DED4] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#728294] uppercase tracking-wider block">LATE ARRIVALS</span>
-          <div className="text-xl font-bold font-mono text-[#8C5D17] mt-1">{lateCount}</div>
-          <div className="text-[10px] text-[#8C5D17] mt-0.5">Past grace threshold</div>
+        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">LATE ARRIVALS</span>
+          <div className="text-xl font-bold font-mono text-[#0070F3] mt-1">{lateCount}</div>
+          <div className="text-[10px] text-[#0070F3] mt-0.5">Past grace threshold</div>
         </div>
 
-        <div className="bg-white border border-[#E3DED4] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#728294] uppercase tracking-wider block">MISSING CHECKOUT</span>
-          <div className="text-xl font-bold font-mono text-[#B83E28] mt-1">{missingCount}</div>
-          <div className="text-[10px] text-[#B83E28] mt-0.5">Unclosed work sessions</div>
+        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">MISSING CHECKOUT</span>
+          <div className="text-xl font-bold font-mono text-[#EE0000] mt-1">{missingCount}</div>
+          <div className="text-[10px] text-[#EE0000] mt-0.5">Unclosed work sessions</div>
         </div>
       </div>
 
       {/* 3. Filter Bar */}
-      <div className="bg-white border border-[#E3DED4] rounded-lg p-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
+      <div className="bg-white border border-[#EBEBEB] rounded-lg p-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
         <div className="w-full sm:max-w-xs">
           <input
             type="text"
             placeholder="Search employee name or code..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full px-3 py-1.5 border border-[#D8D3C7] rounded text-xs focus:outline-none focus:border-[#8C5D17] bg-[#FAF8F5]/40 font-sans"
+            className="w-full px-3 py-1.5 border border-[#EBEBEB] rounded text-xs focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/40 font-sans"
           />
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-          <span className="text-[10px] font-mono uppercase text-[#728294]">Status:</span>
+          <span className="text-[10px] font-mono uppercase text-[#4D4D4D]">Status:</span>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 border border-[#D8D3C7] rounded text-xs font-mono focus:outline-none focus:border-[#8C5D17] bg-white"
+            className="px-2.5 py-1.5 border border-[#EBEBEB] rounded text-xs font-mono focus:outline-none focus:border-[#0070F3] bg-white"
           >
             <option value="ALL">ALL STATUSES</option>
             <option value="PRESENT">PRESENT</option>
@@ -145,10 +145,10 @@ export default function TimeAttendance() {
       </div>
 
       {/* 4. Ledger Table */}
-      <div className="bg-white border border-[#E3DED4] rounded-lg overflow-hidden shadow-2xs">
+      <div className="bg-white border border-[#EBEBEB] rounded-lg overflow-hidden shadow-2xs">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-[#E3DED4] bg-[#FAF8F5] text-[10px] font-mono uppercase tracking-wider text-[#728294]">
+            <tr className="border-b border-[#EBEBEB] bg-[#FAFAFA] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">
               <th className="py-3 px-4">Employee</th>
               <th className="py-3 px-4">Date</th>
               <th className="py-3 px-4">Clock In</th>
@@ -158,64 +158,70 @@ export default function TimeAttendance() {
               <th className="py-3 px-4 text-right">Status</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#EFECE6] text-xs">
+          <tbody className="divide-y divide-[#F5F5F5] text-xs">
             {loading ? (
               <tr>
-                <td colSpan={7} className="py-8 text-center font-mono text-xs text-[#728294]">
+                <td colSpan={7} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
                   Querying tenant attendance records...
                 </td>
               </tr>
             ) : filteredRecords.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-8 text-center font-mono text-xs text-[#728294]">
+                <td colSpan={7} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
                   No attendance entries recorded for {selectedDate}.
                 </td>
               </tr>
             ) : (
               filteredRecords.map((rec) => {
-                const inTime = rec.clockIn || rec.checkIn;
-                const outTime = rec.clockOut || rec.checkOut;
+                const inTime = rec.clockIn || rec.checkIn || rec.checkInTime;
+                const outTime = rec.clockOut || rec.checkOut || rec.checkOutTime;
                 const totalHours = rec.totalWorkHours || rec.workHours || (outTime && inTime ? ((new Date(outTime) - new Date(inTime)) / 36e5).toFixed(1) : '--');
+                const isRemotePunch = ['REMOTE_ALLOWED', 'WORK_FROM_HOME'].includes(String(rec.locationMode || '').toUpperCase());
 
                 return (
-                  <tr key={rec._id} className="hover:bg-[#FAF8F5]/60 transition-colors">
+                  <tr key={rec._id} className="hover:bg-[#FAFAFA]/60 transition-colors">
                     <td className="py-3.5 px-4">
-                      <div className="font-bold text-[#16233B]">
+                      <div className="font-bold text-[#171717]">
                         {rec.employeeId?.firstName 
                           ? `${rec.employeeId.firstName} ${rec.employeeId.lastName || ''}`
                           : rec.employeeName || 'Staff Member'}
                       </div>
-                      <div className="text-[10px] font-mono text-[#728294]">
+                      <div className="text-[10px] font-mono text-[#4D4D4D]">
                         {rec.employeeId?.employeeCode || rec.employeeId?.employeeId || 'ID-N/A'}
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4 font-mono text-[#5B6B79]">
+                    <td className="py-3.5 px-4 font-mono text-[#4D4D4D]">
                       {new Date(rec.date || rec.createdAt).toLocaleDateString()}
                     </td>
 
-                    <td className="py-3.5 px-4 font-mono font-semibold text-[#16233B]">
+                    <td className="py-3.5 px-4 font-mono font-semibold text-[#171717]">
                       {formatTime(inTime)}
                     </td>
 
-                    <td className="py-3.5 px-4 font-mono text-[#5B6B79]">
+                    <td className="py-3.5 px-4 font-mono text-[#4D4D4D]">
                       {formatTime(outTime)}
                     </td>
 
-                    <td className="py-3.5 px-4 font-mono text-[#16233B]">
+                    <td className="py-3.5 px-4 font-mono text-[#171717]">
                       {totalHours !== '--' ? `${totalHours} hrs` : '--'}
                     </td>
 
-                    <td className="py-3.5 px-4 font-mono text-[10px] text-[#728294]">
-                      {rec.source || 'WEB'}
+                    <td className="py-3.5 px-4 font-mono text-[10px] text-[#4D4D4D]">
+                      <div>{rec.source || rec.checkInMethod || 'WEB'}</div>
+                      {isRemotePunch ? (
+                        <span className="mt-1 inline-block rounded border border-[#A7F3D0] bg-[#ECFDF5] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#0F766E]">
+                          {rec.locationMode === 'WORK_FROM_HOME' ? 'WFH' : 'Remote'}
+                        </span>
+                      ) : null}
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
                       <span className={`inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold uppercase ${
-                        rec.status === 'PRESENT' ? 'bg-[#EBF7F0] text-[#1E7E34] border border-[#C6EAD3]' :
-                        rec.status === 'LATE' ? 'bg-[#FAF4E8] text-[#8C5D17] border border-[#E3DED4]' :
-                        rec.status === 'HALF_DAY' ? 'bg-[#FAF4E8] text-[#8C5D17] border border-[#E3DED4]' :
-                        'bg-[#FDEEEB] text-[#B83E28] border border-[#F5C2BA]'
+                        rec.status === 'PRESENT' ? 'bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF]' :
+                        rec.status === 'LATE' ? 'bg-[#D3E5FF] text-[#0070F3] border border-[#EBEBEB]' :
+                        rec.status === 'HALF_DAY' ? 'bg-[#D3E5FF] text-[#0070F3] border border-[#EBEBEB]' :
+                        'bg-[#F7D4D6] text-[#EE0000] border border-[#F7D4D6]'
                       }`}>
                         {rec.status || 'RECORDED'}
                       </span>

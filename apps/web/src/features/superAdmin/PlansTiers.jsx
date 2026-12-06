@@ -1,665 +1,606 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import {
+  CUSTOM_PRICE_PER_EMPLOYEE_PKR,
+  getPlanDiscount,
+  MODULE_KEYS,
+  PLAN_CONFIG,
+} from '../../constants/modules.js';
+
+const PLAN_LABELS = {
+  STARTER: 'Starter',
+  BUSINESS_PRO: 'Business Pro',
+  ENTERPRISE: 'Enterprise',
+  CUSTOM: 'Custom',
+};
+
+const getPayload = (response) => response.data?.data || response.data;
 
 export default function PlansTiers() {
-  const [plans, setPlans] = useState([]);
+  const [planCatalog, setPlanCatalog] = useState(PLAN_CONFIG);
   const [tenantAssignments, setTenantAssignments] = useState([]);
+  const [pendingRequests, setPendingRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTenant, setSearchTenant] = useState('');
-
-  // Modals
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState(null);
-
   const [actionLoading, setActionLoading] = useState(false);
   const [formError, setFormError] = useState('');
   const [successNotice, setSuccessNotice] = useState('');
+  const [drawerCompany, setDrawerCompany] = useState(null);
+  const [drawerForm, setDrawerForm] = useState(null);
+  const [editingPlan, setEditingPlan] = useState(null);
+  const [planForm, setPlanForm] = useState(null);
 
-  // Form payload matching exact backend controller expectations
-  const [formData, setFormData] = useState({
-    name: '',
-    code: '',
-    employeeLimit: 100,
-    price: 35000,
-    currency: 'PKR',
-    billingCycle: 'MONTHLY',
-    features: ['payroll', 'attendance', 'custom-reports'],
-  });
-
-  const availableFeatures = [
-    { id: 'payroll', label: 'Automated Payroll & Payslips' },
-    { id: 'attendance', label: 'Time Tracking & Biometrics' },
-    { id: 'custom-reports', label: 'Custom Reports & Analytics' },
-    { id: 'audit-logs', label: 'Audit Logging & Compliance' },
-    { id: 'multi-approvals', label: 'Multi-Level Approval Matrix' },
-    { id: 'api-access', label: 'Dedicated HRIS API Integration' },
-    { id: 'priority-support', label: '24/7 Priority SLA Support' },
-  ];
-
-  // 1. Fetch live plans and active tenant contracts
   const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
+    setLoading(true);
+    setFormError('');
+    const [catalogResult, companiesResult, requestsResult] = await Promise.allSettled([
+      apiClient.get('/super-admin/saas-plans'),
+      apiClient.get('/super-admin/companies?limit=100'),
+      apiClient.get('/super-admin/subscription-requests?status=PENDING'),
+    ]);
 
-      const [plansRes, companiesRes] = await Promise.allSettled([
-        apiClient.get('/super-admin/advanced/plans').catch(() => apiClient.get('/super-admin/plans')),
-        apiClient.get('/super-admin/companies?limit=100'),
-      ]);
-
-      // Handle Plans
-      if (plansRes.status === 'fulfilled') {
-        const payload = plansRes.value.data?.data || plansRes.value.data || [];
-        const rawPlans = Array.isArray(payload) ? payload : payload.plans || [];
-        setPlans(rawPlans);
-      }
-
-      // Handle Companies & Utilization
-      if (companiesRes.status === 'fulfilled') {
-        const cData = companiesRes.value.data?.data || companiesRes.value.data || [];
-        const compList = Array.isArray(cData) ? cData : cData.companies || cData.docs || [];
-
-        const mappedAssignments = compList.map((comp) => {
-          const seatLimit = comp.maxEmployees || comp.seatLimit || 150;
-          const currentHeadcount = comp.headcount || comp.employeeCount || 14;
-          const pct = Math.min(100, Math.round((currentHeadcount / seatLimit) * 100));
-
-          return {
-            id: comp._id || comp.id,
-            name: comp.name || 'Unnamed Tenant',
-            slug: comp.slug ? `TEN-${comp.slug.toUpperCase().slice(0, 8)}` : 'TEN-STARK-01',
-            tier: comp.subscriptionPlan || comp.plan || 'Business Pro',
-            headcount: currentHeadcount,
-            seatLimit: seatLimit,
-            utilization: pct,
-            price: comp.planPrice ? `PKR ${comp.planPrice.toLocaleString()}` : 'PKR 35,000',
-            renewalDate: comp.createdAt ? new Date(comp.createdAt).toISOString().split('T')[0] : '2026-11-01',
-          };
-        });
-
-        setTenantAssignments(mappedAssignments);
-      }
-    } catch (err) {
-      console.error('Error fetching plans data:', err);
-    } finally {
-      setLoading(false);
+    let catalog = PLAN_CONFIG;
+    if (catalogResult.status === 'fulfilled') {
+      const payload = getPayload(catalogResult.value);
+      catalog = payload.plans || PLAN_CONFIG;
+      setPlanCatalog(catalog);
+    } else {
+      setFormError(catalogResult.reason?.response?.data?.message || 'Unable to load canonical plan settings.');
     }
+
+    if (companiesResult.status === 'fulfilled') {
+      const payload = getPayload(companiesResult.value);
+      const companies = Array.isArray(payload) ? payload : payload.companies || payload.docs || [];
+      setTenantAssignments(companies.map((company) => {
+        const subscriptionPlan = company.subscriptionPlan === 'GROWTH'
+          ? 'BUSINESS_PRO'
+          : company.subscriptionPlan || 'STARTER';
+        const defaults = catalog[subscriptionPlan] || catalog.STARTER;
+        const seatLimit = company.maxEmployees ?? company.maxSeats ?? defaults.maxEmployees;
+        const headcount = company.employeeCount ?? company.headcount ?? 0;
+        const monthlyPricePkr = subscriptionPlan === 'CUSTOM'
+          ? seatLimit * CUSTOM_PRICE_PER_EMPLOYEE_PKR
+          : company.monthlyPricePkr ?? defaults.monthlyPricePkr;
+
+        return {
+          id: company._id || company.id,
+          name: company.name || 'Unnamed Tenant',
+          slug: company.slug ? `TEN-${company.slug.toUpperCase().slice(0, 8)}` : 'TENANT',
+          subscriptionPlan,
+          subscriptionStatus: company.subscriptionStatus || 'TRIAL',
+          enabledModules: company.enabledModules || defaults.enabledModules,
+          monthlyPricePkr,
+          renewalDate: company.renewsAt ? new Date(company.renewsAt).toISOString().slice(0, 10) : '',
+          headcount,
+          seatLimit,
+          utilization: Math.min(100, Math.round((headcount / seatLimit) * 100)),
+        };
+      }));
+    } else {
+      setFormError(companiesResult.reason?.response?.data?.message || 'Unable to load tenant assignments.');
+    }
+
+    if (requestsResult.status === 'fulfilled') {
+      const payload = getPayload(requestsResult.value);
+      setPendingRequests(payload.requests || []);
+    } else {
+      setFormError(requestsResult.reason?.response?.data?.message || 'Unable to load pending subscription requests.');
+    }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    loadData();
+    const timeout = window.setTimeout(() => loadData(), 0);
+    return () => window.clearTimeout(timeout);
   }, [loadData]);
 
-  // Toggle Feature selection
-  const toggleFeature = (featureId) => {
-    setFormData((prev) => {
-      const exists = prev.features.includes(featureId);
-      return {
-        ...prev,
-        features: exists
-          ? prev.features.filter((f) => f !== featureId)
-          : [...prev.features, featureId],
-      };
+  const filteredAssignments = tenantAssignments.filter((tenant) => (
+    tenant.name.toLowerCase().includes(searchTenant.toLowerCase()) ||
+    tenant.slug.toLowerCase().includes(searchTenant.toLowerCase())
+  ));
+
+  const resolveRequest = async (requestId, action) => {
+    setFormError('');
+    setActionLoading(true);
+    try {
+      await apiClient.patch(`/super-admin/subscription-requests/${requestId}/resolve`, { action });
+      setSuccessNotice(action === 'APPROVE'
+        ? 'Subscription request approved and unlocked.'
+        : 'Subscription request rejected.');
+      await loadData();
+    } catch (error) {
+      setFormError(error.response?.data?.message || 'Unable to resolve subscription request.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const openEntitlementDrawer = (tenant) => {
+    setFormError('');
+    setDrawerCompany(tenant);
+    setDrawerForm({
+      subscriptionPlan: tenant.subscriptionPlan,
+      subscriptionStatus: tenant.subscriptionStatus,
+      maxEmployees: tenant.seatLimit,
+      enabledModules: [...tenant.enabledModules],
+      monthlyPricePkr: tenant.subscriptionPlan === 'CUSTOM'
+        ? tenant.seatLimit * CUSTOM_PRICE_PER_EMPLOYEE_PKR
+        : tenant.monthlyPricePkr,
+      renewsAt: tenant.renewalDate,
     });
   };
 
-  // 2. Submit New Plan (Hits exact controller POST /advanced/plans)
-  const handleCreatePlan = async (e) => {
-    e.preventDefault();
+  const selectPreset = (plan) => {
+    if (plan === 'CUSTOM') {
+      setDrawerForm((current) => ({
+        ...current,
+        subscriptionPlan: 'CUSTOM',
+        monthlyPricePkr: current.maxEmployees * CUSTOM_PRICE_PER_EMPLOYEE_PKR,
+      }));
+      return;
+    }
+    const preset = planCatalog[plan];
+    setDrawerForm((current) => ({
+      ...current,
+      subscriptionPlan: plan,
+      maxEmployees: preset.maxEmployees,
+      enabledModules: [...preset.enabledModules],
+      monthlyPricePkr: preset.monthlyPricePkr,
+    }));
+  };
+
+  const updateDrawerField = (field, value) => {
+    setDrawerForm((current) => {
+      const updated = { ...current, [field]: value };
+      const preset = planCatalog[current.subscriptionPlan];
+      if (preset && field === 'maxEmployees' && Number(value) !== preset.maxEmployees) {
+        updated.subscriptionPlan = 'CUSTOM';
+      }
+      if (field === 'maxEmployees' && updated.subscriptionPlan === 'CUSTOM') {
+        updated.monthlyPricePkr = Number(value) * CUSTOM_PRICE_PER_EMPLOYEE_PKR;
+      }
+      return updated;
+    });
+  };
+
+  const saveEntitlementDrawer = async () => {
+    if (!drawerCompany || !drawerForm) return;
     setFormError('');
     setActionLoading(true);
-
-    const generatedCode = formData.code.trim()
-      ? formData.code.trim().toUpperCase()
-      : formData.name.trim().toUpperCase().replace(/[^A-Z0-9]/g, '-');
-
-    const payload = {
-      name: formData.name.trim(),
-      code: generatedCode,
-      employeeLimit: Number(formData.employeeLimit),
-      price: Number(formData.price),
-      currency: formData.currency,
-      billingCycle: formData.billingCycle,
-      features: formData.features,
-    };
-
     try {
-      // Primary: advanced route
-      await apiClient.post('/super-admin/advanced/plans', payload).catch(async (err) => {
-        if (err.response?.status === 404) {
-          // Secondary fallback
-          return await apiClient.post('/super-admin/plans', payload);
-        }
-        throw err;
-      });
-
-      setSuccessNotice(`Plan "${formData.name}" created successfully!`);
-      setShowCreateModal(false);
-      setFormData({
-        name: '',
-        code: '',
-        employeeLimit: 100,
-        price: 35000,
-        currency: 'PKR',
-        billingCycle: 'MONTHLY',
-        features: ['payroll', 'attendance', 'custom-reports'],
-      });
-      loadData();
-    } catch (err) {
-      console.error('Plan creation failed:', err);
-      setFormError(
-        err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to create plan.'
-      );
+      await apiClient.patch(`/super-admin/companies/${drawerCompany.id}/entitlements`, drawerForm);
+      setSuccessNotice(`Entitlements updated for ${drawerCompany.name}.`);
+      setDrawerCompany(null);
+      setDrawerForm(null);
+      await loadData();
+    } catch (error) {
+      setFormError(error.response?.data?.message || 'Unable to save tenant entitlements.');
     } finally {
       setActionLoading(false);
     }
   };
 
-  // 3. Update Existing Plan
-  const handleUpdatePlan = async (e) => {
-    e.preventDefault();
-    if (!selectedPlan) return;
+  const openPlanEditor = (planKey) => {
+    setFormError('');
+    setEditingPlan(planKey);
+    setPlanForm({
+      maxEmployees: planCatalog[planKey].maxEmployees,
+      monthlyPricePkr: planCatalog[planKey].monthlyPricePkr,
+      enabledModules: [...planCatalog[planKey].enabledModules],
+    });
+  };
+
+  const savePlan = async () => {
+    if (!editingPlan || !planForm) return;
     setFormError('');
     setActionLoading(true);
-
     try {
-      const planId = selectedPlan._id || selectedPlan.id;
-      const payload = {
-        name: selectedPlan.name,
-        price: Number(selectedPlan.price),
-        employeeLimit: Number(selectedPlan.employeeLimit),
-        currency: selectedPlan.currency || 'PKR',
-        billingCycle: selectedPlan.billingCycle || 'MONTHLY',
-      };
-
-      await apiClient.put(`/super-admin/advanced/plans/${planId}`, payload).catch(() => {
-        return apiClient.put(`/super-admin/plans/${planId}`, payload);
+      const response = await apiClient.patch(`/super-admin/saas-plans/${editingPlan}`, {
+        maxEmployees: Number(planForm.maxEmployees),
+        monthlyPricePkr: Number(planForm.monthlyPricePkr),
+        enabledModules: planForm.enabledModules,
       });
-
-      setSuccessNotice(`Plan "${selectedPlan.name}" updated successfully.`);
-      setShowEditModal(false);
-      setSelectedPlan(null);
-      loadData();
-    } catch (err) {
-      console.error('Plan update failed:', err);
-      setFormError(err.response?.data?.message || 'Failed to update plan.');
+      const payload = getPayload(response);
+      setPlanCatalog(payload.plans);
+      setSuccessNotice(`${PLAN_LABELS[editingPlan]} plan settings saved.`);
+      setEditingPlan(null);
+      setPlanForm(null);
+      await loadData();
+    } catch (error) {
+      setFormError(error.response?.data?.message || 'Unable to save plan settings.');
     } finally {
       setActionLoading(false);
     }
   };
 
-  // Filtered Assignments
-  const filteredAssignments = tenantAssignments.filter(
-    (t) =>
-      t.name.toLowerCase().includes(searchTenant.toLowerCase()) ||
-      t.slug.toLowerCase().includes(searchTenant.toLowerCase())
-  );
+  const closeDrawer = () => {
+    setDrawerCompany(null);
+    setDrawerForm(null);
+    setFormError('');
+  };
 
   return (
-    <div className="space-y-8 max-w-[1380px] mx-auto select-none font-sans text-[#16233B] pb-12">
-      {/* Top Banner Notice */}
+    <div className="mx-auto max-w-[1380px] space-y-8 pb-12 font-sans text-[#171717]">
       {successNotice && (
-        <div className="p-3.5 bg-[#EBF7F0] border border-[#C6EAD3] text-[#1E7E34] text-xs font-mono rounded flex justify-between items-center">
+        <div className="flex items-center justify-between rounded border border-[#D3E5FF] bg-[#D3E5FF] p-3.5 text-xs text-[#0070F3]">
           <span>✓ {successNotice}</span>
-          <button onClick={() => setSuccessNotice('')} className="cursor-pointer text-sm">✕</button>
+          <button type="button" onClick={() => setSuccessNotice('')} aria-label="Dismiss success message">✕</button>
+        </div>
+      )}
+      {formError && !drawerCompany && !editingPlan && (
+        <div className="flex items-center justify-between rounded border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+          <span>{formError}</span>
+          <button type="button" onClick={() => setFormError('')} aria-label="Dismiss error">×</button>
         </div>
       )}
 
-      {/* Header Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#B9812E]" />
-            <span className="text-[10px] font-mono tracking-widest text-[#B9812E] uppercase font-bold">
-              GLOBAL ENTITLEMENTS
-            </span>
-          </div>
-          <h1 className="text-[26px] font-serif font-bold tracking-tight text-[#16233B] mt-0.5">
-            Subscription Plans
-          </h1>
-          <p className="text-xs text-[#5B6B79] mt-0.5 max-w-2xl leading-relaxed">
-            Configure global subscription tiers, seat thresholds, and tenant plan allocations across the ledger network.
-          </p>
+      <header>
+        <div className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full bg-[#0070F3]" />
+          <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#0070F3]">Global Entitlements</span>
         </div>
+        <h1 className="mt-0.5 text-[26px] font-serif font-bold tracking-tight">Subscription Plans</h1>
+        <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-[#4D4D4D]">
+          Edit the three canonical plans. Company-specific seat or module overrides are managed per tenant below.
+        </p>
+      </header>
 
-        <button
-          type="button"
-          onClick={() => {
-            setFormError('');
-            setShowCreateModal(true);
-          }}
-          className="inline-flex items-center gap-2 bg-[#8C5D17] hover:bg-[#784F14] text-white text-xs font-mono font-semibold px-4 py-2.5 rounded-[4px] shadow-sm transition-all cursor-pointer w-fit"
-        >
-          <span className="w-4 h-4 rounded-full border border-white flex items-center justify-center text-xs leading-none">
-            +
-          </span>
-          <span>CREATE PLAN TIER</span>
-        </button>
-      </div>
-
-      {/* Dynamic Tier Pricing Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-        {loading && plans.length === 0 ? (
-          <div className="col-span-3 text-center py-12 text-xs font-mono text-[#728294]">
-            Hydrating subscription tiers from ledger...
+      {pendingRequests.length > 0 && (
+        <section className="rounded-lg border border-[#D3E5FF] bg-[#D3E5FF] p-4" aria-label="Pending upgrade requests">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-bold">Pending Upgrade Requests</h2>
+            <span className="rounded-full bg-[#0070F3] px-2 py-0.5 text-[9px] font-bold text-white">{pendingRequests.length}</span>
           </div>
-        ) : plans.length === 0 ? (
-          <div className="col-span-3 text-center py-12 text-xs font-mono text-[#728294]">
-            No subscription plans created yet. Click "+ CREATE PLAN TIER" to configure one.
-          </div>
-        ) : (
-          plans.map((p, idx) => {
-            const isPopular = idx === 1 || p.code?.includes('PRO') || p.isPopular;
-            return (
-              <div
-                key={p._id || p.id}
-                className={`bg-white rounded-lg p-7 flex flex-col justify-between shadow-xs relative transition-all ${
-                  isPopular
-                    ? 'border-2 border-[#8C5D17] shadow-md scale-[1.02]'
-                    : 'border border-[#E3DED4]'
-                }`}
-              >
-                {isPopular && (
-                  <div className="absolute -top-3.5 right-6 bg-[#FAF4E8] border border-[#E5B56A] text-[#8C5D17] text-[9.5px] font-mono font-bold px-3 py-0.5 rounded-full uppercase tracking-wider">
-                    MOST POPULAR
-                  </div>
-                )}
-
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="text-xl font-bold font-serif text-[#16233B]">{p.name}</h3>
-                    <span className="text-[10px] font-mono text-[#8C5D17] font-semibold">
-                      [{p.code || 'CODE'}]
+          <div className="space-y-2">
+            {pendingRequests.map((request) => (
+              <div key={request._id} className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#D3E5FF] bg-white p-3">
+                <div className="text-xs">
+                  <strong>{request.companyId?.name || 'Tenant'}</strong>
+                  <span className="ml-2 font-mono text-[10px] text-[#4D4D4D]">
+                    {request.currentPlan} → {request.requestedPlan}
+                  </span>
+                  {request.requestedSeats && <span className="ml-2 text-[10px] text-[#4D4D4D]">{request.requestedSeats} seats</span>}
+                  {request.requestedBy && (
+                    <span className="ml-2 text-[10px] text-[#4D4D4D]">
+                      by {request.requestedBy.firstName} {request.requestedBy.lastName}
                     </span>
-                  </div>
-
-                  <div className="flex items-baseline gap-1 pt-1">
-                    <span className="text-2xl font-bold font-serif text-[#16233B]">
-                      {p.currency || 'PKR'} {Number(p.price || 0).toLocaleString()}
-                    </span>
-                    <span className="text-xs text-[#728294] font-mono">
-                      /{p.billingCycle?.toLowerCase() === 'yearly' ? 'yr' : 'mo'}
-                    </span>
-                  </div>
-
-                  {/* Seat Limit Box */}
-                  <div className="p-3 bg-[#FAF8F5] border border-[#EFECE6] rounded space-y-0.5">
-                    <span className="text-[10px] font-mono uppercase text-[#728294] block font-semibold">
-                      Seat Limit
-                    </span>
-                    <span className="text-xs font-bold text-[#16233B]">
-                      Up to {p.employeeLimit || 100} Users
-                    </span>
-                  </div>
-
-                  {/* Features List */}
-                  <div className="pt-2 space-y-2 text-xs text-[#4E5D6F]">
-                    {p.features && p.features.length > 0 ? (
-                      p.features.map((feat, fIdx) => (
-                        <div key={fIdx} className="flex items-center gap-2.5">
-                          <span className="w-4 h-4 rounded-full border border-[#2E7D5B] text-[#2E7D5B] flex items-center justify-center text-[10px] font-bold">
-                            ✓
-                          </span>
-                          <span className="capitalize">{feat.replace(/-/g, ' ')}</span>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="flex items-center gap-2.5">
-                        <span className="w-4 h-4 rounded-full border border-[#2E7D5B] text-[#2E7D5B] flex items-center justify-center text-[10px] font-bold">✓</span>
-                        <span>Standard Workforce Portal</span>
-                      </div>
-                    )}
-                  </div>
+                  )}
+                  {request.requestedModules?.length > 0 && (
+                    <div className="mt-1 text-[10px] text-[#4D4D4D]">{request.requestedModules.join(', ')}</div>
+                  )}
+                  {request.note && <div className="mt-1 text-[10px] text-[#4D4D4D]">{request.note}</div>}
                 </div>
-
-                <div className="pt-6 mt-4 border-t border-[#F4F1EA]">
+                <div className="flex gap-2">
                   <button
-                    onClick={() => {
-                      setSelectedPlan(p);
-                      setShowEditModal(true);
-                    }}
-                    className={`w-full py-2.5 text-xs font-mono font-bold rounded cursor-pointer transition-all uppercase tracking-wider ${
-                      isPopular
-                        ? 'bg-[#8C5D17] hover:bg-[#784F14] text-white shadow-xs'
-                        : 'bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D8D3C7] text-[#16233B]'
-                    }`}
+                    type="button"
+                    disabled={actionLoading}
+                    onClick={() => resolveRequest(request._id, 'APPROVE')}
+                    className="rounded bg-[#0070F3] px-3 py-1.5 text-[10px] font-bold text-white disabled:opacity-50"
                   >
-                    MANAGE TIER
+                    Approve & Unlock
+                  </button>
+                  <button
+                    type="button"
+                    disabled={actionLoading}
+                    onClick={() => resolveRequest(request._id, 'REJECT')}
+                    className="rounded border border-[#EE0000] px-3 py-1.5 text-[10px] font-bold text-[#EE0000] disabled:opacity-50"
+                  >
+                    Reject
                   </button>
                 </div>
               </div>
-            );
-          })
-        )}
-      </div>
+            ))}
+          </div>
+        </section>
+      )}
 
-      {/* Bottom Table: Active Tenant Plan Assignments */}
-      <div className="bg-white rounded-lg border border-[#E3DED4] p-6 space-y-4 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#F4F1EA]">
+      <section className="grid gap-3 md:grid-cols-3" aria-label="Editable canonical SaaS plans">
+        {Object.entries(planCatalog).map(([planKey, config]) => {
+          const discount = getPlanDiscount(config);
+          return (
+            <article key={planKey} className="rounded-lg border border-[#EBEBEB] bg-white p-4">
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="text-sm font-bold">{PLAN_LABELS[planKey]}</h2>
+                <button
+                  type="button"
+                  onClick={() => openPlanEditor(planKey)}
+                  className="rounded border border-[#EBEBEB] px-2 py-1 text-[10px] font-bold text-[#0070F3]"
+                >
+                  Edit Plan
+                </button>
+              </div>
+              <p className="mt-1 text-xs text-[#4D4D4D]">
+                {config.maxEmployees.toLocaleString()} seats · PKR {config.monthlyPricePkr.toLocaleString()} / month after discount
+              </p>
+              {discount && (
+                <p className="mt-1 text-[10px] text-emerald-700">
+                  PKR {discount.seatValue.toLocaleString()} seat value · save PKR {discount.discountAmount.toLocaleString()}
+                </p>
+              )}
+              <p className="mt-2 text-[10px] text-[#4D4D4D]">{config.enabledModules.join(' · ')}</p>
+            </article>
+          );
+        })}
+      </section>
+
+      <section className="space-y-4 rounded-lg border border-[#EBEBEB] bg-white p-6 shadow-xs">
+        <div className="flex flex-col justify-between gap-3 border-b border-[#F5F5F5] pb-3 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
             <span className="text-base">📑</span>
-            <h2 className="text-sm font-bold text-[#111C2E]">Active Tenant Plan Assignments</h2>
+            <h2 className="text-sm font-bold text-[#171717]">Tenant Plan Assignments</h2>
           </div>
-
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Search tenants..."
-                value={searchTenant}
-                onChange={(e) => setSearchTenant(e.target.value)}
-                className="pl-8 pr-3 py-1.5 bg-[#FAF8F5] border border-[#D8D3C7] rounded text-xs font-mono text-[#16233B] outline-none w-56 focus:border-[#8C5D17]"
-              />
-              <span className="absolute left-2.5 top-2 text-[#728294] text-xs">🔍</span>
-            </div>
-          </div>
+          <input
+            type="search"
+            placeholder="Search tenants..."
+            value={searchTenant}
+            onChange={(event) => setSearchTenant(event.target.value)}
+            className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA] px-3 py-1.5 text-xs outline-none focus:border-[#0070F3] sm:w-56"
+          />
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="text-[10px] font-mono uppercase text-[#728294] border-b border-[#E3DED4] pb-2">
-                <th className="py-2.5 px-3">Company & Slug</th>
-                <th className="py-2.5 px-4">Assigned Tier</th>
-                <th className="py-2.5 px-4">Headcount Utilization</th>
-                <th className="py-2.5 px-4">Billing Value</th>
-                <th className="py-2.5 px-3 text-right">Actions</th>
+              <tr className="border-b border-[#EBEBEB] text-[10px] font-mono uppercase text-[#4D4D4D]">
+                <th className="px-3 py-2.5">Company</th>
+                <th className="px-4 py-2.5">Assigned Plan</th>
+                <th className="px-4 py-2.5">Employee Seats</th>
+                <th className="px-4 py-2.5">Monthly Rate</th>
+                <th className="px-3 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F4F1EA] text-xs font-sans">
+            <tbody className="divide-y divide-[#F5F5F5] text-xs">
               {loading ? (
-                <tr>
-                  <td colSpan="5" className="py-8 text-center font-mono text-[#728294]">
-                    Loading tenant contracts and assignments...
-                  </td>
-                </tr>
+                <tr><td colSpan="5" className="py-8 text-center text-[#4D4D4D]">Loading plan catalog and tenants...</td></tr>
               ) : filteredAssignments.length === 0 ? (
-                <tr>
-                  <td colSpan="5" className="py-8 text-center font-mono text-[#728294]">
-                    No active tenant contracts registered.
+                <tr><td colSpan="5" className="py-8 text-center text-[#4D4D4D]">No tenant assignments found.</td></tr>
+              ) : filteredAssignments.map((tenant) => (
+                <tr key={tenant.id} className="hover:bg-[#FAFAFA]/80">
+                  <td className="px-3 py-3.5">
+                    <div className="font-bold text-[#171717]">{tenant.name}</div>
+                    <div className="font-mono text-[10px] text-[#4D4D4D]">{tenant.slug}</div>
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <span className="rounded border border-[#D3E5FF] bg-[#D3E5FF] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#0070F3]">
+                      {PLAN_LABELS[tenant.subscriptionPlan] || tenant.subscriptionPlan}
+                    </span>
+                    <div className="mt-1 text-[10px] text-[#4D4D4D]">{tenant.subscriptionStatus}</div>
+                  </td>
+                  <td className="min-w-[200px] px-4 py-3.5">
+                    <div className="mb-1 flex justify-between font-mono text-[11px]">
+                      <span>{tenant.headcount} / {tenant.seatLimit}</span>
+                      <span className="font-bold text-[#4D4D4D]">{tenant.utilization}%</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded bg-[#F5F5F5]">
+                      <div
+                        className={`h-full rounded ${tenant.utilization > 90 ? 'bg-[#EE0000]' : 'bg-[#0070F3]'}`}
+                        style={{ width: `${tenant.utilization}%` }}
+                      />
+                    </div>
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <div className="font-mono font-bold text-[#171717]">PKR {tenant.monthlyPricePkr.toLocaleString()}</div>
+                    <div className="text-[10px] text-[#4D4D4D]">Renews: {tenant.renewalDate || 'Not set'}</div>
+                  </td>
+                  <td className="px-3 py-3.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => openEntitlementDrawer(tenant)}
+                      className="font-mono text-xs font-medium text-[#0070F3] hover:underline"
+                    >
+                      Manage Plan & Seats →
+                    </button>
                   </td>
                 </tr>
-              ) : (
-                filteredAssignments.map((item) => (
-                  <tr key={item.id} className="hover:bg-[#FAF8F5]/80 transition-colors">
-                    <td className="py-3.5 px-3">
-                      <div className="font-bold text-[#111C2E]">{item.name}</div>
-                      <div className="text-[10px] font-mono text-[#728294]">{item.slug}</div>
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      <span className="inline-block px-2 py-0.5 rounded bg-[#FAF4E8] text-[#8C5D17] border border-[#E8D4B5] font-mono text-[10px] font-semibold">
-                        {item.tier}
-                      </span>
-                    </td>
-
-                    <td className="py-3.5 px-4 min-w-[200px]">
-                      <div className="flex items-center justify-between text-[11px] font-mono mb-1">
-                        <span>
-                          {item.headcount} / {item.seatLimit} Seats
-                        </span>
-                        <span className="font-bold text-[#728294]">{item.utilization}%</span>
-                      </div>
-                      <div className="w-full h-1.5 bg-[#EFECE6] rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
-                            item.utilization > 90 ? 'bg-[#B83E28]' : 'bg-[#8C5D17]'
-                          }`}
-                          style={{ width: `${item.utilization}%` }}
-                        />
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      <div className="font-bold font-mono text-[#111C2E]">{item.price}</div>
-                      <div className="text-[10px] font-mono text-[#728294]">
-                        Renews: {item.renewalDate}
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-3 text-right">
-                      <button
-                        onClick={() => alert(`Managing seat limits for ${item.name}`)}
-                        className="text-xs font-mono font-medium text-[#8C5D17] hover:underline cursor-pointer"
-                      >
-                        Adjust Seats &rarr;
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
+              ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
-      {/* ========================================================================= */}
-      {/* MODAL: CREATE CUSTOM SUBSCRIPTION PLAN TIER                              */}
-      {/* ========================================================================= */}
-      {showCreateModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-lg border border-[#D8D3C7] shadow-2xl w-full max-w-[520px] overflow-hidden">
-            <div className="p-4 px-6 border-b border-[#EAE7DF] bg-[#FAF9F6] flex justify-between items-center">
-              <h2 className="text-sm font-bold text-[#16233B]">Create Custom Plan Tier</h2>
-              <button
-                onClick={() => setShowCreateModal(false)}
-                className="text-xs text-[#5B6B79] hover:text-[#16233B] cursor-pointer"
-              >
-                ✕
-              </button>
+      {drawerCompany && drawerForm && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/40" role="dialog" aria-modal="true" aria-label={`Entitlements for ${drawerCompany.name}`}>
+          <div className="h-full w-full max-w-[480px] overflow-y-auto bg-white shadow-2xl">
+            <div className="sticky top-0 flex items-center justify-between border-b border-[#EBEBEB] bg-[#FAFAFA] p-5">
+              <div>
+                <span className="text-[9px] font-mono uppercase text-[#4D4D4D]">Tenant Entitlements</span>
+                <h2 className="text-base font-bold">{drawerCompany.name}</h2>
+              </div>
+              <button type="button" onClick={closeDrawer} aria-label="Close entitlements" className="text-lg text-[#4D4D4D]">×</button>
             </div>
-
-            <form onSubmit={handleCreatePlan} className="p-6 space-y-4 text-xs">
-              {formError && (
-                <div className="p-2.5 bg-[#B3432E]/10 border border-[#B3432E]/30 text-[#B3432E] rounded font-mono text-[11px]">
-                  ⚠️ {formError}
-                </div>
-              )}
+            <div className="space-y-5 p-5">
+              <label className="block text-[10px] font-mono font-bold text-[#4D4D4D]">
+                PLAN
+                <select
+                  value={drawerForm.subscriptionPlan}
+                  onChange={(event) => selectPreset(event.target.value)}
+                  className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
+                >
+                  {Object.entries(planCatalog).map(([planKey, config]) => (
+                    <option key={planKey} value={planKey}>
+                      {PLAN_LABELS[planKey]} ({config.maxEmployees.toLocaleString()} seats)
+                    </option>
+                  ))}
+                  <option value="CUSTOM">Custom</option>
+                </select>
+              </label>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
-                    PLAN NAME *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Enterprise Pro"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs outline-none focus:border-[#8C5D17]"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
-                    PLAN CODE *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="ENT-PRO"
-                    value={formData.code}
-                    onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono uppercase outline-none focus:border-[#8C5D17]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
-                    PRICE *
-                  </label>
+                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">
+                  MAX EMPLOYEE SEATS
                   <input
                     type="number"
-                    required
-                    value={formData.price}
-                    onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono outline-none"
+                    min="1"
+                    max="10000"
+                    value={drawerForm.maxEmployees}
+                    onChange={(event) => updateDrawerField('maxEmployees', Number(event.target.value))}
+                    className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
                   />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
-                    CURRENCY
-                  </label>
+                  <span className="mt-1 block font-normal normal-case">{drawerCompany.headcount} currently active</span>
+                </label>
+                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">
+                  SUBSCRIPTION STATUS
                   <select
-                    value={formData.currency}
-                    onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
-                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono outline-none"
+                    value={drawerForm.subscriptionStatus}
+                    onChange={(event) => updateDrawerField('subscriptionStatus', event.target.value)}
+                    className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
                   >
-                    <option value="PKR">PKR</option>
-                    <option value="USD">USD</option>
-                    <option value="EUR">EUR</option>
+                    {['TRIAL', 'ACTIVE', 'PAST_DUE', 'SUSPENDED'].map((status) => <option key={status}>{status}</option>)}
                   </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
-                    BILLING CYCLE
-                  </label>
-                  <select
-                    value={formData.billingCycle}
-                    onChange={(e) => setFormData({ ...formData, billingCycle: e.target.value })}
-                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono outline-none"
-                  >
-                    <option value="MONTHLY">MONTHLY</option>
-                    <option value="YEARLY">YEARLY</option>
-                  </select>
-                </div>
+                </label>
               </div>
 
-              <div className="space-y-1">
-                <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
-                  EMPLOYEE SEAT THRESHOLD *
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">
+                  {drawerForm.subscriptionPlan === 'CUSTOM' ? 'CUSTOM MONTHLY TOTAL (PKR)' : 'MONTHLY RATE (PKR)'}
+                  <input
+                    type="number"
+                    value={drawerForm.monthlyPricePkr}
+                    readOnly
+                    className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
+                  />
+                  <span className="mt-1 block font-normal normal-case">
+                    {drawerForm.subscriptionPlan === 'CUSTOM'
+                      ? `PKR ${CUSTOM_PRICE_PER_EMPLOYEE_PKR} × ${drawerForm.maxEmployees.toLocaleString()} seats`
+                      : 'Set canonical rates in plan settings.'}
+                  </span>
                 </label>
-                <input
-                  type="number"
-                  required
-                  value={formData.employeeLimit}
-                  onChange={(e) => setFormData({ ...formData, employeeLimit: e.target.value })}
-                  className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono outline-none"
-                />
+                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">
+                  RENEWAL DATE
+                  <input
+                    type="date"
+                    value={drawerForm.renewsAt}
+                    onChange={(event) => updateDrawerField('renewsAt', event.target.value)}
+                    className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
+                  />
+                </label>
               </div>
 
-              {/* Feature Matrix Checkboxes */}
-              <div className="space-y-1.5 pt-1">
-                <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
-                  ENTITLEMENT FEATURES
-                </label>
-                <div className="grid grid-cols-2 gap-2 bg-[#FAF9F6] p-3 border border-[#EAE7DF] rounded max-h-36 overflow-y-auto">
-                  {availableFeatures.map((feat) => (
-                    <label key={feat.id} className="flex items-center gap-2 cursor-pointer text-[11px]">
+              <div>
+                <span className="text-[10px] font-mono font-bold text-[#4D4D4D]">MODULE ENTITLEMENTS</span>
+                <div className="mt-2 grid grid-cols-1 gap-2">
+                  {MODULE_KEYS.map((module) => (
+                    <label key={module} className="flex items-center justify-between rounded border border-[#EBEBEB] p-2.5 text-xs">
+                      <span className="font-mono font-bold">{module}</span>
                       <input
                         type="checkbox"
-                        checked={formData.features.includes(feat.id)}
-                        onChange={() => toggleFeature(feat.id)}
-                        className="accent-[#8C5D17]"
+                        checked={drawerForm.enabledModules.includes(module)}
+                        onChange={(event) => setDrawerForm((current) => ({
+                          ...current,
+                          subscriptionPlan: 'CUSTOM',
+                          monthlyPricePkr: current.maxEmployees * CUSTOM_PRICE_PER_EMPLOYEE_PKR,
+                          enabledModules: event.target.checked
+                            ? [...new Set([...current.enabledModules, module])]
+                            : current.enabledModules.filter((item) => item !== module),
+                        }))}
+                        className="accent-[#0070F3]"
                       />
-                      <span>{feat.label}</span>
                     </label>
                   ))}
                 </div>
               </div>
-
-              <div className="pt-3 flex justify-end gap-2 border-t border-[#EAE7DF]">
+              {formError && <div className="rounded border border-red-200 bg-red-50 p-2 text-xs text-red-700">{formError}</div>}
+              <div className="flex justify-end gap-2 border-t border-[#EBEBEB] pt-4">
+                <button type="button" onClick={closeDrawer} className="rounded border border-[#EBEBEB] px-3 py-2 text-xs">Cancel</button>
                 <button
                   type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 bg-white border border-[#D8D3C7] text-xs font-mono text-[#5B6B79] rounded hover:bg-[#FAF9F6]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
                   disabled={actionLoading}
-                  className="px-5 py-2 bg-[#8C5D17] hover:bg-[#784F14] text-white rounded text-xs font-mono font-bold shadow-xs disabled:opacity-50"
+                  onClick={saveEntitlementDrawer}
+                  className="rounded bg-[#0070F3] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
                 >
-                  {actionLoading ? 'Saving...' : 'Save & Publish Tier'}
+                  {actionLoading ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* MODAL: EDIT EXISTING PLAN TIER                                           */}
-      {/* ========================================================================= */}
-      {showEditModal && selectedPlan && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-lg border border-[#D8D3C7] shadow-2xl w-full max-w-md overflow-hidden">
-            <div className="p-4 px-5 border-b border-[#EAE7DF] bg-[#FAF9F6] flex justify-between items-center">
-              <h2 className="text-sm font-bold text-[#16233B]">Modify {selectedPlan.name}</h2>
-              <button
-                onClick={() => setShowEditModal(false)}
-                className="text-xs text-[#5B6B79] hover:text-[#16233B] cursor-pointer"
-              >
-                ✕
-              </button>
+      {editingPlan && planForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={`Edit ${PLAN_LABELS[editingPlan]} plan`}>
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#EBEBEB] bg-[#FAFAFA] p-5">
+              <div>
+                <span className="text-[9px] font-mono uppercase text-[#4D4D4D]">Canonical Plan Settings</span>
+                <h2 className="text-base font-bold">{PLAN_LABELS[editingPlan]}</h2>
+              </div>
+              <button type="button" onClick={() => { setEditingPlan(null); setPlanForm(null); }} aria-label="Close plan editor">×</button>
             </div>
-
-            <form onSubmit={handleUpdatePlan} className="p-6 space-y-4 text-xs">
-              <div className="p-2.5 bg-[#FAF4E8] border border-[#E8D4B5] text-[#8C5D17] text-[11px] rounded font-mono">
-                Modifications will apply to upcoming billing cycles.
-              </div>
-
-              <div className="space-y-1">
-                <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
-                  Plan Name
-                </label>
-                <input
-                  type="text"
-                  value={selectedPlan.name}
-                  onChange={(e) => setSelectedPlan({ ...selectedPlan, name: e.target.value })}
-                  className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs outline-none"
-                />
-              </div>
-
+            <div className="space-y-5 p-5">
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
-                    Price ({selectedPlan.currency || 'PKR'})
-                  </label>
+                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">
+                  MAX EMPLOYEE SEATS
                   <input
                     type="number"
-                    value={selectedPlan.price}
-                    onChange={(e) => setSelectedPlan({ ...selectedPlan, price: e.target.value })}
-                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono outline-none"
+                    min="1"
+                    max="10000"
+                    value={planForm.maxEmployees}
+                    onChange={(event) => setPlanForm((current) => ({ ...current, maxEmployees: event.target.value }))}
+                    className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
                   />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
-                    Seat Limit
-                  </label>
+                </label>
+                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">
+                  MONTHLY PRICE AFTER DISCOUNT (PKR)
                   <input
                     type="number"
-                    value={selectedPlan.employeeLimit}
-                    onChange={(e) => setSelectedPlan({ ...selectedPlan, employeeLimit: e.target.value })}
-                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono outline-none"
+                    min="0"
+                    value={planForm.monthlyPricePkr}
+                    onChange={(event) => setPlanForm((current) => ({ ...current, monthlyPricePkr: event.target.value }))}
+                    className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
                   />
+                </label>
+              </div>
+              {(() => {
+                const discount = getPlanDiscount({
+                  maxEmployees: planForm.maxEmployees,
+                  monthlyPricePkr: planForm.monthlyPricePkr,
+                });
+                return discount ? (
+                  <p className="rounded border border-emerald-200 bg-emerald-50 p-2 text-[10px] text-emerald-800">
+                    Seat value: PKR {discount.seatValue.toLocaleString()} · Discount: PKR {discount.discountAmount.toLocaleString()}
+                  </p>
+                ) : null;
+              })()}
+              <div>
+                <span className="text-[10px] font-mono font-bold text-[#4D4D4D]">DEFAULT MODULES</span>
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {MODULE_KEYS.map((module) => (
+                    <label key={module} className="flex items-center justify-between rounded border border-[#EBEBEB] p-2.5 text-xs">
+                      <span className="font-mono">{module}</span>
+                      <input
+                        type="checkbox"
+                        checked={planForm.enabledModules.includes(module)}
+                        onChange={(event) => setPlanForm((current) => ({
+                          ...current,
+                          enabledModules: event.target.checked
+                            ? [...new Set([...current.enabledModules, module])]
+                            : current.enabledModules.filter((item) => item !== module),
+                        }))}
+                        className="accent-[#0070F3]"
+                      />
+                    </label>
+                  ))}
                 </div>
               </div>
-
-              <div className="pt-3 flex justify-end gap-2 border-t border-[#EAE7DF]">
+              {formError && <div className="rounded border border-red-200 bg-red-50 p-2 text-xs text-red-700">{formError}</div>}
+              <div className="flex justify-end gap-2 border-t border-[#EBEBEB] pt-4">
                 <button
                   type="button"
-                  onClick={() => setShowEditModal(false)}
-                  className="px-4 py-2 bg-white border border-[#D8D3C7] text-xs font-mono text-[#5B6B79] rounded hover:bg-[#FAF9F6]"
+                  onClick={() => { setEditingPlan(null); setPlanForm(null); setFormError(''); }}
+                  className="rounded border border-[#EBEBEB] px-3 py-2 text-xs"
                 >
                   Cancel
                 </button>
                 <button
-                  type="submit"
+                  type="button"
                   disabled={actionLoading}
-                  className="px-5 py-2 bg-[#8C5D17] hover:bg-[#784F14] text-white rounded text-xs font-mono font-bold shadow-xs disabled:opacity-50"
+                  onClick={savePlan}
+                  className="rounded bg-[#0070F3] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
                 >
-                  {actionLoading ? 'Updating...' : 'Save Changes'}
+                  {actionLoading ? 'Saving...' : 'Save Plan'}
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         </div>
       )}

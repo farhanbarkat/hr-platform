@@ -2,6 +2,12 @@ import { rbacService } from '../services/rbac.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
+const isHelpdeskBlocked = (user, permission) => {
+  if (String(user?.role || '').toUpperCase() !== 'HELPDESK') return false;
+  return /^(payroll|finance|loan|salary|expense|compensation)\./i.test(permission)
+    && permission !== 'payroll.view_own_payslip';
+};
+
 /**
  * Middleware factory: requirePermission(permission, options)
  * 
@@ -40,7 +46,8 @@ export const requirePermission = (permission, options = {}) => {
 
     // Check permission
     const permissions = Array.isArray(user.permissions) ? user.permissions : [];
-    const hasPerm = permissions.includes('*') || permissions.includes(permission);
+    const hasPerm = !isHelpdeskBlocked(user, permission)
+      && (permissions.includes('*') || permissions.includes(permission));
 
     // Prepare log data
     const logData = {
@@ -103,7 +110,10 @@ export const requireAnyPermission = (permissions, options = {}) => {
     }
 
     const userPermissions = Array.isArray(user.permissions) ? user.permissions : [];
-    const hasPerm = userPermissions.includes('*') || permissions.some((permission) => userPermissions.includes(permission));
+    const hasPerm = permissions.some((permission) => (
+      !isHelpdeskBlocked(user, permission)
+      && (userPermissions.includes('*') || userPermissions.includes(permission))
+    ));
 
     const logData = {
       companyId,
@@ -111,7 +121,7 @@ export const requireAnyPermission = (permissions, options = {}) => {
       permission: permissions.join('|'),
       allowed: hasPerm,
       resourceType: options.resourceType || 'other',
-      resourceId: req.params.id || req.body._id || null,
+      resourceId: req.params.id || req.body?._id || null,
       targetEmployeeId: options.getTargetEmployeeId ? options.getTargetEmployeeId(req) : null,
       ipAddress: req.ip,
       userAgent: req.get('User-Agent'),
@@ -142,7 +152,10 @@ export const requireAllPermissions = (permissions, options = {}) => {
     }
 
     const userPermissions = Array.isArray(user.permissions) ? user.permissions : [];
-    const hasPerm = userPermissions.includes('*') || permissions.every((permission) => userPermissions.includes(permission));
+    const hasPerm = permissions.every((permission) => (
+      !isHelpdeskBlocked(user, permission)
+      && (userPermissions.includes('*') || userPermissions.includes(permission))
+    ));
 
     const logData = {
       companyId,
@@ -150,7 +163,7 @@ export const requireAllPermissions = (permissions, options = {}) => {
       permission: permissions.join('&'),
       allowed: hasPerm,
       resourceType: options.resourceType || 'other',
-      resourceId: req.params.id || req.body._id || null,
+      resourceId: req.params.id || req.body?._id || null,
       targetEmployeeId: options.getTargetEmployeeId ? options.getTargetEmployeeId(req) : null,
       ipAddress: req.ip,
       userAgent: req.get('User-Agent'),

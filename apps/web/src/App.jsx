@@ -7,7 +7,10 @@ import NotificationCenter from './components/NotificationCenter.jsx';
 import { PERMISSIONS } from './config/permissions.js';
 
 import LoginScreen from './features/auth/LoginScreen.jsx';
+import AcceptInvite from './features/auth/AcceptInvite.jsx';
+import PasswordRecoveryScreen from './features/auth/PasswordRecoveryScreen.jsx';
 import ComponentShowcase from './pages/ComponentShowcase.jsx';
+import OpsDeckLandingPage from './pages/OpsDeckLandingPage.jsx';
 
 // Super Admin Layout & Views
 import SuperAdminLayout from './features/superAdmin/SuperAdminLayout.jsx';
@@ -29,7 +32,6 @@ import AttendanceTracking from './features/admin/TimeAttendance.jsx';
 import PayrollCompensation from './features/admin/PayrollCompensation.jsx';
 import SalaryConfigurationDesk from './features/admin/SalaryConfigurationDesk.jsx';
 import PromotionWorkflowDesk from './features/admin/PromotionWorkflowDesk.jsx';
-import CompanyFinance from './features/admin/CompanyFinance.jsx';
 import OrganizationSettings from './features/admin/OrganizationSettings.jsx';
 import RoleCapabilityManager from './features/admin/RoleCapabilityManager.jsx';
 import EmployeeDashboard from './features/ess/EmployeeDashboard.jsx';
@@ -43,6 +45,12 @@ import { LoanManagementDesk } from './features/loans/index.js';
 import { TaskWorkspaceDesk } from './features/tasks/index.js';
 import { TaxWorkspaceDesk } from './features/tax/index.js';
 import { TeamHubDesk } from './features/teams/index.js';
+import MonthlyTelemetryReport from './features/admin/MonthlyTelemetryReport.jsx';
+import SubscriptionBilling from './features/admin/SubscriptionBilling.jsx';
+import FeatureGate from './components/FeatureGate.jsx';
+import RegisterCompanyPage from './features/auth/RegisterCompanyPage.jsx';
+import OnboardingWizard from './features/onboarding/OnboardingWizard.jsx';
+import CompleteProfile from './features/onboarding/CompleteProfile.jsx';
 
 // Public Route Guard
 function PublicOnlyRoute({ children }) {
@@ -55,7 +63,7 @@ function PublicOnlyRoute({ children }) {
 
   if (loading) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#F7F6F2] font-mono text-xs text-[#B9812E]">
+      <div className="flex h-screen w-screen items-center justify-center bg-[#FAFAFA] font-mono text-xs text-[#0070F3]">
         Verifying platform session...
       </div>
     );
@@ -73,7 +81,7 @@ function PublicOnlyRoute({ children }) {
 // Company Admin Shell Layout
 function CompanyAdminShell() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F6F2] md:flex-row">
+    <div className="flex min-h-screen flex-col bg-[#FAFAFA] md:flex-row">
       <AppSidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <ImpersonationBanner />
@@ -92,7 +100,7 @@ function CompanyAdminShell() {
 
 function EmployeeShell() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F6F2] md:flex-row">
+    <div className="flex min-h-screen flex-col bg-[#FAFAFA] md:flex-row">
       <AppSidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <ImpersonationBanner />
@@ -109,6 +117,25 @@ function EmployeeShell() {
   );
 }
 
+function HelpdeskShell() {
+  return (
+    <div className="flex min-h-screen flex-col bg-[#FAFAFA] md:flex-row">
+      <AppSidebar />
+      <div className="flex-1 flex flex-col min-w-0">
+        <ImpersonationBanner />
+        <TopBar
+          searchPlaceholder="Search support tickets..."
+          showNotifications={false}
+          actions={<NotificationCenter />}
+        />
+        <main className="flex-1 overflow-y-auto p-6 lg:p-8">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const {
     user,
@@ -119,7 +146,7 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#F7F6F2] font-mono text-xs text-[#B9812E]">
+      <div className="flex h-screen w-screen items-center justify-center bg-[#FAFAFA] font-mono text-xs text-[#0070F3]">
         Loading application enclave...
       </div>
     );
@@ -136,6 +163,33 @@ export default function App() {
           </PublicOnlyRoute>
         }
       />
+      <Route
+        path="/signup"
+        element={
+          <PublicOnlyRoute>
+            <RegisterCompanyPage />
+          </PublicOnlyRoute>
+        }
+      />
+      <Route
+        path="/onboarding"
+        element={
+          <ProtectedRoute allowedRoles={['COMPANY_ADMIN', 'ADMIN']}>
+            <OnboardingWizard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/complete-profile"
+        element={
+          <ProtectedRoute>
+            <CompleteProfile />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/accept-invite" element={<AcceptInvite />} />
+      <Route path="/forgot-password" element={<PasswordRecoveryScreen mode="request" />} />
+      <Route path="/reset-password" element={<PasswordRecoveryScreen mode="reset" />} />
 
       <Route path="/dev/components" element={<ComponentShowcase />} />
 
@@ -148,6 +202,18 @@ export default function App() {
           </ProtectedRoute>
         }
       />
+
+      <Route
+        path="/helpdesk"
+        element={
+          <ProtectedRoute allowedRoles={['HELPDESK', 'COMPANY_ADMIN', 'HR']}>
+            <HelpdeskShell />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<CompanyHelpdeskDesk />} />
+        <Route path="calendar" element={<CalendarDashboard />} />
+      </Route>
 
       {/* 2. Super Admin Protected Routes */}
       <Route
@@ -178,6 +244,7 @@ export default function App() {
           <ProtectedRoute
             checkAccess={(authUser, hasAnyPerm) => {
               const role = String(authUser.role || '').toUpperCase();
+              if (role === 'HELPDESK') return false;
               if (
                 [
                   'COMPANY_ADMIN',
@@ -269,7 +336,7 @@ export default function App() {
           path="departments"
           element={
             <ProtectedRoute requiredPermission={PERMISSIONS.DEPARTMENT.READ}>
-              <DepartmentsShifts />
+              <FeatureGate moduleKey="SHIFTS_ROSTER" title="Shift & Roster Management"><DepartmentsShifts /></FeatureGate>
             </ProtectedRoute>
           }
         />
@@ -289,7 +356,15 @@ export default function App() {
           path="attendance"
           element={
             <ProtectedRoute requiredPermission={PERMISSIONS.ATTENDANCE.READ}>
-              <AttendanceTracking />
+              <FeatureGate moduleKey="ATTENDANCE" title="Daily Attendance & Geofencing"><AttendanceTracking /></FeatureGate>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="monthly-reports"
+          element={
+            <ProtectedRoute requiredPermission={PERMISSIONS.ATTENDANCE.READ}>
+              <FeatureGate moduleKey="REPORTS" title="Reports & Employee Analytics"><MonthlyTelemetryReport /></FeatureGate>
             </ProtectedRoute>
           }
         />
@@ -299,7 +374,7 @@ export default function App() {
           path="tasks"
           element={
             <ProtectedRoute>
-              <TaskWorkspaceDesk />
+              <FeatureGate moduleKey="TASKS" title="Task & Workspace"><TaskWorkspaceDesk /></FeatureGate>
             </ProtectedRoute>
           }
         />
@@ -319,7 +394,7 @@ export default function App() {
           path="calendar"
           element={
             <ProtectedRoute requiredPermission={PERMISSIONS.CALENDAR.READ}>
-              <CalendarDashboard />
+              <FeatureGate moduleKey="EVENTS" title="Company Events & Calendar"><CalendarDashboard /></FeatureGate>
             </ProtectedRoute>
           }
         />
@@ -339,7 +414,7 @@ export default function App() {
           path="helpdesk"
           element={
             <ProtectedRoute requiredPermission="helpdesk.read">
-              <CompanyHelpdeskDesk />
+              <FeatureGate moduleKey="HELPDESK" title="Employee Helpdesk"><CompanyHelpdeskDesk /></FeatureGate>
             </ProtectedRoute>
           }
         />
@@ -354,7 +429,7 @@ export default function App() {
                 PERMISSIONS.LEAVE.READ,
               ]}
             >
-              <LeaveOperations />
+              <FeatureGate moduleKey="LEAVES" title="Leave Management & Approvals"><LeaveOperations /></FeatureGate>
             </ProtectedRoute>
           }
         />
@@ -364,7 +439,7 @@ export default function App() {
           path="payroll"
           element={
             <ProtectedRoute requiredPermission={PERMISSIONS.PAYROLL.READ}>
-              <PayrollCompensation />
+              <FeatureGate moduleKey="PAYROLL" title="Automated Payroll & Salary Holds"><PayrollCompensation /></FeatureGate>
             </ProtectedRoute>
           }
         />
@@ -387,26 +462,19 @@ export default function App() {
           }
         />
 
-        {/* 1. Executive Macro Financial Overview */}
         <Route
           path="finance-overview"
-          element={
-            <ProtectedRoute
-              requiredPermission={PERMISSIONS.FINANCE.VIEW_DASHBOARD}
-            >
-              <CompanyFinance />
-            </ProtectedRoute>
-          }
+          element={<Navigate to="/company-admin/finance" replace />}
         />
 
-        {/* 2. Operational Finance & Expense Claims Desk */}
+        {/* Employee expense claims and reimbursements */}
         <Route
           path="finance"
           element={
             <ProtectedRoute
               requiredPermission={PERMISSIONS.FINANCE.VIEW_DASHBOARD}
             >
-              <FinanceOperationsDesk />
+              <FeatureGate moduleKey="EXPENSES" title="Expense Claims & Settlements"><FinanceOperationsDesk /></FeatureGate>
             </ProtectedRoute>
           }
         />
@@ -431,12 +499,20 @@ export default function App() {
                 PERMISSIONS.FINANCE.VIEW_OWN,
               ]}
             >
-              <LoanManagementDesk />
+              <FeatureGate moduleKey="LOANS_ADVANCES" title="Loans & Salary Advances"><LoanManagementDesk /></FeatureGate>
             </ProtectedRoute>
           }
         />
 
         {/* Organization Settings */}
+        <Route
+          path="subscription"
+          element={
+            <ProtectedRoute allowedRoles={['COMPANY_ADMIN', 'ADMIN']}>
+              <SubscriptionBilling />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="settings"
           element={
@@ -485,7 +561,7 @@ export default function App() {
               replace
             />
           ) : (
-            <Navigate to="/login" replace />
+            <OpsDeckLandingPage />
           )
         }
       />

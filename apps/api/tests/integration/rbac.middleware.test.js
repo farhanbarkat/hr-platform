@@ -4,8 +4,14 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import cookieParser from 'cookie-parser';
 
+const rbacServiceModule = '../src/services/rbac.service.js';
+const rolePermissionModule = '../src/models/rolePermission.model.js';
+const authMiddlewareModule = '../src/middlewares/auth.middleware.js';
+const rbacMiddlewareModule = '../src/middlewares/rbac.middleware.js';
+const permissionsModule = '../src/config/permissions.js';
+
 // 1. ESM Mocks
-jest.unstable_mockModule('../../src/services/rbac.service.js', () => ({
+jest.unstable_mockModule(rbacServiceModule, () => ({
   rbacService: {
     hasPermission: jest.fn(),
     hasAnyPermission: jest.fn(),
@@ -19,13 +25,13 @@ jest.unstable_mockModule('../../src/services/rbac.service.js', () => ({
   },
 }));
 
-jest.unstable_mockModule('../../src/models/rolePermission.model.js', () => ({
+jest.unstable_mockModule(rolePermissionModule, () => ({
   RolePermission: {
     getEffectivePermissions: jest.fn(),
   },
 }));
 
-jest.unstable_mockModule('../../src/middlewares/auth.middleware.js', () => ({
+jest.unstable_mockModule(authMiddlewareModule, () => ({
   verifyJWT: (req, res, next) => {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {

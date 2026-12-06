@@ -69,6 +69,7 @@ export const getMyExpenseClaims = asyncHandler(async (req, res) => {
   })
     .populate('receiptDocumentId', 'name fileUrl fileType size')
     .populate('approvedBy', 'name email')
+    .populate('adjustedPayslipId', 'period')
     .sort({ createdAt: -1 })
     .lean();
 
@@ -91,7 +92,9 @@ export const getExpenseApprovalQueue = asyncHandler(async (req, res) => {
   const { status = 'PENDING' } = req.query;
 
   const query = { companyId };
-  if (status) {
+  if (['QUEUED_FOR_PAYROLL', 'PAID_INSTANTLY', 'ADJUSTED_IN_PAYROLL'].includes(status.toUpperCase())) {
+    query.settlementStatus = status.toUpperCase();
+  } else if (status) {
     query.status = status.toUpperCase();
   }
 
@@ -99,6 +102,7 @@ export const getExpenseApprovalQueue = asyncHandler(async (req, res) => {
     .populate('employeeId', 'firstName lastName email designation departmentId employeeCode')
     .populate('receiptDocumentId', 'name fileUrl fileType size')
     .populate('approvedBy', 'name email')
+    .populate('adjustedPayslipId', 'period')
     .sort({ createdAt: -1 })
     .lean();
 
@@ -119,10 +123,22 @@ export const getExpenseApprovalQueue = asyncHandler(async (req, res) => {
 export const reviewExpenseClaim = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user.companyId;
   const { id } = req.params;
-  const { action, rejectionReason } = req.body; // action: "APPROVE" | "REJECT"
+  const {
+    action,
+    rejectionReason,
+    reimbursementMode = 'INSTANT_PAYOUT',
+    payoutReference = '',
+    adminNote = '',
+  } = req.body; // action: "APPROVE" | "REJECT"
 
   if (!['APPROVE', 'REJECT'].includes(action)) {
     throw new ApiError(400, 'Action must be either APPROVE or REJECT.');
+  }
+  if (
+    action === 'APPROVE' &&
+    !['INSTANT_PAYOUT', 'PAYROLL_ADJUSTMENT'].includes(reimbursementMode)
+  ) {
+    throw new ApiError(400, 'A valid reimbursement mode is required when approving a claim.');
   }
 
   const claim = await ExpenseClaim.findOne({ _id: id, companyId }).populate('employeeId');
@@ -147,6 +163,12 @@ export const reviewExpenseClaim = asyncHandler(async (req, res) => {
 
   if (action === 'APPROVE') {
     claim.status = 'APPROVED';
+    claim.reimbursementMode = reimbursementMode;
+    claim.settlementStatus =
+      reimbursementMode === 'PAYROLL_ADJUSTMENT' ? 'QUEUED_FOR_PAYROLL' : 'PAID_INSTANTLY';
+    claim.settledAt = reimbursementMode === 'PAYROLL_ADJUSTMENT' ? null : new Date();
+    claim.payoutReference = String(payoutReference || '').trim();
+    claim.adminNote = String(adminNote || '').trim();
     claim.approvedBy = req.user._id;
     claim.actionDate = new Date();
     claim.rejectionReason = null;
@@ -158,6 +180,7 @@ export const reviewExpenseClaim = asyncHandler(async (req, res) => {
     claim.approvedBy = req.user._id;
     claim.actionDate = new Date();
     claim.rejectionReason = rejectionReason.trim();
+    claim.adminNote = String(adminNote || '').trim();
   }
 
   await claim.save();

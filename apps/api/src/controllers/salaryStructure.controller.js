@@ -2,8 +2,13 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
 import { SalaryStructureService } from '../services/salaryStructure.service.js';
+import { canEditEmployeePay } from '../services/employmentPatch.service.js';
 
 export const createSalaryStructure = asyncHandler(async (req, res) => {
+  if (!canEditEmployeePay(req.user?.role)) {
+    throw new ApiError(403, 'Only HR or Company Admin can change employee pay.');
+  }
+
   const {
     employeeId,
     effectiveFrom,
@@ -15,7 +20,7 @@ export const createSalaryStructure = asyncHandler(async (req, res) => {
   } = req.body;
 
   const structure = await SalaryStructureService.createSalaryStructure({
-    companyId: req.user.companyId,
+    companyId: req.companyId || req.user.companyId,
     employeeId,
     effectiveFrom,
     basicPay,

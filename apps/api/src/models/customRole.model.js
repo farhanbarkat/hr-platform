@@ -41,6 +41,11 @@ const customRoleSchema = new Schema(
       type: Boolean,
       default: true,
     },
+    isSystemTemplate: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   {
     timestamps: true,

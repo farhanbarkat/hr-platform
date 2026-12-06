@@ -1,24 +1,49 @@
 {
   "expo": {
+    "name": "OpsDeck",
+    "slug": "opsdeck-mobile",
+    "scheme": "opsdeck",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/app-icon.png",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.nexustech.hrplatform",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "We use your location to verify on-site attendance when punching in and out.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "We use your location to verify geofence boundaries for shift attendance.",
-        "NSFaceIDUsageDescription": "Use Face ID for seamless biometric login to your HR self-service account."
+        "NSLocationWhenInUseUsageDescription": "OpsDeck uses your location only when you submit an attendance punch."
       }
     },
     "android": {
       "package": "com.nexustech.hrplatform",
-      "permissions": [
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION",
-        "USE_BIOMETRIC",
-        "USE_FINGERPRINT",
-        "RECEIVE_BOOT_COMPLETED",
-        "VIBRATE"
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/app-mark.png",
+        "backgroundColor": "#0E1826"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "OpsDeck uses your location only when you submit an attendance punch."
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/opsdeck-logo.png",
+          "imageWidth": 240,
+          "resizeMode": "contain",
+          "backgroundColor": "#F6F5F1"
+        }
       ]
-    }
+    ]
   }
 }

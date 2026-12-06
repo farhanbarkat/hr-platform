@@ -7,6 +7,7 @@ export default function CompanyHelpdeskDesk() {
   const [selectedTicketId, setSelectedTicketId] = useState(null);
   const [ticketDetail, setTicketDetail] = useState(null);
   const [comments, setComments] = useState([]);
+  const [agents, setAgents] = useState([]);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   // Filters
@@ -26,7 +27,7 @@ export default function CompanyHelpdeskDesk() {
       if (statusFilter) params.status = statusFilter;
       if (priorityFilter) params.priority = priorityFilter;
 
-      const res = await apiClient.get('/helpdesk/queue/triage', { params });
+      const res = await apiClient.get('/helpdesk/tickets', { params });
       const payload = res.data?.data || res.data;
       const list = Array.isArray(payload) ? payload : payload.tickets || [];
       
@@ -44,6 +45,15 @@ export default function CompanyHelpdeskDesk() {
   useEffect(() => {
     fetchTriageQueue();
   }, [fetchTriageQueue]);
+
+  useEffect(() => {
+    apiClient.get('/helpdesk/agents')
+      .then((res) => {
+        const payload = res.data?.data || res.data;
+        setAgents(Array.isArray(payload) ? payload : []);
+      })
+      .catch((err) => console.error('Failed to load helpdesk agents:', err));
+  }, []);
 
   // 2. Fetch Ticket Details & Thread Comments
   const fetchTicketDetails = useCallback(async (id) => {
@@ -72,11 +82,25 @@ export default function CompanyHelpdeskDesk() {
     if (!selectedTicketId) return;
     try {
       setUpdating(true);
-      await apiClient.patch(`/helpdesk/${selectedTicketId}/triage`, { status: newStatus });
+      await apiClient.patch(`/helpdesk/tickets/${selectedTicketId}/status`, { status: newStatus });
       fetchTicketDetails(selectedTicketId);
       fetchTriageQueue();
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to update ticket status.');
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const handleAssign = async (assignedTo) => {
+    if (!selectedTicketId) return;
+    try {
+      setUpdating(true);
+      await apiClient.patch(`/helpdesk/tickets/${selectedTicketId}/assign`, { assignedTo: assignedTo || null });
+      await fetchTicketDetails(selectedTicketId);
+      await fetchTriageQueue();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to assign ticket.');
     } finally {
       setUpdating(false);
     }
@@ -89,7 +113,7 @@ export default function CompanyHelpdeskDesk() {
 
     try {
       setUpdating(true);
-      await apiClient.post(`/helpdesk/${selectedTicketId}/comments`, {
+      await apiClient.post(`/helpdesk/tickets/${selectedTicketId}/comments`, {
         body: commentText.trim(),
         isInternalNote: isInternal,
       });
@@ -104,39 +128,40 @@ export default function CompanyHelpdeskDesk() {
   };
 
   const badgeStyles = {
-    OPEN: 'bg-[#B3432E]/15 text-[#B3432E] border-[#B3432E]/30',
-    IN_PROGRESS: 'bg-[#C68A2E]/15 text-[#C68A2E] border-[#C68A2E]/30',
-    RESOLVED: 'bg-[#2E7D5B]/15 text-[#2E7D5B] border-[#2E7D5B]/30',
-    CLOSED: 'bg-[#5B6B79]/15 text-[#5B6B79] border-[#5B6B79]/30',
+    OPEN: 'bg-[#EE0000]/15 text-[#EE0000] border-[#EE0000]/30',
+    IN_PROGRESS: 'bg-[#F5A623]/15 text-[#F5A623] border-[#F5A623]/30',
+    WAITING_ON_USER: 'bg-[#0070F3]/15 text-[#0070F3] border-[#0070F3]/30',
+    RESOLVED: 'bg-[#0070F3]/15 text-[#0070F3] border-[#0070F3]/30',
+    CLOSED: 'bg-[#4D4D4D]/15 text-[#4D4D4D] border-[#4D4D4D]/30',
   };
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#16233B] pb-12">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-12">
       {/* Header Bar */}
-      <div className="flex justify-between items-center pb-4 border-b border-[#E3DED4]">
+      <div className="flex justify-between items-center pb-4 border-b border-[#EBEBEB]">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#728294] uppercase font-semibold">
+          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
             HR GOVERNANCE // HELPDESK & TRIAGE
           </span>
-          <h1 className="text-2xl font-serif font-bold text-[#16233B] mt-0.5">
+          <h1 className="text-2xl font-serif font-bold text-[#171717] mt-0.5">
             Helpdesk & Escalation Triage
           </h1>
-          <p className="text-xs text-[#5B6B79] mt-0.5">
+          <p className="text-xs text-[#4D4D4D] mt-0.5">
             Manage employee queries, resolve grievances, assign priorities, and maintain internal audit notes.
           </p>
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="flex items-center gap-3 bg-white p-3.5 rounded border border-[#D8D3C7]">
+      <div className="flex items-center gap-3 bg-white p-3.5 rounded border border-[#EBEBEB]">
         <div className="flex items-center gap-2 text-xs font-mono">
-          <span className="text-[#5B6B79]">STATUS:</span>
-          {['', 'OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].map((st) => (
+          <span className="text-[#4D4D4D]">STATUS:</span>
+          {['', 'OPEN', 'IN_PROGRESS', 'WAITING_ON_USER', 'RESOLVED', 'CLOSED'].map((st) => (
             <button
               key={st}
               onClick={() => setStatusFilter(st)}
               className={`px-2.5 py-1 rounded cursor-pointer ${
-                statusFilter === st ? 'bg-[#16233B] text-white font-bold' : 'bg-[#FAF9F6] text-[#5B6B79]'
+                statusFilter === st ? 'bg-[#171717] text-white font-bold' : 'bg-[#FAFAFA] text-[#4D4D4D]'
               }`}
             >
               {st || 'ALL'}
@@ -148,34 +173,34 @@ export default function CompanyHelpdeskDesk() {
       {/* Two-Pane Triage Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Tickets Queue */}
-        <div className="lg:col-span-5 bg-white rounded-lg border border-[#D8D3C7] overflow-hidden shadow-2xs">
-          <div className="p-3 bg-[#FAF9F6] border-b border-[#D8D3C7] font-mono text-xs font-bold text-[#5B6B79]">
+        <div className="lg:col-span-5 bg-white rounded-lg border border-[#EBEBEB] overflow-hidden shadow-2xs">
+          <div className="p-3 bg-[#FAFAFA] border-b border-[#EBEBEB] font-mono text-xs font-bold text-[#4D4D4D]">
             TRIAGE QUEUE ({tickets.length})
           </div>
-          <div className="divide-y divide-[#EAE7DF] max-h-[600px] overflow-y-auto">
+          <div className="divide-y divide-[#F5F5F5] max-h-[600px] overflow-y-auto">
             {loading ? (
-              <div className="p-8 text-center font-mono text-xs text-[#5B6B79]">Loading triage queue...</div>
+              <div className="p-8 text-center font-mono text-xs text-[#4D4D4D]">Loading triage queue...</div>
             ) : tickets.length === 0 ? (
-              <div className="p-8 text-center font-mono text-xs text-[#5B6B79]">No tickets found in queue.</div>
+              <div className="p-8 text-center font-mono text-xs text-[#4D4D4D]">No tickets found in queue.</div>
             ) : (
               tickets.map((t) => (
                 <div
                   key={t._id}
                   onClick={() => setSelectedTicketId(t._id)}
                   className={`p-4 cursor-pointer transition-colors ${
-                    selectedTicketId === t._id ? 'bg-[#FAF4E8] border-l-4 border-[#B9812E]' : 'hover:bg-[#FAF9F6]'
+                    selectedTicketId === t._id ? 'bg-[#D3E5FF] border-l-4 border-[#0070F3]' : 'hover:bg-[#FAFAFA]'
                   }`}
                 >
-                  <div className="flex justify-between items-center text-[10px] font-mono text-[#5B6B79] mb-1">
+                  <div className="flex justify-between items-center text-[10px] font-mono text-[#4D4D4D] mb-1">
                     <span>{t.ticketNumber}</span>
                     <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase border ${badgeStyles[t.status] || badgeStyles.OPEN}`}>
                       {t.status}
                     </span>
                   </div>
-                  <h4 className="font-bold text-xs text-[#16233B]">{t.title}</h4>
-                  <div className="flex justify-between items-center text-[10px] font-mono text-[#728294] mt-2">
+                  <h4 className="font-bold text-xs text-[#171717]">{t.title}</h4>
+                  <div className="flex justify-between items-center text-[10px] font-mono text-[#4D4D4D] mt-2">
                     <span>Category: {t.category}</span>
-                    <span className="font-bold text-[#16233B]">{t.priority}</span>
+                    <span className="font-bold text-[#171717]">{t.priority}</span>
                   </div>
                 </div>
               ))
@@ -184,78 +209,92 @@ export default function CompanyHelpdeskDesk() {
         </div>
 
         {/* Right Column: Ticket Inspector & Thread */}
-        <div className="lg:col-span-7 bg-white rounded-lg border border-[#D8D3C7] overflow-hidden shadow-2xs flex flex-col h-[650px]">
+        <div className="lg:col-span-7 bg-white rounded-lg border border-[#EBEBEB] overflow-hidden shadow-2xs flex flex-col h-[650px]">
           {loadingDetail ? (
-            <div className="flex-1 flex items-center justify-center font-mono text-xs text-[#5B6B79]">
+            <div className="flex-1 flex items-center justify-center font-mono text-xs text-[#4D4D4D]">
               Loading ticket details...
             </div>
           ) : ticketDetail ? (
             <>
               {/* Ticket Meta Header */}
-              <div className="p-4 bg-[#FAF9F6] border-b border-[#D8D3C7]">
+              <div className="p-4 bg-[#FAFAFA] border-b border-[#EBEBEB]">
                 <div className="flex justify-between items-center">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-[#B9812E]">{ticketDetail.ticketNumber}</span>
+                    <span className="text-xs font-mono font-bold text-[#0070F3]">{ticketDetail.ticketNumber}</span>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase border ${badgeStyles[ticketDetail.status]}`}>
                       {ticketDetail.status}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 font-mono text-xs">
-                    <span className="text-[#5B6B79]">Action:</span>
+                    <select
+                      disabled={updating}
+                      value={ticketDetail.assignedTo?._id || ''}
+                      onChange={(e) => handleAssign(e.target.value)}
+                      className="max-w-[150px] px-2 py-1 bg-white border border-[#EBEBEB] rounded text-[10px]"
+                      aria-label="Assign ticket"
+                    >
+                      <option value="">Unassigned</option>
+                      {agents.map((agent) => (
+                        <option key={agent._id} value={agent._id}>
+                          {agent.firstName || agent.email} {agent.lastName || ''}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-[#4D4D4D]">Action:</span>
                     <button
                       disabled={updating}
                       onClick={() => handleUpdateStatus('IN_PROGRESS')}
-                      className="px-2 py-1 bg-[#C68A2E]/10 text-[#C68A2E] border border-[#C68A2E]/30 rounded text-[10px] font-bold cursor-pointer"
+                      className="px-2 py-1 bg-[#F5A623]/10 text-[#F5A623] border border-[#F5A623]/30 rounded text-[10px] font-bold cursor-pointer"
                     >
                       In Progress
                     </button>
                     <button
                       disabled={updating}
                       onClick={() => handleUpdateStatus('RESOLVED')}
-                      className="px-2 py-1 bg-[#2E7D5B]/10 text-[#2E7D5B] border border-[#2E7D5B]/30 rounded text-[10px] font-bold cursor-pointer"
+                      className="px-2 py-1 bg-[#0070F3]/10 text-[#0070F3] border border-[#0070F3]/30 rounded text-[10px] font-bold cursor-pointer"
                     >
                       Resolve
                     </button>
                   </div>
                 </div>
-                <h3 className="font-bold text-sm text-[#16233B] mt-2">{ticketDetail.title}</h3>
-                <p className="text-xs text-[#5B6B79] mt-1">{ticketDetail.description}</p>
+                <h3 className="font-bold text-sm text-[#171717] mt-2">{ticketDetail.title}</h3>
+                <p className="text-xs text-[#4D4D4D] mt-1">{ticketDetail.description}</p>
               </div>
 
               {/* Comments Thread */}
-              <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#FAF8F5]/30">
-                <div className="text-center font-mono text-[10px] text-[#728294] my-2">--- Discussion & Audit Trail ---</div>
+              <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#FAFAFA]/30">
+                <div className="text-center font-mono text-[10px] text-[#4D4D4D] my-2">--- Discussion & Audit Trail ---</div>
                 {comments.length === 0 ? (
-                  <div className="text-center font-mono text-xs text-[#728294] py-6">No comments or notes yet.</div>
+                  <div className="text-center font-mono text-xs text-[#4D4D4D] py-6">No comments or notes yet.</div>
                 ) : (
                   comments.map((c) => (
                     <div
                       key={c._id}
                       className={`p-3 rounded text-xs border ${
-                        c.isInternalNote ? 'bg-[#FAF4E8] border-[#E8D4B5]' : 'bg-white border-[#E3DED4]'
+                        c.isInternalNote ? 'bg-[#D3E5FF] border-[#D3E5FF]' : 'bg-white border-[#EBEBEB]'
                       }`}
                     >
-                      <div className="flex justify-between items-center text-[10px] font-mono text-[#728294] mb-1">
-                        <span className="font-bold text-[#16233B]">{c.authorId?.email || 'Staff'}</span>
+                      <div className="flex justify-between items-center text-[10px] font-mono text-[#4D4D4D] mb-1">
+                        <span className="font-bold text-[#171717]">{c.authorId?.email || 'Staff'}</span>
                         {c.isInternalNote && (
-                          <span className="px-1 bg-[#8C5D17] text-white rounded text-[9px]">Internal Note</span>
+                          <span className="px-1 bg-[#0070F3] text-white rounded text-[9px]">Internal Note</span>
                         )}
                       </div>
-                      <p className="text-[#16233B]">{c.body}</p>
+                      <p className="text-[#171717]">{c.body}</p>
                     </div>
                   ))
                 )}
               </div>
 
               {/* Comment Box */}
-              <form onSubmit={handleAddComment} className="p-3 border-t border-[#D8D3C7] bg-white space-y-2">
+              <form onSubmit={handleAddComment} className="p-3 border-t border-[#EBEBEB] bg-white space-y-2">
                 <div className="flex items-center justify-between text-xs font-mono">
-                  <label className="flex items-center gap-1.5 cursor-pointer text-[#5B6B79]">
+                  <label className="flex items-center gap-1.5 cursor-pointer text-[#4D4D4D]">
                     <input
                       type="checkbox"
                       checked={isInternal}
                       onChange={(e) => setIsInternal(e.target.checked)}
-                      className="accent-[#8C5D17]"
+                      className="accent-[#0070F3]"
                     />
                     <span>Mark as Internal Note (Hidden from employee)</span>
                   </label>
@@ -266,12 +305,12 @@ export default function CompanyHelpdeskDesk() {
                     placeholder="Type a response or resolution note..."
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
-                    className="flex-1 px-3 py-2 text-xs font-mono bg-[#FAF9F6] border border-[#D8D3C7] rounded outline-none focus:border-[#B9812E]"
+                    className="flex-1 px-3 py-2 text-xs font-mono bg-[#FAFAFA] border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3]"
                   />
                   <button
                     type="submit"
                     disabled={updating || !commentText.trim()}
-                    className="px-4 py-2 bg-[#16233B] hover:bg-[#0E1826] text-white text-xs font-mono rounded cursor-pointer disabled:opacity-50"
+                    className="px-4 py-2 bg-[#171717] hover:bg-[#171717] text-white text-xs font-mono rounded cursor-pointer disabled:opacity-50"
                   >
                     Reply
                   </button>
@@ -279,7 +318,7 @@ export default function CompanyHelpdeskDesk() {
               </form>
             </>
           ) : (
-            <div className="flex-1 flex items-center justify-center font-mono text-xs text-[#728294]">
+            <div className="flex-1 flex items-center justify-center font-mono text-xs text-[#4D4D4D]">
               Select a ticket from the queue to triage.
             </div>
           )}

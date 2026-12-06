@@ -119,17 +119,17 @@ export default function TeamHubDesk() {
   const selectedTeamObj = teams.find((t) => t._id === selectedTeamId) || dashboardData?.team;
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#16233B] pb-24">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-24">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E3DED4] gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EBEBEB] gap-4">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#728294] uppercase font-semibold">
+          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
             COLLABORATION & SQUAD TELEMETRY // TEAM HUB
           </span>
-          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#16233B] mt-0.5">
+          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#171717] mt-0.5">
             Team Workspaces & Squad Dashboard
           </h1>
-          <p className="text-xs text-[#5B6B79] mt-0.5">
+          <p className="text-xs text-[#4D4D4D] mt-0.5">
             Monitor real-time squad attendance, track shared deliverables, and collaborate via persistent team discussions.
           </p>
         </div>
@@ -137,7 +137,7 @@ export default function TeamHubDesk() {
         {canCreateTeam && (
           <button
             onClick={() => setIsCreateModalOpen(true)}
-            className="px-4 py-2 bg-[#8C5D17] hover:bg-[#784F14] text-white text-xs font-mono font-bold rounded cursor-pointer transition-all shadow-xs"
+            className="px-4 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-all shadow-xs"
           >
             + FORM NEW TEAM
           </button>
@@ -147,20 +147,20 @@ export default function TeamHubDesk() {
       {/* Main Grid: Left Squads Directory + Right Squad Center */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Squads Directory */}
-        <div className="lg:col-span-4 bg-white rounded-lg border border-[#E3DED4] p-4 shadow-2xs space-y-3">
-          <div className="flex justify-between items-center pb-2 border-b border-[#E3DED4]">
-            <span className="text-[10px] font-mono uppercase text-[#728294] font-bold">
+        <div className="lg:col-span-4 bg-white rounded-lg border border-[#EBEBEB] p-4 shadow-2xs space-y-3">
+          <div className="flex justify-between items-center pb-2 border-b border-[#EBEBEB]">
+            <span className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold">
               ACTIVE SQUADS ({teams.length})
             </span>
           </div>
 
           <div className="space-y-2 max-h-[600px] overflow-y-auto">
             {loading ? (
-              <div className="py-8 text-center text-xs font-mono text-[#728294]">
+              <div className="py-8 text-center text-xs font-mono text-[#4D4D4D]">
                 Loading company squads...
               </div>
             ) : teams.length === 0 ? (
-              <div className="py-8 text-center text-xs font-mono text-[#728294]">
+              <div className="py-8 text-center text-xs font-mono text-[#4D4D4D]">
                 No teams configured yet.
               </div>
             ) : (
@@ -177,17 +177,17 @@ export default function TeamHubDesk() {
                     onClick={() => handleSelectTeam(t._id)}
                     className={`w-full text-left p-3 rounded-lg border transition-all cursor-pointer flex flex-col gap-1 ${
                       isSelected
-                        ? 'bg-[#FAF4E8] border-[#8C5D17] shadow-xs'
-                        : 'bg-white border-[#E3DED4] hover:bg-[#FAF8F5]'
+                        ? 'bg-[#D3E5FF] border-[#0070F3] shadow-xs'
+                        : 'bg-white border-[#EBEBEB] hover:bg-[#FAFAFA]'
                     }`}
                   >
                     <div className="flex justify-between items-center">
-                      <span className="font-bold text-xs text-[#16233B]">{t.name}</span>
-                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white border border-[#E3DED4] text-[#8C5D17]">
+                      <span className="font-bold text-xs text-[#171717]">{t.name}</span>
+                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white border border-[#EBEBEB] text-[#0070F3]">
                         {t.department || 'General'}
                       </span>
                     </div>
-                    <div className="text-[10px] text-[#728294] font-mono">
+                    <div className="text-[10px] text-[#4D4D4D] font-mono">
                       Lead: {managerName} • {Array.isArray(t.members) ? t.members.length : 0} Members
                     </div>
                   </button>
@@ -200,22 +200,22 @@ export default function TeamHubDesk() {
         {/* Right Dashboard Enclave */}
         <div className="lg:col-span-8 space-y-5">
           {dashboardLoading ? (
-            <div className="bg-white p-12 rounded-lg border border-[#E3DED4] text-center text-xs font-mono text-[#728294]">
+            <div className="bg-white p-12 rounded-lg border border-[#EBEBEB] text-center text-xs font-mono text-[#4D4D4D]">
               Aggregating live team telemetry...
             </div>
           ) : !dashboardData ? (
-            <div className="bg-white p-12 rounded-lg border border-[#E3DED4] text-center text-xs font-mono text-[#728294]">
+            <div className="bg-white p-12 rounded-lg border border-[#EBEBEB] text-center text-xs font-mono text-[#4D4D4D]">
               Select a team from the squad directory to view telemetry.
             </div>
           ) : (
             <>
               {/* Selected Squad Control Bar */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white p-4 rounded-lg border border-[#E3DED4] shadow-2xs gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white p-4 rounded-lg border border-[#EBEBEB] shadow-2xs gap-3">
                 <div>
-                  <span className="text-[9px] font-mono text-[#728294] uppercase tracking-wider block">
+                  <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">
                     ACTIVE SQUAD WORKSPACE
                   </span>
-                  <h2 className="text-base font-serif font-bold text-[#16233B]">
+                  <h2 className="text-base font-serif font-bold text-[#171717]">
                     {dashboardData.team?.name || 'Squad'}
                   </h2>
                 </div>
@@ -223,7 +223,7 @@ export default function TeamHubDesk() {
                 {canCreateTeam && (
                   <button
                     onClick={() => setIsManageMembersOpen(true)}
-                    className="px-3.5 py-1.5 bg-[#FAF8F5] hover:bg-[#FAF4E8] border border-[#8C5D17] text-[#8C5D17] text-xs font-mono font-bold rounded cursor-pointer transition-all shadow-xs"
+                    className="px-3.5 py-1.5 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#0070F3] text-[#0070F3] text-xs font-mono font-bold rounded cursor-pointer transition-all shadow-xs"
                   >
                     ⚙️ MANAGE SQUAD MEMBERS ({selectedTeamObj?.members?.length || 0})
                   </button>
@@ -232,35 +232,35 @@ export default function TeamHubDesk() {
 
               {/* Top Stats: Attendance & Tasks */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
-                <div className="bg-white p-3.5 rounded-lg border border-[#E3DED4] shadow-2xs">
-                  <span className="text-[9px] text-[#728294] uppercase block">TODAY PRESENT</span>
-                  <span className="text-xl font-bold text-[#1E7E34]">
+                <div className="bg-white p-3.5 rounded-lg border border-[#EBEBEB] shadow-2xs">
+                  <span className="text-[9px] text-[#4D4D4D] uppercase block">TODAY PRESENT</span>
+                  <span className="text-xl font-bold text-[#0070F3]">
                     {attendance.presentToday || 0}{' '}
-                    <span className="text-xs font-normal text-[#728294]">
+                    <span className="text-xs font-normal text-[#4D4D4D]">
                       / {attendance.totalTeamSize || 0}
                     </span>
                   </span>
                 </div>
 
-                <div className="bg-white p-3.5 rounded-lg border border-[#E3DED4] shadow-2xs">
-                  <span className="text-[9px] text-[#728294] uppercase block">TODAY ABSENT</span>
-                  <span className="text-xl font-bold text-[#B83E28]">
+                <div className="bg-white p-3.5 rounded-lg border border-[#EBEBEB] shadow-2xs">
+                  <span className="text-[9px] text-[#4D4D4D] uppercase block">TODAY ABSENT</span>
+                  <span className="text-xl font-bold text-[#EE0000]">
                     {attendance.absentToday || 0}
                   </span>
                 </div>
 
-                <div className="bg-white p-3.5 rounded-lg border border-[#E3DED4] shadow-2xs">
-                  <span className="text-[9px] text-[#728294] uppercase block">IN PROGRESS TASKS</span>
-                  <span className="text-xl font-bold text-[#8C5D17]">
+                <div className="bg-white p-3.5 rounded-lg border border-[#EBEBEB] shadow-2xs">
+                  <span className="text-[9px] text-[#4D4D4D] uppercase block">IN PROGRESS TASKS</span>
+                  <span className="text-xl font-bold text-[#0070F3]">
                     {taskSummary.inProgress || 0}
                   </span>
                 </div>
 
-                <div className="bg-white p-3.5 rounded-lg border border-[#E3DED4] shadow-2xs">
-                  <span className="text-[9px] text-[#728294] uppercase block">COMPLETED TASKS</span>
-                  <span className="text-xl font-bold text-[#16233B]">
+                <div className="bg-white p-3.5 rounded-lg border border-[#EBEBEB] shadow-2xs">
+                  <span className="text-[9px] text-[#4D4D4D] uppercase block">COMPLETED TASKS</span>
+                  <span className="text-xl font-bold text-[#171717]">
                     {taskSummary.completed || 0}{' '}
-                    <span className="text-xs font-normal text-[#728294]">
+                    <span className="text-xs font-normal text-[#4D4D4D]">
                       / {taskSummary.totalTasks || 0}
                     </span>
                   </span>
@@ -268,25 +268,25 @@ export default function TeamHubDesk() {
               </div>
 
               {/* Discussion Thread */}
-              <div className="bg-white rounded-lg border border-[#E3DED4] shadow-2xs overflow-hidden flex flex-col h-[450px]">
-                <div className="p-3.5 border-b border-[#E3DED4] bg-[#FAF8F5] flex justify-between items-center">
+              <div className="bg-white rounded-lg border border-[#EBEBEB] shadow-2xs overflow-hidden flex flex-col h-[450px]">
+                <div className="p-3.5 border-b border-[#EBEBEB] bg-[#FAFAFA] flex justify-between items-center">
                   <div>
-                    <span className="text-[9px] font-mono uppercase text-[#728294] font-bold">
+                    <span className="text-[9px] font-mono uppercase text-[#4D4D4D] font-bold">
                       SQUAD HUDDLE // PERSISTENT DISCUSSION
                     </span>
-                    <h3 className="text-xs font-bold text-[#16233B]">
+                    <h3 className="text-xs font-bold text-[#171717]">
                       {dashboardData.team?.name || 'Team'} Discussion Thread
                     </h3>
                   </div>
-                  <span className="text-[10px] font-mono text-[#728294]">
+                  <span className="text-[10px] font-mono text-[#4D4D4D]">
                     {discussionsList.length} messages
                   </span>
                 </div>
 
                 {/* Message Stream */}
-                <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#FAF8F5]/30">
+                <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#FAFAFA]/30">
                   {discussionsList.length === 0 ? (
-                    <div className="py-12 text-center text-xs font-mono text-[#728294]">
+                    <div className="py-12 text-center text-xs font-mono text-[#4D4D4D]">
                       No messages in this team channel yet. Start the conversation below!
                     </div>
                   ) : (
@@ -299,16 +299,16 @@ export default function TeamHubDesk() {
                       return (
                         <div
                           key={msg._id || index}
-                          className="bg-white p-3 rounded border border-[#E3DED4] space-y-1 shadow-2xs"
+                          className="bg-white p-3 rounded border border-[#EBEBEB] space-y-1 shadow-2xs"
                         >
                           <div className="flex justify-between items-center text-[10px] font-mono">
-                            <span className="font-bold text-[#16233B]">
+                            <span className="font-bold text-[#171717]">
                               👤 {authorName}{' '}
-                              <span className="text-[#728294]">
+                              <span className="text-[#4D4D4D]">
                                 ({author.designation || 'Member'})
                               </span>
                             </span>
-                            <span className="text-[#728294]">
+                            <span className="text-[#4D4D4D]">
                               {msg.createdAt
                                 ? new Date(msg.createdAt).toLocaleTimeString([], {
                                     hour: '2-digit',
@@ -317,7 +317,7 @@ export default function TeamHubDesk() {
                                 : ''}
                             </span>
                           </div>
-                          <p className="text-xs text-[#16233B] font-sans whitespace-pre-wrap">
+                          <p className="text-xs text-[#171717] font-sans whitespace-pre-wrap">
                             {msg.body}
                           </p>
                         </div>
@@ -329,19 +329,19 @@ export default function TeamHubDesk() {
                 {/* Post Message Input */}
                 <form
                   onSubmit={handlePostDiscussion}
-                  className="p-3 border-t border-[#E3DED4] bg-white flex gap-2"
+                  className="p-3 border-t border-[#EBEBEB] bg-white flex gap-2"
                 >
                   <input
                     type="text"
                     value={discussionBody}
                     onChange={(e) => setDiscussionBody(e.target.value)}
                     placeholder="Type an announcement, update, or question for the squad..."
-                    className="flex-1 p-2 border border-[#D8D3C7] rounded text-xs outline-none focus:border-[#8C5D17]"
+                    className="flex-1 p-2 border border-[#EBEBEB] rounded text-xs outline-none focus:border-[#0070F3]"
                   />
                   <button
                     type="submit"
                     disabled={postingMessage}
-                    className="px-4 py-2 bg-[#8C5D17] hover:bg-[#784F14] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors disabled:opacity-50"
+                    className="px-4 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors disabled:opacity-50"
                   >
                     {postingMessage ? '...' : 'Send'}
                   </button>

@@ -43,6 +43,11 @@ export default function OrganizationSettings() {
     currency: 'PKR',
     timezone: 'Asia/Karachi',
     allowUnpaidNegativeBalance: true,
+    salaryCalculationBasis: 'CALENDAR_DAYS',
+    weeklyOffDays: [0],
+    holidays: [],
+    unpaidLeaveFineType: 'PER_DAY_SALARY',
+    unpaidLeaveFixedFine: 0,
   });
   const [originalTimezone, setOriginalTimezone] = useState('Asia/Karachi');
 
@@ -147,6 +152,11 @@ export default function OrganizationSettings() {
         annualQuota: leaveDefaults.annualQuota ?? prev.annualQuota,
         casualQuota: leaveDefaults.casualQuota ?? prev.casualQuota,
         sickQuota: leaveDefaults.sickQuota ?? prev.sickQuota,
+        salaryCalculationBasis: settings.salaryCalculationBasis || prev.salaryCalculationBasis,
+        weeklyOffDays: settings.weeklyOffDays || prev.weeklyOffDays,
+        holidays: (settings.holidays || []).map((date) => String(date).slice(0, 10)),
+        unpaidLeaveFineType: settings.unpaidLeaveFineType || prev.unpaidLeaveFineType,
+        unpaidLeaveFixedFine: settings.unpaidLeaveFixedFine ?? prev.unpaidLeaveFixedFine,
         currency: company.currency || prev.currency,
         timezone,
       }));
@@ -225,7 +235,7 @@ export default function OrganizationSettings() {
   const handleInsertVariable = (tag) => {
     if (!editorRef.current) return;
     editorRef.current.focus();
-    const tagHtml = `<span contenteditable="false" style="background-color: #FAF4E8; color: #8C5D17; border: 1px solid #E3DED4; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 12px; font-weight: 600; display: inline-block; margin: 0 2px;">{{${tag}}}</span>&nbsp;`;
+    const tagHtml = `<span contenteditable="false" style="background-color: #D3E5FF; color: #0070F3; border: 1px solid #EBEBEB; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 12px; font-weight: 600; display: inline-block; margin: 0 2px;">{{${tag}}}</span>&nbsp;`;
     document.execCommand('insertHTML', false, tagHtml);
   };
 
@@ -233,19 +243,19 @@ export default function OrganizationSettings() {
     const tableHtml = `
       <table style="width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px;">
         <thead>
-          <tr style="background-color: #FAF8F5; border-bottom: 2px solid #D8D3C7;">
-            <th style="border: 1px solid #E3DED4; padding: 8px; text-align: left;">Item / Description</th>
-            <th style="border: 1px solid #E3DED4; padding: 8px; text-align: right;">Details / Value</th>
+          <tr style="background-color: #FAFAFA; border-bottom: 2px solid #EBEBEB;">
+            <th style="border: 1px solid #EBEBEB; padding: 8px; text-align: left;">Item / Description</th>
+            <th style="border: 1px solid #EBEBEB; padding: 8px; text-align: right;">Details / Value</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td style="border: 1px solid #E3DED4; padding: 8px;">Base Compensation</td>
-            <td style="border: 1px solid #E3DED4; padding: 8px; text-align: right;">{{basicSalary}}</td>
+            <td style="border: 1px solid #EBEBEB; padding: 8px;">Base Compensation</td>
+            <td style="border: 1px solid #EBEBEB; padding: 8px; text-align: right;">{{basicSalary}}</td>
           </tr>
           <tr>
-            <td style="border: 1px solid #E3DED4; padding: 8px;">Effective Appointment</td>
-            <td style="border: 1px solid #E3DED4; padding: 8px; text-align: right;">{{effectiveDate}}</td>
+            <td style="border: 1px solid #EBEBEB; padding: 8px;">Effective Appointment</td>
+            <td style="border: 1px solid #EBEBEB; padding: 8px; text-align: right;">{{effectiveDate}}</td>
           </tr>
         </tbody>
       </table><p><br></p>
@@ -414,6 +424,11 @@ export default function OrganizationSettings() {
             casualQuota: Number(operatingParams.casualQuota),
             sickQuota: Number(operatingParams.sickQuota),
           },
+          salaryCalculationBasis: operatingParams.salaryCalculationBasis,
+          weeklyOffDays: operatingParams.weeklyOffDays,
+          holidays: operatingParams.holidays,
+          unpaidLeaveFineType: operatingParams.unpaidLeaveFineType,
+          unpaidLeaveFixedFine: Number(operatingParams.unpaidLeaveFixedFine),
         },
       });
       setOriginalTimezone(operatingParams.timezone);
@@ -525,23 +540,30 @@ export default function OrganizationSettings() {
   ];
 
   return (
-    <div className="space-y-4 max-w-[1440px] mx-auto select-none font-sans text-[#1D2530] pb-20">
+    <div className="space-y-4 max-w-[1440px] mx-auto select-none font-sans text-[#171717] pb-20">
       
       {/* Top Banner Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-4 px-6 rounded-lg border border-[#E3DED4] shadow-xs">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-4 px-6 rounded-lg border border-[#EBEBEB] shadow-xs">
         <div>
-          <span className="text-[10px] font-mono text-[#8C5D17] tracking-wider uppercase font-semibold">
+          <span className="text-[10px] font-mono text-[#0070F3] tracking-wider uppercase font-semibold">
             ORGANIZATION ARCHITECTURE // TENANT POLICY & DOCUMENTS
           </span>
-          <h1 className="text-lg font-bold text-[#111C2E] mt-0.5">
+          <h1 className="text-lg font-bold text-[#171717] mt-0.5">
             Organization Policies & Document Configuration
           </h1>
-          <p className="text-[11px] text-[#69788A]">
+          <p className="text-[11px] text-[#4D4D4D]">
             Design word-processed dynamic PDF letterheads, statutory tax slabs, working hours, and broadcast updates.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 font-mono text-xs">
+          <a
+            href="/onboarding"
+            className="px-3 py-1.5 rounded border border-[#0070F3] text-[#0070F3] font-bold hover:bg-[#F0F7FF]"
+            title="Edit company identity, schedule, departments, designations, salary types and pay components"
+          >
+            Edit setup basics
+          </a>
           <button
             onClick={() => {
               if (activeTab === 'templates') loadTemplates();
@@ -550,7 +572,7 @@ export default function OrganizationSettings() {
               if (activeTab === 'announcements') loadAnnouncements();
               if (activeTab === 'location') loadWorksiteSettings();
             }}
-            className="px-3.5 py-1.5 bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded text-[#546274] flex items-center gap-1.5 cursor-pointer transition-all"
+            className="px-3.5 py-1.5 bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-[#4D4D4D] flex items-center gap-1.5 cursor-pointer transition-all"
           >
             <span>↺</span>
             <span>Discard Changes</span>
@@ -563,7 +585,7 @@ export default function OrganizationSettings() {
               if (activeTab === 'location') handleSaveWorksiteSettings();
             }}
             disabled={actionLoading}
-            className="px-4 py-1.5 bg-[#8C5D17] hover:bg-[#784F14] text-white rounded font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+            className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
           >
             <span>💾</span>
             <span>Save All Policies</span>
@@ -573,24 +595,24 @@ export default function OrganizationSettings() {
 
       {/* Global Status Alerts */}
       {actionError && (
-        <div className="p-3 bg-[#FDEEEB] border border-[#F5C2BA] text-[#B83E28] rounded font-mono text-xs">
+        <div className="p-3 bg-[#F7D4D6] border border-[#F7D4D6] text-[#EE0000] rounded font-mono text-xs">
           ⚠️ {actionError}
         </div>
       )}
       {actionStatus && (
-        <div className="p-3 bg-[#EBF7EE] border border-[#C8E6C9] text-[#1E7E34] rounded font-mono text-xs">
+        <div className="p-3 bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] rounded font-mono text-xs">
           ✓ {actionStatus}
         </div>
       )}
 
       {/* Main Tabs Navigation */}
-      <div className="flex items-center gap-6 border-b border-[#E3DED4] px-1 text-xs font-mono">
+      <div className="flex items-center gap-6 border-b border-[#EBEBEB] px-1 text-xs font-mono">
         <button
           onClick={() => setActiveTab('templates')}
           className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
             activeTab === 'templates'
-              ? 'border-b-2 border-[#8C5D17] text-[#111C2E] font-bold'
-              : 'text-[#728294] hover:text-[#111C2E]'
+              ? 'border-b-2 border-[#0070F3] text-[#171717] font-bold'
+              : 'text-[#4D4D4D] hover:text-[#171717]'
           }`}
         >
           <span>📄</span>
@@ -601,8 +623,8 @@ export default function OrganizationSettings() {
           onClick={() => setActiveTab('tax')}
           className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
             activeTab === 'tax'
-              ? 'border-b-2 border-[#8C5D17] text-[#111C2E] font-bold'
-              : 'text-[#728294] hover:text-[#111C2E]'
+              ? 'border-b-2 border-[#0070F3] text-[#171717] font-bold'
+              : 'text-[#4D4D4D] hover:text-[#171717]'
           }`}
         >
           <span>⚖️</span>
@@ -613,8 +635,8 @@ export default function OrganizationSettings() {
           onClick={() => setActiveTab('hours')}
           className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
             activeTab === 'hours'
-              ? 'border-b-2 border-[#8C5D17] text-[#111C2E] font-bold'
-              : 'text-[#728294] hover:text-[#111C2E]'
+              ? 'border-b-2 border-[#0070F3] text-[#171717] font-bold'
+              : 'text-[#4D4D4D] hover:text-[#171717]'
           }`}
         >
           <span>⏱️</span>
@@ -625,8 +647,8 @@ export default function OrganizationSettings() {
           onClick={() => setActiveTab('announcements')}
           className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
             activeTab === 'announcements'
-              ? 'border-b-2 border-[#8C5D17] text-[#111C2E] font-bold'
-              : 'text-[#728294] hover:text-[#111C2E]'
+              ? 'border-b-2 border-[#0070F3] text-[#171717] font-bold'
+              : 'text-[#4D4D4D] hover:text-[#171717]'
           }`}
         >
           <span>📢</span>
@@ -637,8 +659,8 @@ export default function OrganizationSettings() {
           onClick={() => setActiveTab('location')}
           className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
             activeTab === 'location'
-              ? 'border-b-2 border-[#8C5D17] text-[#111C2E] font-bold'
-              : 'text-[#728294] hover:text-[#111C2E]'
+              ? 'border-b-2 border-[#0070F3] text-[#171717] font-bold'
+              : 'text-[#4D4D4D] hover:text-[#171717]'
           }`}
         >
           <span>⌖</span>
@@ -647,27 +669,27 @@ export default function OrganizationSettings() {
       </div>
 
       {activeTab === 'location' && (
-        <form onSubmit={handleSaveWorksiteSettings} className="bg-white rounded-lg border border-[#E3DED4] p-6 space-y-6 shadow-xs">
-          <div className="space-y-1 border-b border-[#F4F1EA] pb-3">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#111C2E]">
-              <span className="w-5 h-5 rounded-full bg-[#FAF3E8] border border-[#E8D4B5] text-[#8C5D17] flex items-center justify-center text-xs">
+        <form onSubmit={handleSaveWorksiteSettings} className="bg-white rounded-lg border border-[#EBEBEB] p-6 space-y-6 shadow-xs">
+          <div className="space-y-1 border-b border-[#F5F5F5] pb-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#171717]">
+              <span className="w-5 h-5 rounded-full bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] flex items-center justify-center text-xs">
                 ⌖
               </span>
               <h2>Worksite &amp; Geofence Location</h2>
             </div>
-            <p className="text-[11px] text-[#69788A]">
+            <p className="text-[11px] text-[#4D4D4D]">
               Configure the office coordinates used for GPS attendance validation and the queue namespace used by attendance workers.
             </p>
           </div>
 
           {loading ? (
-            <div className="py-10 text-center text-[#728294] font-mono text-xs">
+            <div className="py-10 text-center text-[#4D4D4D] font-mono text-xs">
               Loading company worksite settings...
             </div>
           ) : (
             <>
               <div className="space-y-1.5">
-                <label htmlFor="worksite-address" className="text-[10px] font-mono uppercase text-[#728294] font-bold block">
+                <label htmlFor="worksite-address" className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
                   OFFICE BUILDING / LOCATION NAME
                 </label>
                 <input
@@ -677,17 +699,17 @@ export default function OrganizationSettings() {
                   value={worksiteSettings.address}
                   onChange={(e) => setWorksiteSettings({ ...worksiteSettings, address: e.target.value })}
                   placeholder="Main Office HQ, 12th Floor, Lahore"
-                  className="w-full bg-[#FAF8F5] border border-[#D5CEC2] rounded px-3 py-2 text-xs text-[#111C2E] outline-none focus:border-[#8C5D17]"
+                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs text-[#171717] outline-none focus:border-[#0070F3]"
                 />
               </div>
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <span className="text-[10px] font-mono uppercase text-[#728294] font-bold block">OFFICE MAP LOCATION</span>
-                    <p className="text-[10.5px] text-[#69788A]">The marker and boundary update as you choose a location or radius.</p>
+                    <span className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">OFFICE MAP LOCATION</span>
+                    <p className="text-[10.5px] text-[#4D4D4D]">The marker and boundary update as you choose a location or radius.</p>
                   </div>
-                  <span className="text-[10px] font-mono text-[#8C5D17] whitespace-nowrap">OpenStreetMap</span>
+                  <span className="text-[10px] font-mono text-[#0070F3] whitespace-nowrap">OpenStreetMap</span>
                 </div>
                 <WorksiteMapPicker
                   latitude={worksiteSettings.latitude}
@@ -699,7 +721,7 @@ export default function OrganizationSettings() {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="space-y-1.5">
-                  <label htmlFor="worksite-latitude" className="text-[10px] font-mono uppercase text-[#728294] font-bold block">
+                  <label htmlFor="worksite-latitude" className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
                     SELECTED LATITUDE
                   </label>
                   <input
@@ -707,12 +729,12 @@ export default function OrganizationSettings() {
                     type="text"
                     readOnly
                     value={Number(worksiteSettings.latitude).toFixed(6)}
-                    className="w-full bg-[#F2EFE9] border border-[#D5CEC2] rounded px-3 py-2 text-xs font-mono text-[#546274] outline-none"
+                    className="w-full bg-[#F5F5F5] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#4D4D4D] outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="worksite-longitude" className="text-[10px] font-mono uppercase text-[#728294] font-bold block">
+                  <label htmlFor="worksite-longitude" className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
                     SELECTED LONGITUDE
                   </label>
                   <input
@@ -720,12 +742,12 @@ export default function OrganizationSettings() {
                     type="text"
                     readOnly
                     value={Number(worksiteSettings.longitude).toFixed(6)}
-                    className="w-full bg-[#F2EFE9] border border-[#D5CEC2] rounded px-3 py-2 text-xs font-mono text-[#546274] outline-none"
+                    className="w-full bg-[#F5F5F5] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#4D4D4D] outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="allowed-radius" className="text-[10px] font-mono uppercase text-[#728294] font-bold block">
+                  <label htmlFor="allowed-radius" className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
                     ALLOWED GEOFENCE RADIUS
                   </label>
                   <div className="flex items-center gap-3">
@@ -737,15 +759,15 @@ export default function OrganizationSettings() {
                       max="100000"
                       value={worksiteSettings.allowedRadiusMeters}
                       onChange={(e) => setWorksiteSettings({ ...worksiteSettings, allowedRadiusMeters: e.target.value })}
-                      className="w-full bg-[#FAF8F5] border border-[#D5CEC2] rounded px-3 py-2 text-xs font-mono text-[#111C2E] outline-none focus:border-[#8C5D17]"
+                      className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
                     />
-                    <span className="text-xs font-mono text-[#728294] whitespace-nowrap">Meters</span>
+                    <span className="text-xs font-mono text-[#4D4D4D] whitespace-nowrap">Meters</span>
                   </div>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="redis-queue-prefix" className="text-[10px] font-mono uppercase text-[#728294] font-bold block">
+                <label htmlFor="redis-queue-prefix" className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
                   ATTENDANCE REDIS / QUEUE IDENTIFIER
                 </label>
                 <input
@@ -757,16 +779,16 @@ export default function OrganizationSettings() {
                   value={worksiteSettings.redisQueuePrefix}
                   onChange={(e) => setWorksiteSettings({ ...worksiteSettings, redisQueuePrefix: e.target.value })}
                   placeholder="hr-platform:attendance"
-                  className="w-full bg-[#FAF8F5] border border-[#D5CEC2] rounded px-3 py-2 text-xs font-mono text-[#111C2E] outline-none focus:border-[#8C5D17]"
+                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
                 />
-                <p className="text-[10.5px] text-[#69788A]">Use letters, numbers, colon, underscore, or hyphen only.</p>
+                <p className="text-[10.5px] text-[#4D4D4D]">Use letters, numbers, colon, underscore, or hyphen only.</p>
               </div>
 
               <div className="flex justify-end pt-2">
                 <button
                   type="submit"
                   disabled={actionLoading}
-                  className="px-5 py-2 bg-[#8C5D17] hover:bg-[#784F14] text-white rounded font-mono font-semibold text-xs flex items-center gap-2 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+                  className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded font-mono font-semibold text-xs flex items-center gap-2 cursor-pointer shadow-xs transition-all disabled:opacity-50"
                 >
                   <span>💾</span>
                   <span>{actionLoading ? 'Saving...' : 'Save Worksite Settings'}</span>
@@ -784,8 +806,8 @@ export default function OrganizationSettings() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           
           {/* Left Categories Menu */}
-          <div className="lg:col-span-3 bg-white rounded-lg border border-[#E3DED4] p-4 space-y-4 shadow-xs">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-[#728294] font-bold px-1">
+          <div className="lg:col-span-3 bg-white rounded-lg border border-[#EBEBEB] p-4 space-y-4 shadow-xs">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold px-1">
               DOCUMENT CATEGORIES
             </div>
             <div className="space-y-1">
@@ -796,7 +818,7 @@ export default function OrganizationSettings() {
                     key={item.key}
                     onClick={() => handleSelectTemplateType(item.key)}
                     className={`w-full text-left p-2.5 px-3 rounded flex items-center justify-between transition-all cursor-pointer text-xs ${
-                      isSelected ? 'bg-[#111C2E] text-white font-medium shadow-xs' : 'hover:bg-[#FAF8F5] text-[#111C2E]'
+                      isSelected ? 'bg-[#171717] text-white font-medium shadow-xs' : 'hover:bg-[#FAFAFA] text-[#171717]'
                     }`}
                   >
                     <div className="flex items-center gap-2">
@@ -806,10 +828,10 @@ export default function OrganizationSettings() {
                     <span
                       className={`text-[8.5px] font-mono px-1.5 py-0.2 rounded uppercase border ${
                         isSelected
-                          ? 'bg-[#8C5D17] text-white border-[#8C5D17]'
+                          ? 'bg-[#0070F3] text-white border-[#0070F3]'
                           : item.status === 'ACTIVE'
-                          ? 'bg-[#FAF3E8] text-[#8C5D17] border-[#E8D4B5]'
-                          : 'bg-[#FAF8F5] text-[#728294] border-[#D5CEC2]'
+                          ? 'bg-[#D3E5FF] text-[#0070F3] border-[#D3E5FF]'
+                          : 'bg-[#FAFAFA] text-[#4D4D4D] border-[#EBEBEB]'
                       }`}
                     >
                       {item.status}
@@ -820,11 +842,11 @@ export default function OrganizationSettings() {
             </div>
 
             {/* Variable Tags List */}
-            <div className="pt-2 border-t border-[#E3DED4] space-y-2">
-              <span className="text-[10px] font-mono font-bold uppercase text-[#728294] block">
+            <div className="pt-2 border-t border-[#EBEBEB] space-y-2">
+              <span className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D] block">
                 INSERT MERGE VARIABLES
               </span>
-              <p className="text-[10.5px] text-[#546274] leading-tight">
+              <p className="text-[10.5px] text-[#4D4D4D] leading-tight">
                 Click any tag to inject dynamic employee data directly into your document canvas:
               </p>
               <div className="flex flex-wrap gap-1">
@@ -833,7 +855,7 @@ export default function OrganizationSettings() {
                     key={tag}
                     type="button"
                     onClick={() => handleInsertVariable(tag)}
-                    className="px-2 py-1 bg-[#FAF4E8] hover:bg-[#F2EFE9] border border-[#E3DED4] rounded text-[#8C5D17] font-mono text-[10px] font-semibold cursor-pointer transition-all active:scale-95"
+                    className="px-2 py-1 bg-[#D3E5FF] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-[#0070F3] font-mono text-[10px] font-semibold cursor-pointer transition-all active:scale-95"
                   >
                     +{tag}
                   </button>
@@ -843,10 +865,10 @@ export default function OrganizationSettings() {
           </div>
 
           {/* Right Word Document Studio */}
-          <div className="lg:col-span-9 bg-[#EFECE6] p-4 md:p-6 rounded-lg border border-[#D5CEC2] shadow-inner space-y-3">
+          <div className="lg:col-span-9 bg-[#F5F5F5] p-4 md:p-6 rounded-lg border border-[#EBEBEB] shadow-inner space-y-3">
             
             {/* Microsoft Word Top Ribbon Controls */}
-            <div className="bg-white border border-[#D5CEC2] rounded-lg p-2.5 shadow-xs space-y-2">
+            <div className="bg-white border border-[#EBEBEB] rounded-lg p-2.5 shadow-xs space-y-2">
               
               {/* Top Row: Font Family, Size, Style & Alignment */}
               <div className="flex flex-wrap items-center gap-1.5 text-xs select-none">
@@ -854,7 +876,7 @@ export default function OrganizationSettings() {
                 {/* Font Selector */}
                 <select
                   onChange={(e) => executeCommand('fontName', e.target.value)}
-                  className="px-2 py-1 bg-[#FAF8F5] border border-[#D5CEC2] rounded text-xs text-[#111C2E] cursor-pointer outline-none font-sans"
+                  className="px-2 py-1 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer outline-none font-sans"
                 >
                   <option value="Calibri">Calibri (Body)</option>
                   <option value="Arial">Arial</option>
@@ -866,7 +888,7 @@ export default function OrganizationSettings() {
                 {/* Font Size */}
                 <select
                   onChange={(e) => executeCommand('fontSize', e.target.value)}
-                  className="px-2 py-1 bg-[#FAF8F5] border border-[#D5CEC2] rounded text-xs text-[#111C2E] cursor-pointer outline-none"
+                  className="px-2 py-1 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer outline-none"
                 >
                   <option value="3">11 pt (Normal)</option>
                   <option value="2">9 pt (Small)</option>
@@ -875,14 +897,14 @@ export default function OrganizationSettings() {
                   <option value="6">24 pt (Title)</option>
                 </select>
 
-                <span className="w-px h-5 bg-[#D5CEC2] mx-1"></span>
+                <span className="w-px h-5 bg-[#EBEBEB] mx-1"></span>
 
                 {/* Bold, Italic, Underline, Strikethrough */}
                 <button
                   type="button"
                   title="Bold"
                   onClick={() => executeCommand('bold')}
-                  className="w-7 h-7 flex items-center justify-center bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded font-bold text-sm text-[#111C2E] cursor-pointer"
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded font-bold text-sm text-[#171717] cursor-pointer"
                 >
                   B
                 </button>
@@ -890,7 +912,7 @@ export default function OrganizationSettings() {
                   type="button"
                   title="Italic"
                   onClick={() => executeCommand('italic')}
-                  className="w-7 h-7 flex items-center justify-center bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded italic font-serif text-sm text-[#111C2E] cursor-pointer"
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded italic font-serif text-sm text-[#171717] cursor-pointer"
                 >
                   I
                 </button>
@@ -898,7 +920,7 @@ export default function OrganizationSettings() {
                   type="button"
                   title="Underline"
                   onClick={() => executeCommand('underline')}
-                  className="w-7 h-7 flex items-center justify-center bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded underline text-sm text-[#111C2E] cursor-pointer"
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded underline text-sm text-[#171717] cursor-pointer"
                 >
                   U
                 </button>
@@ -906,19 +928,19 @@ export default function OrganizationSettings() {
                   type="button"
                   title="Strikethrough"
                   onClick={() => executeCommand('strikeThrough')}
-                  className="w-7 h-7 flex items-center justify-center bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded line-through text-sm text-[#111C2E] cursor-pointer"
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded line-through text-sm text-[#171717] cursor-pointer"
                 >
                   S
                 </button>
 
-                <span className="w-px h-5 bg-[#D5CEC2] mx-1"></span>
+                <span className="w-px h-5 bg-[#EBEBEB] mx-1"></span>
 
                 {/* Alignment */}
                 <button
                   type="button"
                   title="Align Left"
                   onClick={() => executeCommand('justifyLeft')}
-                  className="w-7 h-7 flex items-center justify-center bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded text-xs text-[#111C2E] cursor-pointer"
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
                 >
                   ⫷
                 </button>
@@ -926,7 +948,7 @@ export default function OrganizationSettings() {
                   type="button"
                   title="Align Center"
                   onClick={() => executeCommand('justifyCenter')}
-                  className="w-7 h-7 flex items-center justify-center bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded text-xs text-[#111C2E] cursor-pointer"
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
                 >
                   ≡
                 </button>
@@ -934,7 +956,7 @@ export default function OrganizationSettings() {
                   type="button"
                   title="Align Right"
                   onClick={() => executeCommand('justifyRight')}
-                  className="w-7 h-7 flex items-center justify-center bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded text-xs text-[#111C2E] cursor-pointer"
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
                 >
                   ⫸
                 </button>
@@ -942,19 +964,19 @@ export default function OrganizationSettings() {
                   type="button"
                   title="Justify"
                   onClick={() => executeCommand('justifyFull')}
-                  className="w-7 h-7 flex items-center justify-center bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded text-xs text-[#111C2E] cursor-pointer"
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
                 >
                   ☰
                 </button>
 
-                <span className="w-px h-5 bg-[#D5CEC2] mx-1"></span>
+                <span className="w-px h-5 bg-[#EBEBEB] mx-1"></span>
 
                 {/* Lists & Indent */}
                 <button
                   type="button"
                   title="Bulleted List"
                   onClick={() => executeCommand('insertUnorderedList')}
-                  className="w-7 h-7 flex items-center justify-center bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded text-xs text-[#111C2E] cursor-pointer"
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
                 >
                   •≡
                 </button>
@@ -962,7 +984,7 @@ export default function OrganizationSettings() {
                   type="button"
                   title="Numbered List"
                   onClick={() => executeCommand('insertOrderedList')}
-                  className="w-7 h-7 flex items-center justify-center bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded text-xs text-[#111C2E] cursor-pointer"
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
                 >
                   1≡
                 </button>
@@ -970,7 +992,7 @@ export default function OrganizationSettings() {
                   type="button"
                   title="Indent"
                   onClick={() => executeCommand('indent')}
-                  className="w-7 h-7 flex items-center justify-center bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded text-xs text-[#111C2E] cursor-pointer"
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
                 >
                   ⇥
                 </button>
@@ -978,41 +1000,41 @@ export default function OrganizationSettings() {
                   type="button"
                   title="Outdent"
                   onClick={() => executeCommand('outdent')}
-                  className="w-7 h-7 flex items-center justify-center bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded text-xs text-[#111C2E] cursor-pointer"
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
                 >
                   ⇤
                 </button>
 
-                <span className="w-px h-5 bg-[#D5CEC2] mx-1"></span>
+                <span className="w-px h-5 bg-[#EBEBEB] mx-1"></span>
 
                 {/* Colors: Text & Highlight */}
                 <div className="flex items-center gap-1" title="Font Color">
-                  <span className="text-[10px] font-bold text-[#111C2E]">A</span>
+                  <span className="text-[10px] font-bold text-[#171717]">A</span>
                   <input
                     type="color"
-                    defaultValue="#111C2E"
+                    defaultValue="#171717"
                     onChange={(e) => executeCommand('foreColor', e.target.value)}
                     className="w-6 h-6 border-0 bg-transparent cursor-pointer"
                   />
                 </div>
 
                 <div className="flex items-center gap-1" title="Highlight Marker">
-                  <span className="text-[10px] font-bold text-[#8C5D17]">🖌</span>
+                  <span className="text-[10px] font-bold text-[#0070F3]">🖌</span>
                   <input
                     type="color"
-                    defaultValue="#FFF9C4"
+                    defaultValue="#FFEFCF"
                     onChange={(e) => executeCommand('hiliteColor', e.target.value)}
                     className="w-6 h-6 border-0 bg-transparent cursor-pointer"
                   />
                 </div>
 
-                <span className="w-px h-5 bg-[#D5CEC2] mx-1"></span>
+                <span className="w-px h-5 bg-[#EBEBEB] mx-1"></span>
 
                 {/* Insert Components */}
                 <button
                   type="button"
                   onClick={handleInsertTable}
-                  className="px-2 py-1 bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded text-[10.5px] font-medium text-[#111C2E] cursor-pointer flex items-center gap-1"
+                  className="px-2 py-1 bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-[10.5px] font-medium text-[#171717] cursor-pointer flex items-center gap-1"
                 >
                   <span>▦</span>
                   <span>Table</span>
@@ -1020,7 +1042,7 @@ export default function OrganizationSettings() {
                 <button
                   type="button"
                   onClick={() => executeCommand('insertHorizontalRule')}
-                  className="px-2 py-1 bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded text-[10.5px] font-medium text-[#111C2E] cursor-pointer"
+                  className="px-2 py-1 bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-[10.5px] font-medium text-[#171717] cursor-pointer"
                 >
                   ― Line
                 </button>
@@ -1029,21 +1051,21 @@ export default function OrganizationSettings() {
             </div>
 
             {/* Simulated Microsoft Word A4 Page Sheet */}
-            <div className="max-w-[850px] mx-auto bg-white min-h-[650px] rounded shadow-md border border-[#D8D3C7] p-8 md:p-12 transition-all">
+            <div className="max-w-[850px] mx-auto bg-white min-h-[650px] rounded shadow-md border border-[#EBEBEB] p-8 md:p-12 transition-all">
               
               {/* Formal Letterhead Top Header */}
-              <div className="border-b-2 border-[#111C2E] pb-3 mb-6 flex justify-between items-end">
+              <div className="border-b-2 border-[#171717] pb-3 mb-6 flex justify-between items-end">
                 <div>
-                  <h2 className="text-xl font-serif font-bold text-[#111C2E] tracking-tight">
+                  <h2 className="text-xl font-serif font-bold text-[#171717] tracking-tight">
                     {activeTemplate?.title || selectedType.toUpperCase()}
                   </h2>
-                  <span className="text-[10px] font-mono text-[#728294] uppercase tracking-wider">
+                  <span className="text-[10px] font-mono text-[#4D4D4D] uppercase tracking-wider">
                     Official Corporate Correspondence Enclave
                   </span>
                 </div>
-                <div className="text-right text-[10px] font-mono text-[#728294]">
+                <div className="text-right text-[10px] font-mono text-[#4D4D4D]">
                   <div>Date: {new Date().toLocaleDateString()}</div>
-                  <div className="text-[#8C5D17] font-semibold">Ref: CL-DOC-{selectedType.toUpperCase().slice(0, 4)}</div>
+                  <div className="text-[#0070F3] font-semibold">Ref: CL-DOC-{selectedType.toUpperCase().slice(0, 4)}</div>
                 </div>
               </div>
 
@@ -1052,12 +1074,12 @@ export default function OrganizationSettings() {
                 ref={editorRef}
                 contentEditable
                 suppressContentEditableWarning
-                className="outline-none min-h-[450px] text-sm text-[#111C2E] font-sans leading-relaxed select-text space-y-3"
+                className="outline-none min-h-[450px] text-sm text-[#171717] font-sans leading-relaxed select-text space-y-3"
                 style={{ wordBreak: 'break-word' }}
               />
 
               {/* Formal Letterhead Bottom Footer */}
-              <div className="border-t border-[#E3DED4] pt-4 mt-8 flex justify-between items-center text-[10px] font-mono text-[#728294]">
+              <div className="border-t border-[#EBEBEB] pt-4 mt-8 flex justify-between items-center text-[10px] font-mono text-[#4D4D4D]">
                 <span>Generated via Cloudlogic Enterprise Platform</span>
                 <span>Page 1 of 1</span>
               </div>
@@ -1068,7 +1090,7 @@ export default function OrganizationSettings() {
               <button
                 onClick={handleResetTemplate}
                 disabled={actionLoading}
-                className="text-xs font-mono text-[#728294] hover:text-[#B83E28] cursor-pointer"
+                className="text-xs font-mono text-[#4D4D4D] hover:text-[#EE0000] cursor-pointer"
               >
                 ↺ Reset to System Default Layout
               </button>
@@ -1078,7 +1100,7 @@ export default function OrganizationSettings() {
                   type="button"
                   onClick={handlePreviewPdf}
                   disabled={actionLoading}
-                  className="px-4 py-2 bg-white hover:bg-[#FAF8F5] border border-[#D5CEC2] rounded text-xs font-mono font-medium text-[#111C2E] flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+                  className="px-4 py-2 bg-white hover:bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono font-medium text-[#171717] flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
                 >
                   <span>👁</span>
                   <span>Preview Rendered PDF</span>
@@ -1087,7 +1109,7 @@ export default function OrganizationSettings() {
                   type="button"
                   onClick={handleSaveTemplate}
                   disabled={actionLoading}
-                  className="px-5 py-2 bg-[#8C5D17] hover:bg-[#784F14] text-white rounded text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+                  className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
                 >
                   <span>💾</span>
                   <span>Save Document</span>
@@ -1105,24 +1127,24 @@ export default function OrganizationSettings() {
       {/* ============================================================= */}
       {activeTab === 'tax' && (
         <div className="space-y-4">
-          <div className="bg-[#18263D] rounded-lg border border-[#273B5B] p-5 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+          <div className="bg-[#171717] rounded-lg border border-[#171717] p-5 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
             <div className="flex items-start gap-4">
-              <div className="w-10 h-10 rounded bg-[#C98A2C]/20 border border-[#C98A2C]/40 flex items-center justify-center text-[#C98A2C] text-lg shrink-0">
+              <div className="w-10 h-10 rounded bg-[#F5A623]/20 border border-[#F5A623]/40 flex items-center justify-center text-[#F5A623] text-lg shrink-0">
                 ⚑
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono tracking-widest text-[#8C9BAE] uppercase font-bold">
+                  <span className="text-[10px] font-mono tracking-widest text-[#888888] uppercase font-bold">
                     ACTIVE TAX JURISDICTION
                   </span>
-                  <span className="px-1.5 py-0.2 bg-[#C98A2C]/25 text-[#E5B56A] border border-[#C98A2C]/40 text-[9px] font-mono rounded-[2px] uppercase">
+                  <span className="px-1.5 py-0.2 bg-[#F5A623]/25 text-[#0070F3] border border-[#F5A623]/40 text-[9px] font-mono rounded-[2px] uppercase">
                     AUTO-INITIALIZED
                   </span>
                 </div>
                 <h2 className="text-sm md:text-base font-bold text-white tracking-wide">
                   Pakistan FBR Salary Tax Slabs (Fiscal Year {taxYear})
                 </h2>
-                <p className="text-[11px] text-[#8C9BAE] max-w-2xl leading-relaxed">
+                <p className="text-[11px] text-[#888888] max-w-2xl leading-relaxed">
                   Brackets apply progressive slab methodology automatically during monthly payroll executions.
                 </p>
               </div>
@@ -1131,18 +1153,18 @@ export default function OrganizationSettings() {
             <button
               disabled={actionLoading}
               onClick={handleSyncTaxTables}
-              className="px-4 py-2 bg-[#101A2B] hover:bg-[#152238] border border-[#2B3E5E] text-white rounded text-xs font-mono font-medium flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50"
+              className="px-4 py-2 bg-[#171717] hover:bg-[#171717] border border-[#171717] text-white rounded text-xs font-mono font-medium flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50"
             >
               <span>↺</span>
               <span>{actionLoading ? 'Syncing...' : 'Sync Tax Tables'}</span>
             </button>
           </div>
 
-          <div className="bg-white rounded-lg border border-[#E3DED4] p-5 space-y-4 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-[#F4F1EA]">
+          <div className="bg-white rounded-lg border border-[#EBEBEB] p-5 space-y-4 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-[#F5F5F5]">
               <div className="flex items-center gap-2">
-                <span className="text-[#8C5D17] text-base">▤</span>
-                <h3 className="text-sm font-bold text-[#111C2E]">Progressive Tax Brackets & Rates</h3>
+                <span className="text-[#0070F3] text-base">▤</span>
+                <h3 className="text-sm font-bold text-[#171717]">Progressive Tax Brackets & Rates</h3>
               </div>
               <div className="flex items-center gap-2 font-mono text-xs">
                 <button
@@ -1152,7 +1174,7 @@ export default function OrganizationSettings() {
                     const newMin = last && last.maxIncome ? Number(last.maxIncome) + 1 : 0;
                     setSlabs([...slabs, { minIncome: newMin, maxIncome: '', baseTax: 0, rate: 0 }]);
                   }}
-                  className="px-3.5 py-1.5 bg-[#8C5D17] hover:bg-[#784F14] text-white rounded font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
+                  className="px-3.5 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
                 >
                   <span>+</span>
                   <span>Add Bracket</span>
@@ -1161,7 +1183,7 @@ export default function OrganizationSettings() {
                   type="button"
                   disabled={actionLoading}
                   onClick={handleSaveSlabs}
-                  className="px-4 py-1.5 bg-[#111C2E] hover:bg-[#1E2B3E] text-white rounded font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+                  className="px-4 py-1.5 bg-[#171717] hover:bg-[#171717] text-white rounded font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
                 >
                   <span>💾</span>
                   <span>Save Slabs</span>
@@ -1172,7 +1194,7 @@ export default function OrganizationSettings() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse font-mono text-xs">
                 <thead>
-                  <tr className="text-[10px] text-[#728294] border-b border-[#EAE6DD] pb-2">
+                  <tr className="text-[10px] text-[#4D4D4D] border-b border-[#F5F5F5] pb-2">
                     <th className="py-2 px-3 font-semibold">Bracket Tier</th>
                     <th className="py-2 px-3 font-semibold">Minimum Annual Income</th>
                     <th className="py-2 px-3 font-semibold">Maximum Annual Income</th>
@@ -1181,23 +1203,23 @@ export default function OrganizationSettings() {
                     <th className="py-2 px-3 text-right font-semibold">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F4F1EA]">
+                <tbody className="divide-y divide-[#F5F5F5]">
                   {loading ? (
                     <tr>
-                      <td colSpan="6" className="py-10 text-center text-[#728294] font-mono text-xs">
+                      <td colSpan="6" className="py-10 text-center text-[#4D4D4D] font-mono text-xs">
                         Loading verified tax slabs from database...
                       </td>
                     </tr>
                   ) : slabs.length === 0 ? (
                     <tr>
-                      <td colSpan="6" className="py-10 text-center text-[#728294] font-mono text-xs">
+                      <td colSpan="6" className="py-10 text-center text-[#4D4D4D] font-mono text-xs">
                         No active tax slabs configured. Click "Sync Tax Tables" above to auto-seed standard FBR rates.
                       </td>
                     </tr>
                   ) : (
                     slabs.map((slab, index) => (
-                      <tr key={index} className="hover:bg-[#FAF8F5]/60 transition-colors">
-                        <td className="py-3 px-3 font-serif font-bold text-[#8C5D17] whitespace-nowrap">
+                      <tr key={index} className="hover:bg-[#FAFAFA]/60 transition-colors">
+                        <td className="py-3 px-3 font-serif font-bold text-[#0070F3] whitespace-nowrap">
                           Slab {index + 1}
                         </td>
                         <td className="py-3 px-3">
@@ -1209,7 +1231,7 @@ export default function OrganizationSettings() {
                               updated[index].minIncome = Number(e.target.value);
                               setSlabs(updated);
                             }}
-                            className="w-36 bg-[#FAF8F5] border border-[#D5CEC2] rounded px-2.5 py-1 text-xs text-[#111C2E] outline-none focus:border-[#8C5D17]"
+                            className="w-36 bg-[#FAFAFA] border border-[#EBEBEB] rounded px-2.5 py-1 text-xs text-[#171717] outline-none focus:border-[#0070F3]"
                           />
                         </td>
                         <td className="py-3 px-3">
@@ -1222,7 +1244,7 @@ export default function OrganizationSettings() {
                               updated[index].maxIncome = e.target.value === '' ? '' : Number(e.target.value);
                               setSlabs(updated);
                             }}
-                            className="w-36 bg-[#FAF8F5] border border-[#D5CEC2] rounded px-2.5 py-1 text-xs text-[#111C2E] outline-none focus:border-[#8C5D17]"
+                            className="w-36 bg-[#FAFAFA] border border-[#EBEBEB] rounded px-2.5 py-1 text-xs text-[#171717] outline-none focus:border-[#0070F3]"
                           />
                         </td>
                         <td className="py-3 px-3">
@@ -1234,7 +1256,7 @@ export default function OrganizationSettings() {
                               updated[index].baseTax = Number(e.target.value);
                               setSlabs(updated);
                             }}
-                            className="w-32 bg-[#FAF8F5] border border-[#D5CEC2] rounded px-2.5 py-1 text-xs text-[#111C2E] outline-none focus:border-[#8C5D17]"
+                            className="w-32 bg-[#FAFAFA] border border-[#EBEBEB] rounded px-2.5 py-1 text-xs text-[#171717] outline-none focus:border-[#0070F3]"
                           />
                         </td>
                         <td className="py-3 px-3">
@@ -1248,9 +1270,9 @@ export default function OrganizationSettings() {
                                 updated[index].rate = Number(e.target.value);
                                 setSlabs(updated);
                               }}
-                              className="w-20 bg-[#FAF8F5] border border-[#D5CEC2] rounded px-2.5 py-1 text-xs text-[#111C2E] outline-none focus:border-[#8C5D17]"
+                              className="w-20 bg-[#FAFAFA] border border-[#EBEBEB] rounded px-2.5 py-1 text-xs text-[#171717] outline-none focus:border-[#0070F3]"
                             />
-                            <span className="text-[#728294] font-semibold">%</span>
+                            <span className="text-[#4D4D4D] font-semibold">%</span>
                           </div>
                         </td>
                         <td className="py-3 px-3 text-right">
@@ -1260,7 +1282,7 @@ export default function OrganizationSettings() {
                               if (slabs.length <= 1) return;
                               setSlabs(slabs.filter((_, i) => i !== index));
                             }}
-                            className="text-[#8C9BAE] hover:text-[#B83E28] transition-colors p-1 cursor-pointer text-sm"
+                            className="text-[#888888] hover:text-[#EE0000] transition-colors p-1 cursor-pointer text-sm"
                           >
                             🗑
                           </button>
@@ -1273,36 +1295,36 @@ export default function OrganizationSettings() {
             </div>
           </div>
 
-          <div className="bg-white rounded-lg border border-[#E3DED4] p-5 space-y-3.5 shadow-xs">
+          <div className="bg-white rounded-lg border border-[#EBEBEB] p-5 space-y-3.5 shadow-xs">
             <div className="flex items-center gap-2">
-              <span className="text-[#8C5D17] text-base font-bold">Σ</span>
-              <h3 className="text-sm font-bold text-[#111C2E]">Progressive Tax Test Calculator Simulator</h3>
+              <span className="text-[#0070F3] text-base font-bold">Σ</span>
+              <h3 className="text-sm font-bold text-[#171717]">Progressive Tax Test Calculator Simulator</h3>
             </div>
-            <p className="text-[11px] text-[#69788A]">
+            <p className="text-[11px] text-[#4D4D4D]">
               Enter sample monthly salary to compute exact monthly tax withholding against active brackets above.
             </p>
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pt-1">
               <div className="flex flex-col sm:flex-row sm:items-center gap-6">
                 <div className="space-y-1">
-                  <span className="text-[9.5px] font-mono uppercase text-[#728294] font-bold block">
+                  <span className="text-[9.5px] font-mono uppercase text-[#4D4D4D] font-bold block">
                     SAMPLE GROSS MONTHLY SALARY (PKR)
                   </span>
                   <input
                     type="number"
                     value={sampleSalary}
                     onChange={(e) => setSampleSalary(e.target.value)}
-                    className="w-48 bg-[#FAF8F5] border border-[#D5CEC2] rounded px-3 py-1.5 font-mono text-xs text-[#111C2E] outline-none focus:border-[#8C5D17]"
+                    className="w-48 bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-1.5 font-mono text-xs text-[#171717] outline-none focus:border-[#0070F3]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <span className="text-[9.5px] font-mono uppercase text-[#728294] font-bold block">
+                  <span className="text-[9.5px] font-mono uppercase text-[#4D4D4D] font-bold block">
                     CALCULATED MONTHLY TAX WITHHOLDING
                   </span>
                   <div className="flex items-center gap-3">
-                    <span className="text-lg font-serif font-bold text-[#8C5D17]">
+                    <span className="text-lg font-serif font-bold text-[#0070F3]">
                       PKR {simulationResult ? Number(simulationResult.monthlyTax || simulationResult.taxAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '31,250.00'}
                     </span>
-                    <span className="px-2 py-0.5 bg-[#FAF3E8] border border-[#E8D4B5] rounded text-[10px] font-mono text-[#8C5D17] font-semibold">
+                    <span className="px-2 py-0.5 bg-[#D3E5FF] border border-[#D3E5FF] rounded text-[10px] font-mono text-[#0070F3] font-semibold">
                       {simulationResult ? `${simulationResult.effectiveRate || '12.5'}% Effective` : '12.5% Effective'}
                     </span>
                   </div>
@@ -1312,7 +1334,7 @@ export default function OrganizationSettings() {
                 type="button"
                 disabled={simulating}
                 onClick={handleRunSimulation}
-                className="px-4 py-2 bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] rounded text-xs font-mono font-medium text-[#111C2E] flex items-center gap-2 cursor-pointer transition-all shadow-2xs self-start md:self-auto disabled:opacity-50"
+                className="px-4 py-2 bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs font-mono font-medium text-[#171717] flex items-center gap-2 cursor-pointer transition-all shadow-2xs self-start md:self-auto disabled:opacity-50"
               >
                 <span>▶</span>
                 <span>{simulating ? 'Computing...' : 'Run Verification Test'}</span>
@@ -1326,48 +1348,121 @@ export default function OrganizationSettings() {
       {/* TAB 3: WORKING HOURS & GRACE PERIODS                         */}
       {/* ============================================================= */}
       {activeTab === 'hours' && (
-        <div className="bg-white rounded-lg border border-[#E3DED4] p-6 space-y-6 shadow-xs">
-          <div className="space-y-1 border-b border-[#F4F1EA] pb-3">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#111C2E]">
-              <span className="w-5 h-5 rounded-full bg-[#FAF3E8] border border-[#E8D4B5] text-[#8C5D17] flex items-center justify-center text-xs">
+        <div className="bg-white rounded-lg border border-[#EBEBEB] p-6 space-y-6 shadow-xs">
+          <div className="space-y-1 border-b border-[#F5F5F5] pb-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#171717]">
+              <span className="w-5 h-5 rounded-full bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] flex items-center justify-center text-xs">
                 ⏱
               </span>
               <h2>Operating Parameters & Attendance Thresholds</h2>
             </div>
-            <p className="text-[11px] text-[#69788A]">
+            <p className="text-[11px] text-[#4D4D4D]">
               Define core organizational working hours, attendance grace periods, and financial defaults.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-mono uppercase text-[#728294] font-bold block">
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
                 STANDARD WORKING HOURS
               </label>
               <div className="grid grid-cols-2 gap-2">
-                <label className="text-[10px] text-[#728294]">
+                <label className="text-[10px] text-[#4D4D4D]">
                   Start
                   <input
                     type="time"
                     value={operatingParams.workingHoursStart}
                     onChange={(e) => setOperatingParams({ ...operatingParams, workingHoursStart: e.target.value })}
-                    className="mt-1 w-full bg-[#FAF8F5] border border-[#D5CEC2] rounded px-3 py-2 text-xs font-mono text-[#111C2E] outline-none focus:border-[#8C5D17]"
+                    className="mt-1 w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
                   />
                 </label>
-                <label className="text-[10px] text-[#728294]">
+                <label className="text-[10px] text-[#4D4D4D]">
                   End
                   <input
                     type="time"
                     value={operatingParams.workingHoursEnd}
                     onChange={(e) => setOperatingParams({ ...operatingParams, workingHoursEnd: e.target.value })}
-                    className="mt-1 w-full bg-[#FAF8F5] border border-[#D5CEC2] rounded px-3 py-2 text-xs font-mono text-[#111C2E] outline-none focus:border-[#8C5D17]"
+                    className="mt-1 w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-3 border border-[#EBEBEB] rounded-lg p-4 bg-[#FAFAFA]">
+                <div>
+                  <h3 className="text-xs font-bold text-[#171717]">Salary calculation & settlement</h3>
+                  <p className="text-[11px] text-[#4D4D4D]">Choose the monthly denominator used for prorated pay and unpaid days.</p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold">
+                    CALCULATION BASIS
+                    <select
+                      value={operatingParams.salaryCalculationBasis}
+                      onChange={(e) => setOperatingParams({ ...operatingParams, salaryCalculationBasis: e.target.value })}
+                      className="mt-1 w-full bg-white border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717]"
+                    >
+                      <option value="CALENDAR_DAYS">Calendar Days (28/29/30/31)</option>
+                      <option value="WORKING_DAYS">Working Days (exclude offs/holidays)</option>
+                    </select>
+                  </label>
+                  <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold">
+                    UNPAID DAY-OFF FINE
+                    <select
+                      value={operatingParams.unpaidLeaveFineType}
+                      onChange={(e) => setOperatingParams({ ...operatingParams, unpaidLeaveFineType: e.target.value })}
+                      className="mt-1 w-full bg-white border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717]"
+                    >
+                      <option value="PER_DAY_SALARY">Per-day salary</option>
+                      <option value="FIXED_AMOUNT">Fixed amount</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  {[['Sunday', 0], ['Monday', 1], ['Tuesday', 2], ['Wednesday', 3], ['Thursday', 4], ['Friday', 5], ['Saturday', 6]].map(([label, day]) => (
+                    <label key={day} className="text-[10px] text-[#4D4D4D] flex items-center gap-1">
+                      <input
+                        type="checkbox"
+                        checked={operatingParams.weeklyOffDays.includes(day)}
+                        onChange={(e) => setOperatingParams({
+                          ...operatingParams,
+                          weeklyOffDays: e.target.checked
+                            ? [...operatingParams.weeklyOffDays, day].sort()
+                            : operatingParams.weeklyOffDays.filter((value) => value !== day),
+                        })}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                {operatingParams.unpaidLeaveFineType === 'FIXED_AMOUNT' && (
+                  <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block max-w-xs">
+                    FIXED FINE PER DAY
+                    <input
+                      type="number"
+                      min="0"
+                      value={operatingParams.unpaidLeaveFixedFine}
+                      onChange={(e) => setOperatingParams({ ...operatingParams, unpaidLeaveFixedFine: Number(e.target.value) })}
+                      className="mt-1 w-full bg-white border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717]"
+                    />
+                  </label>
+                )}
+                <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
+                  COMPANY HOLIDAYS (YYYY-MM-DD, COMMA SEPARATED)
+                  <input
+                    type="text"
+                    value={operatingParams.holidays.join(', ')}
+                    onChange={(e) => setOperatingParams({
+                      ...operatingParams,
+                      holidays: e.target.value.split(',').map((value) => value.trim()).filter(Boolean),
+                    })}
+                    className="mt-1 w-full bg-white border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717]"
+                    placeholder="2026-12-25, 2026-12-31"
                   />
                 </label>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[10px] font-mono uppercase text-[#728294] font-bold block">
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
                 GLOBAL CHECK-IN GRACE PERIOD
               </label>
               <div className="flex items-center gap-3">
@@ -1375,20 +1470,20 @@ export default function OrganizationSettings() {
                   type="number"
                   value={operatingParams.gracePeriodMinutes}
                   onChange={(e) => setOperatingParams({ ...operatingParams, gracePeriodMinutes: Number(e.target.value) })}
-                  className="w-full bg-[#FAF8F5] border border-[#D5CEC2] rounded px-3 py-2 text-xs font-mono text-[#111C2E] outline-none focus:border-[#8C5D17]"
+                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
                 />
-                <span className="text-xs font-mono text-[#728294] whitespace-nowrap">Minutes</span>
+                <span className="text-xs font-mono text-[#4D4D4D] whitespace-nowrap">Minutes</span>
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-mono uppercase text-[#728294] font-bold block">DEFAULT COMPANY CURRENCY</label>
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">DEFAULT COMPANY CURRENCY</label>
               <select
                 value={operatingParams.currency}
                 onChange={(e) => setOperatingParams({ ...operatingParams, currency: e.target.value })}
-                className="w-full bg-[#FAF8F5] border border-[#D5CEC2] rounded px-3 py-2 text-xs font-mono text-[#111C2E] outline-none focus:border-[#8C5D17]"
+                className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
               >
                 <option value="PKR">PKR - Pakistani Rupee</option>
                 <option value="USD">USD - US Dollar</option>
@@ -1399,11 +1494,11 @@ export default function OrganizationSettings() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[10px] font-mono uppercase text-[#728294] font-bold block">DEFAULT COMPANY TIMEZONE</label>
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">DEFAULT COMPANY TIMEZONE</label>
               <select
                 value={operatingParams.timezone}
                 onChange={(e) => setOperatingParams({ ...operatingParams, timezone: e.target.value })}
-                className="w-full bg-[#FAF8F5] border border-[#D5CEC2] rounded px-3 py-2 text-xs font-mono text-[#111C2E] outline-none focus:border-[#8C5D17]"
+                className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
               >
                 <option value="Asia/Karachi">Asia/Karachi (UTC+05:00)</option>
                 <option value="Asia/Dubai">Asia/Dubai (UTC+04:00)</option>
@@ -1416,15 +1511,15 @@ export default function OrganizationSettings() {
           </div>
 
           {operatingParams.timezone !== originalTimezone && (
-            <div className="border border-[#E8D4B5] bg-[#FFF8E8] text-[#8C5D17] rounded p-3 text-xs">
+            <div className="border border-[#D3E5FF] bg-[#FFEFCF] text-[#0070F3] rounded p-3 text-xs">
               <strong>Timezone change warning:</strong> This affects attendance dates and calculations going forward. Existing attendance records will not be recalculated.
             </div>
           )}
 
           <div className="space-y-3">
             <div>
-              <h3 className="text-xs font-bold text-[#111C2E]">Leave policy defaults</h3>
-              <p className="text-[11px] text-[#69788A]">These defaults apply when new employee leave balances are created.</p>
+              <h3 className="text-xs font-bold text-[#171717]">Leave policy defaults</h3>
+              <p className="text-[11px] text-[#4D4D4D]">These defaults apply when new employee leave balances are created.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
@@ -1432,30 +1527,30 @@ export default function OrganizationSettings() {
                 ['casualQuota', 'Casual leave days'],
                 ['sickQuota', 'Sick leave days'],
               ].map(([field, label]) => (
-                <label key={field} className="text-[10px] font-mono uppercase text-[#728294] font-bold">
+                <label key={field} className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold">
                   {label}
                   <input
                     type="number"
                     min="0"
                     value={operatingParams[field]}
                     onChange={(e) => setOperatingParams({ ...operatingParams, [field]: Number(e.target.value) })}
-                    className="mt-1 w-full bg-[#FAF8F5] border border-[#D5CEC2] rounded px-3 py-2 text-xs font-mono text-[#111C2E] outline-none focus:border-[#8C5D17]"
+                    className="mt-1 w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
                   />
                 </label>
               ))}
             </div>
           </div>
 
-          <div className="p-4 bg-[#FAF8F5] border border-[#E3DED4] rounded-lg flex items-center justify-between gap-4">
+          <div className="p-4 bg-[#FAFAFA] border border-[#EBEBEB] rounded-lg flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded bg-white border border-[#D5CEC2] flex items-center justify-center text-sm text-[#8C5D17]">
+              <div className="w-8 h-8 rounded bg-white border border-[#EBEBEB] flex items-center justify-center text-sm text-[#0070F3]">
                 📅
               </div>
               <div>
-                <div className="text-xs font-bold text-[#111C2E]">
+                <div className="text-xs font-bold text-[#171717]">
                   Unpaid Leave Negative Balance Override
                 </div>
-                <p className="text-[11px] text-[#69788A]">
+                <p className="text-[11px] text-[#4D4D4D]">
                   Allow HR managers to approve emergency unpaid leave requests even past zero balance limits.
                 </p>
               </div>
@@ -1468,7 +1563,7 @@ export default function OrganizationSettings() {
                 allowUnpaidNegativeBalance: !operatingParams.allowUnpaidNegativeBalance
               })}
               className={`w-11 h-6 rounded-full transition-colors cursor-pointer relative p-0.5 ${
-                operatingParams.allowUnpaidNegativeBalance ? 'bg-[#8C5D17]' : 'bg-[#D5CEC2]'
+                operatingParams.allowUnpaidNegativeBalance ? 'bg-[#0070F3]' : 'bg-[#EBEBEB]'
               }`}
             >
               <div
@@ -1484,7 +1579,7 @@ export default function OrganizationSettings() {
               type="button"
               disabled={actionLoading}
               onClick={handleSaveOperatingParameters}
-              className="px-5 py-2 bg-[#8C5D17] hover:bg-[#784F14] text-white rounded font-mono font-semibold text-xs flex items-center gap-2 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+              className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded font-mono font-semibold text-xs flex items-center gap-2 cursor-pointer shadow-xs transition-all disabled:opacity-50"
             >
               <span>💾</span>
               <span>Save Operating Parameters</span>
@@ -1498,15 +1593,15 @@ export default function OrganizationSettings() {
       {/* ============================================================= */}
       {activeTab === 'announcements' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-6 bg-white rounded-lg border border-[#E3DED4] p-5 space-y-4 shadow-xs">
-            <div className="flex items-center gap-2 border-b border-[#F4F1EA] pb-3">
-              <span className="text-[#8C5D17] text-base">📢</span>
-              <h2 className="text-xs font-bold text-[#111C2E]">Post New Broadcast Announcement</h2>
+          <div className="lg:col-span-6 bg-white rounded-lg border border-[#EBEBEB] p-5 space-y-4 shadow-xs">
+            <div className="flex items-center gap-2 border-b border-[#F5F5F5] pb-3">
+              <span className="text-[#0070F3] text-base">📢</span>
+              <h2 className="text-xs font-bold text-[#171717]">Post New Broadcast Announcement</h2>
             </div>
 
             <form onSubmit={handlePublishAnnouncement} className="space-y-4 text-xs font-mono">
               <div className="space-y-1">
-                <label className="text-[10px] uppercase text-[#728294] font-bold block">
+                <label className="text-[10px] uppercase text-[#4D4D4D] font-bold block">
                   ANNOUNCEMENT TITLE
                 </label>
                 <input
@@ -1515,18 +1610,18 @@ export default function OrganizationSettings() {
                   placeholder="e.g. Q4 Town Hall & Strategic Roadmap Update"
                   value={announcementForm.title}
                   onChange={(e) => setAnnouncementForm({ ...announcementForm, title: e.target.value })}
-                  className="w-full bg-[#FAF8F5] border border-[#D5CEC2] rounded px-3 py-2 outline-none text-[#111C2E] focus:border-[#8C5D17]"
+                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 outline-none text-[#171717] focus:border-[#0070F3]"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] uppercase text-[#728294] font-bold block">
+                <label className="text-[10px] uppercase text-[#4D4D4D] font-bold block">
                   TARGET AUDIENCE SCOPE
                 </label>
                 <select
                   value={announcementForm.targetAudience}
                   onChange={(e) => setAnnouncementForm({ ...announcementForm, targetAudience: e.target.value })}
-                  className="w-full bg-[#FAF8F5] border border-[#D5CEC2] rounded px-3 py-2 outline-none text-[#111C2E] cursor-pointer"
+                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 outline-none text-[#171717] cursor-pointer"
                 >
                   <option value="all">All Company (Global Tenant Scope)</option>
                   <option value="department">Specific Department</option>
@@ -1535,13 +1630,13 @@ export default function OrganizationSettings() {
 
               {announcementForm.targetAudience === 'department' && (
                 <div className="space-y-1">
-                  <label className="text-[10px] uppercase text-[#728294] font-bold block">
+                  <label className="text-[10px] uppercase text-[#4D4D4D] font-bold block">
                     SELECT DEPARTMENT
                   </label>
                   <select
                     value={announcementForm.targetDepartmentId}
                     onChange={(e) => setAnnouncementForm({ ...announcementForm, targetDepartmentId: e.target.value })}
-                    className="w-full bg-[#FAF8F5] border border-[#D5CEC2] rounded px-3 py-2 outline-none text-[#111C2E] cursor-pointer"
+                    className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 outline-none text-[#171717] cursor-pointer"
                   >
                     <option value="">Select target department...</option>
                     {departments.map((d) => (
@@ -1554,7 +1649,7 @@ export default function OrganizationSettings() {
               )}
 
               <div className="space-y-1">
-                <label className="text-[10px] uppercase text-[#728294] font-bold block">
+                <label className="text-[10px] uppercase text-[#4D4D4D] font-bold block">
                   ANNOUNCEMENT MESSAGE BODY
                 </label>
                 <textarea
@@ -1563,12 +1658,12 @@ export default function OrganizationSettings() {
                   placeholder="Enter broadcast message details here..."
                   value={announcementForm.body}
                   onChange={(e) => setAnnouncementForm({ ...announcementForm, body: e.target.value })}
-                  className="w-full bg-[#FAF8F5] border border-[#D5CEC2] rounded p-3 outline-none text-[#111C2E] focus:border-[#8C5D17] resize-y"
+                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded p-3 outline-none text-[#171717] focus:border-[#0070F3] resize-y"
                 />
               </div>
 
-              <div className="p-3 bg-[#FAF8F5] border border-[#EAE6DD] rounded flex items-start gap-2 text-[10.5px] text-[#69788A]">
-                <span className="text-[#8C5D17] mt-0.5">ⓘ</span>
+              <div className="p-3 bg-[#FAFAFA] border border-[#F5F5F5] rounded flex items-start gap-2 text-[10.5px] text-[#4D4D4D]">
+                <span className="text-[#0070F3] mt-0.5">ⓘ</span>
                 <span>
                   Dispatches in-app notification bell and high-priority SendGrid email digest instantly.
                 </span>
@@ -1578,7 +1673,7 @@ export default function OrganizationSettings() {
                 <button
                   type="submit"
                   disabled={actionLoading}
-                  className="px-5 py-2 bg-[#8C5D17] hover:bg-[#784F14] text-white rounded font-mono font-semibold text-xs flex items-center gap-2 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+                  className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded font-mono font-semibold text-xs flex items-center gap-2 cursor-pointer shadow-xs transition-all disabled:opacity-50"
                 >
                   <span>▶</span>
                   <span>Publish Broadcast Now</span>
@@ -1589,19 +1684,19 @@ export default function OrganizationSettings() {
 
           <div className="lg:col-span-6 space-y-3">
             <div className="flex items-center justify-between px-1">
-              <h2 className="text-xs font-bold text-[#111C2E] font-mono">Active Broadcast Feed</h2>
-              <span className="text-[10.5px] font-mono text-[#728294]">
+              <h2 className="text-xs font-bold text-[#171717] font-mono">Active Broadcast Feed</h2>
+              <span className="text-[10.5px] font-mono text-[#4D4D4D]">
                 {announcements.length} Active Broadcasts
               </span>
             </div>
 
             <div className="space-y-3 font-mono text-xs">
               {loading ? (
-                <div className="bg-white p-8 rounded-lg border border-[#E3DED4] text-center text-[#728294]">
+                <div className="bg-white p-8 rounded-lg border border-[#EBEBEB] text-center text-[#4D4D4D]">
                   Loading announcements...
                 </div>
               ) : announcements.length === 0 ? (
-                <div className="bg-white p-8 rounded-lg border border-[#E3DED4] text-center text-[#728294]">
+                <div className="bg-white p-8 rounded-lg border border-[#EBEBEB] text-center text-[#4D4D4D]">
                   No active broadcast announcements. Post an update using the form on the left.
                 </div>
               ) : (
@@ -1623,29 +1718,29 @@ export default function OrganizationSettings() {
                   return (
                     <div
                       key={item._id}
-                      className="bg-white p-5 rounded-lg border border-[#E3DED4] shadow-xs space-y-3"
+                      className="bg-white p-5 rounded-lg border border-[#EBEBEB] shadow-xs space-y-3"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="px-2 py-0.5 bg-[#FAF3E8] border border-[#E8D4B5] text-[#8C5D17] rounded text-[9.5px] font-bold">
+                        <span className="px-2 py-0.5 bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] rounded text-[9.5px] font-bold">
                           {scopeTag}
                         </span>
-                        <span className="text-[10px] text-[#728294]">{formattedDate}</span>
+                        <span className="text-[10px] text-[#4D4D4D]">{formattedDate}</span>
                       </div>
 
                       <div className="space-y-1.5">
-                        <h3 className="font-bold text-sm text-[#111C2E] leading-snug">
+                        <h3 className="font-bold text-sm text-[#171717] leading-snug">
                           {item.title}
                         </h3>
-                        <p className="text-[11px] text-[#546274] leading-relaxed">
+                        <p className="text-[11px] text-[#4D4D4D] leading-relaxed">
                           {item.body}
                         </p>
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-[#F4F1EA] text-[10px] text-[#728294]">
+                      <div className="flex items-center justify-between pt-2 border-t border-[#F5F5F5] text-[10px] text-[#4D4D4D]">
                         <span>Author: {authorName}</span>
                         <button
                           onClick={() => handleArchiveAnnouncement(item._id)}
-                          className="hover:text-[#B83E28] flex items-center gap-1 cursor-pointer transition-colors"
+                          className="hover:text-[#EE0000] flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <span>🗄</span>
                           <span>Archive</span>

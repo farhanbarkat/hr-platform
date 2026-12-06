@@ -42,6 +42,37 @@ const expenseClaimSchema = new Schema(
       default: 'PENDING',
       index: true,
     },
+    reimbursementMode: {
+      type: String,
+      enum: ['INSTANT_PAYOUT', 'PAYROLL_ADJUSTMENT'],
+      default: 'INSTANT_PAYOUT',
+    },
+    settlementStatus: {
+      type: String,
+      enum: ['UNSETTLED', 'PAID_INSTANTLY', 'QUEUED_FOR_PAYROLL', 'ADJUSTED_IN_PAYROLL'],
+      default: 'UNSETTLED',
+      index: true,
+    },
+    adjustedPayslipId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Payslip',
+      default: null,
+    },
+    settledAt: {
+      type: Date,
+      default: null,
+    },
+    payoutReference: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    adminNote: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: 1000,
+    },
     approvedBy: {
       type: Schema.Types.ObjectId,
       ref: 'User',
@@ -65,5 +96,6 @@ const expenseClaimSchema = new Schema(
 // Compound index for querying employee claims and company review queues efficiently
 expenseClaimSchema.index({ companyId: 1, status: 1 });
 expenseClaimSchema.index({ companyId: 1, employeeId: 1, status: 1 });
+expenseClaimSchema.index({ companyId: 1, employeeId: 1, settlementStatus: 1 });
 
 export const ExpenseClaim = mongoose.model('ExpenseClaim', expenseClaimSchema);

@@ -12,6 +12,7 @@
   "dev:web": "npm run dev --workspace=apps/web",
   "dev:api": "npm run dev --workspace=apps/api",
   "build:web": "npm run build --workspace=apps/web",
+  "reset:superadmin-password": "npm run reset:superadmin-password --workspace=apps/api",
   "generate:types": "openapi-typescript ./packages/shared/openapi.json --output ./packages/shared/api-types.ts"
   
   },
@@ -28,6 +29,7 @@
   },
   "homepage": "https://github.com/farhanbarkat/hr-platform#readme",
   "devDependencies": {
+    "@babel/core": "^7.29.17",
     "openapi-typescript": "^6.7.6",
     "turbo": "^2.10.9",
     "typescript": "^5.4.5"

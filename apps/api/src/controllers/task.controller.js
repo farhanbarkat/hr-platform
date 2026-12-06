@@ -11,13 +11,24 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 export const getTasks = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   const user = req.user;
-  const { teamId, status } = req.query;
+  const { teamId, status, priority, assignedTo, search, startDate, endDate } = req.query;
 
   const userRole = typeof user.role === 'object' ? user.role.name || user.role.code : user.role;
   const query = { companyId };
 
   if (status) {
     query.status = status.toUpperCase();
+  }
+  if (priority) query.priority = priority.toUpperCase();
+  if (assignedTo) query.assignedTo = assignedTo;
+  if (search) {
+    const searchRegex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    query.$and = [{ $or: [{ title: searchRegex }, { description: searchRegex }] }];
+  }
+  if (startDate || endDate) {
+    query.deadline = {};
+    if (startDate) query.deadline.$gte = new Date(`${startDate}T00:00:00.000Z`);
+    if (endDate) query.deadline.$lte = new Date(`${endDate}T23:59:59.999Z`);
   }
 
   // Admin/HR can filter by any team or view all
@@ -148,8 +159,9 @@ export const updateTaskStatus = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
 
-  if (!status || !['TODO', 'IN_PROGRESS', 'COMPLETED'].includes(status.toUpperCase())) {
-    throw new ApiError(400, 'Valid status (TODO, IN_PROGRESS, COMPLETED) is required.');
+  const normalizedStatus = String(status || '').toUpperCase();
+  if (!['TODO', 'IN_PROGRESS', 'REVIEW', 'COMPLETED'].includes(normalizedStatus)) {
+    throw new ApiError(400, 'Valid status (TODO, IN_PROGRESS, REVIEW, COMPLETED) is required.');
   }
 
   const task = await Task.findOne({ _id: id, companyId });
@@ -159,24 +171,22 @@ export const updateTaskStatus = asyncHandler(async (req, res) => {
 
   const userRole = typeof user.role === 'object' ? user.role.name || user.role.code : user.role;
 
-  // Non-admin / employee check: can only update status if assigned to them
-  if (userRole !== 'COMPANY_ADMIN' && userRole !== 'HR' && userRole !== 'SUPER_ADMIN') {
+  // Managers may transition tasks on their board; employees may transition their own tasks.
+  if (!['COMPANY_ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN'].includes(userRole)) {
     const employee = await Employee.findOne({
       companyId,
       $or: [{ userId: user._id || user.id }, { _id: user.employeeId }],
     });
 
-    const isAssigned = task.assignedTo.toString() === employee?._id.toString();
-    const isManagerOfTeam =
-      (userRole === 'MANAGER' || userRole === 'SHIFT_INCHARGE') &&
-      task.teamId.toString() === (employee?.departmentId || employee?.teamId)?.toString();
-
-    if (!isAssigned && !isManagerOfTeam) {
-      throw new ApiError(403, 'You can only update the status of tasks assigned to you.');
+    const isAssigned = employee && task.assignedTo.toString() === employee._id.toString();
+    const isCreator = task.assignedBy?.toString() === (user._id || user.id)?.toString();
+    if (!isAssigned && !isCreator) {
+      throw new ApiError(403, 'You can only update the status of tasks assigned to or created by you.');
     }
   }
 
-  task.status = status.toUpperCase();
+  task.status = normalizedStatus;
+  task.completedAt = normalizedStatus === 'COMPLETED' ? new Date() : null;
   await task.save();
 
   const updatedTask = await Task.findById(task._id)
@@ -194,5 +204,5 @@ export const updateTaskStatus = asyncHandler(async (req, res) => {
     io.to(`team:${task.teamId}`).emit('task:updated', updatedTask);
   }
 
-  return res.status(200).json(new ApiResponse(200, updatedTask, 'Task status updated successfully.'));
+  return res.status(200).json(new ApiResponse(200, { task: updatedTask }, 'Task status updated successfully.'));
 });

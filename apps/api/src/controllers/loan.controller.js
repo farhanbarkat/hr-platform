@@ -4,24 +4,43 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
 import { Loan } from '../models/loan.model.js';
 import { LoanRepayment } from '../models/loanRepayment.model.js';
+import { Company } from '../models/company.model.js';
+import { calculateEmployeeMonthlyPay } from '../utils/payrollCalculator.js';
 import { Employee } from '../models/employee.model.js';
 import { Payslip } from '../models/payslip.model.js';
+import { SalaryStructure } from '../models/salaryStructure.model.js';
 
 /**
  * 1. Apply for Loan (Employee Self-Service)
  */
 export const applyLoan = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
-  const { principal, tenureMonths, purpose } = req.body;
+  const {
+    requestType: rawRequestType = 'LOAN',
+    amount,
+    principal,
+    tenureMonths,
+    reason,
+    purpose,
+  } = req.body;
+  const requestType = String(rawRequestType).toUpperCase();
 
-  const parsedPrincipal = parseFloat(principal);
+  if (!['LOAN', 'SALARY_ADVANCE'].includes(requestType)) {
+    throw new ApiError(400, "Request type must be either 'LOAN' or 'SALARY_ADVANCE'.");
+  }
+
+  const parsedPrincipal = parseFloat(amount ?? principal);
   const parsedTenure = parseInt(tenureMonths, 10);
 
   if (!parsedPrincipal || parsedPrincipal <= 0) {
     throw new ApiError(400, 'A valid loan principal amount is required.');
   }
 
-  if (!parsedTenure || parsedTenure <= 0) {
+  if (requestType === 'LOAN' && (!parsedTenure || parsedTenure < 1 || parsedTenure > 36)) {
+    throw new ApiError(400, 'Loan tenure must be between 1 and 36 months.');
+  }
+
+  if (requestType === 'LOAN' && !Number.isInteger(parsedTenure)) {
     throw new ApiError(400, 'Tenure in months must be a positive integer.');
   }
 
@@ -35,12 +54,60 @@ export const applyLoan = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Employee record not found for the authenticated user.');
   }
 
+  let effectiveTenure = parsedTenure;
+  if (requestType === 'SALARY_ADVANCE') {
+    const activeSalary = await SalaryStructure.findOne({
+      companyId,
+      employeeId: employee._id,
+      effectiveFrom: { $lte: new Date() },
+    }).sort({ effectiveFrom: -1 });
+    const basicSalary = Number(
+      employee.basicSalary ||
+      employee.salaryStructure?.basicSalary ||
+      activeSalary?.basicPay?.toString() ||
+      0
+    );
+    const maxAdvanceAllowed = parseFloat((basicSalary * 0.5).toFixed(2));
+    if (parsedPrincipal > maxAdvanceAllowed) {
+      throw new ApiError(
+        400,
+        `Salary advance cannot exceed 50% of your basic salary (Max: ${maxAdvanceAllowed})`
+      );
+    }
+
+    const existingAdvance = await Loan.findOne({
+      companyId,
+      employeeId: employee._id,
+      requestType: 'SALARY_ADVANCE',
+      status: { $in: ['PENDING', 'APPLIED', 'APPROVED', 'ACTIVE'] },
+    });
+    if (existingAdvance) {
+      throw new ApiError(400, 'You already have an active or pending salary advance.');
+    }
+
+    effectiveTenure = 1;
+    const nextPayrollDate = new Date();
+    nextPayrollDate.setMonth(nextPayrollDate.getMonth() + 1);
+    const contractEndDate = employee.contractEndDate
+      ? new Date(employee.contractEndDate)
+      : null;
+    if (contractEndDate && nextPayrollDate > contractEndDate) {
+      throw new ApiError(
+        400,
+        `CONTRACT_EXPIRY_OVERRUN: Next payroll recovery date exceeds the contract end date (${contractEndDate.toISOString().split('T')[0]}).`
+      );
+    }
+  }
+
   // Guard: Check if employee already has an active or pending loan
-  const existingActiveLoan = await Loan.findOne({
-    companyId,
-    employeeId: employee._id,
-    status: { $in: ['APPLIED', 'APPROVED'] },
-  });
+  const existingActiveLoan = requestType === 'LOAN'
+    ? await Loan.findOne({
+      companyId,
+      employeeId: employee._id,
+      requestType: 'LOAN',
+      status: { $in: ['APPLIED', 'APPROVED', 'ACTIVE'] },
+    })
+    : null;
 
   if (existingActiveLoan) {
     throw new ApiError(
@@ -50,16 +117,19 @@ export const applyLoan = asyncHandler(async (req, res) => {
   }
 
   // Calculate standard Monthly EMI
-  const monthlyEmiVal = parseFloat((parsedPrincipal / parsedTenure).toFixed(2));
+  const monthlyEmiVal = requestType === 'SALARY_ADVANCE'
+    ? parsedPrincipal
+    : parseFloat((parsedPrincipal / effectiveTenure).toFixed(2));
 
   const loan = await Loan.create({
     companyId,
     employeeId: employee._id,
+    requestType,
     principal: mongoose.Types.Decimal128.fromString(parsedPrincipal.toFixed(2)),
     monthlyEmi: mongoose.Types.Decimal128.fromString(monthlyEmiVal.toFixed(2)),
     remainingBalance: mongoose.Types.Decimal128.fromString(parsedPrincipal.toFixed(2)),
-    tenureMonths: parsedTenure,
-    purpose: purpose || '',
+    tenureMonths: effectiveTenure,
+    purpose: reason ?? purpose ?? '',
     status: 'APPLIED',
   });
 
@@ -78,6 +148,7 @@ export const applyLoan = asyncHandler(async (req, res) => {
  */
 export const getMyLoans = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
+  const { requestType } = req.query;
 
   const employee = await Employee.findOne({
     companyId,
@@ -88,7 +159,16 @@ export const getMyLoans = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Employee profile not found.');
   }
 
-  const loans = await Loan.find({ companyId, employeeId: employee._id })
+  const query = { companyId, employeeId: employee._id };
+  if (requestType) {
+    const normalizedType = String(requestType).toUpperCase();
+    if (!['LOAN', 'SALARY_ADVANCE'].includes(normalizedType)) {
+      throw new ApiError(400, 'Invalid request type filter.');
+    }
+    query.requestType = normalizedType;
+  }
+
+  const loans = await Loan.find(query)
     .populate('approvedBy', 'email role')
     .sort({ createdAt: -1 });
 
@@ -231,11 +311,17 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
  */
 export const getAllCompanyLoans = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
-  const { status, employeeId } = req.query;
+  const { status, employeeId, requestType } = req.query;
 
   const query = { companyId };
   if (status) query.status = status;
   if (employeeId) query.employeeId = employeeId;
+  if (requestType) {
+    if (!['LOAN', 'SALARY_ADVANCE'].includes(String(requestType).toUpperCase())) {
+      throw new ApiError(400, 'Invalid request type filter.');
+    }
+    query.requestType = String(requestType).toUpperCase();
+  }
 
   const loans = await Loan.find(query)
     .populate('employeeId', 'firstName lastName employeeId email department designation contractEndDate')
@@ -297,6 +383,7 @@ export const runMonthlyPayroll = asyncHandler(async (req, res) => {
   session.startTransaction();
 
   try {
+    const company = await Company.findById(companyId).session(session);
     let employees = await Employee.find({
       companyId,
       $or: [
@@ -322,7 +409,7 @@ export const runMonthlyPayroll = asyncHandler(async (req, res) => {
       const activeLoan = await Loan.findOne({
         companyId,
         employeeId: emp._id,
-        status: 'APPROVED',
+        status: { $in: ['APPROVED', 'ACTIVE'] },
         remainingBalance: { $gt: mongoose.Types.Decimal128.fromString('0') },
       }).session(session);
 
@@ -334,30 +421,34 @@ export const runMonthlyPayroll = asyncHandler(async (req, res) => {
         const configuredEmi = parseFloat(activeLoan.monthlyEmi.toString());
 
         emiDeduction = Math.min(configuredEmi, currentBalance);
-        const newBalance = parseFloat((currentBalance - emiDeduction).toFixed(2));
-
-        // Decrement Loan Balance atomically
-        activeLoan.remainingBalance = mongoose.Types.Decimal128.fromString(newBalance.toFixed(2));
-        if (newBalance <= 0) {
-          activeLoan.status = 'COMPLETED';
-        }
-        await activeLoan.save({ session });
-
         repaymentAudit = {
           loanId: activeLoan._id,
-          amount: emiDeduction,
           principalBefore: currentBalance,
-          principalAfter: newBalance,
         };
       }
 
-      // 2. Compute Financial Breakdown
-      const basic = parseFloat(emp.basicSalary?.toString() || 80000);
-      const allowances = 10000;
-      const grossPay = basic + allowances;
-      const otherDeductions = 5000;
-      const totalDeductions = otherDeductions + emiDeduction;
-      const netPay = Math.max(0, grossPay - totalDeductions);
+      // 2. Compute the configured prorated financial breakdown
+      const basic = parseFloat(emp.salaryStructure?.basicSalary?.toString() || emp.basicSalary?.toString() || 0);
+      const allowances = parseFloat(emp.salaryStructure?.allowances?.toString() || 0);
+      const calculation = calculateEmployeeMonthlyPay({
+        employee: emp,
+        companyConfig: company,
+        year: parsedYear,
+        month: parsedMonth,
+        loanEmi: emiDeduction,
+      });
+      const grossPay = calculation.earnedGrossPay;
+      const totalDeductions = calculation.unpaidLeaveDeduction + calculation.loanEmiDeduction;
+      const netPay = calculation.netPay;
+
+      if (activeLoan && calculation.loanEmiDeduction > 0) {
+        const newBalance = parseFloat((repaymentAudit.principalBefore - calculation.loanEmiDeduction).toFixed(2));
+        activeLoan.remainingBalance = mongoose.Types.Decimal128.fromString(newBalance.toFixed(2));
+        if (newBalance <= 0) activeLoan.status = 'COMPLETED';
+        await activeLoan.save({ session });
+        repaymentAudit.amount = calculation.loanEmiDeduction;
+        repaymentAudit.principalAfter = newBalance;
+      }
 
       // 3. Create Payslip inside Session matching exact Schema fields
       const payslip = new Payslip({
@@ -368,6 +459,10 @@ export const runMonthlyPayroll = asyncHandler(async (req, res) => {
           year: parsedYear,
           month: parsedMonth,
         },
+        calculationBasis: calculation.calculationBasis,
+        totalBasisDays: calculation.totalBasisDays,
+        payableDays: calculation.payableDays,
+        perDayRate: mongoose.Types.Decimal128.fromString(calculation.perDayRate.toFixed(2)),
         earnings: {
           basicSalary: mongoose.Types.Decimal128.fromString(basic.toFixed(2)),
           allowances: mongoose.Types.Decimal128.fromString(allowances.toFixed(2)),
@@ -376,9 +471,9 @@ export const runMonthlyPayroll = asyncHandler(async (req, res) => {
         },
         deductions: {
           lateDeductions: mongoose.Types.Decimal128.fromString('0.00'),
-          unpaidLeaveDeductions: mongoose.Types.Decimal128.fromString('0.00'),
+          unpaidLeaveDeductions: mongoose.Types.Decimal128.fromString(calculation.unpaidLeaveDeduction.toFixed(2)),
           taxPlaceholder: mongoose.Types.Decimal128.fromString('0.00'),
-          loanEmiPlaceholder: mongoose.Types.Decimal128.fromString(emiDeduction.toFixed(2)),
+          loanEmiPlaceholder: mongoose.Types.Decimal128.fromString(calculation.loanEmiDeduction.toFixed(2)),
           totalDeductions: mongoose.Types.Decimal128.fromString(totalDeductions.toFixed(2)),
         },
         netPay: mongoose.Types.Decimal128.fromString(netPay.toFixed(2)),
@@ -388,13 +483,13 @@ export const runMonthlyPayroll = asyncHandler(async (req, res) => {
       await payslip.save({ session });
 
       // 4. Create LoanRepayment audit document inside Session
-      if (repaymentAudit && emiDeduction > 0) {
+      if (repaymentAudit && calculation.loanEmiDeduction > 0) {
         const repayment = new LoanRepayment({
           companyId,
           loanId: repaymentAudit.loanId,
           employeeId: emp._id,
           payslipId: payslip._id,
-          amount: mongoose.Types.Decimal128.fromString(emiDeduction.toFixed(2)),
+          amount: mongoose.Types.Decimal128.fromString(calculation.loanEmiDeduction.toFixed(2)),
           principalBefore: mongoose.Types.Decimal128.fromString(
             repaymentAudit.principalBefore.toFixed(2)
           ),

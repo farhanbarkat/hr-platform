@@ -5,6 +5,7 @@ import { Payslip } from '../models/payslip.model.js';
 import { PayslipAdjustment } from '../models/payslipAdjustment.model.js';
 import { PayslipPdfService } from '../services/payslipPdf.service.js';
 import mongoose from 'mongoose';
+import { plainMoney } from '../utils/money.js';
 
 export const createAdjustment = asyncHandler(async (req, res) => {
   const { payslipId, type, amount, reason } = req.body;
@@ -35,7 +36,7 @@ export const createAdjustment = asyncHandler(async (req, res) => {
 
   return res
     .status(201)
-    .json(new ApiResponse(201, adjustment, 'Payslip post-approval adjustment logged successfully.'));
+    .json(new ApiResponse(201, plainMoney(adjustment), 'Payslip post-approval adjustment logged successfully.'));
 });
 
 export const generatePdf = asyncHandler(async (req, res) => {
@@ -54,6 +55,20 @@ export const getDownloadUrl = asyncHandler(async (req, res) => {
   }
   const result = await PayslipPdfService.getDownloadUrl(payslipId, req.user, req.companyId);
   return res.status(200).json(new ApiResponse(200, result, 'Download URL generated.'));
+});
+
+export const explainPayslip = asyncHandler(async (req, res) => {
+  const payslip = await Payslip.findOne({
+    _id: req.params.payslipId,
+    companyId: req.companyId,
+  }).select('trace reviewReason status period employeeId earnings deductions netPay');
+  if (!payslip) throw new ApiError(404, 'Payslip not found.');
+  return res.status(200).json(new ApiResponse(200, {
+    trace: payslip.trace || [],
+    status: payslip.status,
+    reviewReason: payslip.reviewReason,
+    period: payslip.period,
+  }, 'Payslip calculation trace retrieved.'));
 });
 
 export const updatePayslip = asyncHandler(async (req, res) => {
@@ -80,5 +95,5 @@ export const updatePayslip = asyncHandler(async (req, res) => {
 
   return res
     .status(200)
-    .json(new ApiResponse(200, payslip, 'Payslip updated successfully.'));
+    .json(new ApiResponse(200, plainMoney(payslip), 'Payslip updated successfully.'));
 });

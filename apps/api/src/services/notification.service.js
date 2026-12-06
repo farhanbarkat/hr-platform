@@ -1,7 +1,7 @@
 import { Company } from '../models/company.model.js';
 import { Employee } from '../models/employee.model.js';
 import { Notification } from '../models/notification.model.js';
-import { notificationQueue } from '../queues/notification.queue.js';
+import { sendEmail } from '../utils/sendEmail.js';
 
 export class NotificationService {
   /**
@@ -55,21 +55,21 @@ export class NotificationService {
       }
     }
 
-    // 2. Email Channel (BullMQ Job Queue with Retry Backoff)
+    // 2. Email Channel (SMTP via the shared OpsDeck mailer)
     if (channels.includes('EMAIL') && emailDetails?.to) {
-      try {
-        await notificationQueue.add('send-email', {
-          channel: 'EMAIL',
-          notificationId: savedNotification?._id,
-          payload: {
-            to: emailDetails.to,
-            subject: emailDetails.subject || title,
-            text: emailDetails.text || message,
-            html: emailDetails.html,
-          },
-        });
-      } catch (err) {
-        console.error('[NotificationService] Failed to queue email job:', err.message);
+      const result = await sendEmail({
+        to: emailDetails.to,
+        subject: emailDetails.subject || title,
+        text: emailDetails.text || message,
+        html: emailDetails.html,
+      });
+      if (savedNotification) {
+        try {
+          savedNotification.emailDeliveryStatus = result.success ? 'SENT' : 'FAILED';
+          await savedNotification.save();
+        } catch (err) {
+          console.error('[NotificationService] Failed to record email delivery status:', err.message);
+        }
       }
     }
 

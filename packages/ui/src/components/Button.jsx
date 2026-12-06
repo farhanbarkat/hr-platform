@@ -11,13 +11,13 @@ export const Button = React.forwardRef(({
   ...props
 }, ref) => {
   // Base 6px radius, min 44x44 tap target per Section A.5
-  const baseStyles = 'inline-flex items-center justify-center font-sans font-medium transition-all focus:outline-none focus:ring-2 focus:ring-[#B9812E]/30 disabled:opacity-40 disabled:cursor-not-allowed rounded-[6px] min-h-[44px] min-w-[44px] select-none';
+  const baseStyles = 'inline-flex items-center justify-center font-sans font-medium transition-all focus:outline-none focus:ring-2 focus:ring-[#0070F3]/30 disabled:opacity-40 disabled:cursor-not-allowed rounded-[6px] min-h-[44px] min-w-[44px] select-none';
 
   const variants = {
-    primary: 'bg-[#B9812E] text-white hover:bg-[#A37126] active:bg-[#8F6120] border-0 shadow-[0_1px_2px_rgba(22,35,59,0.08)]',
-    secondary: 'bg-transparent text-[#16233B] border border-[#D8D3C7] hover:bg-black/[0.04] active:bg-black/[0.08]',
-    destructive: 'bg-[#B3432E] text-white hover:bg-[#9B3A27] active:bg-[#853121] border-0 shadow-[0_1px_2px_rgba(22,35,59,0.08)]',
-    ghost: 'bg-transparent text-[#5B6B79] hover:text-[#16233B] hover:bg-black/[0.04] active:bg-black/[0.08] border-0',
+    primary: 'bg-[#0070F3] text-white hover:bg-[#0761D1] active:bg-[#0761D1] border-0 shadow-[0_1px_2px_rgba(0,0,0,0.08)]',
+    secondary: 'bg-transparent text-[#171717] border border-[#EBEBEB] hover:bg-black/[0.04] active:bg-black/[0.08]',
+    destructive: 'bg-[#EE0000] text-white hover:bg-[#C50000] active:bg-[#C50000] border-0 shadow-[0_1px_2px_rgba(0,0,0,0.08)]',
+    ghost: 'bg-transparent text-[#4D4D4D] hover:text-[#171717] hover:bg-black/[0.04] active:bg-black/[0.08] border-0',
   };
 
   const sizes = {

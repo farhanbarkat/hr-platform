@@ -22,15 +22,15 @@ export default function AttendanceTrendChart({ data = [], loading = false }) {
   ];
 
   return (
-    <div className="bg-white border border-[#E3DED4] rounded-lg p-5 shadow-xs flex flex-col justify-between">
-      <div className="flex items-center justify-between pb-3 border-b border-[#F4F1EA]">
+    <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-xs flex flex-col justify-between">
+      <div className="flex items-center justify-between pb-3 border-b border-[#F5F5F5]">
         <div>
-          <span className="text-[9.5px] font-mono tracking-widest text-[#728294] uppercase font-semibold">
+          <span className="text-[9.5px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
             WORKFORCE TELEMETRY
           </span>
-          <h3 className="text-sm font-bold text-[#16233B] mt-0.5">7-Day Attendance Velocity</h3>
+          <h3 className="text-sm font-bold text-[#171717] mt-0.5">7-Day Attendance Velocity</h3>
         </div>
-        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FAF8F5] border border-[#E3DED4] text-[#8C5D17]">
+        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FAFAFA] border border-[#EBEBEB] text-[#0070F3]">
           {loading ? 'SYNCING...' : 'LIVE SYNC ACTIVE'}
         </span>
       </div>
@@ -40,21 +40,21 @@ export default function AttendanceTrendChart({ data = [], loading = false }) {
           <AreaChart data={chartData} margin={{ top: 5, right: 10, left: -25, bottom: 0 }}>
             <defs>
               <linearGradient id="presentGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#C98A2C" stopOpacity={0.35} />
-                <stop offset="95%" stopColor="#C98A2C" stopOpacity={0.0} />
+                <stop offset="5%" stopColor="#F5A623" stopOpacity={0.35} />
+                <stop offset="95%" stopColor="#F5A623" stopOpacity={0.0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#F0EBE1" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#F5F5F5" vertical={false} />
             <XAxis
               dataKey="day"
-              stroke="#8C9BAE"
+              stroke="#888888"
               fontSize={10}
               tickLine={false}
               axisLine={false}
               fontFamily="monospace"
             />
             <YAxis
-              stroke="#8C9BAE"
+              stroke="#888888"
               fontSize={10}
               tickLine={false}
               axisLine={false}
@@ -63,10 +63,10 @@ export default function AttendanceTrendChart({ data = [], loading = false }) {
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: '#0B1320',
-                borderColor: '#162235',
+                backgroundColor: '#171717',
+                borderColor: '#171717',
                 borderRadius: '4px',
-                color: '#fff',
+                color: '#FFFFFF',
                 fontSize: '11px',
                 fontFamily: 'monospace',
               }}
@@ -75,7 +75,7 @@ export default function AttendanceTrendChart({ data = [], loading = false }) {
               type="monotone"
               dataKey="present"
               name="Present Staff"
-              stroke="#C98A2C"
+              stroke="#F5A623"
               strokeWidth={2}
               fillOpacity={1}
               fill="url(#presentGradient)"

@@ -153,20 +153,20 @@ export default function AuditLogs() {
   };
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#16233B] pb-12">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-12">
       {/* Top Header Section Matching Image */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-[26px] font-bold tracking-tight text-[#16233B]">
+            <h1 className="text-[26px] font-bold tracking-tight text-[#171717]">
               Global Platform Audit Trail
             </h1>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FAF3E8] border border-[#E8D4B5] text-[#8C5D17] text-[10px] font-mono font-bold tracking-wider uppercase">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#8C5D17] animate-pulse" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] text-[10px] font-mono font-bold tracking-wider uppercase">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#0070F3] animate-pulse" />
               LIVE STREAM
             </span>
           </div>
-          <p className="text-xs text-[#5B6B79] mt-0.5">
+          <p className="text-xs text-[#4D4D4D] mt-0.5">
             Searchable, immutable operational and security event ledger across all platform tenants.
           </p>
         </div>
@@ -175,14 +175,14 @@ export default function AuditLogs() {
         <div className="flex items-center gap-2.5">
           <button
             onClick={handleExportCSV}
-            className="px-3.5 py-2 bg-white border border-[#D8D3C7] hover:bg-[#FAF9F6] text-[#16233B] text-xs font-mono font-medium rounded flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
+            className="px-3.5 py-2 bg-white border border-[#EBEBEB] hover:bg-[#FAFAFA] text-[#171717] text-xs font-mono font-medium rounded flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
           >
             <span>📥</span>
             <span>Export CSV</span>
           </button>
           <button
             onClick={handleExportJSON}
-            className="px-3.5 py-2 bg-[#0E1826] hover:bg-[#16233B] text-white text-xs font-mono font-medium rounded flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
+            className="px-3.5 py-2 bg-[#171717] hover:bg-[#171717] text-white text-xs font-mono font-medium rounded flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
           >
             <span>&lt;&gt;</span>
             <span>Export JSON</span>
@@ -195,7 +195,7 @@ export default function AuditLogs() {
         {/* Left Column: Filter Controls & Logs Table */}
         <div className={`${inspectedLog ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-4 transition-all`}>
           {/* Filter Container Matching Image */}
-          <div className="bg-white p-4 rounded-lg border border-[#D8D3C7] shadow-2xs space-y-3">
+          <div className="bg-white p-4 rounded-lg border border-[#EBEBEB] shadow-2xs space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* Date Filter Dropdown */}
               <div className="relative">
@@ -205,14 +205,14 @@ export default function AuditLogs() {
                     setTimeRange(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full pl-8 pr-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono text-[#16233B] outline-none cursor-pointer"
+                  className="w-full pl-8 pr-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono text-[#171717] outline-none cursor-pointer"
                 >
                   <option value="24H">Last 24 Hours</option>
                   <option value="7D">Last 7 Days</option>
                   <option value="30D">Last 30 Days</option>
                   <option value="ALL">All Time</option>
                 </select>
-                <span className="absolute left-2.5 top-2.5 text-[#728294] text-xs">📅</span>
+                <span className="absolute left-2.5 top-2.5 text-[#4D4D4D] text-xs">📅</span>
               </div>
 
               {/* All Tenants Dropdown */}
@@ -223,7 +223,7 @@ export default function AuditLogs() {
                     setSelectedCompanyId(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full pl-8 pr-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono text-[#16233B] outline-none cursor-pointer"
+                  className="w-full pl-8 pr-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono text-[#171717] outline-none cursor-pointer"
                 >
                   <option value="ALL">All Tenants</option>
                   {companies.map((c) => (
@@ -232,7 +232,7 @@ export default function AuditLogs() {
                     </option>
                   ))}
                 </select>
-                <span className="absolute left-2.5 top-2.5 text-[#728294] text-xs">🏢</span>
+                <span className="absolute left-2.5 top-2.5 text-[#4D4D4D] text-xs">🏢</span>
               </div>
             </div>
 
@@ -243,14 +243,14 @@ export default function AuditLogs() {
                 placeholder="Search by actor email or ID..."
                 value={actorQuery}
                 onChange={(e) => setActorQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono text-[#16233B] outline-none focus:border-[#8C5D17]"
+                className="w-full pl-8 pr-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
               />
-              <span className="absolute left-2.5 top-2.5 text-[#728294] text-xs">👤</span>
+              <span className="absolute left-2.5 top-2.5 text-[#4D4D4D] text-xs">👤</span>
             </div>
 
             {/* Event Type Filter Pills Matching Image */}
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-[10px] font-mono font-bold text-[#728294] uppercase tracking-wider mr-1">
+              <span className="text-[10px] font-mono font-bold text-[#4D4D4D] uppercase tracking-wider mr-1">
                 EVENT TYPES:
               </span>
               {eventPillTypes.map((pill) => {
@@ -265,12 +265,12 @@ export default function AuditLogs() {
                     }}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10.5px] font-mono border transition-all cursor-pointer ${
                       isActive
-                        ? 'bg-[#16233B] text-white border-[#16233B] font-bold'
+                        ? 'bg-[#171717] text-white border-[#171717] font-bold'
                         : pill.color === 'amber'
-                        ? 'bg-[#FAF4E8] text-[#8C5D17] border-[#E8D4B5]'
+                        ? 'bg-[#D3E5FF] text-[#0070F3] border-[#D3E5FF]'
                         : pill.color === 'blue'
-                        ? 'bg-[#EBF4FA] text-[#1D5E8C] border-[#C5DCEB]'
-                        : 'bg-[#FDEEEB] text-[#B83E28] border-[#F5C2BA]'
+                        ? 'bg-[#D3E5FF] text-[#0761D1] border-[#D3E5FF]'
+                        : 'bg-[#F7D4D6] text-[#EE0000] border-[#F7D4D6]'
                     }`}
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-current" />
@@ -282,7 +282,7 @@ export default function AuditLogs() {
                 <button
                   type="button"
                   onClick={() => setSelectedEventType('ALL')}
-                  className="text-[10px] font-mono text-[#8C5D17] underline ml-1 cursor-pointer"
+                  className="text-[10px] font-mono text-[#0070F3] underline ml-1 cursor-pointer"
                 >
                   Clear
                 </button>
@@ -291,26 +291,26 @@ export default function AuditLogs() {
           </div>
 
           {/* Audit Logs Table */}
-          <div className="bg-white rounded-lg border border-[#D8D3C7] overflow-hidden shadow-2xs">
+          <div className="bg-white rounded-lg border border-[#EBEBEB] overflow-hidden shadow-2xs">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#FAF9F6] border-b border-[#D8D3C7] text-[10px] font-mono uppercase text-[#728294] tracking-wider">
+                  <tr className="bg-[#FAFAFA] border-b border-[#EBEBEB] text-[10px] font-mono uppercase text-[#4D4D4D] tracking-wider">
                     <th className="py-3 px-4">TIMESTAMP</th>
                     <th className="py-3 px-4">ACTOR</th>
                     <th className="py-3 px-4">TARGET TENANT</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F4F1EA] text-xs font-sans">
+                <tbody className="divide-y divide-[#F5F5F5] text-xs font-sans">
                   {loading ? (
                     <tr>
-                      <td colSpan="3" className="py-12 text-center font-mono text-xs text-[#728294]">
+                      <td colSpan="3" className="py-12 text-center font-mono text-xs text-[#4D4D4D]">
                         Syncing platform audit trail...
                       </td>
                     </tr>
                   ) : displayedLogs.length === 0 ? (
                     <tr>
-                      <td colSpan="3" className="py-12 text-center font-mono text-xs text-[#728294]">
+                      <td colSpan="3" className="py-12 text-center font-mono text-xs text-[#4D4D4D]">
                         No audit events recorded for this criteria.
                       </td>
                     </tr>
@@ -343,27 +343,27 @@ export default function AuditLogs() {
                           onClick={() => setInspectedLog(log)}
                           className={`cursor-pointer transition-colors ${
                             isSelected
-                              ? 'bg-[#FAF4E8]/90 border-l-3 border-[#8C5D17]'
-                              : 'hover:bg-[#FAF9F6]/80'
+                              ? 'bg-[#D3E5FF]/90 border-l-3 border-[#0070F3]'
+                              : 'hover:bg-[#FAFAFA]/80'
                           }`}
                         >
                           {/* Timestamp */}
-                          <td className="py-3.5 px-4 font-mono text-[11px] text-[#16233B] whitespace-nowrap">
+                          <td className="py-3.5 px-4 font-mono text-[11px] text-[#171717] whitespace-nowrap">
                             {ts}
                           </td>
 
                           {/* Actor */}
                           <td className="py-3.5 px-4">
-                            <div className="font-bold text-[#111C2E] font-mono text-[11.5px]">
+                            <div className="font-bold text-[#171717] font-mono text-[11.5px]">
                               {actorEmail}
                             </div>
                             <span
                               className={`inline-block px-1.5 py-0.5 rounded-[2px] text-[8.5px] font-mono font-bold uppercase tracking-wider mt-0.5 ${
                                 actorRole === 'SYSADMIN'
-                                  ? 'bg-[#16233B]/10 text-[#16233B]'
+                                  ? 'bg-[#171717]/10 text-[#171717]'
                                   : actorRole === 'AUTOMATON'
-                                  ? 'bg-[#1D5E8C]/10 text-[#1D5E8C]'
-                                  : 'bg-[#B83E28]/10 text-[#B83E28]'
+                                  ? 'bg-[#0761D1]/10 text-[#0761D1]'
+                                  : 'bg-[#EE0000]/10 text-[#EE0000]'
                               }`}
                             >
                               {actorRole}
@@ -373,10 +373,10 @@ export default function AuditLogs() {
                           {/* Target Tenant */}
                           <td className="py-3.5 px-4">
                             <div className="flex items-center gap-2">
-                              <span className="w-5 h-5 rounded bg-[#FAF4E8] border border-[#E8D4B5] text-[#8C5D17] font-mono font-bold text-[9px] flex items-center justify-center shrink-0">
+                              <span className="w-5 h-5 rounded bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] font-mono font-bold text-[9px] flex items-center justify-center shrink-0">
                                 {tenantInitials}
                               </span>
-                              <span className="font-medium text-[#111C2E] truncate max-w-[140px]">
+                              <span className="font-medium text-[#171717] truncate max-w-[140px]">
                                 {tenantName}
                               </span>
                             </div>
@@ -390,7 +390,7 @@ export default function AuditLogs() {
             </div>
 
             {/* Pagination Controls */}
-            <div className="p-3 bg-[#FAF9F6] border-t border-[#D8D3C7] flex items-center justify-between text-xs font-mono text-[#728294]">
+            <div className="p-3 bg-[#FAFAFA] border-t border-[#EBEBEB] flex items-center justify-between text-xs font-mono text-[#4D4D4D]">
               <span>
                 Showing {displayedLogs.length} of {totalCount} records
               </span>
@@ -398,17 +398,17 @@ export default function AuditLogs() {
                 <button
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="px-2.5 py-1 bg-white border border-[#D8D3C7] rounded hover:bg-[#FAF8F5] disabled:opacity-40 cursor-pointer"
+                  className="px-2.5 py-1 bg-white border border-[#EBEBEB] rounded hover:bg-[#FAFAFA] disabled:opacity-40 cursor-pointer"
                 >
                   Prev
                 </button>
-                <span className="font-bold text-[#16233B]">
+                <span className="font-bold text-[#171717]">
                   {page} / {totalPages}
                 </span>
                 <button
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="px-2.5 py-1 bg-white border border-[#D8D3C7] rounded hover:bg-[#FAF8F5] disabled:opacity-40 cursor-pointer"
+                  className="px-2.5 py-1 bg-white border border-[#EBEBEB] rounded hover:bg-[#FAFAFA] disabled:opacity-40 cursor-pointer"
                 >
                   Next
                 </button>
@@ -419,16 +419,16 @@ export default function AuditLogs() {
 
         {/* Right Column: Live Event Inspection Card Matching Image */}
         {inspectedLog && (
-          <div className="lg:col-span-5 bg-white rounded-lg border border-[#D8D3C7] shadow-xs overflow-hidden sticky top-6 animate-fade-in">
+          <div className="lg:col-span-5 bg-white rounded-lg border border-[#EBEBEB] shadow-xs overflow-hidden sticky top-6 animate-fade-in">
             {/* Inspector Header */}
-            <div className="p-4 px-5 border-b border-[#EAE7DF] bg-[#FAF9F6] flex justify-between items-center">
+            <div className="p-4 px-5 border-b border-[#F5F5F5] bg-[#FAFAFA] flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <span className="text-sm">🔍</span>
-                <h2 className="text-sm font-bold text-[#16233B]">Event Inspection</h2>
+                <h2 className="text-sm font-bold text-[#171717]">Event Inspection</h2>
               </div>
               <button
                 onClick={() => setInspectedLog(null)}
-                className="text-xs text-[#728294] hover:text-[#16233B] cursor-pointer"
+                className="text-xs text-[#4D4D4D] hover:text-[#171717] cursor-pointer"
               >
                 ✕
               </button>
@@ -436,37 +436,37 @@ export default function AuditLogs() {
 
             <div className="p-5 space-y-4 text-xs font-mono">
               {/* Event Metadata Grid */}
-              <div className="grid grid-cols-2 gap-4 pb-3 border-b border-[#F4F1EA]">
+              <div className="grid grid-cols-2 gap-4 pb-3 border-b border-[#F5F5F5]">
                 <div>
-                  <span className="text-[9.5px] uppercase text-[#728294] block font-bold">
+                  <span className="text-[9.5px] uppercase text-[#4D4D4D] block font-bold">
                     EVENT ID
                   </span>
-                  <span className="text-[#16233B] font-semibold truncate block mt-0.5">
+                  <span className="text-[#171717] font-semibold truncate block mt-0.5">
                     {inspectedLog._id || 'evt_01HD9X2YV...'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[9.5px] uppercase text-[#728294] block font-bold">
+                  <span className="text-[9.5px] uppercase text-[#4D4D4D] block font-bold">
                     SEVERITY
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[#8C5D17] font-bold mt-0.5">
+                  <span className="inline-flex items-center gap-1 text-[#0070F3] font-bold mt-0.5">
                     <span>⚠</span>
                     <span>{inspectedLog.action?.includes('DELETE') ? 'Critical' : 'High'}</span>
                   </span>
                 </div>
                 <div>
-                  <span className="text-[9.5px] uppercase text-[#728294] block font-bold">
+                  <span className="text-[9.5px] uppercase text-[#4D4D4D] block font-bold">
                     SESSION ID
                   </span>
-                  <span className="text-[#5B6B79] block mt-0.5 truncate">
+                  <span className="text-[#4D4D4D] block mt-0.5 truncate">
                     {inspectedLog.sessionId || 'ses_09K21LMN88'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[9.5px] uppercase text-[#728294] block font-bold">
+                  <span className="text-[9.5px] uppercase text-[#4D4D4D] block font-bold">
                     GEO LOCATION / IP
                   </span>
-                  <span className="text-[#5B6B79] block mt-0.5 truncate">
+                  <span className="text-[#4D4D4D] block mt-0.5 truncate">
                     {inspectedLog.ipAddress || 'Seattle, WA, US'}
                   </span>
                 </div>
@@ -475,19 +475,19 @@ export default function AuditLogs() {
               {/* Raw JSON Payload Terminal View */}
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
-                  <span className="text-[10px] uppercase font-bold text-[#728294]">
+                  <span className="text-[10px] uppercase font-bold text-[#4D4D4D]">
                     RAW PAYLOAD (JSON)
                   </span>
                   <button
                     onClick={handleCopyJSON}
-                    className="text-[10.5px] text-[#8C5D17] hover:underline cursor-pointer flex items-center gap-1"
+                    className="text-[10.5px] text-[#0070F3] hover:underline cursor-pointer flex items-center gap-1"
                   >
                     <span>📋</span>
                     <span>{copied ? 'Copied!' : 'Copy'}</span>
                   </button>
                 </div>
 
-                <div className="bg-[#0B1320] text-[#7BD492] p-4 rounded-md overflow-x-auto max-h-[380px] font-mono text-[11px] leading-relaxed border border-[#162335]">
+                <div className="bg-[#171717] text-[#0070F3] p-4 rounded-md overflow-x-auto max-h-[380px] font-mono text-[11px] leading-relaxed border border-[#171717]">
                   <pre>{JSON.stringify(inspectedLog, null, 2)}</pre>
                 </div>
               </div>

@@ -113,9 +113,10 @@ export default function SuperAdminLayout() {
       : 'SA';
 
   return (
-    <div className="flex h-screen flex-col bg-[#F6F5F1] overflow-hidden md:flex-row">
+    <div className="flex h-screen flex-col bg-[#FAFAFA] overflow-hidden md:flex-row">
       <Sidebar
-        productName="PLATFORM CORE"
+        logo={<img src="/opsdeck-mark-light.png" alt="" className="h-8 w-8 object-contain" />}
+        productName="OpsDeck"
         subtitle="SUPER ADMIN"
         badgeText="PROD V1.0.0"
         navItems={navItems}

@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "mongodb-hr-platform": {
+      "type": "stdio",
+      "command": "node",
+      "args": [".mcp/mongodb-mcp-launcher.cjs"],
+      "tools": ["*"]
+    },
+    "postman": {
+      "type": "http",
+      "url": "https://mcp.postman.com/minimal",
+      "tools": ["*"]
+    }
+  }
+}

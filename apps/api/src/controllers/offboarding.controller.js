@@ -7,8 +7,8 @@ import { Offboarding } from '../models/offboarding.model.js';
 import { ClearanceChecklistItem } from '../models/clearanceChecklist.model.js';
 import { Employee } from '../models/employee.model.js';
 import { User } from '../models/user.model.js';
-import { SalaryStructure } from '../models/salaryStructure.model.js';
-import { LeaveBalance } from '../models/leaveBalance.model.js';
+import { generateFinalSettlement } from '../services/finalSettlement.service.js';
+import { plainMoney } from '../utils/money.js';
 import { LetterTemplateService } from '../services/letterTemplate.service.js';
 import { NotificationService } from '../services/notification.service.js';
 
@@ -19,30 +19,62 @@ const DEFAULT_CHECKLIST_ITEMS = [
   { itemType: 'hrClearance', title: 'HR Exit Interview & ID Badge', description: 'Complete exit survey and surrender office physical ID.' },
 ];
 
+const EXIT_ADMIN_ROLES = ['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN', 'ADMIN'];
+const canManageExits = (user) => {
+  const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
+  return EXIT_ADMIN_ROLES.includes(String(user?.role || '').toUpperCase()) ||
+    permissions.includes('*') || permissions.includes('employee.update');
+};
+
+const utcDay = (value) => {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+};
+
+const ownEmployeeFor = (req) => Employee.findOne({
+  companyId: req.companyId,
+  $or: [{ userId: req.user._id }, ...(req.user.employeeId ? [{ _id: req.user.employeeId }] : [])],
+});
+
 /**
- * 1. Initiate Offboarding (Self-Resignation or HR-Termination)
+ * 1. Start an exit.
+ *  - Self-service (any staff role): no employeeId, or your own -> resignation
+ *    in 'submitted' (pending HR acknowledgement).
+ *  - Company Admin / HR on behalf of someone: exitType RESIGNATION or
+ *    TERMINATION, acknowledged immediately with the clearance checklist.
  */
 export const initiateOffboarding = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
-  const { employeeId, reason, lastWorkingDate, noticePeriodDays, exitInterviewNotes } = req.body;
+  const { employeeId, reason, lastWorkingDate, noticePeriodDays, exitInterviewNotes, exitType } = req.body;
 
-  let targetEmployeeId = employeeId;
+  const ownEmployee = await ownEmployeeFor(req);
+  const role = String(req.user.role || '').toUpperCase();
+  const isSelf = role === 'EMPLOYEE' || !employeeId ||
+    (ownEmployee && String(ownEmployee._id) === String(employeeId));
 
-  if (req.user.role === 'EMPLOYEE' || req.user.role === 'employee') {
-    targetEmployeeId = req.user.employeeId || req.user._id;
+  let employee;
+  if (isSelf) {
+    employee = ownEmployee;
+    if (!employee) throw new ApiError(404, 'No employee profile is linked to your account.');
+    if (role === 'COMPANY_ADMIN') {
+      throw new ApiError(400, 'The Company Admin account cannot resign through self-service.');
+    }
+  } else {
+    // Starting an exit for someone else is an HR action (MANAGER cannot).
+    if (!canManageExits(req.user)) {
+      throw new ApiError(403, 'Only Company Admin or HR can start an exit for another employee.');
+    }
+    if (!mongoose.Types.ObjectId.isValid(employeeId)) throw new ApiError(400, 'Invalid employee ID.');
+    employee = await Employee.findOne({ _id: employeeId, companyId }).populate('userId', 'role');
+    if (!employee) throw new ApiError(404, 'Employee record not found in this organization.');
+    if (employee.userId?.role === 'COMPANY_ADMIN') {
+      throw new ApiError(400, 'The Company Admin cannot be offboarded from here.');
+    }
   }
 
-  if (!targetEmployeeId) {
-    throw new ApiError(400, 'Employee ID is required.');
-  }
-
-  const employee = await Employee.findOne({
-    companyId,
-    $or: [{ _id: targetEmployeeId }, { userId: targetEmployeeId }],
-  });
-
-  if (!employee) {
-    throw new ApiError(404, 'Employee record not found in this organization.');
+  if (['RESIGNED', 'TERMINATED'].includes(employee.employmentStatus)) {
+    throw new ApiError(400, `This employee has already left (${employee.employmentStatus}).`);
   }
 
   const activeOffboarding = await Offboarding.findOne({
@@ -50,28 +82,42 @@ export const initiateOffboarding = asyncHandler(async (req, res) => {
     employeeId: employee._id,
     status: { $nin: ['exited', 'rejected'] },
   });
-
   if (activeOffboarding) {
-    throw new ApiError(400, `An active offboarding cycle already exists (Status: ${activeOffboarding.status}).`);
+    throw new ApiError(409, `An exit is already in progress for this employee (status: ${activeOffboarding.status}).`);
   }
 
-  const isSelf = req.user.role === 'EMPLOYEE' || req.user.role === 'employee';
-  const calculatedNotice = Number(noticePeriodDays) || 30;
+  const calculatedNotice = Math.max(0, Number(noticePeriodDays) || 30);
+  const today = utcDay(new Date());
+  let lwd;
+  if (lastWorkingDate) {
+    lwd = utcDay(lastWorkingDate);
+    if (!lwd) throw new ApiError(400, 'Last working date is not a valid date.', [{ field: 'lastWorkingDate', message: 'Pick a valid date.' }]);
+  } else {
+    lwd = new Date(today.getTime() + calculatedNotice * 86400000);
+  }
+  const joining = utcDay(employee.joiningDate || employee.dateOfJoining);
+  if (joining && lwd < joining) {
+    throw new ApiError(400, 'Last working date cannot be before the joining date.', [{ field: 'lastWorkingDate', message: 'Must be on or after the joining date.' }]);
+  }
+  if (isSelf && lwd < today) {
+    throw new ApiError(400, 'Your proposed last working date cannot be in the past.', [{ field: 'lastWorkingDate', message: 'Pick today or a later date.' }]);
+  }
 
-  let calculatedLWD = lastWorkingDate ? new Date(lastWorkingDate) : new Date();
-  if (!lastWorkingDate) {
-    calculatedLWD.setDate(calculatedLWD.getDate() + calculatedNotice);
+  const isTermination = !isSelf && String(exitType || 'TERMINATION').toUpperCase() === 'TERMINATION';
+  const trimmedReason = String(reason || '').trim();
+  if (isSelf && !trimmedReason) {
+    throw new ApiError(400, 'Please give a reason for your resignation.', [{ field: 'reason', message: 'Required.' }]);
   }
 
   const offboarding = await Offboarding.create({
     companyId,
     employeeId: employee._id,
-    initiatedType: isSelf ? 'self-resignation' : 'hr-termination',
+    initiatedType: isTermination ? 'hr-termination' : 'self-resignation',
     initiatedBy: req.user._id,
     resignationDate: new Date(),
-    lastWorkingDate: calculatedLWD,
+    lastWorkingDate: lwd,
     noticePeriodDays: calculatedNotice,
-    reason: reason || (isSelf ? 'Voluntary Resignation' : 'Organizational Termination'),
+    reason: trimmedReason || (isTermination ? 'Organizational Termination' : 'Voluntary Resignation'),
     status: isSelf ? 'submitted' : 'acknowledged',
     exitInterviewNotes: exitInterviewNotes || '',
     acknowledgedBy: isSelf ? null : req.user._id,
@@ -91,8 +137,40 @@ export const initiateOffboarding = asyncHandler(async (req, res) => {
   }
 
   return res.status(201).json(
-    new ApiResponse(201, offboarding, 'Offboarding cycle initiated successfully.')
+    new ApiResponse(
+      201,
+      offboarding,
+      isSelf
+        ? 'Resignation submitted. HR will review it and confirm your last working day.'
+        : 'Exit started and clearance checklist created.'
+    )
   );
+});
+
+/** ESS: the signed-in employee's own exit (latest), if any. */
+export const getMyOffboarding = asyncHandler(async (req, res) => {
+  const employee = await ownEmployeeFor(req);
+  if (!employee) return res.status(200).json(new ApiResponse(200, { offboarding: null }, 'No employee profile.'));
+  const offboarding = await Offboarding.findOne({ companyId: req.companyId, employeeId: employee._id })
+    .sort({ createdAt: -1 })
+    .select('-secureAccessToken -secureTokenExpiresAt');
+  return res.status(200).json(new ApiResponse(200, { offboarding: plainMoney(offboarding) }, 'Your exit status.'));
+});
+
+/** ESS: withdraw your own resignation while HR has not acknowledged it yet. */
+export const withdrawMyResignation = asyncHandler(async (req, res) => {
+  const employee = await ownEmployeeFor(req);
+  if (!employee) throw new ApiError(404, 'No employee profile is linked to your account.');
+  const offboarding = await Offboarding.findOne({ _id: req.params.id, companyId: req.companyId, employeeId: employee._id });
+  if (!offboarding) throw new ApiError(404, 'Resignation not found.');
+  if (offboarding.status !== 'submitted') {
+    throw new ApiError(400, 'HR has already acknowledged this resignation. Please contact HR to withdraw it.');
+  }
+  offboarding.status = 'rejected';
+  offboarding.withdrawnAt = new Date();
+  offboarding.exitInterviewNotes = [offboarding.exitInterviewNotes, 'Withdrawn by employee.'].filter(Boolean).join(' ');
+  await offboarding.save();
+  return res.status(200).json(new ApiResponse(200, offboarding, 'Resignation withdrawn.'));
 });
 
 /**
@@ -199,100 +277,29 @@ export const updateChecklistItem = asyncHandler(async (req, res) => {
 });
 
 /**
- * 4. Trigger Final Settlement
+ * 4. Full & Final settlement: one-employee pro-rata payslip (1st of the
+ * month -> last working date), emailed to the employee. The monthly payroll
+ * run then skips them, so they are never paid twice.
  */
 export const processFinalSettlement = asyncHandler(async (req, res) => {
-  const companyId = req.companyId;
-  const { id } = req.params;
-  const { encashLeaves = true, encashmentRatePerDay = null, customDeductions = 0, remarks = '' } = req.body;
-
-  const offboarding = await Offboarding.findOne({ _id: id, companyId }).populate('employeeId');
-  if (!offboarding) {
-    throw new ApiError(404, 'Offboarding record not found.');
-  }
-
-  if (!['clearanceInProgress', 'cleared'].includes(offboarding.status)) {
-    throw new ApiError(400, `Cannot settle offboarding in '${offboarding.status}' status.`);
-  }
-
-  const employee = offboarding.employeeId;
-
-  const salaryStructure = await SalaryStructure.findOne({
-    employeeId: employee._id,
-    companyId,
-    isActive: true,
+  const { encashLeaves = false, customDeductions = 0, otherDeductions, remarks = '' } = req.body || {};
+  const result = await generateFinalSettlement({
+    companyId: req.companyId,
+    offboardingId: req.params.id,
+    actorUserId: req.user._id,
+    encashLeaves: encashLeaves === true || encashLeaves === 'true',
+    otherDeductions: otherDeductions ?? customDeductions,
+    remarks,
   });
 
-  const basicPay = Number(salaryStructure?.basicPay || 0);
-  const grossSalary = Number(salaryStructure?.grossSalary || basicPay);
-
-  const lwd = new Date(offboarding.lastWorkingDate);
-  const daysWorkedInFinalMonth = lwd.getDate();
-  const totalDaysInFinalMonth = new Date(lwd.getFullYear(), lwd.getMonth() + 1, 0).getDate();
-
-  const proratedFactor = Math.min(daysWorkedInFinalMonth / totalDaysInFinalMonth, 1);
-  const proratedBasicPay = Math.round(basicPay * proratedFactor);
-  const proratedGross = Math.round(grossSalary * proratedFactor);
-
-  let encashedLeavesCount = 0;
-  let leaveEncashmentAmount = 0;
-
-  if (encashLeaves) {
-    const leaveBalances = await LeaveBalance.find({ employeeId: employee._id, companyId });
-    encashedLeavesCount = leaveBalances.reduce((acc, curr) => acc + Math.max(Number(curr.remainingBalance || 0), 0), 0);
-
-    const dailyRate = encashmentRatePerDay ? Number(encashmentRatePerDay) : Math.round(basicPay / 30);
-    leaveEncashmentAmount = Math.round(encashedLeavesCount * dailyRate);
-  }
-
-  let outstandingLoanDeduction = 0;
-  try {
-    const LoanModel = mongoose.models.Loan;
-    if (LoanModel) {
-      const activeLoan = await LoanModel.findOne({
-        employeeId: employee._id,
-        companyId,
-        status: 'ACTIVE',
-      });
-      if (activeLoan) {
-        outstandingLoanDeduction = Number(activeLoan.remainingPrincipal || 0);
-      }
-    }
-  } catch (err) {
-    throw new ApiError(500, `Failed to resolve outstanding loan balance: ${err.message}`);
-  }
-
-  const totalEarnings = proratedGross + leaveEncashmentAmount;
-  const totalDeductions = outstandingLoanDeduction + Number(customDeductions || 0);
-  const netSettlementAmount = totalEarnings - totalDeductions;
-  const isNegativeBalance = netSettlementAmount < 0;
-
-  offboarding.settlementDetails = {
-    proratedBasicPay,
-    proratedGrossSalary: proratedGross,
-    encashedLeavesCount,
-    leaveEncashmentAmount,
-    outstandingLoanDeduction,
-    totalDeductions,
-    netSettlementAmount,
-    isNegativeBalance,
-    settledAt: new Date(),
-    settledBy: req.user._id,
-    remarks: remarks || (isNegativeBalance ? 'WARNING: Employee owes company balance!' : 'Settlement approved.'),
-  };
-
-  offboarding.status = 'settled';
-  await offboarding.save();
-
-  return res.status(200).json(
-    new ApiResponse(
-      200,
-      offboarding,
-      isNegativeBalance
-        ? 'Final settlement computed with NEGATIVE balance. Manual recovery required.'
-        : 'Final settlement computed successfully.'
-    )
-  );
+  const message = result.needsReview
+    ? 'Final settlement payslip created but deductions exceed earnings: it is marked NEEDS REVIEW and was not emailed.'
+    : `Final settlement payslip generated${result.emailSent ? ' and emailed to the employee' : ' (email could not be sent)'}.`;
+  return res.status(200).json(new ApiResponse(200, plainMoney({
+    offboarding: result.offboarding,
+    payslip: result.payslip,
+    emailSent: result.emailSent,
+  }), message));
 });
 
 /**
@@ -364,17 +371,23 @@ export const completeExit = asyncHandler(async (req, res) => {
   offboarding.status = 'exited';
   await offboarding.save();
 
+  // Use valid enum values: the old 'exited'/'inactive' values were not
+  // recognised by login, so exited employees could still sign in.
   await Employee.findOneAndUpdate({ _id: employee._id, companyId }, {
-    employmentStatus: 'exited',
-    status: 'inactive',
-    isActive: false,
+    employmentStatus: offboarding.initiatedType === 'self-resignation' ? 'RESIGNED' : 'TERMINATED',
+    lastWorkingDate: offboarding.lastWorkingDate || new Date(),
   });
 
   if (employee.userId) {
     await User.findOneAndUpdate({ _id: employee.userId, companyId }, {
-      isActive: false,
-      status: 'inactive',
+      $set: { status: 'disabled', refreshTokens: [] },
     });
+    try {
+      const { invalidateLiveUserCache } = await import('../middlewares/auth.middleware.js');
+      invalidateLiveUserCache(employee.userId);
+    } catch {
+      // Cache invalidation is best-effort.
+    }
   }
 
   return res.status(200).json(
@@ -384,7 +397,7 @@ export const completeExit = asyncHandler(async (req, res) => {
         offboarding,
         downloadPortalUrl: `/api/v1/offboarding/secure-access/${secureToken}`,
       },
-      'Employee exit completed. User login deactivated, employmentStatus set to exited, and letters published.'
+      'Employee exit completed. User login disabled, employment status updated, and letters published.'
     )
   );
 });
@@ -434,10 +447,12 @@ export const getCompanyOffboardings = asyncHandler(async (req, res) => {
     .populate('employeeId', 'firstName lastName employeeId designation email employmentStatus')
     .populate('initiatedBy', 'email role')
     .populate('acknowledgedBy', 'email role')
+    .populate('finalSettlementPayslipId', 'netPay status period payableDays totalBasisDays earnings deductions settlement')
+    .select('-secureAccessToken -secureTokenExpiresAt')
     .sort({ createdAt: -1 });
 
   return res.status(200).json(
-    new ApiResponse(200, { offboardings }, 'Offboarding records retrieved.')
+    new ApiResponse(200, { offboardings: plainMoney(offboardings) }, 'Offboarding records retrieved.')
   );
 });
 

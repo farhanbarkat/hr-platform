@@ -12,11 +12,104 @@ import {
   approveByManager,
   approveByHr,
   rejectLeaveRequest,
+  cancelLeaveRequest,
 } from '../services/leaveWorkflow.service.js';
 import {
+  applyAllotmentChange,
+  ensureEmployeeLeaveBalances,
   initializeCompanyLeaveBalances,
+  provisionLeaveTypeForCompany,
   seedDefaultLeaveTypes,
 } from '../services/leaveBalance.service.js';
+import { User } from '../models/user.model.js';
+import { ensureEmployeeForUser } from '../services/teamMember.service.js';
+import { sendEmail } from '../utils/sendEmail.js';
+import { leaveDecisionEmail, leaveSubmittedEmail } from '../utils/emailTemplates.js';
+
+const employeeDisplayName = (emp) =>
+  `${emp?.firstName || ''} ${emp?.lastName || ''}`.trim() || emp?.name || 'An employee';
+
+const leaveEmailDetails = async (request) => {
+  const [employee, leaveType] = await Promise.all([
+    Employee.findOne({ _id: request.employeeId, companyId: request.companyId }).lean(),
+    LeaveType.findById(request.leaveTypeId).select('name').lean(),
+  ]);
+  return {
+    employee,
+    leaveDetails: {
+      leaveType: leaveType?.name,
+      startDate: request.startDate,
+      endDate: request.endDate,
+      totalDays: request.totalDays,
+    },
+  };
+};
+
+// Tell the next approver a leave request is waiting (manager stage, else HR).
+// Email problems are logged and never fail the request.
+const notifyLeaveApprovers = async (request) => {
+  try {
+    const { employee, leaveDetails } = await leaveEmailDetails(request);
+    const employeeName = employeeDisplayName(employee);
+    let approvers = [];
+    let stage = 'HR';
+
+    if (request.status === 'PENDING_MANAGER') {
+      const managerId = employee?.reportsTo || employee?.managerId;
+      const manager = managerId
+        ? await Employee.findOne({ _id: managerId, companyId: request.companyId }).lean()
+        : null;
+      if (manager?.email) {
+        approvers = [{ email: manager.email, name: manager.firstName || manager.name }];
+        stage = 'MANAGER';
+      }
+    }
+
+    if (approvers.length === 0 && ['PENDING_MANAGER', 'PENDING_HR'].includes(request.status)) {
+      let hrUsers = await User.find({ companyId: request.companyId, role: 'HR', status: 'active' })
+        .select('email firstName').lean();
+      if (hrUsers.length === 0) {
+        hrUsers = await User.find({ companyId: request.companyId, role: 'COMPANY_ADMIN', status: 'active' })
+          .select('email firstName').lean();
+      }
+      approvers = hrUsers.map((u) => ({ email: u.email, name: u.firstName }));
+    }
+
+    for (const approver of approvers) {
+      await sendEmail({
+        to: approver.email,
+        ...leaveSubmittedEmail({
+          approverName: approver.name,
+          employeeName,
+          reason: request.reason,
+          stage,
+          ...leaveDetails,
+        }),
+      });
+    }
+  } catch (error) {
+    console.error('[Leave] Failed to send approver notification email:', error.message);
+  }
+};
+
+// Tell the employee their leave was approved or rejected.
+const notifyLeaveDecision = async (request, note) => {
+  try {
+    const { employee, leaveDetails } = await leaveEmailDetails(request);
+    if (!employee?.email) return;
+    await sendEmail({
+      to: employee.email,
+      ...leaveDecisionEmail({
+        firstName: employee.firstName || employee.name,
+        status: request.status,
+        note: note || (request.status === 'REJECTED' ? request.rejectionReason : ''),
+        ...leaveDetails,
+      }),
+    });
+  } catch (error) {
+    console.error('[Leave] Failed to send leave decision email:', error.message);
+  }
+};
 
 
 export const getEmployeeForUser = async (user) => {
@@ -33,21 +126,14 @@ export const getEmployeeForUser = async (user) => {
   let employee = await Employee.findOne({ userId: user._id, companyId });
   if (employee) return employee;
 
-  if (user.role === 'COMPANY_ADMIN' || user.role === 'SUPER_ADMIN') {
-    employee = await Employee.findOneAndUpdate(
-      { email: user.email, companyId: user.companyId },
-      {
-        userId: user._id,
-        companyId: user.companyId,
-        name: user.name || 'System Admin',
-        email: user.email,
-        department: 'Administration',
-        designation: 'Administrator',
-        status: 'ACTIVE',
-      },
-      { upsert: true, new: true }
-    );
-    return employee;
+  // Staff and Company Admins get a properly linked Employee record on demand
+  // (the old upsert created records missing required fields).
+  if (['COMPANY_ADMIN', 'HR', 'MANAGER', 'HELPDESK', 'EMPLOYEE'].includes(user.role)) {
+    const fullUser = await User.findOne({ _id: user._id, companyId });
+    if (fullUser) {
+      employee = await ensureEmployeeForUser(fullUser);
+      if (employee) return employee;
+    }
   }
 
   throw new ApiError(404, 'No employee record linked with current user session.');
@@ -73,6 +159,8 @@ export const applyLeave = asyncHandler(async (req, res) => {
     reason,
   });
 
+  await notifyLeaveApprovers(request);
+
   return res
     .status(201)
     .json(new ApiResponse(201, request, 'Leave request submitted successfully.'));
@@ -92,6 +180,8 @@ export const managerApprove = asyncHandler(async (req, res) => {
     managerNotes: notes,
     companyId: req.user.companyId,
   });
+
+  await notifyLeaveApprovers(request);
 
   return res
     .status(200)
@@ -114,9 +204,13 @@ export const hrApprove = asyncHandler(async (req, res) => {
     approveAsUnpaid: !!approveAsUnpaid,
   });
 
+  if (request?.status === 'APPROVED') {
+    await notifyLeaveDecision(request, notes);
+  }
+
   return res
     .status(200)
-    .json(new ApiResponse(200, request, 'Leave request approved by HR and balance deducted.'));
+    .json(new ApiResponse(200, request, request.isUnpaidOverride ? 'Leave approved as unpaid (quota not deducted).' : 'Leave approved and deducted from the quota.'));
 });
 export const hrApproveRequest = hrApprove;
 
@@ -133,6 +227,8 @@ export const rejectLeave = asyncHandler(async (req, res) => {
     rejectionReason: reason,
     companyId: req.user.companyId,
   });
+
+  await notifyLeaveDecision(request, reason);
 
   return res
     .status(200)
@@ -195,7 +291,31 @@ export const getPendingApprovals = asyncHandler(async (req, res) => {
     departmentId = viewerEmployee?.departmentId;
   }
 
-  if (userPermissions.includes('leave.approve_manager') && departmentId) {
+  // Managers see PENDING_MANAGER items assigned to them (or their dept as fallback
+  // for legacy rows without assignedManagerId).
+  if (userPermissions.includes('leave.approve_manager') && !userPermissions.includes('leave.approve_hr')) {
+    const viewerEmployee = req.user?.employeeId
+      ? await Employee.findOne({ _id: req.user.employeeId, companyId }).select('_id departmentId')
+      : null;
+    const viewerId = viewerEmployee?._id || req.user?.employeeId;
+    if (viewerId) {
+      const reportIds = await Employee.find({
+        companyId,
+        $or: [{ managerId: viewerId }, { reportingManagerId: viewerId }],
+      }).distinct('_id');
+      filter.$or = [
+        { status: 'PENDING_MANAGER', assignedManagerId: viewerId },
+        { status: 'PENDING_MANAGER', assignedManagerId: null, employeeId: { $in: reportIds } },
+        { status: 'PENDING_HR' },
+      ];
+    } else if (departmentId) {
+      const deptEmployeeIds = await Employee.find({
+        companyId,
+        departmentId,
+      }).distinct('_id');
+      filter.employeeId = { $in: deptEmployeeIds };
+    }
+  } else if (userPermissions.includes('leave.approve_manager') && departmentId) {
     const deptEmployeeIds = await Employee.find({
       companyId,
       departmentId,
@@ -204,6 +324,8 @@ export const getPendingApprovals = asyncHandler(async (req, res) => {
   }
 
   const pendingRequests = await LeaveRequest.find(filter)
+    .populate('employeeId', 'firstName lastName employeeCode departmentId')
+    .populate('leaveTypeId', 'name code isPaid')
     .sort({ createdAt: 1 })
     .lean();
 
@@ -215,6 +337,17 @@ export const getPendingApprovals = asyncHandler(async (req, res) => {
 });
 
 export const rejectRequest = rejectLeave;
+
+// Employee withdraws their own pending request; reserved days return to the quota.
+export const cancelMyLeaveRequest = asyncHandler(async (req, res) => {
+  const employee = await getEmployeeForUser(req.user);
+  const request = await cancelLeaveRequest({
+    requestId: req.params.id,
+    employeeId: employee._id,
+    companyId: req.user.companyId,
+  });
+  return res.status(200).json(new ApiResponse(200, request, 'Leave request cancelled.'));
+});
 /**
  * 7. Get complete status audit timeline for a specific leave request
  */
@@ -224,7 +357,7 @@ export const getLeaveRequestTimeline = asyncHandler(async (req, res) => {
 
   const leaveRequest = await LeaveRequest.findOne({ _id: id, companyId })
     .populate('leaveTypeId', 'name code')
-    .populate('employeeId', 'firstName lastName email designation');
+    .populate('employeeId', 'firstName lastName email designation employmentStatus');
 
   if (!leaveRequest) {
     throw new ApiError(404, 'Leave request not found.');
@@ -437,31 +570,85 @@ export const getLeaveTypes = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, leaveTypes, 'Leave types retrieved successfully.'));
 });
 
+const parseAllotment = (value) => {
+  const n = Number(value);
+  if (value === '' || value === null || value === undefined || !Number.isFinite(n) || n < 0 || n > 365) {
+    throw new ApiError(400, 'Yearly quota must be a number of days between 0 and 365.', [
+      { field: 'defaultAllotment', message: 'Enter 0–365 days.' },
+    ]);
+  }
+  return Math.round(n * 2) / 2; // whole or half days
+};
+
+const codeFromName = (name) =>
+  String(name).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20) || 'LEAVE';
+
 export const createLeaveType = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   if (!companyId) throw new ApiError(400, 'companyId missing from authenticated user');
   const { name, code, defaultAllotment, isPaid, carryForwardMax, description } = req.body;
 
-  if (!name || !code || defaultAllotment === undefined) {
-    throw new ApiError(400, 'Name, uppercase code, and default allotment are required.');
+  if (!name || !String(name).trim()) {
+    throw new ApiError(400, 'Leave type name is required.', [{ field: 'name', message: 'Enter a name.' }]);
   }
+  const allotment = parseAllotment(defaultAllotment);
 
-  const normalizedCode = code.toUpperCase().trim();
+  const normalizedCode = (code ? String(code) : codeFromName(name)).toUpperCase().trim();
   const existingType = await LeaveType.findOne({ companyId, code: normalizedCode });
-  if (existingType) throw new ApiError(409, `Leave type with code '${normalizedCode}' already exists.`);
+  if (existingType) {
+    throw new ApiError(409, `A leave type with code '${normalizedCode}' already exists.`, [
+      { field: 'code', message: 'Use a different code.' },
+    ]);
+  }
 
   const leaveType = await LeaveType.create({
     companyId,
-    name: name.trim(),
+    name: String(name).trim(),
     code: normalizedCode,
-    defaultAllotment: Number(defaultAllotment),
+    defaultAllotment: allotment,
     isPaid: isPaid ?? true,
     carryForwardMax: carryForwardMax ? Number(carryForwardMax) : 0,
     description: description || '',
     isDefault: false,
   });
 
-  return res.status(201).json(new ApiResponse(201, leaveType, 'Custom leave type created successfully.'));
+  // Every current employee gets this quota straight away.
+  const provisioned = await provisionLeaveTypeForCompany(leaveType);
+
+  return res
+    .status(201)
+    .json(new ApiResponse(201, { ...leaveType.toObject(), provisioned }, `Leave type created and given to ${provisioned} employee(s).`));
+});
+
+export const updateLeaveType = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  if (!companyId) throw new ApiError(400, 'companyId missing from authenticated user');
+
+  const leaveType = await LeaveType.findOne({ _id: req.params.id, companyId });
+  if (!leaveType) throw new ApiError(404, 'Leave type not found.');
+
+  const { name, defaultAllotment, isPaid, isActive, description, carryForwardMax } = req.body;
+  const previousAllotment = leaveType.defaultAllotment;
+  const wasActive = leaveType.isActive !== false;
+
+  if (name !== undefined) {
+    if (!String(name).trim()) throw new ApiError(400, 'Leave type name is required.', [{ field: 'name', message: 'Enter a name.' }]);
+    leaveType.name = String(name).trim();
+  }
+  if (defaultAllotment !== undefined) leaveType.defaultAllotment = parseAllotment(defaultAllotment);
+  if (isPaid !== undefined) leaveType.isPaid = !!isPaid;
+  if (isActive !== undefined) leaveType.isActive = !!isActive;
+  if (description !== undefined) leaveType.description = String(description);
+  if (carryForwardMax !== undefined) leaveType.carryForwardMax = Math.max(0, Number(carryForwardMax) || 0);
+
+  await leaveType.save();
+
+  const adjustedBalances = await applyAllotmentChange(leaveType, previousAllotment);
+  if (!wasActive && leaveType.isActive) await provisionLeaveTypeForCompany(leaveType);
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, { ...leaveType.toObject(), adjustedBalances }, 'Leave type updated.'));
 });
 
 export const initializeYearlyBalances = asyncHandler(async (req, res) => {
@@ -477,11 +664,12 @@ export const getMyLeaveBalances = asyncHandler(async (req, res) => {
   if (!companyId) throw new ApiError(400, 'companyId missing from authenticated user');
   const currentYear = req.query.year ? Number(req.query.year) : new Date().getFullYear();
   const userId = req.user?._id || req.user?.id;
-  const employee = await Employee.findOne({ companyId, $or: [{ userId }, { _id: req.user?.employeeId }] });
-  if (!employee) throw new ApiError(404, 'Employee record not found for the current user.');
+  let employee = await Employee.findOne({ companyId, $or: [{ userId }, { _id: req.user?.employeeId }] });
+  if (!employee) employee = await getEmployeeForUser(req.user);
 
+  await ensureEmployeeLeaveBalances(companyId, employee._id, currentYear);
   const balances = await LeaveBalance.find({ companyId, employeeId: employee._id, year: currentYear })
-    .populate('leaveTypeId', 'name code isPaid defaultAllotment')
+    .populate('leaveTypeId', 'name code isPaid defaultAllotment isActive')
     .sort({ createdAt: 1 });
   return res.status(200).json(new ApiResponse(200, balances, 'Your leave balances retrieved successfully.'));
 });
@@ -490,8 +678,11 @@ export const getEmployeeBalancesByAdmin = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   if (!companyId) throw new ApiError(400, 'companyId missing from authenticated user');
   const targetYear = req.query.year ? Number(req.query.year) : new Date().getFullYear();
-  const balances = await LeaveBalance.find({ companyId, employeeId: req.params.employeeId, year: targetYear })
-    .populate('leaveTypeId', 'name code isPaid defaultAllotment')
+  const employee = await Employee.findOne({ _id: req.params.employeeId, companyId }).select('_id');
+  if (!employee) throw new ApiError(404, 'Employee not found.');
+  await ensureEmployeeLeaveBalances(companyId, employee._id, targetYear);
+  const balances = await LeaveBalance.find({ companyId, employeeId: employee._id, year: targetYear })
+    .populate('leaveTypeId', 'name code isPaid defaultAllotment isActive')
     .sort({ createdAt: 1 });
   return res.status(200).json(new ApiResponse(200, balances, 'Employee leave balances retrieved successfully.'));
 });

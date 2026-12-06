@@ -7,6 +7,7 @@ import {
   createAdjustment,
   generatePdf,
   getDownloadUrl,
+  explainPayslip,
   updatePayslip,
 } from '../controllers/payslip.controller.js';
 
@@ -24,6 +25,9 @@ router
   .route('/:payslipId/generate-pdf')
   .post(requirePermission(PERMISSIONS.PAYROLL.RUN), generatePdf);
 router.route('/:payslipId/download').get(getDownloadUrl);
+router
+  .route('/:payslipId/explain')
+  .get(requirePermission(PERMISSIONS.PAYROLL.VIEW_PAYSLIPS), explainPayslip);
 
 // Direct update endpoint for testing immutability
 router

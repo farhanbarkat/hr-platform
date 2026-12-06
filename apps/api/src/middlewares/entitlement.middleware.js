@@ -1,5 +1,34 @@
 import { ApiError } from '../utils/ApiError.js';
 import { systemConfig } from '../services/systemConfig.service.js';
+import { Company } from '../models/company.model.js';
+
+export const requireModule = (moduleKey) => {
+  return async (req, res, next) => {
+    try {
+      if (req.user?.role === 'SUPER_ADMIN') return next();
+
+      const company = req.company?.subscriptionStatus
+        ? req.company
+        : await Company.findById(req.user.companyId).select(
+            'subscriptionStatus enabledModules subscriptionPlan'
+          );
+
+      if (!company) throw new ApiError(404, 'Company subscription record not found.');
+      if (company.subscriptionStatus === 'SUSPENDED') {
+        throw new ApiError(403, 'Company subscription is suspended. Please contact billing support.');
+      }
+      if (!Array.isArray(company.enabledModules) || !company.enabledModules.includes(moduleKey)) {
+        throw new ApiError(
+          403,
+          `The ${moduleKey} module is not enabled on your current ${company.subscriptionPlan || 'STARTER'} plan.`
+        );
+      }
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+};
 
 /**
  * Enterprise Entitlement Gate Middleware

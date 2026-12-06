@@ -5,6 +5,14 @@ import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
+const normalizeMeetingLink = (value) => (typeof value === 'string' ? value.trim() : '');
+const normalizeLinkLabel = (value) => (typeof value === 'string' && value.trim() ? value.trim() : 'Join Event');
+const validateMeetingLink = (value) => {
+  if (value && !/^https?:\/\/.+/i.test(value)) {
+    throw new ApiError(400, 'Meeting link must start with http:// or https://.');
+  }
+};
+
 /**
  * 1. Get Calendar Events (Timezone-aware & Scoped by Role/Team)
  */
@@ -67,7 +75,9 @@ export const getCalendarEvents = asyncHandler(async (req, res) => {
 export const createCalendarEvent = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   const user = req.user;
-  const { title, description, type, startDate, endDate, isAllDay, teamId } = req.body;
+  const { title, description, type, startDate, endDate, isAllDay, teamId, location } = req.body;
+  const meetingLink = normalizeMeetingLink(req.body.meetingLink);
+  validateMeetingLink(meetingLink);
 
   if (!title || !startDate || !endDate) {
     throw new ApiError(400, 'Title, start date, and end date are required.');
@@ -88,6 +98,9 @@ export const createCalendarEvent = asyncHandler(async (req, res) => {
     companyId,
     title,
     description: description || '',
+    location: typeof location === 'string' ? location.trim() : '',
+    meetingLink,
+    linkLabel: meetingLink ? normalizeLinkLabel(req.body.linkLabel) : 'Join Event',
     type: type ? type.toUpperCase() : 'OTHER',
     startDate: new Date(startDate),
     endDate: new Date(endDate),
@@ -124,7 +137,24 @@ export const updateCalendarEvent = asyncHandler(async (req, res) => {
     throw new ApiError(403, 'You do not have permission to modify this event.');
   }
 
-  const updatedEvent = await CalendarEvent.findByIdAndUpdate(id, { $set: req.body }, { new: true, runValidators: true });
+  const allowedFields = ['title', 'description', 'type', 'startDate', 'endDate', 'isAllDay', 'teamId', 'location'];
+  const updates = {};
+  allowedFields.forEach((field) => {
+    if (Object.prototype.hasOwnProperty.call(req.body, field)) updates[field] = field === 'type' ? String(req.body[field]).toUpperCase() : req.body[field];
+  });
+  if (Object.prototype.hasOwnProperty.call(req.body, 'meetingLink')) {
+    updates.meetingLink = normalizeMeetingLink(req.body.meetingLink);
+    validateMeetingLink(updates.meetingLink);
+    updates.linkLabel = updates.meetingLink ? normalizeLinkLabel(req.body.linkLabel) : 'Join Event';
+  } else if (Object.prototype.hasOwnProperty.call(req.body, 'linkLabel')) {
+    updates.linkLabel = normalizeLinkLabel(req.body.linkLabel);
+  }
+
+  const updatedEvent = await CalendarEvent.findOneAndUpdate(
+    { _id: id, companyId },
+    { $set: updates },
+    { new: true, runValidators: true }
+  );
 
   return res.status(200).json(new ApiResponse(200, updatedEvent, 'Calendar event updated successfully.'));
 });

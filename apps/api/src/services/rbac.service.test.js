@@ -1,13 +1,18 @@
 import { jest } from '@jest/globals';
 
+const rolePermissionModule = '../src/models/rolePermission.model.js';
+const accessLogModule = '../src/models/accessLog.model.js';
+const rbacServiceModule = '../src/services/rbac.service.js';
+const permissionsModule = '../src/config/permissions.js';
+
 // 1. Define Mocks BEFORE any imports
-jest.unstable_mockModule('../models/rolePermission.model.js', () => ({
+jest.unstable_mockModule(rolePermissionModule, () => ({
   RolePermission: {
     getEffectivePermissions: jest.fn(),
   },
 }));
 
-jest.unstable_mockModule('../models/accessLog.model.js', () => ({
+jest.unstable_mockModule(accessLogModule, () => ({
   AccessLog: {
     create: jest.fn(),
     find: jest.fn(),
@@ -24,7 +29,8 @@ describe('RBACService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    rbacService.permissionCache.clear();
+    rbacService.rolePermissionCache.clear();
+    rbacService.userOverrideCache.clear();
 
     mockUser = {
       _id: 'user123',

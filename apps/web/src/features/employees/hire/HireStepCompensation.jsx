@@ -1,0 +1,167 @@
+import { forwardRef, useImperativeHandle, useState } from 'react';
+
+const HireStepCompensation = forwardRef(function HireStepCompensation(
+  {
+    value,
+    onChange,
+    disabled = false,
+    salaryTypes = [],
+    mode = 'hire',
+    minEffectiveFrom = null,
+    activeSalary = null,
+    salaryHistory = [],
+  },
+  ref
+) {
+  const [localError, setLocalError] = useState('');
+  const isEdit = mode === 'edit';
+  const setField = (field, next) => onChange({ ...value, [field]: next });
+
+  useImperativeHandle(ref, () => ({
+    async validate() {
+      setLocalError('');
+      if (isEdit && !value.changePay) return true;
+
+      const amount = Number(value.basicSalary);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        setLocalError('Basic salary is required and must be greater than zero.');
+        return false;
+      }
+      if (isEdit) {
+        if (!value.salaryEffectiveFrom) {
+          setLocalError('Salary effective date is required.');
+          return false;
+        }
+        if (minEffectiveFrom && value.salaryEffectiveFrom < minEffectiveFrom) {
+          setLocalError(
+            `Effective date cannot be before ${minEffectiveFrom} (day after last locked payroll).`
+          );
+          return false;
+        }
+      }
+      return true;
+    },
+  }));
+
+  const currentBasic = activeSalary?.basicPayDecimal || activeSalary?.basicPay || null;
+
+  return (
+    <div className="space-y-3.5 text-xs font-sans">
+      {localError ? (
+        <div className="rounded border border-[#F7D4D6] bg-[#F7D4D6] p-3 font-mono text-[#EE0000]">
+          {localError}
+        </div>
+      ) : null}
+
+      {isEdit ? (
+        <div className="rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3">
+          <p className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Current active pay</p>
+          <p className="mt-1 font-mono text-sm font-bold text-[#0070F3]">
+            {currentBasic != null ? `PKR ${Number(currentBasic).toLocaleString()}` : 'No active structure'}
+          </p>
+          {minEffectiveFrom ? (
+            <p className="mt-1 text-[10px] text-[#4D4D4D]">
+              Earliest allowed effective date: <span className="font-mono">{minEffectiveFrom}</span>
+            </p>
+          ) : (
+            <p className="mt-1 text-[10px] text-[#4D4D4D]">No locked payroll yet — any effective date is allowed.</p>
+          )}
+          <label className="mt-3 flex items-start gap-2">
+            <input
+              type="checkbox"
+              disabled={disabled}
+              checked={Boolean(value.changePay)}
+              onChange={(e) => setField('changePay', e.target.checked)}
+              className="mt-0.5"
+            />
+            <span className="font-medium text-[#171717]">Create a new salary revision</span>
+          </label>
+        </div>
+      ) : null}
+
+      {(!isEdit || value.changePay) ? (
+        <>
+          <label className="block">
+            <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Basic salary (PKR) *</span>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              disabled={disabled}
+              required
+              placeholder="Enter basic salary"
+              value={value.basicSalary}
+              onChange={(e) => setField('basicSalary', e.target.value)}
+              className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+            />
+          </label>
+
+          {isEdit ? (
+            <label className="block">
+              <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Effective from *</span>
+              <input
+                type="date"
+                disabled={disabled}
+                min={minEffectiveFrom || undefined}
+                value={value.salaryEffectiveFrom || ''}
+                onChange={(e) => setField('salaryEffectiveFrom', e.target.value)}
+                className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+              />
+              <span className="mt-1 block text-[10px] text-[#4D4D4D]">
+                Mid-month change: payroll pays the old rate for earlier days and the new rate from this date. Locked months are never rewritten.
+              </span>
+            </label>
+          ) : null}
+
+          <label className="block">
+            <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Salary type</span>
+            <select
+              disabled={disabled}
+              value={value.salaryTypeId || ''}
+              onChange={(e) => setField('salaryTypeId', e.target.value)}
+              className="w-full rounded border border-[#EBEBEB] bg-white px-3 py-1.5 outline-none focus:border-[#0070F3]"
+            >
+              <option value="">Company default</option>
+              {salaryTypes.map((t) => (
+                <option key={t._id} value={t._id}>
+                  {t.name}
+                  {t.type ? ` (${t.type})` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      ) : null}
+
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          disabled={disabled}
+          checked={Boolean(value.excludeFromPayroll)}
+          onChange={(e) => setField('excludeFromPayroll', e.target.checked)}
+          className="mt-0.5"
+        />
+        <span>
+          <span className="block font-medium text-[#171717]">Exclude from payroll</span>
+          <span className="text-[10px] text-[#4D4D4D]">Skip this person in the next payroll run.</span>
+        </span>
+      </label>
+
+      {isEdit && Array.isArray(salaryHistory) && salaryHistory.length > 0 ? (
+        <div className="rounded border border-[#EBEBEB] p-3">
+          <p className="mb-2 text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Salary history</p>
+          <ul className="space-y-1 text-[11px] text-[#171717]">
+            {salaryHistory.slice(0, 5).map((row) => (
+              <li key={row._id} className="font-mono">
+                {String(row.effectiveFrom).slice(0, 10)} — PKR{' '}
+                {Number(row.basicPay?.$numberDecimal || row.basicPayDecimal || row.basicPay || 0).toLocaleString()}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+});
+
+export default HireStepCompensation;

@@ -100,40 +100,40 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 select-none font-sans">
-      <div className="bg-white border border-[#E3DED4] rounded-lg shadow-xl w-full max-w-lg p-6 max-h-[90vh] flex flex-col">
+      <div className="bg-white border border-[#EBEBEB] rounded-lg shadow-xl w-full max-w-lg p-6 max-h-[90vh] flex flex-col">
         {/* Modal Header */}
-        <div className="flex justify-between items-start pb-3 border-b border-[#E3DED4]">
+        <div className="flex justify-between items-start pb-3 border-b border-[#EBEBEB]">
           <div>
-            <span className="text-[9px] font-mono tracking-widest text-[#728294] uppercase font-bold">
+            <span className="text-[9px] font-mono tracking-widest text-[#4D4D4D] uppercase font-bold">
               ORCHESTRATION // WORKFORCE
             </span>
-            <h3 className="text-base font-serif font-bold text-[#16233B]">
+            <h3 className="text-base font-serif font-bold text-[#171717]">
               Form New Team / Squad
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="text-[#728294] hover:text-[#16233B] text-xl font-bold cursor-pointer"
+            className="text-[#4D4D4D] hover:text-[#171717] text-xl font-bold cursor-pointer"
           >
             &times;
           </button>
         </div>
 
         {error && (
-          <div className="p-2.5 mt-3 bg-[#FDEEEB] border border-[#F5C2BA] text-[#B83E28] rounded text-xs font-mono">
+          <div className="p-2.5 mt-3 bg-[#F7D4D6] border border-[#F7D4D6] text-[#EE0000] rounded text-xs font-mono">
             ⚠️ {error}
           </div>
         )}
 
         {fetching ? (
-          <div className="py-12 text-center text-xs font-mono text-[#728294]">
+          <div className="py-12 text-center text-xs font-mono text-[#4D4D4D]">
             Loading directory workforce and departments...
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4 mt-4 text-xs flex-1 overflow-y-auto pr-1">
             {/* Team Name */}
             <div>
-              <label className="text-[10px] font-mono uppercase text-[#728294] block mb-1">
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
                 Squad / Team Name *
               </label>
               <input
@@ -142,20 +142,20 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
                 placeholder="e.g. Frontend Platform Squad"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full p-2 border border-[#D8D3C7] rounded outline-none focus:border-[#8C5D17]"
+                className="w-full p-2 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3]"
               />
             </div>
 
             {/* Department & Manager Selection */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-[10px] font-mono uppercase text-[#728294] block mb-1">
+                <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
                   Department
                 </label>
                 <select
                   value={formData.department}
                   onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                  className="w-full p-2 border border-[#D8D3C7] rounded outline-none focus:border-[#8C5D17] bg-white"
+                  className="w-full p-2 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3] bg-white"
                 >
                   <option value="">Select Department</option>
                   {departments.map((d) => (
@@ -167,14 +167,14 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
               </div>
 
               <div>
-                <label className="text-[10px] font-mono uppercase text-[#728294] block mb-1">
+                <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
                   Squad Lead / Manager *
                 </label>
                 <select
                   value={formData.managerId}
                   onChange={(e) => setFormData({ ...formData, managerId: e.target.value })}
                   required
-                  className="w-full p-2 border border-[#D8D3C7] rounded outline-none focus:border-[#8C5D17] bg-white"
+                  className="w-full p-2 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3] bg-white"
                 >
                   <option value="">Assign Lead</option>
                   {employees.map((emp) => (
@@ -188,12 +188,12 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
 
             {/* Squad Members Assignment */}
             <div>
-              <label className="text-[10px] font-mono uppercase text-[#728294] block mb-1">
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
                 Assign Members ({formData.members.length} selected)
               </label>
-              <div className="border border-[#D8D3C7] rounded p-2 max-h-40 overflow-y-auto space-y-1.5 bg-[#FAF8F5]/50">
+              <div className="border border-[#EBEBEB] rounded p-2 max-h-40 overflow-y-auto space-y-1.5 bg-[#FAFAFA]/50">
                 {employees.length === 0 ? (
-                  <p className="text-[11px] text-[#728294] py-2 text-center">
+                  <p className="text-[11px] text-[#4D4D4D] py-2 text-center">
                     No active employees available in directory.
                   </p>
                 ) : (
@@ -210,11 +210,11 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
                             type="checkbox"
                             checked={checked}
                             onChange={() => handleMemberToggle(emp._id)}
-                            className="accent-[#8C5D17]"
+                            className="accent-[#0070F3]"
                           />
-                          <span className="text-xs text-[#16233B]">
+                          <span className="text-xs text-[#171717]">
                             {emp.firstName} {emp.lastName || ''}{' '}
-                            <span className="text-[#728294] text-[10px] font-mono">
+                            <span className="text-[#4D4D4D] text-[10px] font-mono">
                               ({emp.designation || 'Member'})
                             </span>
                           </span>
@@ -226,18 +226,18 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
             </div>
 
             {/* Modal Actions */}
-            <div className="flex justify-end gap-2 pt-3 border-t border-[#E3DED4]">
+            <div className="flex justify-end gap-2 pt-3 border-t border-[#EBEBEB]">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-1.5 border border-[#D8D3C7] rounded text-[#728294] hover:bg-[#FAF8F5] cursor-pointer"
+                className="px-3.5 py-1.5 border border-[#EBEBEB] rounded text-[#4D4D4D] hover:bg-[#FAFAFA] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="px-4 py-1.5 bg-[#8C5D17] hover:bg-[#784F14] text-white font-mono font-bold rounded cursor-pointer transition-colors disabled:opacity-50"
+                className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white font-mono font-bold rounded cursor-pointer transition-colors disabled:opacity-50"
               >
                 {loading ? 'Creating...' : '+ Form Squad'}
               </button>

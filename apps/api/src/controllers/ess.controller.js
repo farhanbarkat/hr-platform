@@ -5,9 +5,13 @@ import { LeaveRequest } from '../models/leaveRequest.model.js';
 import { LeaveBalance } from '../models/leaveBalance.model.js';
 import { Payslip } from '../models/payslip.model.js';
 import { Task } from '../models/task.model.js';
+import { Company } from '../models/company.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { DateTime } from 'luxon';
+import { ensureEmployeeLeaveBalances } from '../services/leaveBalance.service.js';
+import { plainMoney } from '../utils/money.js';
 
 /**
  * Aggregated ESS Dashboard Endpoint
@@ -32,10 +36,14 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
 
   const employeeId = employee._id;
 
-  // Calculate current month date bounds for attendance metrics
-  const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+  const company = await Company.findById(companyId).select('defaultTimezone timezone');
+  const timezone = company?.defaultTimezone || company?.timezone || 'Asia/Karachi';
+  const now = DateTime.now().setZone(timezone);
+  const startOfMonth = now.startOf('month').toFormat('yyyy-MM-dd');
+  const endOfMonth = now.endOf('month').toFormat('yyyy-MM-dd');
+
+  // New hires and newly added leave types get their quota before we read it.
+  await ensureEmployeeLeaveBalances(companyId, employeeId, now.year);
 
   // 2. Execute parallel server-side queries
   const [
@@ -51,7 +59,7 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
       companyId,
       date: { $gte: startOfMonth, $lte: endOfMonth },
     })
-      .select('date status clockIn clockOut totalWorkHours isLate isHalfDay')
+      .select('date status checkInTime checkOutTime totalWorkingMinutes lateMinutes')
       .sort({ date: -1 })
       .lean(),
 
@@ -59,9 +67,10 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
     LeaveBalance.find({
       employeeId,
       companyId,
-      year: now.getFullYear(),
+      year: now.year,
     })
-      .select('leaveType totalAllocated used pending remaining')
+      .select('leaveTypeId allotted used pending remaining')
+      .populate('leaveTypeId', 'name code isPaid isActive')
       .lean(),
 
     // C. Recent Leave Requests (Last 5)
@@ -69,7 +78,8 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
       employeeId,
       companyId,
     })
-      .select('leaveType startDate endDate totalDays status reason createdAt rejectionReason')
+      .select('leaveTypeId startDate endDate totalDays status reason createdAt rejectionReason')
+      .populate('leaveTypeId', 'name code isPaid')
       .sort({ createdAt: -1 })
       .limit(5)
       .lean(),
@@ -78,10 +88,11 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
     Payslip.find({
       employeeId,
       companyId,
-      status: { $in: ['GENERATED', 'PUBLISHED', 'PAID'] },
+      // Only released payslips; drafts (CALCULATED) are still under HR review.
+      status: { $in: ['PUBLISHED', 'APPROVED', 'PAID'] },
     })
-      .select('payPeriodMonth payPeriodYear netPay grossPay totalDeductions status generatedAt')
-      .sort({ payPeriodYear: -1, payPeriodMonth: -1 })
+      .select('payPeriodMonth payPeriodYear period netPay earnings expenseReimbursement totalDeductions deductions status generatedAt')
+      .sort({ 'period.year': -1, 'period.month': -1, payPeriodYear: -1, payPeriodMonth: -1 })
       .limit(6)
       .lean(),
 
@@ -100,10 +111,12 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
   // 3. Compute lightweight summary metrics
   const attendanceSummary = {
     totalLoggedDays: monthlyAttendance.length,
-    presentDays: monthlyAttendance.filter((a) => a.status === 'PRESENT').length,
+    presentDays: monthlyAttendance.filter((a) =>
+      ['PRESENT', 'LATE', 'HALF_DAY'].includes(a.status)
+    ).length,
     absentDays: monthlyAttendance.filter((a) => a.status === 'ABSENT').length,
-    lateDays: monthlyAttendance.filter((a) => a.isLate).length,
-    halfDays: monthlyAttendance.filter((a) => a.isHalfDay).length,
+    lateDays: monthlyAttendance.filter((a) => a.lateMinutes > 0).length,
+    halfDays: monthlyAttendance.filter((a) => a.status === 'HALF_DAY').length,
     currentMonthRecords: monthlyAttendance.slice(0, 7), // Last 7 records for quick chart/feed
   };
 
@@ -131,7 +144,7 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
           balances: leaveBalances,
           recentRequests: recentLeaves,
         },
-        payslips: recentPayslips,
+        payslips: plainMoney(recentPayslips),
         tasks: {
           activeCount: tasksWithOverdue.length,
           overdueCount: tasksWithOverdue.filter((t) => t.isOverdue).length,

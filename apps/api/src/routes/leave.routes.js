@@ -4,6 +4,7 @@ import { Router } from 'express';
 import {
   getLeaveTypes,
   createLeaveType,
+  updateLeaveType,
   initializeYearlyBalances,
   getMyLeaveBalances,
   getEmployeeBalancesByAdmin,
@@ -20,12 +21,14 @@ import {
   getMyLeaveHistory,
   getLeaveApprovalTurnaroundAnalytics,
   getLeaveRequestTimeline,
+  cancelMyLeaveRequest,
 } from '../controllers/leaveRequest.controller.js';
 
 import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
 import { requireAnyPermission, requirePermission } from '../middlewares/rbac.middleware.js';
 import { requireEntitlement } from '../middlewares/entitlement.middleware.js';
+import { requireModule } from '../middlewares/entitlement.middleware.js';
 import { PERMISSIONS } from '../config/permissions.js';
 
 const router = Router();
@@ -33,6 +36,7 @@ const router = Router();
 // Global auth & tenant context pipeline
 router.use(verifyJWT);
 router.use(tenantMiddleware);
+router.use(requireModule('LEAVES'));
 
 // Leave access is capability-driven; admin bypasses are handled by the RBAC service.
 const allowAdminOrPermission = (permissionKey) => requirePermission(permissionKey);
@@ -54,12 +58,19 @@ const allowAdminOrEntitlement = (entitlementKey) => {
 router.get('/my-balances', allowAdminOrPermission(PERMISSIONS.LEAVE.VIEW_OWN), getMyLeaveBalances);
 router.get('/my-requests', allowAdminOrPermission(PERMISSIONS.LEAVE.VIEW_OWN), getMyLeaveRequests);
 router.post('/apply', allowAdminOrPermission(PERMISSIONS.LEAVE.CREATE), applyLeave);
+router.patch('/requests/:id/cancel', allowAdminOrPermission(PERMISSIONS.LEAVE.CREATE), cancelMyLeaveRequest);
 
 // ==========================================
 // 2. Leave Types & Setup (Admin / HR)
 // ==========================================
-router.get('/types', allowAdminOrPermission(PERMISSIONS.LEAVE.READ), getLeaveTypes);
+// Employees need the type list to apply, so any leave capability can read it.
+router.get(
+  '/types',
+  requireAnyPermission([PERMISSIONS.LEAVE.READ, PERMISSIONS.LEAVE.CREATE, PERMISSIONS.LEAVE.VIEW_OWN]),
+  getLeaveTypes
+);
 router.post('/types', allowAdminOrPermission(PERMISSIONS.LEAVE.MANAGE_BALANCES), createLeaveType);
+router.patch('/types/:id', allowAdminOrPermission(PERMISSIONS.LEAVE.MANAGE_BALANCES), updateLeaveType);
 router.post(
   '/initialize-balances',
   allowAdminOrPermission(PERMISSIONS.LEAVE.MANAGE_BALANCES),

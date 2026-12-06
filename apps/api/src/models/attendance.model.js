@@ -83,6 +83,7 @@ const attendanceRecordSchema = new Schema(
         'LATE',
         'HALF_DAY',
         'ABSENT',
+        'WEEKLY_OFF',
         'ON_LEAVE',
         'MISSING_CHECKOUT',
       ],
@@ -124,6 +125,14 @@ const attendanceRecordSchema = new Schema(
       type: String,
       trim: true,
       default: '',
+    },
+
+    // How the punch location was accepted: office geofence vs authorized remote.
+    locationMode: {
+      type: String,
+      enum: ['ON_SITE', 'REMOTE_ALLOWED', 'WORK_FROM_HOME'],
+      default: 'ON_SITE',
+      index: true,
     },
   },
   {

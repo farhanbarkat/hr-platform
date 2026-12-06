@@ -29,23 +29,23 @@ export const Modal = ({
   return (
     <div
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0E1826]/60 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#171717]/60 backdrop-blur-[2px]"
     >
       <div
         role="dialog"
         aria-modal="true"
         className={cn(
-          'w-full bg-white border border-[#D8D3C7] rounded-[12px] shadow-[0_8px_24px_rgba(22,35,59,0.16)] flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150',
+          'w-full bg-white border border-[#EBEBEB] rounded-[12px] shadow-[0_8px_24px_rgba(0,0,0,0.16)] flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150',
           size === 'sm' ? 'max-w-[480px]' : 'max-w-[720px]'
         )}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#D8D3C7]">
-          <h2 className="text-xl font-semibold text-[#16233B] font-sans">{title}</h2>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#EBEBEB]">
+          <h2 className="text-xl font-semibold text-[#171717] font-sans">{title}</h2>
           {!isIrreversible && (
             <button
               onClick={onClose}
-              className="text-[#5B6B79] hover:text-[#16233B] p-1.5 rounded-[6px] hover:bg-black/[0.04] transition-colors"
+              className="text-[#4D4D4D] hover:text-[#171717] p-1.5 rounded-[6px] hover:bg-black/[0.04] transition-colors"
               aria-label="Close modal"
             >
               ✕
@@ -54,13 +54,13 @@ export const Modal = ({
         </div>
 
         {/* Body */}
-        <div className="px-6 py-5 overflow-y-auto text-sm text-[#16233B] font-sans">
+        <div className="px-6 py-5 overflow-y-auto text-sm text-[#171717] font-sans">
           {children}
         </div>
 
         {/* Footer */}
         {footer && (
-          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[#D8D3C7] bg-[#F6F5F1]/40">
+          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[#EBEBEB] bg-[#FAFAFA]/40">
             {footer}
           </div>
         )}

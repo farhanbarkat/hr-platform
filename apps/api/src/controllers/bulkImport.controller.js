@@ -1,4 +1,5 @@
-import { parseCsvBuffer, processEmployeeRows } from '../services/employeeImport.service.js';
+import { parseCsvBuffer, parseXlsxBuffer, processEmployeeRows } from '../services/employeeImport.service.js';
+import ExcelJS from 'exceljs';
 import { employeeImportQueue, jobResultsStore } from '../queues/employeeImport.queue.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
@@ -12,12 +13,24 @@ const ASYNC_THRESHOLD = 100;
  * @route   GET /api/v1/employees/bulk-import/template
  */
 export const downloadEmployeeTemplate = asyncHandler(async (req, res) => {
-  const csvHeaders = 'firstName,lastName,email,cnic,employeeId,department,designation,dateOfJoining,employmentStatus,phone,address\n';
-  const csvSample = 'Ali,Khan,ali.khan@cloudlogic.com,35201-1234567-1,EMP-2026-050,Marketing,Associate Consultant,2026-02-01,ACTIVE,03001234567,Lahore\n';
-
-  res.setHeader('Content-Type', 'text/csv');
-  res.setHeader('Content-Disposition', 'attachment; filename="employee_bulk_import_template.csv"');
-  return res.status(200).send(csvHeaders + csvSample);
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Employees');
+  sheet.columns = [
+    { header: 'firstName', key: 'firstName' }, { header: 'lastName', key: 'lastName' },
+    { header: 'email', key: 'email' }, { header: 'cnic', key: 'cnic' },
+    { header: 'employeeId', key: 'employeeId' }, { header: 'department', key: 'department' },
+    { header: 'designation', key: 'designation' }, { header: 'dateOfJoining', key: 'dateOfJoining' },
+    { header: 'employmentStatus', key: 'employmentStatus' }, { header: 'phone', key: 'phone' },
+    { header: 'basic', key: 'basic' },
+  ];
+  sheet.addRow({
+    firstName: 'Ali', lastName: 'Khan', email: 'ali@example.com', cnic: '35201-1234567-1',
+    employeeId: 'EMP-001', department: 'Marketing', designation: 'Associate',
+    dateOfJoining: '2026-02-01', employmentStatus: 'ACTIVE', phone: '+923001234567', basic: 52000,
+  });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', 'attachment; filename="employees-template.xlsx"');
+  return res.send(await workbook.xlsx.writeBuffer());
 });
 
 /**
@@ -32,13 +45,17 @@ export const bulkImportEmployees = asyncHandler(async (req, res) => {
   }
 
   if (!req.file || !req.file.buffer) {
-    throw new ApiError(400, 'Please upload a valid CSV file.');
+    throw new ApiError(400, 'Please upload a valid CSV or XLSX file.');
   }
 
   // 1. Parse CSV stream
   let rows = [];
   try {
-    rows = await parseCsvBuffer(req.file.buffer);
+    const isXlsx = req.file.originalname.toLowerCase().endsWith('.xlsx');
+    if (isXlsx && (req.file.buffer[0] !== 0x50 || req.file.buffer[1] !== 0x4b)) {
+      throw new Error('Invalid XLSX file signature.');
+    }
+    rows = isXlsx ? await parseXlsxBuffer(req.file.buffer) : await parseCsvBuffer(req.file.buffer);
   } catch (err) {
     throw new ApiError(400, `CSV Parsing Error: ${err.message}`);
   }
@@ -46,6 +63,7 @@ export const bulkImportEmployees = asyncHandler(async (req, res) => {
   if (!rows || rows.length === 0) {
     throw new ApiError(400, 'The uploaded CSV file is empty.');
   }
+  if (rows.length > 1000) throw new ApiError(400, 'A single import may contain at most 1000 rows.');
 
   // 2. Threshold Router: Async (BullMQ) if > 100 rows, else Synchronous
   if (rows.length > ASYNC_THRESHOLD) {
@@ -77,7 +95,7 @@ export const bulkImportEmployees = asyncHandler(async (req, res) => {
   }
 
   // 3. Synchronous Per-Row Execution (<= 100 rows)
-  const report = await processEmployeeRows(rows, companyId);
+  const report = await processEmployeeRows(rows, companyId, req.user._id);
 
   return res.status(200).json(
     new ApiResponse(

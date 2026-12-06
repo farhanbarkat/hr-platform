@@ -8,11 +8,13 @@ import {
 import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
 import { requirePermission } from '../middlewares/rbac.middleware.js';
+import { requireModule } from '../middlewares/entitlement.middleware.js';
 
 const router = Router();
 
 router.use(verifyJWT);
 router.use(tenantMiddleware);
+router.use(requireModule('EXPENSES'));
 
 // ESS Routes (Accessible by any authenticated employee)
 router.post('/', submitExpenseClaim);

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { SalaryStructure } from '../models/salaryStructure.model.js';
 import { ApiError } from '../utils/ApiError.js';
+import { assertSalaryEffectiveFromAllowed } from './salaryEffectiveDate.service.js';
 
 export class SalaryStructureService {
   /**
@@ -25,10 +26,10 @@ export class SalaryStructureService {
       );
     }
 
-    const effectiveDate = new Date(effectiveFrom);
-    if (isNaN(effectiveDate.getTime())) {
-      throw new ApiError(400, 'Invalid effectiveFrom date format.');
-    }
+    const { effective: effectiveDate } = await assertSalaryEffectiveFromAllowed(
+      companyId,
+      effectiveFrom
+    );
 
     // Convert basicPay to Decimal128
     const decimalBasicPay = mongoose.Types.Decimal128.fromString(

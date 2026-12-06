@@ -4,13 +4,51 @@ import { ApiError } from '../utils/ApiError.js';
 import { ShiftTemplate } from '../models/shiftTemplate.model.js';
 import { ShiftAssignment } from '../models/shiftAssignment.model.js';
 import { Employee } from '../models/employee.model.js';
+import { ShiftRoster } from '../models/shiftRoster.model.js';
+import mongoose from 'mongoose';
+
+const parseDate = (value, fieldName) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) {
+    throw new ApiError(400, `${fieldName} must use YYYY-MM-DD format.`);
+  }
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    throw new ApiError(400, `${fieldName} is not a valid calendar date.`);
+  }
+  return date;
+};
+
+const dateRange = (startDate, endDate) => {
+  const dates = [];
+  for (let cursor = new Date(startDate); cursor <= endDate; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+    dates.push(cursor.toISOString().slice(0, 10));
+  }
+  return dates;
+};
+
+const assertDateRange = (startDate, endDate) => {
+  const start = parseDate(startDate, 'startDate');
+  const end = parseDate(endDate, 'endDate');
+  if (end < start) throw new ApiError(400, 'endDate cannot be earlier than startDate.');
+  if (dateRange(start, end).length > 366) throw new ApiError(400, 'Roster range cannot exceed 366 days.');
+  return { start, end };
+};
+
+const validateTime = (value, fieldName) => {
+  if (value !== null && value !== undefined && !/^\d{2}:\d{2}$/.test(value)) {
+    throw new ApiError(400, `${fieldName} must use HH:mm format.`);
+  }
+};
 
 /**
  * 1. Create Shift Template
  */
 export const createShiftTemplate = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
-  const { name, startTime, endTime, gracePeriodOverride, isNightShift } = req.body;
+  const {
+    name, startTime, endTime, gracePeriodOverride, isNightShift,
+    weeklyOffDays, isFlexibleTiming, requiredWorkMinutes,
+  } = req.body;
 
   if (!name || !startTime || !endTime) {
     throw new ApiError(400, 'Shift name, startTime (HH:mm), and endTime (HH:mm) are required.');
@@ -28,6 +66,9 @@ export const createShiftTemplate = asyncHandler(async (req, res) => {
     endTime,
     gracePeriodOverride: gracePeriodOverride !== undefined ? Number(gracePeriodOverride) : null,
     isNightShift: Boolean(isNightShift),
+    weeklyOffDays: Array.isArray(weeklyOffDays) ? weeklyOffDays.map(Number) : [0],
+    isFlexibleTiming: Boolean(isFlexibleTiming),
+    requiredWorkMinutes: Number(requiredWorkMinutes) || 480,
     createdBy: req.user._id,
   });
 
@@ -54,7 +95,8 @@ export const getShiftTemplates = asyncHandler(async (req, res) => {
 export const updateShiftTemplate = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
   const { id } = req.params;
-  const { name, startTime, endTime, gracePeriodOverride, isNightShift, isActive } = req.body;
+  const { name, startTime, endTime, gracePeriodOverride, isNightShift, isActive,
+    weeklyOffDays, isFlexibleTiming, requiredWorkMinutes } = req.body;
 
   const template = await ShiftTemplate.findOneAndUpdate(
     { _id: id, companyId },
@@ -66,6 +108,9 @@ export const updateShiftTemplate = asyncHandler(async (req, res) => {
         ...(gracePeriodOverride !== undefined && { gracePeriodOverride }),
         ...(isNightShift !== undefined && { isNightShift }),
         ...(isActive !== undefined && { isActive }),
+        ...(weeklyOffDays !== undefined && { weeklyOffDays: weeklyOffDays.map(Number) }),
+        ...(isFlexibleTiming !== undefined && { isFlexibleTiming: Boolean(isFlexibleTiming) }),
+        ...(requiredWorkMinutes !== undefined && { requiredWorkMinutes: Number(requiredWorkMinutes) }),
       },
     },
     { new: true }
@@ -194,3 +239,156 @@ export const getEffectiveShiftForDate = async (companyId, employeeId, targetDate
 
   return assignment ? assignment.shiftTemplateId : null;
 };
+
+export const getRoster = asyncHandler(async (req, res) => {
+  const companyId = req.companyId;
+  const { startDate, endDate, departmentId } = req.query;
+  const range = assertDateRange(startDate, endDate);
+  const employeeQuery = {
+    companyId,
+    employmentStatus: { $nin: ['TERMINATED', 'RESIGNED', 'INACTIVE'] },
+  };
+  if (departmentId) employeeQuery.departmentId = departmentId;
+
+  const [employees, rosterEntries] = await Promise.all([
+    Employee.find(employeeQuery)
+      .select('firstName lastName employeeId employeeCode designation departmentId shiftId')
+      .populate('departmentId', 'name code')
+      .sort({ firstName: 1, lastName: 1 })
+      .lean(),
+    ShiftRoster.find({ companyId, date: { $gte: startDate, $lte: endDate } })
+      .populate('shiftId', 'name startTime endTime gracePeriodOverride weeklyOffDays isFlexibleTiming requiredWorkMinutes')
+      .lean(),
+  ]);
+  const rosterByEmployeeDate = new Map(
+    rosterEntries.map((entry) => [`${entry.employeeId}:${entry.date}`, entry])
+  );
+  const dates = dateRange(range.start, range.end);
+  const scheduleEmployees = await Promise.all(employees.map(async (employee) => {
+    const defaultShift = employee.shiftId
+      ? await ShiftTemplate.findOne({ _id: employee.shiftId, companyId }).lean()
+      : null;
+    const schedule = {};
+    for (const date of dates) {
+      const roster = rosterByEmployeeDate.get(`${employee._id}:${date}`);
+      const shift = roster?.shiftId || defaultShift;
+      schedule[date] = {
+        source: roster ? 'ROSTER' : 'DEFAULT_SHIFT',
+        shiftId: shift?._id || null,
+        isDayOff: roster ? Boolean(roster.isDayOff) : Boolean(shift?.weeklyOffDays?.includes(new Date(`${date}T00:00:00.000Z`).getUTCDay())),
+        isFlexibleTiming: Boolean(shift?.isFlexibleTiming),
+        startTime: roster?.customStartTime || shift?.startTime || null,
+        endTime: roster?.customEndTime || shift?.endTime || null,
+        graceMinutes: shift?.gracePeriodOverride ?? 15,
+        shiftName: shift?.name || (roster?.isDayOff ? 'Day Off' : 'Unassigned'),
+        notes: roster?.notes || '',
+      };
+    }
+    return { employee, schedule };
+  }));
+
+  return res.status(200).json(new ApiResponse(200, {
+    startDate,
+    endDate,
+    dates,
+    employees: scheduleEmployees,
+  }, 'Roster schedules retrieved successfully.'));
+});
+
+const validateRosterAccess = (req) => {
+  const role = String(req.user?.role || '').toUpperCase();
+  if (!['COMPANY_ADMIN', 'HR', 'MANAGER'].includes(role)) {
+    throw new ApiError(403, 'Only Company Admin, HR, or Manager can manage rosters.');
+  }
+};
+
+export const bulkAssignRoster = asyncHandler(async (req, res) => {
+  validateRosterAccess(req);
+  const companyId = req.companyId;
+  const { employeeIds, startDate, endDate, daysOfWeek, shiftId, isDayOff, notes = '' } = req.body;
+  if (!Array.isArray(employeeIds) || employeeIds.length === 0) throw new ApiError(400, 'At least one employee is required.');
+  if (!shiftId && !isDayOff) throw new ApiError(400, 'Provide shiftId or set isDayOff to true.');
+  const { start, end } = assertDateRange(startDate, endDate);
+  const validEmployeeIds = employeeIds.map((id) => {
+    if (!mongoose.Types.ObjectId.isValid(id)) throw new ApiError(400, 'Invalid employee ID.');
+    return new mongoose.Types.ObjectId(id);
+  });
+  const employees = await Employee.countDocuments({ companyId, _id: { $in: validEmployeeIds } });
+  if (employees !== validEmployeeIds.length) throw new ApiError(404, 'One or more employees were not found in this company.');
+  if (shiftId) {
+    if (!mongoose.Types.ObjectId.isValid(shiftId) || !await ShiftTemplate.exists({ _id: shiftId, companyId, isActive: true })) {
+      throw new ApiError(404, 'Shift template not found or inactive.');
+    }
+  }
+  const allowedDays = daysOfWeek?.length ? new Set(daysOfWeek.map(Number)) : null;
+  const operations = [];
+  for (const date of dateRange(start, end)) {
+    const weekday = new Date(`${date}T00:00:00.000Z`).getUTCDay();
+    if (allowedDays && !allowedDays.has(weekday)) continue;
+    for (const employeeId of validEmployeeIds) {
+      operations.push({
+        updateOne: {
+          filter: { companyId, employeeId, date },
+          update: {
+            $set: {
+              shiftId: isDayOff ? null : shiftId,
+              isDayOff: Boolean(isDayOff),
+              notes,
+              assignedBy: req.user._id,
+              customStartTime: null,
+              customEndTime: null,
+            },
+          },
+          upsert: true,
+        },
+      });
+    }
+  }
+  if (operations.length) await ShiftRoster.bulkWrite(operations);
+  return res.status(200).json(new ApiResponse(200, { assignedCount: operations.length }, 'Roster assigned successfully.'));
+});
+
+export const overrideRosterDay = asyncHandler(async (req, res) => {
+  validateRosterAccess(req);
+  const companyId = req.companyId;
+  const { employeeId, date, shiftId, isDayOff = false, customStartTime = null, customEndTime = null, notes = '' } = req.body;
+  parseDate(date, 'date');
+  if (!mongoose.Types.ObjectId.isValid(employeeId)) throw new ApiError(400, 'Invalid employee ID.');
+  if (!await Employee.exists({ _id: employeeId, companyId })) throw new ApiError(404, 'Employee not found in this company.');
+  if (shiftId && !await ShiftTemplate.exists({ _id: shiftId, companyId, isActive: true })) throw new ApiError(404, 'Shift template not found or inactive.');
+  validateTime(customStartTime, 'customStartTime');
+  validateTime(customEndTime, 'customEndTime');
+  const entry = await ShiftRoster.findOneAndUpdate(
+    { companyId, employeeId, date },
+    { $set: { shiftId: isDayOff ? null : shiftId || null, isDayOff: Boolean(isDayOff), customStartTime: isDayOff ? null : customStartTime, customEndTime: isDayOff ? null : customEndTime, notes, assignedBy: req.user._id } },
+    { upsert: true, new: true, runValidators: true }
+  );
+  return res.status(200).json(new ApiResponse(200, entry, 'Roster day override saved successfully.'));
+});
+
+export const copyPreviousWeekRoster = asyncHandler(async (req, res) => {
+  validateRosterAccess(req);
+  const companyId = req.companyId;
+  const { targetStartDate, employeeIds } = req.body;
+  const targetStart = parseDate(targetStartDate, 'targetStartDate');
+  const targetDates = dateRange(targetStart, new Date(targetStart.getTime() + 6 * 86400000));
+  const sourceStart = new Date(targetStart.getTime() - 7 * 86400000);
+  const sourceEnd = new Date(targetStart.getTime() - 86400000);
+  const query = { companyId, date: { $gte: sourceStart.toISOString().slice(0, 10), $lte: sourceEnd.toISOString().slice(0, 10) } };
+  if (employeeIds?.length) query.employeeId = { $in: employeeIds };
+  const previous = await ShiftRoster.find(query).lean();
+  const operations = previous.map((entry) => {
+    const sourceDate = new Date(`${entry.date}T00:00:00.000Z`);
+    const offset = Math.round((sourceDate - sourceStart) / 86400000);
+    const { _id, createdAt, updatedAt, ...rosterData } = entry;
+    return {
+      updateOne: {
+        filter: { companyId, employeeId: entry.employeeId, date: targetDates[offset] },
+        update: { $set: { ...rosterData, date: targetDates[offset], assignedBy: req.user._id } },
+        upsert: true,
+      },
+    };
+  });
+  if (operations.length) await ShiftRoster.bulkWrite(operations);
+  return res.status(200).json(new ApiResponse(200, { copiedCount: operations.length }, 'Previous week roster copied successfully.'));
+});

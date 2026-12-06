@@ -40,7 +40,7 @@ export const generatePayslipWithLoanDeduction = async ({
   const activeLoan = await Loan.findOne({
     companyId,
     employeeId,
-    status: 'APPROVED',
+    status: { $in: ['APPROVED', 'ACTIVE'] },
     remainingBalance: { $gt: mongoose.Types.Decimal128.fromString('0') },
   }).session(session);
 
