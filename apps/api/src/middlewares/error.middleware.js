@@ -1,6 +1,7 @@
 import { ApiError } from '../utils/ApiError.js';
 
 export const errorHandler = (err, req, res, next) => {
+  console.error(`[${req.method} ${req.originalUrl}]`, err?.stack || err);
   let error = err;
 
   if (!(error instanceof ApiError)) {

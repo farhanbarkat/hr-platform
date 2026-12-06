@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
-import { requireEntitlement } from '../middlewares/entitlement.middleware.js';
+import { requireModule } from '../middlewares/entitlement.middleware.js';
 import { requirePermission } from '../middlewares/rbac.middleware.js';
 import { PERMISSIONS } from '../config/permissions.js';
 import {
@@ -19,10 +19,7 @@ const router = Router();
 // 1. Authentication & Tenant Identification Pipeline
 router.use(verifyJWT);
 router.use(tenantMiddleware);
-
-// 2. Feature Entitlement Gate (Global for all Loan Operations)
-// Matches matrix capability: 'mod_payroll_loans'
-router.use(requireEntitlement('mod_payroll_loans'));
+router.use(requireModule('LOANS_ADVANCES'));
 
 // ==========================================
 // Employee Self-Service (TICKET-029)

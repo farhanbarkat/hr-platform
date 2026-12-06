@@ -21,8 +21,8 @@ try {
   worker = new Worker(
     'employee-import-queue',
     async (job) => {
-      const { rows, companyId } = job.data;
-      const result = await processEmployeeRows(rows, companyId);
+      const { rows, companyId, uploadedBy } = job.data;
+      const result = await processEmployeeRows(rows, companyId, uploadedBy);
       jobResultsStore.set(job.id, { status: 'COMPLETED', result });
       return result;
     },

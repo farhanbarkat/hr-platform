@@ -10,6 +10,7 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
   const [coords, setCoords] = useState(null);
   const [geoError, setGeoError] = useState('');
   const [feedback, setFeedback] = useState({ type: '', text: '' });
+  const [remoteAccess, setRemoteAccess] = useState({ active: false, until: null, workMode: 'ON_SITE' });
 
   // 1. Live Clock
   useEffect(() => {
@@ -66,6 +67,27 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
     const timeout = setTimeout(() => fetchTodayStatus(), 0);
     return () => clearTimeout(timeout);
   }, [fetchTodayStatus]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiClient.get('/employees/me');
+        const employee = res.data?.data?.employee || {};
+        if (cancelled) return;
+        setRemoteAccess({
+          active: Boolean(employee.remoteAttendanceActive),
+          until: employee.remoteAccessUntil || null,
+          workMode: employee.workMode || 'ON_SITE',
+        });
+      } catch {
+        if (!cancelled) setRemoteAccess({ active: false, until: null, workMode: 'ON_SITE' });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
  // Check-in Handler
   const handleCheckIn = async () => {
@@ -140,24 +162,37 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
       ? 'CHECKED OUT'
       : 'CHECKED IN';
   const statusClass = !isCheckedIn
-    ? 'bg-[#FAF4E8] border-[#E8D4B5] text-[#8C5D17]'
+    ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]'
     : isCheckedOut
-      ? 'bg-[#EBF7F0] border-[#C6EAD3] text-[#1E7E34]'
-      : 'bg-[#EBF7F0] border-[#C6EAD3] text-[#1E7E34]';
+      ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]'
+      : 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]';
 
   return (
-    <div className="bg-white border border-[#E3DED4] rounded-lg p-5 shadow-xs font-mono text-xs select-none">
-      <div className="flex items-center justify-between pb-3 border-b border-[#F4F1EA]">
-        <span className="text-[10px] uppercase font-bold text-[#728294] tracking-widest">
+    <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-xs font-mono text-xs select-none">
+      <div className="flex items-center justify-between pb-3 border-b border-[#F5F5F5]">
+        <span className="text-[10px] uppercase font-bold text-[#4D4D4D] tracking-widest">
           LIVE WORKSTATION PUNCH CLOCK
         </span>
-        <span className="text-[10px] px-2 py-0.5 rounded bg-[#FAF8F5] border border-[#E3DED4] text-[#8C5D17] font-bold">
+        <span className="text-[10px] px-2 py-0.5 rounded bg-[#FAFAFA] border border-[#EBEBEB] text-[#0070F3] font-bold">
           {coords ? '📍 GPS Locked' : '⚠️ Manual / No GPS'}
         </span>
       </div>
 
-      {geoError && (
-        <div className="mt-3 p-2 bg-[#FDEEEB] border border-[#F5C2BA] text-[#B83E28] rounded text-[10px]">
+      {remoteAccess.active && (
+        <div className="mt-3 rounded border border-[#A7F3D0] bg-[#ECFDF5] p-2 text-[10px] text-[#0F766E]">
+          <span className="font-bold uppercase tracking-wider">Remote / WFH Authorized</span>
+          <span className="mt-0.5 block font-sans normal-case">
+            Check-in allowed from any location
+            {remoteAccess.until
+              ? ` until ${new Date(remoteAccess.until).toLocaleDateString()}.`
+              : '.'}{' '}
+            GPS is still captured for audit.
+          </span>
+        </div>
+      )}
+
+      {geoError && !remoteAccess.active && (
+        <div className="mt-3 p-2 bg-[#F7D4D6] border border-[#F7D4D6] text-[#EE0000] rounded text-[10px]">
           {geoError}
         </div>
       )}
@@ -166,8 +201,8 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
         <div
           className={`mt-3 p-2.5 rounded text-[11px] ${
             feedback.type === 'success'
-              ? 'bg-[#EBF7F0] border border-[#C6EAD3] text-[#1E7E34]'
-              : 'bg-[#FDEEEB] border border-[#F5C2BA] text-[#B83E28]'
+              ? 'bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3]'
+              : 'bg-[#F7D4D6] border border-[#F7D4D6] text-[#EE0000]'
           }`}
         >
           {feedback.text}
@@ -175,10 +210,10 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
       )}
 
       <div className="my-5 text-center">
-        <div className="text-2xl font-bold text-[#16233B] tracking-wider">
+        <div className="text-2xl font-bold text-[#171717] tracking-wider">
           {currentTime.toLocaleTimeString()}
         </div>
-        <div className="text-[11px] text-[#728294] mt-0.5">
+        <div className="text-[11px] text-[#4D4D4D] mt-0.5">
           {currentTime.toLocaleDateString(undefined, {
             weekday: 'long',
             year: 'numeric',
@@ -195,30 +230,30 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
 
       {/* Record Metrics if checked in */}
       {isCheckedIn && (
-        <div className="grid grid-cols-2 gap-2 my-4 p-3 bg-[#FAF8F5] rounded border border-[#E3DED4] text-[11px]">
+        <div className="grid grid-cols-2 gap-2 my-4 p-3 bg-[#FAFAFA] rounded border border-[#EBEBEB] text-[11px]">
           <div>
-            <span className="text-[#728294] block text-[9.5px] uppercase">Punched In:</span>
-            <span className="font-bold text-[#16233B]">
+            <span className="text-[#4D4D4D] block text-[9.5px] uppercase">Punched In:</span>
+            <span className="font-bold text-[#171717]">
               {new Date(todayRecord.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
           <div>
-            <span className="text-[#728294] block text-[9.5px] uppercase">Status:</span>
-            <span className={`font-bold ${todayRecord.lateMinutes > 0 ? 'text-[#B83E28]' : 'text-[#1E7E34]'}`}>
+            <span className="text-[#4D4D4D] block text-[9.5px] uppercase">Status:</span>
+            <span className={`font-bold ${todayRecord.lateMinutes > 0 ? 'text-[#EE0000]' : 'text-[#0070F3]'}`}>
               {todayRecord.status} {todayRecord.lateMinutes > 0 ? `(${todayRecord.lateMinutes}m Late)` : ''}
             </span>
           </div>
           {isCheckedOut && (
             <>
               <div>
-                <span className="text-[#728294] block text-[9.5px] uppercase">Punched Out:</span>
-                <span className="font-bold text-[#16233B]">
+                <span className="text-[#4D4D4D] block text-[9.5px] uppercase">Punched Out:</span>
+                <span className="font-bold text-[#171717]">
                   {new Date(todayRecord.checkOutTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>
               <div>
-                <span className="text-[#728294] block text-[9.5px] uppercase">Working Time:</span>
-                <span className="font-bold text-[#8C5D17]">
+                <span className="text-[#4D4D4D] block text-[9.5px] uppercase">Working Time:</span>
+                <span className="font-bold text-[#0070F3]">
                   {Math.floor(todayRecord.totalWorkingMinutes / 60)}h {todayRecord.totalWorkingMinutes % 60}m
                 </span>
               </div>
@@ -233,7 +268,7 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
           <button
             onClick={handleCheckIn}
             disabled={loading}
-            className="w-full py-2.5 bg-[#8C5D17] hover:bg-[#784F14] text-white font-bold rounded shadow-xs cursor-pointer transition-all disabled:opacity-50 tracking-wider"
+            className="w-full py-2.5 bg-[#0070F3] hover:bg-[#0761D1] text-white font-bold rounded shadow-xs cursor-pointer transition-all disabled:opacity-50 tracking-wider"
           >
             {loading ? 'PUNCHING IN...' : 'PUNCH IN (START WORK)'}
           </button>
@@ -241,12 +276,12 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
           <button
             onClick={handleCheckOut}
             disabled={loading}
-            className="w-full py-2.5 bg-[#16233B] hover:bg-[#111C2E] text-white font-bold rounded shadow-xs cursor-pointer transition-all disabled:opacity-50 tracking-wider"
+            className="w-full py-2.5 bg-[#171717] hover:bg-[#171717] text-white font-bold rounded shadow-xs cursor-pointer transition-all disabled:opacity-50 tracking-wider"
           >
             {loading ? 'PUNCHING OUT...' : 'PUNCH OUT (END WORK)'}
           </button>
         ) : (
-          <div className="text-center p-2.5 bg-[#EBF7F0] text-[#1E7E34] border border-[#C6EAD3] rounded font-bold">
+          <div className="text-center p-2.5 bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF] rounded font-bold">
             ✓ Shifts Concluded for Today
           </div>
         )}

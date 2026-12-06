@@ -82,6 +82,20 @@ export default function BillingInvoices() {
     }));
   };
 
+  // Picking a company pre-selects the plan it is currently subscribed to.
+  const handleCompanyChange = (selectedCompanyId) => {
+    const company = companies.find((c) => (c._id || c.id) === selectedCompanyId);
+    const currentCode = String(company?.subscriptionPlan || '').toUpperCase().replace(/\s+/g, '_');
+    const currentPlan = plans.find((p) => String(p.code || '').toUpperCase() === currentCode);
+    setFormData((prev) => ({
+      ...prev,
+      companyId: selectedCompanyId,
+      planId: currentPlan ? currentPlan._id || currentPlan.id : prev.planId,
+      amount: currentPlan ? String(currentPlan.price ?? '') : prev.amount,
+      currency: currentPlan?.currency || prev.currency,
+    }));
+  };
+
   // 2. Submit Manual Billing Record
   const handleCreateBilling = async (e) => {
     e.preventDefault();
@@ -212,10 +226,10 @@ export default function BillingInvoices() {
   };
 
   return (
-    <div className="space-y-6 max-w-[1380px] mx-auto select-none font-sans text-[#16233B] pb-12">
+    <div className="space-y-6 max-w-[1380px] mx-auto select-none font-sans text-[#171717] pb-12">
       {/* Top Success Banner */}
       {successNotice && (
-        <div className="p-3.5 bg-[#EBF7F0] border border-[#C6EAD3] text-[#1E7E34] text-xs font-mono rounded flex justify-between items-center animate-fade-in">
+        <div className="p-3.5 bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] text-xs font-mono rounded flex justify-between items-center animate-fade-in">
           <span>✓ {successNotice}</span>
           <button onClick={() => setSuccessNotice('')} className="cursor-pointer text-sm">✕</button>
         </div>
@@ -224,10 +238,10 @@ export default function BillingInvoices() {
       {/* Header Bar Matching Image */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-bold tracking-tight text-[#16233B]">
+          <h1 className="text-[26px] font-bold tracking-tight text-[#171717]">
             Platform Billing & Invoicing
           </h1>
-          <p className="text-xs text-[#5B6B79] mt-0.5">
+          <p className="text-xs text-[#4D4D4D] mt-0.5">
             Record manual enterprise billing entries, track receivables, and monitor payment statuses
           </p>
         </div>
@@ -238,7 +252,7 @@ export default function BillingInvoices() {
             setFormError('');
             setShowCreateModal(true);
           }}
-          className="inline-flex items-center gap-2 bg-[#8C5D17] hover:bg-[#784F14] text-white text-xs font-mono font-semibold px-4 py-2.5 rounded-[4px] shadow-sm transition-all cursor-pointer w-fit uppercase"
+          className="inline-flex items-center gap-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-semibold px-4 py-2.5 rounded-[4px] shadow-sm transition-all cursor-pointer w-fit uppercase"
         >
           <span className="text-sm font-bold leading-none">+</span>
           <span>RECORD BILLING ENTRY</span>
@@ -250,19 +264,19 @@ export default function BillingInvoices() {
         {/* Card 1: TOTAL BILLED YTD */}
         <div
           style={notchStyle}
-          className="p-6 bg-white border border-[#D8D3C7] rounded-[2px] shadow-xs flex flex-col justify-between h-[135px] relative"
+          className="p-6 bg-white border border-[#EBEBEB] rounded-[2px] shadow-xs flex flex-col justify-between h-[135px] relative"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[10.5px] font-mono tracking-wider uppercase text-[#5B6B79] font-semibold">
+            <span className="text-[10.5px] font-mono tracking-wider uppercase text-[#4D4D4D] font-semibold">
               TOTAL BILLED YTD
             </span>
-            <span className="text-xs text-[#8C9BAE]">📄</span>
+            <span className="text-xs text-[#888888]">📄</span>
           </div>
-          <div className="text-3xl font-bold font-mono text-[#16233B] tracking-tight">
+          <div className="text-3xl font-bold font-mono text-[#171717] tracking-tight">
             {metrics.totalBilled}
           </div>
           <div>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-mono font-medium bg-[#2E7D5B]/10 text-[#2E7D5B] border border-[#2E7D5B]/30">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-mono font-medium bg-[#0070F3]/10 text-[#0070F3] border border-[#0070F3]/30">
               ↗ +18% vs Last YTD
             </span>
           </div>
@@ -271,19 +285,19 @@ export default function BillingInvoices() {
         {/* Card 2: PENDING RECEIVABLES */}
         <div
           style={notchStyle}
-          className="p-6 bg-white border border-[#D8D3C7] rounded-[2px] shadow-xs flex flex-col justify-between h-[135px] relative"
+          className="p-6 bg-white border border-[#EBEBEB] rounded-[2px] shadow-xs flex flex-col justify-between h-[135px] relative"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[10.5px] font-mono tracking-wider uppercase text-[#5B6B79] font-semibold">
+            <span className="text-[10.5px] font-mono tracking-wider uppercase text-[#4D4D4D] font-semibold">
               PENDING RECEIVABLES
             </span>
-            <span className="text-xs text-[#8C9BAE]">🕒</span>
+            <span className="text-xs text-[#888888]">🕒</span>
           </div>
-          <div className="text-3xl font-bold font-mono text-[#16233B] tracking-tight">
+          <div className="text-3xl font-bold font-mono text-[#171717] tracking-tight">
             {metrics.pendingReceivables}
           </div>
           <div>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-mono font-medium bg-[#B9812E]/10 text-[#8C5D17] border border-[#B9812E]/30">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-mono font-medium bg-[#0070F3]/10 text-[#0070F3] border border-[#0070F3]/30">
               ⏳ {metrics.pendingCount}
             </span>
           </div>
@@ -292,19 +306,19 @@ export default function BillingInvoices() {
         {/* Card 3: OVERDUE ACCOUNTS */}
         <div
           style={notchStyle}
-          className="p-6 bg-white border border-[#D8D3C7] rounded-[2px] shadow-xs flex flex-col justify-between h-[135px] relative"
+          className="p-6 bg-white border border-[#EBEBEB] rounded-[2px] shadow-xs flex flex-col justify-between h-[135px] relative"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[10.5px] font-mono tracking-wider uppercase text-[#5B6B79] font-semibold">
+            <span className="text-[10.5px] font-mono tracking-wider uppercase text-[#4D4D4D] font-semibold">
               OVERDUE ACCOUNTS
             </span>
-            <span className="text-xs text-[#B3432E]">⚠️</span>
+            <span className="text-xs text-[#EE0000]">⚠️</span>
           </div>
-          <div className="text-3xl font-bold font-mono text-[#16233B] tracking-tight">
+          <div className="text-3xl font-bold font-mono text-[#171717] tracking-tight">
             {metrics.overdueReceivables}
           </div>
           <div>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-mono font-medium bg-[#B3432E]/10 text-[#B3432E] border border-[#B3432E]/30">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-mono font-medium bg-[#EE0000]/10 text-[#EE0000] border border-[#EE0000]/30">
               ⊘ {metrics.overdueCount}
             </span>
           </div>
@@ -312,7 +326,7 @@ export default function BillingInvoices() {
       </div>
 
       {/* Filter Bar with Search and Status Pills */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-lg border border-[#D8D3C7]">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-lg border border-[#EBEBEB]">
         {/* Search */}
         <div className="relative w-full sm:w-80">
           <input
@@ -320,9 +334,9 @@ export default function BillingInvoices() {
             placeholder="Search Invoice ID, Company..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 text-xs font-mono bg-[#FAF9F6] border border-[#D8D3C7] rounded outline-none focus:border-[#8C5D17]"
+            className="w-full pl-8 pr-3 py-1.5 text-xs font-mono bg-[#FAFAFA] border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3]"
           />
-          <span className="absolute left-2.5 top-2 text-[#728294] text-xs">🔍</span>
+          <span className="absolute left-2.5 top-2 text-[#4D4D4D] text-xs">🔍</span>
         </div>
 
         {/* Status Pills */}
@@ -331,8 +345,8 @@ export default function BillingInvoices() {
             onClick={() => setStatusFilter('ALL')}
             className={`px-3 py-1 rounded-[3px] cursor-pointer transition-all ${
               statusFilter === 'ALL'
-                ? 'bg-[#EFECE6] text-[#16233B] font-bold'
-                : 'text-[#728294] hover:bg-[#FAF8F5]'
+                ? 'bg-[#F5F5F5] text-[#171717] font-bold'
+                : 'text-[#4D4D4D] hover:bg-[#FAFAFA]'
             }`}
           >
             ALL
@@ -341,8 +355,8 @@ export default function BillingInvoices() {
             onClick={() => setStatusFilter('PAID')}
             className={`px-3 py-1 rounded-[3px] cursor-pointer transition-all ${
               statusFilter === 'PAID'
-                ? 'bg-[#EBF7F0] text-[#1E7E34] font-bold border border-[#C6EAD3]'
-                : 'text-[#728294] hover:bg-[#FAF8F5]'
+                ? 'bg-[#D3E5FF] text-[#0070F3] font-bold border border-[#D3E5FF]'
+                : 'text-[#4D4D4D] hover:bg-[#FAFAFA]'
             }`}
           >
             PAID
@@ -351,8 +365,8 @@ export default function BillingInvoices() {
             onClick={() => setStatusFilter('PENDING')}
             className={`px-3 py-1 rounded-[3px] cursor-pointer transition-all ${
               statusFilter === 'PENDING'
-                ? 'bg-[#FAF4E8] text-[#8C5D17] font-bold border border-[#E8D4B5]'
-                : 'text-[#728294] hover:bg-[#FAF8F5]'
+                ? 'bg-[#D3E5FF] text-[#0070F3] font-bold border border-[#D3E5FF]'
+                : 'text-[#4D4D4D] hover:bg-[#FAFAFA]'
             }`}
           >
             PENDING
@@ -361,8 +375,8 @@ export default function BillingInvoices() {
             onClick={() => setStatusFilter('OVERDUE')}
             className={`px-3 py-1 rounded-[3px] cursor-pointer transition-all ${
               statusFilter === 'OVERDUE'
-                ? 'bg-[#FDEEEB] text-[#B83E28] font-bold border border-[#F5C2BA]'
-                : 'text-[#728294] hover:bg-[#FAF8F5]'
+                ? 'bg-[#F7D4D6] text-[#EE0000] font-bold border border-[#F7D4D6]'
+                : 'text-[#4D4D4D] hover:bg-[#FAFAFA]'
             }`}
           >
             OVERDUE
@@ -371,11 +385,11 @@ export default function BillingInvoices() {
       </div>
 
       {/* Main Billing Table Matching Image */}
-      <div className="bg-white rounded-lg border border-[#D8D3C7] overflow-hidden shadow-xs">
+      <div className="bg-white rounded-lg border border-[#EBEBEB] overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#FAF9F6] border-b border-[#D8D3C7] text-[10px] font-mono uppercase text-[#728294] tracking-wider">
+              <tr className="bg-[#FAFAFA] border-b border-[#EBEBEB] text-[10px] font-mono uppercase text-[#4D4D4D] tracking-wider">
                 <th className="py-3 px-4">INVOICE ID</th>
                 <th className="py-3 px-4">TENANT ORGANIZATION</th>
                 <th className="py-3 px-4">BILLING PERIOD</th>
@@ -385,16 +399,16 @@ export default function BillingInvoices() {
                 <th className="py-3 px-4 text-right">ACTIONS</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F4F1EA] text-xs font-sans">
+            <tbody className="divide-y divide-[#F5F5F5] text-xs font-sans">
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="py-10 text-center font-mono text-xs text-[#728294]">
+                  <td colSpan="7" className="py-10 text-center font-mono text-xs text-[#4D4D4D]">
                     Hydrating platform accounts receivable...
                   </td>
                 </tr>
               ) : filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="py-10 text-center font-mono text-xs text-[#728294]">
+                  <td colSpan="7" className="py-10 text-center font-mono text-xs text-[#4D4D4D]">
                     No billing records found matching your filters.
                   </td>
                 </tr>
@@ -411,45 +425,45 @@ export default function BillingInvoices() {
                   const settlementDate = r.updatedAt ? new Date(r.updatedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '04 APR 2026';
 
                   return (
-                    <tr key={rawId} className="hover:bg-[#FAF8F5]/80 transition-colors">
+                    <tr key={rawId} className="hover:bg-[#FAFAFA]/80 transition-colors">
                       {/* INVOICE ID */}
-                      <td className="py-4 px-4 font-mono font-semibold text-[#16233B]">
+                      <td className="py-4 px-4 font-mono font-semibold text-[#171717]">
                         {invoiceId}
                       </td>
 
                       {/* TENANT ORGANIZATION */}
                       <td className="py-4 px-4">
-                        <div className="font-bold text-[#111C2E]">{companyName}</div>
-                        <div className="text-[10px] font-mono text-[#728294]">{companyEmail}</div>
+                        <div className="font-bold text-[#171717]">{companyName}</div>
+                        <div className="text-[10px] font-mono text-[#4D4D4D]">{companyEmail}</div>
                       </td>
 
                       {/* BILLING PERIOD */}
-                      <td className="py-4 px-4 font-mono text-[11px] text-[#546274]">
+                      <td className="py-4 px-4 font-mono text-[11px] text-[#4D4D4D]">
                         {formatPeriodDisplay(r.billingPeriod)}
                       </td>
 
                       {/* AMOUNT BILLED */}
-                      <td className="py-4 px-4 font-mono font-bold text-[#111C2E]">
+                      <td className="py-4 px-4 font-mono font-bold text-[#171717]">
                         {curr} {amountNum.toLocaleString()}
                       </td>
 
                       {/* STATUS PILL */}
                       <td className="py-4 px-4">
                         {statusUpper === 'PAID' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#EBF7F0] text-[#1E7E34] border border-[#C6EAD3] font-mono text-[10px] font-bold uppercase">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#1E7E34]" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF] font-mono text-[10px] font-bold uppercase">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#0070F3]" />
                             PAID
                           </span>
                         )}
                         {statusUpper === 'PENDING' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FAF4E8] text-[#8C5D17] border border-[#E8D4B5] font-mono text-[10px] font-bold uppercase">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#8C5D17]" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF] font-mono text-[10px] font-bold uppercase">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#0070F3]" />
                             PENDING
                           </span>
                         )}
                         {statusUpper === 'OVERDUE' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FDEEEB] text-[#B83E28] border border-[#F5C2BA] font-mono text-[10px] font-bold uppercase">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#B83E28]" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F7D4D6] text-[#EE0000] border border-[#F7D4D6] font-mono text-[10px] font-bold uppercase">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#EE0000]" />
                             OVERDUE
                           </span>
                         )}
@@ -457,9 +471,9 @@ export default function BillingInvoices() {
 
                       {/* SETTLEMENT */}
                       <td className="py-4 px-4">
-                        <div className="text-[11.5px] text-[#111C2E]">{notesOrMethod}</div>
+                        <div className="text-[11.5px] text-[#171717]">{notesOrMethod}</div>
                         {statusUpper === 'PAID' && (
-                          <div className="text-[9.5px] font-mono text-[#728294] uppercase">
+                          <div className="text-[9.5px] font-mono text-[#4D4D4D] uppercase">
                             {settlementDate}
                           </div>
                         )}
@@ -472,7 +486,7 @@ export default function BillingInvoices() {
                             <button
                               type="button"
                               onClick={() => handleUpdateStatus(rawId, 'PAID')}
-                              className="px-2 py-1 bg-[#23704B] hover:bg-[#1C5B3D] text-white rounded text-[10px] font-mono font-semibold cursor-pointer transition-all"
+                              className="px-2 py-1 bg-[#0070F3] hover:bg-[#0070F3] text-white rounded text-[10px] font-mono font-semibold cursor-pointer transition-all"
                             >
                               Mark Paid
                             </button>
@@ -481,13 +495,13 @@ export default function BillingInvoices() {
                             <button
                               type="button"
                               onClick={() => handleUpdateStatus(rawId, 'OVERDUE')}
-                              className="px-2 py-1 bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#D5CEC2] text-[#B83E28] rounded text-[10px] font-mono font-semibold cursor-pointer transition-all"
+                              className="px-2 py-1 bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] text-[#EE0000] rounded text-[10px] font-mono font-semibold cursor-pointer transition-all"
                             >
                               Overdue
                             </button>
                           )}
                           {statusUpper === 'PAID' && (
-                            <span className="text-[#2E7D5B] text-xs font-mono font-bold">
+                            <span className="text-[#0070F3] text-xs font-mono font-bold">
                               Settled ✓
                             </span>
                           )}
@@ -502,12 +516,12 @@ export default function BillingInvoices() {
         </div>
 
         {/* Footer Pagination Info */}
-        <div className="p-3.5 bg-[#FAF9F6] border-t border-[#D8D3C7] flex items-center justify-between text-[11px] font-mono text-[#728294]">
+        <div className="p-3.5 bg-[#FAFAFA] border-t border-[#EBEBEB] flex items-center justify-between text-[11px] font-mono text-[#4D4D4D]">
           <span>SHOWING {filteredRecords.length} OF {billingRecords.length} ENTRIES</span>
           <div className="flex items-center gap-2">
-            <span className="cursor-pointer hover:text-[#111C2E]">&lsaquo;</span>
-            <span className="font-bold text-[#111C2E]">1</span>
-            <span className="cursor-pointer hover:text-[#111C2E]">&rsaquo;</span>
+            <span className="cursor-pointer hover:text-[#171717]">&lsaquo;</span>
+            <span className="font-bold text-[#171717]">1</span>
+            <span className="cursor-pointer hover:text-[#171717]">&rsaquo;</span>
           </div>
         </div>
       </div>
@@ -517,15 +531,15 @@ export default function BillingInvoices() {
       {/* ========================================================================= */}
       {showCreateModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-lg border border-[#D8D3C7] shadow-2xl w-full max-w-[500px] overflow-hidden">
-            <div className="p-4 px-6 border-b border-[#EAE7DF] bg-[#FAF9F6] flex justify-between items-center">
+          <div className="bg-white rounded-lg border border-[#EBEBEB] shadow-2xl w-full max-w-[500px] overflow-hidden">
+            <div className="p-4 px-6 border-b border-[#F5F5F5] bg-[#FAFAFA] flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <span className="text-base">💳</span>
-                <h2 className="text-sm font-bold text-[#16233B]">Record Manual Billing Entry</h2>
+                <h2 className="text-sm font-bold text-[#171717]">Record Manual Billing Entry</h2>
               </div>
               <button
                 onClick={() => setShowCreateModal(false)}
-                className="text-xs text-[#5B6B79] hover:text-[#16233B] cursor-pointer"
+                className="text-xs text-[#4D4D4D] hover:text-[#171717] cursor-pointer"
               >
                 ✕
               </button>
@@ -533,21 +547,21 @@ export default function BillingInvoices() {
 
             <form onSubmit={handleCreateBilling} className="p-6 space-y-4 text-xs">
               {formError && (
-                <div className="p-2.5 bg-[#B3432E]/10 border border-[#B3432E]/30 text-[#B3432E] rounded font-mono text-[11px]">
+                <div className="p-2.5 bg-[#EE0000]/10 border border-[#EE0000]/30 text-[#EE0000] rounded font-mono text-[11px]">
                   ⚠️ {formError}
                 </div>
               )}
 
               {/* Target Company Select */}
               <div className="space-y-1">
-                <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
+                <label className="font-mono text-[10px] font-bold text-[#4D4D4D] uppercase block">
                   TARGET TENANT ORGANIZATION *
                 </label>
                 <select
                   required
                   value={formData.companyId}
-                  onChange={(e) => setFormData({ ...formData, companyId: e.target.value })}
-                  className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs outline-none cursor-pointer focus:border-[#8C5D17]"
+                  onChange={(e) => handleCompanyChange(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs outline-none cursor-pointer focus:border-[#0070F3]"
                 >
                   <option value="">Select Tenant Organization</option>
                   {companies.map((c) => (
@@ -560,16 +574,16 @@ export default function BillingInvoices() {
 
               {/* Associated Plan Select */}
               <div className="space-y-1">
-                <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
+                <label className="font-mono text-[10px] font-bold text-[#4D4D4D] uppercase block">
                   SUBSCRIPTION PLAN TIER *
                 </label>
                 <select
                   required
                   value={formData.planId}
                   onChange={(e) => handlePlanChange(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs outline-none cursor-pointer focus:border-[#8C5D17]"
+                  className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs outline-none cursor-pointer focus:border-[#0070F3]"
                 >
-                  <option value="">Select Plan</option>
+                  <option value="">{plans.length ? 'Select Plan' : 'No plans available'}</option>
                   {plans.map((p) => (
                     <option key={p._id || p.id} value={p._id || p.id}>
                       {p.name} — {p.currency || 'PKR'} {Number(p.price || 0).toLocaleString()}
@@ -581,7 +595,7 @@ export default function BillingInvoices() {
               {/* Amount & Currency */}
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2 space-y-1">
-                  <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
+                  <label className="font-mono text-[10px] font-bold text-[#4D4D4D] uppercase block">
                     INVOICE AMOUNT *
                   </label>
                   <input
@@ -590,17 +604,17 @@ export default function BillingInvoices() {
                     value={formData.amount}
                     onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
                     placeholder="35000"
-                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono outline-none focus:border-[#8C5D17]"
+                    className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono outline-none focus:border-[#0070F3]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
+                  <label className="font-mono text-[10px] font-bold text-[#4D4D4D] uppercase block">
                     CURRENCY
                   </label>
                   <select
                     value={formData.currency}
                     onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
-                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono outline-none"
+                    className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono outline-none"
                   >
                     <option value="PKR">PKR</option>
                     <option value="USD">USD</option>
@@ -612,7 +626,7 @@ export default function BillingInvoices() {
               {/* Billing Period Dates */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
+                  <label className="font-mono text-[10px] font-bold text-[#4D4D4D] uppercase block">
                     START DATE *
                   </label>
                   <input
@@ -620,11 +634,11 @@ export default function BillingInvoices() {
                     required
                     value={formData.startDate}
                     onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono outline-none"
+                    className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono outline-none"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
+                  <label className="font-mono text-[10px] font-bold text-[#4D4D4D] uppercase block">
                     END DATE *
                   </label>
                   <input
@@ -632,20 +646,20 @@ export default function BillingInvoices() {
                     required
                     value={formData.endDate}
                     onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono outline-none"
+                    className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono outline-none"
                   />
                 </div>
               </div>
 
               {/* Initial Status */}
               <div className="space-y-1">
-                <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
+                <label className="font-mono text-[10px] font-bold text-[#4D4D4D] uppercase block">
                   PAYMENT STATUS
                 </label>
                 <select
                   value={formData.status}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs font-mono outline-none"
+                  className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono outline-none"
                 >
                   <option value="PENDING">PENDING (Awaiting Payment)</option>
                   <option value="PAID">PAID (Settled)</option>
@@ -655,7 +669,7 @@ export default function BillingInvoices() {
 
               {/* Settlement Notes */}
               <div className="space-y-1">
-                <label className="font-mono text-[10px] font-bold text-[#5B6B79] uppercase block">
+                <label className="font-mono text-[10px] font-bold text-[#4D4D4D] uppercase block">
                   SETTLEMENT NOTES / REFERENCE
                 </label>
                 <input
@@ -663,22 +677,22 @@ export default function BillingInvoices() {
                   placeholder="e.g. Bank Transfer Wire #89201"
                   value={formData.notes}
                   onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#D8D3C7] rounded text-xs outline-none focus:border-[#8C5D17]"
+                  className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs outline-none focus:border-[#0070F3]"
                 />
               </div>
 
-              <div className="pt-3 flex justify-end gap-2.5 border-t border-[#EAE7DF]">
+              <div className="pt-3 flex justify-end gap-2.5 border-t border-[#F5F5F5]">
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 bg-white border border-[#D8D3C7] text-xs font-mono text-[#5B6B79] rounded hover:bg-[#FAF9F6] cursor-pointer"
+                  className="px-4 py-2 bg-white border border-[#EBEBEB] text-xs font-mono text-[#4D4D4D] rounded hover:bg-[#FAFAFA] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-[#8C5D17] hover:bg-[#784F14] text-white rounded text-xs font-mono font-bold shadow-xs cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded text-xs font-mono font-bold shadow-xs cursor-pointer disabled:opacity-50"
                 >
                   {submitting ? 'Recording Entry...' : 'Record Invoice'}
                 </button>

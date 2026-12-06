@@ -7,23 +7,38 @@
 @source "./**/*.{js,jsx,ts,tsx}";
 
 @theme {
-  --color-ink: #16233B;
-  --color-paper: #F6F5F1;
-  --color-slate: #5B6B79;
-  --color-brass: #B9812E;
-  --color-ledger: #D8D3C7;
-  --color-deep-ink: #0E1826;
-  --color-semantic-green: #2E7D5B;
-  --color-semantic-amber: #C68A2E;
-  --color-semantic-red: #B3432E;
-  --color-semantic-blue: #3A6EA5;
+  --color-ink: #171717;
+  --color-paper: #FAFAFA;
+  --color-slate: #4D4D4D;
+  --color-brass: #0070F3;
+  --color-ledger: #EBEBEB;
+  --color-deep-ink: #171717;
+  --color-semantic-green: #0070F3;
+  --color-semantic-amber: #F5A623;
+  --color-semantic-red: #EE0000;
+  --color-semantic-blue: #0070F3;
+  --color-link: #0070F3;
+  --color-link-deep: #0761D1;
+  --color-link-soft: #D3E5FF;
+  --color-canvas: #FFFFFF;
+  --color-canvas-soft: #FAFAFA;
+  --color-canvas-soft-2: #F5F5F5;
+  --color-hairline: #EBEBEB;
+  --color-muted: #888888;
+  --color-violet: #7928CA;
+  --color-cyan: #50E3C2;
   --font-sans: 'IBM Plex Sans', sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
 }
 
 body {
   margin: 0;
-  background-color: #F6F5F1;
-  color: #16233B;
+  background-color: #FAFAFA;
+  color: #171717;
   font-family: 'IBM Plex Sans', sans-serif;
+}
+
+::selection {
+  background: #171717;
+  color: #F2F2F2;
 }

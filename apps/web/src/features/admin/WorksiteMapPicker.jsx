@@ -111,8 +111,8 @@ export default function WorksiteMapPicker({ latitude, longitude, radius, onChang
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-[#D5CEC2] bg-[#E8EEF2]">
-      <div className="space-y-2 border-b border-[#D5CEC2] bg-white p-3">
+    <div className="overflow-hidden rounded-lg border border-[#EBEBEB] bg-[#F5F5F5]">
+      <div className="space-y-2 border-b border-[#EBEBEB] bg-white p-3">
         <form onSubmit={handleSearch} className="flex flex-col gap-2 sm:flex-row">
           <label htmlFor="worksite-map-search" className="sr-only">Search for a worksite location</label>
           <input
@@ -121,12 +121,12 @@ export default function WorksiteMapPicker({ latitude, longitude, radius, onChang
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Search city, building, or office address"
-            className="min-w-0 flex-1 rounded border border-[#D5CEC2] bg-[#FAF8F5] px-3 py-2 text-xs text-[#111C2E] outline-none focus:border-[#8C5D17]"
+            className="min-w-0 flex-1 rounded border border-[#EBEBEB] bg-[#FAFAFA] px-3 py-2 text-xs text-[#171717] outline-none focus:border-[#0070F3]"
           />
           <button
             type="submit"
             disabled={searching || !searchQuery.trim()}
-            className="rounded border border-[#D5CEC2] bg-[#FAF8F5] px-3 py-2 text-xs font-mono font-semibold text-[#111C2E] transition-colors hover:bg-[#F2EFE9] disabled:opacity-50"
+            className="rounded border border-[#EBEBEB] bg-[#FAFAFA] px-3 py-2 text-xs font-mono font-semibold text-[#171717] transition-colors hover:bg-[#F5F5F5] disabled:opacity-50"
           >
             {searching ? 'Searching...' : 'Search location'}
           </button>
@@ -134,27 +134,27 @@ export default function WorksiteMapPicker({ latitude, longitude, radius, onChang
             type="button"
             onClick={handleUseDeviceLocation}
             disabled={locating}
-            className="rounded bg-[#111C2E] px-3 py-2 text-xs font-mono font-semibold text-white transition-colors hover:bg-[#1E2B3E] disabled:opacity-50"
+            className="rounded bg-[#171717] px-3 py-2 text-xs font-mono font-semibold text-white transition-colors hover:bg-[#171717] disabled:opacity-50"
           >
             {locating ? 'Locating...' : 'Use my location'}
           </button>
         </form>
 
         {searchResults.length > 0 && (
-          <div className="space-y-1 rounded border border-[#E3DED4] bg-[#FAF8F5] p-1">
+          <div className="space-y-1 rounded border border-[#EBEBEB] bg-[#FAFAFA] p-1">
             {searchResults.map((result) => (
               <button
                 key={result.place_id}
                 type="button"
                 onClick={() => handleSelectSearchResult(result)}
-                className="block w-full rounded px-2 py-1.5 text-left text-[11px] text-[#546274] transition-colors hover:bg-[#F2EFE9] hover:text-[#111C2E]"
+                className="block w-full rounded px-2 py-1.5 text-left text-[11px] text-[#4D4D4D] transition-colors hover:bg-[#F5F5F5] hover:text-[#171717]"
               >
                 {result.display_name}
               </button>
             ))}
           </div>
         )}
-        {locationMessage && <p className="text-[10.5px] text-[#69788A]">{locationMessage}</p>}
+        {locationMessage && <p className="text-[10.5px] text-[#4D4D4D]">{locationMessage}</p>}
       </div>
       <MapContainer
         center={center}
@@ -183,16 +183,16 @@ export default function WorksiteMapPicker({ latitude, longitude, radius, onChang
           center={center}
           radius={Number.isFinite(numericRadius) ? numericRadius : 150}
           pathOptions={{
-            color: '#8C5D17',
-            fillColor: '#C98A2C',
+            color: '#0070F3',
+            fillColor: '#F5A623',
             fillOpacity: 0.18,
             weight: 2,
           }}
         />
       </MapContainer>
-      <div className="flex items-center justify-between gap-3 border-t border-[#D5CEC2] bg-white px-3 py-2 text-[10px] font-mono text-[#69788A]">
+      <div className="flex items-center justify-between gap-3 border-t border-[#EBEBEB] bg-white px-3 py-2 text-[10px] font-mono text-[#4D4D4D]">
         <span>Click the map or drag the pin to set the office location.</span>
-        <span className="whitespace-nowrap text-[#8C5D17]">{Math.round(Number.isFinite(numericRadius) ? numericRadius : 150)}m boundary</span>
+        <span className="whitespace-nowrap text-[#0070F3]">{Math.round(Number.isFinite(numericRadius) ? numericRadius : 150)}m boundary</span>
       </div>
     </div>
   );

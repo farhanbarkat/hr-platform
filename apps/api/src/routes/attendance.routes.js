@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   checkIn,
   checkOut,
+  getMyAttendance,
   getAttendanceRecords,
   flagMissingCheckouts,
 } from '../controllers/attendance.controller.js';
@@ -10,12 +11,14 @@ import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
 import { requirePermission, requireAnyPermission } from '../middlewares/rbac.middleware.js';
 import { enforceReadOnlyImpersonation } from '../middlewares/readOnly.middleware.js';
 import { requireEntitlement } from '../middlewares/entitlement.middleware.js';
+import { requireModule } from '../middlewares/entitlement.middleware.js';
 import { PERMISSIONS } from '../config/permissions.js';
 
 const router = Router();
 
 // Global verification pipeline
 router.use(verifyJWT, tenantMiddleware);
+router.use(requireModule('ATTENDANCE'));
 router.use(enforceReadOnlyImpersonation);
 
 // 1. Check-in & Check-out:
@@ -35,7 +38,19 @@ router.post(
   checkOut
 );
 
-// 2. Query Attendance Records:
+// 2. Self-service monthly attendance (previous + current months)
+router.get(
+  '/my',
+  requireAnyPermission([
+    PERMISSIONS.ATTENDANCE.VIEW_OWN,
+    PERMISSIONS.ATTENDANCE.READ,
+    PERMISSIONS.ATTENDANCE.VIEW_TEAM,
+    PERMISSIONS.ATTENDANCE.CHECK_IN,
+  ]),
+  getMyAttendance
+);
+
+// 3. Query Attendance Records:
 // Kisi ko bhi view attendance ki permission de sakti hai company
 router.get(
   '/',

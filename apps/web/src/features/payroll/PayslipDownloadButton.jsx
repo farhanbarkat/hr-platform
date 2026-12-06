@@ -26,11 +26,11 @@ export default function PayslipDownloadButton({ payslip, className = '' }) {
         type="button"
         onClick={downloadPayslip}
         disabled={loading}
-        className={`rounded border border-[#D8D3C7] bg-white px-2 py-1 text-[10px] font-mono font-bold text-[#8C5D17] hover:bg-[#FAF4E8] disabled:opacity-50 ${className}`}
+        className={`rounded border border-[#EBEBEB] bg-white px-2 py-1 text-[10px] font-mono font-bold text-[#0070F3] hover:bg-[#D3E5FF] disabled:opacity-50 ${className}`}
       >
         {loading ? 'LOADING...' : 'DOWNLOAD PDF'}
       </button>
-      {error && <span className="max-w-[150px] text-right text-[9px] text-[#B83E28]">{error}</span>}
+      {error && <span className="max-w-[150px] text-right text-[9px] text-[#EE0000]">{error}</span>}
     </span>
   );
 }

@@ -95,31 +95,31 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
 
   const getStatusBadge = (status) => {
     const badges = {
-      PENDING_PEER_ACCEPTANCE: 'bg-[#FFF8E6] text-[#B9812E] border-[#F3E2B8]',
-      PENDING_MANAGER_APPROVAL: 'bg-[#EBF3FC] text-[#2062B7] border-[#C3DCF8]',
-      APPROVED: 'bg-[#EAF7ED] text-[#1E7E34] border-[#BCE8C5]',
-      PEER_REJECTED: 'bg-[#FDEEEB] text-[#B83E28] border-[#F5C2BA]',
-      MANAGER_REJECTED: 'bg-[#FDEEEB] text-[#B83E28] border-[#F5C2BA]',
-      EXPIRED: 'bg-[#F7F6F2] text-[#728294] border-[#E3DED4]',
+      PENDING_PEER_ACCEPTANCE: 'bg-[#FFEFCF] text-[#0070F3] border-[#FFEFCF]',
+      PENDING_MANAGER_APPROVAL: 'bg-[#D3E5FF] text-[#0761D1] border-[#D3E5FF]',
+      APPROVED: 'bg-[#D3E5FF] text-[#0070F3] border-[#D3E5FF]',
+      PEER_REJECTED: 'bg-[#F7D4D6] text-[#EE0000] border-[#F7D4D6]',
+      MANAGER_REJECTED: 'bg-[#F7D4D6] text-[#EE0000] border-[#F7D4D6]',
+      EXPIRED: 'bg-[#FAFAFA] text-[#4D4D4D] border-[#EBEBEB]',
     };
     return badges[status] || 'bg-white text-gray-700 border-gray-200';
   };
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center pb-2 border-b border-[#E3DED4]">
+      <div className="flex justify-between items-center pb-2 border-b border-[#EBEBEB]">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#728294] uppercase font-bold">
+          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-bold">
             SHIFT EXCHANGE // SQUAD ROSTER
           </span>
-          <h2 className="text-lg font-serif font-bold text-[#16233B]">
+          <h2 className="text-lg font-serif font-bold text-[#171717]">
             Shift Swap Operations
           </h2>
         </div>
         {!isManagerView && (
           <button
             onClick={openProposeModal}
-            className="px-3 py-1.5 bg-[#8C5D17] hover:bg-[#784F14] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-xs"
+            className="px-3 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-xs"
           >
             + Propose Shift Swap
           </button>
@@ -127,11 +127,11 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
       </div>
 
       {loading ? (
-        <div className="p-8 bg-white border border-[#E3DED4] rounded-lg text-center text-xs font-mono text-[#728294]">
+        <div className="p-8 bg-white border border-[#EBEBEB] rounded-lg text-center text-xs font-mono text-[#4D4D4D]">
           Loading shift exchange requests...
         </div>
       ) : swaps.length === 0 ? (
-        <div className="p-8 bg-white border border-[#E3DED4] rounded-lg text-center text-xs font-mono text-[#728294]">
+        <div className="p-8 bg-white border border-[#EBEBEB] rounded-lg text-center text-xs font-mono text-[#4D4D4D]">
           No pending or recorded shift swap requests found.
         </div>
       ) : (
@@ -143,15 +143,15 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
             return (
               <div
                 key={item._id}
-                className="p-4 bg-white border border-[#E3DED4] rounded-lg shadow-2xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
+                className="p-4 bg-white border border-[#EBEBEB] rounded-lg shadow-2xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-[#16233B]">
+                    <span className="text-xs font-bold text-[#171717]">
                       {item.requesterId?.firstName} {item.requesterId?.lastName}
                     </span>
-                    <span className="text-[10px] font-mono text-[#728294]">⇄</span>
-                    <span className="text-xs font-bold text-[#16233B]">
+                    <span className="text-[10px] font-mono text-[#4D4D4D]">⇄</span>
+                    <span className="text-xs font-bold text-[#171717]">
                       {item.targetEmployeeId?.firstName} {item.targetEmployeeId?.lastName}
                     </span>
                     <span
@@ -163,8 +163,8 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
                     </span>
                   </div>
 
-                  <p className="text-[11px] text-[#5B6B79]">
-                    Date: <strong className="text-[#16233B]">{new Date(item.swapDate).toLocaleDateString()}</strong> • Reason: {item.reason || 'No justification provided'}
+                  <p className="text-[11px] text-[#4D4D4D]">
+                    Date: <strong className="text-[#171717]">{new Date(item.swapDate).toLocaleDateString()}</strong> • Reason: {item.reason || 'No justification provided'}
                   </p>
                 </div>
 
@@ -176,14 +176,14 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
                       <button
                         onClick={() => handlePeerResponse(item._id, 'ACCEPT')}
                         disabled={actionLoadingId === item._id}
-                        className="px-3 py-1 bg-[#1E7E34] text-white text-[11px] font-mono font-bold rounded cursor-pointer"
+                        className="px-3 py-1 bg-[#0070F3] text-white text-[11px] font-mono font-bold rounded cursor-pointer"
                       >
                         Accept Swap
                       </button>
                       <button
                         onClick={() => handlePeerResponse(item._id, 'REJECT')}
                         disabled={actionLoadingId === item._id}
-                        className="px-3 py-1 bg-[#B83E28] text-white text-[11px] font-mono font-bold rounded cursor-pointer"
+                        className="px-3 py-1 bg-[#EE0000] text-white text-[11px] font-mono font-bold rounded cursor-pointer"
                       >
                         Decline
                       </button>
@@ -196,14 +196,14 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
                       <button
                         onClick={() => handleManagerApproval(item._id, 'APPROVE')}
                         disabled={actionLoadingId === item._id}
-                        className="px-3 py-1 bg-[#1E7E34] text-white text-[11px] font-mono font-bold rounded cursor-pointer"
+                        className="px-3 py-1 bg-[#0070F3] text-white text-[11px] font-mono font-bold rounded cursor-pointer"
                       >
                         ✓ Authorize Swap
                       </button>
                       <button
                         onClick={() => handleManagerApproval(item._id, 'REJECT')}
                         disabled={actionLoadingId === item._id}
-                        className="px-3 py-1 bg-[#B83E28] text-white text-[11px] font-mono font-bold rounded cursor-pointer"
+                        className="px-3 py-1 bg-[#EE0000] text-white text-[11px] font-mono font-bold rounded cursor-pointer"
                       >
                         ✕ Reject
                       </button>
@@ -219,20 +219,20 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
       {/* Propose Swap Modal */}
       {isProposeModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="bg-white border border-[#E3DED4] rounded-lg shadow-xl w-full max-w-md p-6">
-            <h3 className="text-sm font-serif font-bold text-[#16233B] pb-2 border-b border-[#E3DED4]">
+          <div className="bg-white border border-[#EBEBEB] rounded-lg shadow-xl w-full max-w-md p-6">
+            <h3 className="text-sm font-serif font-bold text-[#171717] pb-2 border-b border-[#EBEBEB]">
               Propose Shift Exchange
             </h3>
             <form onSubmit={handleProposeSubmit} className="space-y-3 mt-4 text-xs">
               <div>
-                <label className="text-[10px] font-mono uppercase text-[#728294] block mb-1">
+                <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
                   Exchange With Colleague *
                 </label>
                 <select
                   required
                   value={formData.targetEmployeeId}
                   onChange={(e) => setFormData({ ...formData, targetEmployeeId: e.target.value })}
-                  className="w-full p-2 border border-[#D8D3C7] rounded outline-none"
+                  className="w-full p-2 border border-[#EBEBEB] rounded outline-none"
                 >
                   <option value="">Select Colleague</option>
                   {employees.map((emp) => (
@@ -244,7 +244,7 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
               </div>
 
               <div>
-                <label className="text-[10px] font-mono uppercase text-[#728294] block mb-1">
+                <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
                   Exchange Date *
                 </label>
                 <input
@@ -252,12 +252,12 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
                   required
                   value={formData.swapDate}
                   onChange={(e) => setFormData({ ...formData, swapDate: e.target.value })}
-                  className="w-full p-2 border border-[#D8D3C7] rounded outline-none"
+                  className="w-full p-2 border border-[#EBEBEB] rounded outline-none"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-mono uppercase text-[#728294] block mb-1">
+                <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
                   Reason / Notes
                 </label>
                 <textarea
@@ -265,21 +265,21 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
                   value={formData.reason}
                   onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
                   placeholder="State reason for shifting roster..."
-                  className="w-full p-2 border border-[#D8D3C7] rounded outline-none"
+                  className="w-full p-2 border border-[#EBEBEB] rounded outline-none"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-[#E3DED4]">
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#EBEBEB]">
                 <button
                   type="button"
                   onClick={() => setIsProposeModalOpen(false)}
-                  className="px-3 py-1 border border-[#D8D3C7] rounded text-[#728294]"
+                  className="px-3 py-1 border border-[#EBEBEB] rounded text-[#4D4D4D]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1 bg-[#8C5D17] text-white font-mono font-bold rounded"
+                  className="px-4 py-1 bg-[#0070F3] text-white font-mono font-bold rounded"
                 >
                   Submit Proposal
                 </button>

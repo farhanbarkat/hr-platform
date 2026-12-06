@@ -2,6 +2,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { TOKEN_TYPES, verifyToken } from '../utils/token.util.js';
 import { rbacService } from '../services/rbac.service.js';
+import { User } from '../models/user.model.js';
 
 const getBearerToken = (req) => {
   const authorizationHeader = req.header('Authorization');
@@ -21,6 +22,26 @@ const getChallengeTokenFromRequest = (req) => {
   );
 };
 
+// Short TTL cache for live role/status lookups. Edit-person role changes still
+// apply within ~60s without a DB round-trip on every authenticated request.
+const ROLE_CACHE_TTL_MS = 60_000;
+const liveUserCache = new Map();
+
+const getCachedLiveUser = async (userId) => {
+  const key = String(userId);
+  const hit = liveUserCache.get(key);
+  if (hit && hit.expiresAt > Date.now()) return hit.value;
+
+  const live = await User.findById(userId).select('role status').lean();
+  liveUserCache.set(key, { value: live, expiresAt: Date.now() + ROLE_CACHE_TTL_MS });
+  return live;
+};
+
+/** Drop cached role after Edit-person / admin role changes (best-effort). */
+export const invalidateLiveUserCache = (userId) => {
+  if (userId) liveUserCache.delete(String(userId));
+};
+
 export const verifyJWT = asyncHandler(async (req, res, next) => {
   const token = req.cookies?.accessToken || getBearerToken(req);
 
@@ -35,19 +56,33 @@ export const verifyJWT = asyncHandler(async (req, res, next) => {
       TOKEN_TYPES.ACCESS
     );
 
-    // Attach decoded info to req
-    req.user = decoded;
+    // Prefer live DB role so Edit-person role changes apply quickly
+    // without waiting for the access token to expire / re-login.
+    const userId = decoded._id || decoded.id;
+    let liveRole = decoded.role;
+    if (userId) {
+      const live = await getCachedLiveUser(userId);
+      if (live?.role) liveRole = live.role;
+      if (live?.status && live.status !== 'active' && live.status !== 'invited') {
+        throw new ApiError(401, 'Unauthorized: account is not active.');
+      }
+    }
 
     // Set companyId context (if impersonating, use target company ID)
     req.companyId = decoded.impersonatedCompanyId || decoded.companyId;
-    req.user = {
+    const sessionUser = {
       ...decoded,
+      role: liveRole,
       companyId: req.companyId,
-      permissions: await rbacService.getEffectivePermissions(decoded, req.companyId),
+    };
+    req.user = {
+      ...sessionUser,
+      permissions: await rbacService.getEffectivePermissions(sessionUser, req.companyId),
     };
 
     next();
   } catch (error) {
+    if (error instanceof ApiError) throw error;
     throw new ApiError(401, 'Unauthorized: Token expired or invalid.');
   }
 });
@@ -102,6 +137,12 @@ export const authorizePermission = (requiredPermission) => {
       }
 
       const userPermissions = Array.isArray(req.user.permissions) ? req.user.permissions : [];
+      const isHelpdesk = String(req.user.role || '').toUpperCase() === 'HELPDESK';
+      const blockedForHelpdesk = /^(payroll|finance|loan|salary|expense|compensation)\./i.test(requiredPermission)
+        && requiredPermission !== 'payroll.view_own_payslip';
+      if (isHelpdesk && blockedForHelpdesk) {
+        throw new ApiError(403, 'Help Desk users are not permitted to access sensitive financial or compensation data.');
+      }
       if (!userPermissions.includes('*') && !userPermissions.includes(requiredPermission)) {
         throw new ApiError(
           403,
@@ -135,6 +176,14 @@ export const authorizeRoles = (...args) => {
 
       let allowedRoles = [];
       let requiredPermission = null;
+      const requestPath = `${req.baseUrl || ''}${req.path || ''}`.toLowerCase();
+      const isHelpdesk = String(req.user.role || '').toUpperCase() === 'HELPDESK';
+      if (
+        isHelpdesk &&
+        /(payroll|finance|loan|salary|expense|compensation|advance)/i.test(requestPath)
+      ) {
+        throw new ApiError(403, 'Help Desk users are not permitted to access sensitive financial or compensation data.');
+      }
 
       if (args.length === 2 && Array.isArray(args[0]) && typeof args[1] === 'string') {
         allowedRoles = args[0];

@@ -9,6 +9,9 @@ export default defineConfig({
     react(),
   ],
   resolve: {
+    // Monorepo has more than one copy of React installed; force a single copy
+    // so libraries like recharts/react-redux share the app's React instance.
+    dedupe: ['react', 'react-dom', 'react-redux', 'use-sync-external-store'],
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
       '@repo/ui': path.resolve(import.meta.dirname, '../../packages/ui'),

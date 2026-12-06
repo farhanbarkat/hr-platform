@@ -42,7 +42,7 @@ Let me construct the modified file by inserting the new ticket after TICKET-003.
 - Leave module (requests, approvals, balances)
 - Payroll module (payslips, runs, tax certificates)
 - Tasks module (Kanban board, assignments)
-- Finance module (expenses, advances, loans)
+- Employee expense claims, advances, and loans (HR workflows; no company P&L reporting)
 - Web frontend (React + Vite + Tailwind)
 - Mobile app (React Native)
 - Design system implementation

@@ -59,23 +59,6 @@ export interface paths {
       };
     };
   };
-  "/api/v1/finance/dashboard": {
-    /** Get Company Finance Overview */
-    get: {
-      responses: {
-        /** @description Financial metrics */
-        200: {
-          content: {
-            "application/json": {
-              statusCode?: number;
-              success?: boolean;
-              data?: components["schemas"]["FinanceDashboard"];
-            };
-          };
-        };
-      };
-    };
-  };
 }
 
 export type webhooks = Record<string, never>;
@@ -95,14 +78,6 @@ export interface components {
       user?: components["schemas"]["User"];
       accessToken?: string;
       refreshToken?: string;
-    };
-    FinanceDashboard: {
-      period?: string;
-      totalRevenue?: number;
-      totalExpense?: number;
-      netProfit?: number;
-      marginPercentage?: number;
-      isOverspending?: boolean;
     };
   };
   responses: never;

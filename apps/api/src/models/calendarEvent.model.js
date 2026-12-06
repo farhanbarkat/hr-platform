@@ -19,6 +19,26 @@ const calendarEventSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    location: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    meetingLink: {
+      type: String,
+      trim: true,
+      default: '',
+      validate: {
+        validator: (value) => !value || /^https?:\/\/.+/i.test(value),
+        message: 'Meeting link must start with http:// or https://.',
+      },
+    },
+    linkLabel: {
+      type: String,
+      trim: true,
+      maxlength: [40, 'Link label cannot exceed 40 characters'],
+      default: 'Join Event',
+    },
     type: {
       type: String,
       enum: ['HOLIDAY', 'MEETING', 'TRAINING', 'DEADLINE', 'OTHER'],

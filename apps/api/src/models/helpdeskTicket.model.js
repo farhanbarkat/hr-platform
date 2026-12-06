@@ -37,7 +37,7 @@ const helpdeskTicketSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'],
+      enum: ['OPEN', 'IN_PROGRESS', 'WAITING_ON_USER', 'RESOLVED', 'CLOSED'],
       default: 'OPEN',
       index: true,
     },

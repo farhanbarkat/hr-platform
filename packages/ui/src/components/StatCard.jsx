@@ -22,10 +22,10 @@ export const StatCard = ({
   className = '',
 }) => {
   const variantStyles = {
-    success: 'bg-[#2E7D5B]/15 text-[#2E7D5B] border-[#2E7D5B]/30',
-    warning: 'bg-[#C68A2E]/15 text-[#C68A2E] border-[#C68A2E]/30',
-    error: 'bg-[#B3432E]/15 text-[#B3432E] border-[#B3432E]/30',
-    neutral: 'bg-[#16233B]/10 text-[#5B6B79] border-[#D8D3C7]',
+    success: 'bg-[#0070F3]/15 text-[#0070F3] border-[#0070F3]/30',
+    warning: 'bg-[#F5A623]/15 text-[#F5A623] border-[#F5A623]/30',
+    error: 'bg-[#EE0000]/15 text-[#EE0000] border-[#EE0000]/30',
+    neutral: 'bg-[#171717]/10 text-[#4D4D4D] border-[#EBEBEB]',
   };
 
   return (
@@ -33,16 +33,16 @@ export const StatCard = ({
       style={{
         clipPath: 'polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%)',
       }}
-      className={`relative p-5 bg-white border border-[#D8D3C7] shadow-2xs space-y-2 select-none ${className}`}
+      className={`relative p-5 bg-white border border-[#EBEBEB] shadow-2xs space-y-2 select-none ${className}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-mono tracking-wider text-[#5B6B79] uppercase truncate">
+        <span className="text-[11px] font-mono tracking-wider text-[#4D4D4D] uppercase truncate">
           {label}
         </span>
       </div>
 
       <div className="flex items-baseline gap-3 flex-wrap">
-        <span className="text-3xl font-bold font-mono text-[#16233B] tracking-tight">
+        <span className="text-3xl font-bold font-mono text-[#171717] tracking-tight">
           {value}
         </span>
 
@@ -58,7 +58,7 @@ export const StatCard = ({
       </div>
 
       {caption && (
-        <p className="text-xs text-[#5B6B79] font-sans pt-1 border-t border-[#F6F5F1] truncate">
+        <p className="text-xs text-[#4D4D4D] font-sans pt-1 border-t border-[#FAFAFA] truncate">
           {caption}
         </p>
       )}

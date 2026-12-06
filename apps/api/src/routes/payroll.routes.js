@@ -11,11 +11,13 @@ import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
 import { requirePermission } from '../middlewares/rbac.middleware.js';
 import { PERMISSIONS } from '../config/permissions.js';
+import { requireModule } from '../middlewares/entitlement.middleware.js';
 
 const router = Router();
 
 router.use(verifyJWT);
 router.use(tenantMiddleware);
+router.use(requireModule('PAYROLL'));
 
 // ESS View
 router.get('/my-payslips', requirePermission(PERMISSIONS.PAYROLL.VIEW_OWN_PAYSLIP), getMyPayslips);

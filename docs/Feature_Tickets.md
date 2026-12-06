@@ -120,14 +120,14 @@
 
 ---
 
-## TICKET-010: Finance Module 📋 PLANNED
-**Status:** Not started
+## TICKET-010: Employee Reimbursements & Loan Workflows 📋
+**Scope:** Employee-level workflows only; company-wide accounting/reporting is excluded
 **Priority:** Medium
 **Acceptance Criteria:**
 - [ ] Expense claim model (category, amount, receipt, status)
 - [ ] Salary advance / loan model (principal, installments, status)
 - [ ] Approval workflows
-- [ ] Finance dashboard (income vs expenses, profit/loss)
+- [ ] Payroll-linked reimbursement settlement
 - [ ] Tests
 
 ---

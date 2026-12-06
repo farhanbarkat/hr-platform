@@ -155,23 +155,23 @@ export default function DirectChatDesk() {
   );
 
   return (
-    <div className="h-[calc(100vh-125px)] flex bg-white border border-[#E3DED4] rounded-lg shadow-xs overflow-hidden select-none font-sans text-[#16233B]">
+    <div className="h-[calc(100vh-125px)] flex bg-white border border-[#EBEBEB] rounded-lg shadow-xs overflow-hidden select-none font-sans text-[#171717]">
       
       {/* LEFT PANE: Active Threads */}
-      <div className="w-[340px] shrink-0 border-r border-[#E3DED4] flex flex-col bg-[#FAF8F5]/40">
+      <div className="w-[340px] shrink-0 border-r border-[#EBEBEB] flex flex-col bg-[#FAFAFA]/40">
         
         {/* Header */}
-        <div className="p-3.5 border-b border-[#E3DED4] flex items-center justify-between bg-white">
+        <div className="p-3.5 border-b border-[#EBEBEB] flex items-center justify-between bg-white">
           <div>
-            <span className="text-[9.5px] font-mono uppercase tracking-widest text-[#728294] font-bold">
+            <span className="text-[9.5px] font-mono uppercase tracking-widest text-[#4D4D4D] font-bold">
               PHASE 4 // TICKET-034
             </span>
-            <h2 className="text-sm font-bold text-[#16233B]">Direct Communications</h2>
+            <h2 className="text-sm font-bold text-[#171717]">Direct Communications</h2>
           </div>
           {canReadEmployees && (
             <button
               onClick={() => setIsNewChatOpen(!isNewChatOpen)}
-              className="px-2.5 py-1 bg-[#8C5D17] hover:bg-[#784F14] text-white text-[11px] font-mono font-bold rounded cursor-pointer transition-all shadow-2xs"
+              className="px-2.5 py-1 bg-[#0070F3] hover:bg-[#0761D1] text-white text-[11px] font-mono font-bold rounded cursor-pointer transition-all shadow-2xs"
             >
               {isNewChatOpen ? '✕ Close' : '+ New Chat'}
             </button>
@@ -179,21 +179,21 @@ export default function DirectChatDesk() {
         </div>
 
         {/* Search */}
-        <div className="p-2.5 border-b border-[#E3DED4] bg-white">
+        <div className="p-2.5 border-b border-[#EBEBEB] bg-white">
           <input
             type="text"
             placeholder="Search peer conversations..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full px-3 py-1.5 border border-[#D8D3C7] rounded text-xs bg-[#FAF8F5] outline-none focus:border-[#8C5D17] font-mono"
+            className="w-full px-3 py-1.5 border border-[#EBEBEB] rounded text-xs bg-[#FAFAFA] outline-none focus:border-[#0070F3] font-mono"
           />
         </div>
 
         {/* Thread Roster */}
-        <div className="flex-1 overflow-y-auto divide-y divide-[#F4F1EA]">
+        <div className="flex-1 overflow-y-auto divide-y divide-[#F5F5F5]">
           {isNewChatOpen ? (
             <div className="p-3 space-y-2">
-              <span className="text-[10px] font-mono font-bold uppercase text-[#728294] block">
+              <span className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D] block">
                 Start Chat with Colleague
               </span>
               <div className="space-y-1">
@@ -211,15 +211,15 @@ export default function DirectChatDesk() {
                           role: emp.role || 'STAFF',
                         })
                       }
-                      className="w-full p-2 rounded text-left hover:bg-white border border-transparent hover:border-[#E3DED4] transition-all flex items-center justify-between cursor-pointer"
+                      className="w-full p-2 rounded text-left hover:bg-white border border-transparent hover:border-[#EBEBEB] transition-all flex items-center justify-between cursor-pointer"
                     >
                       <div>
-                        <div className="text-xs font-bold text-[#16233B]">
+                        <div className="text-xs font-bold text-[#171717]">
                           {emp.firstName} {emp.lastName}
                         </div>
-                        <div className="text-[10px] font-mono text-[#728294]">{emp.email}</div>
+                        <div className="text-[10px] font-mono text-[#4D4D4D]">{emp.email}</div>
                       </div>
-                      <span className="text-[9px] font-mono text-[#8C5D17] uppercase">
+                      <span className="text-[9px] font-mono text-[#0070F3] uppercase">
                         {emp.role || 'STAFF'}
                       </span>
                     </button>
@@ -228,7 +228,7 @@ export default function DirectChatDesk() {
               </div>
             </div>
           ) : filteredConversations.length === 0 ? (
-            <div className="p-8 text-center text-xs font-mono text-[#728294]">
+            <div className="p-8 text-center text-xs font-mono text-[#4D4D4D]">
               No active conversations yet. Click "+ New Chat" above.
             </div>
           ) : (
@@ -239,24 +239,24 @@ export default function DirectChatDesk() {
                   key={c._id}
                   onClick={() => selectConversation(c.peerUser)}
                   className={`p-3 cursor-pointer transition-all flex items-center justify-between ${
-                    isSelected ? 'bg-[#FAF4E8] border-l-3 border-l-[#8C5D17]' : 'hover:bg-white'
+                    isSelected ? 'bg-[#D3E5FF] border-l-3 border-l-[#0070F3]' : 'hover:bg-white'
                   }`}
                 >
                   <div className="overflow-hidden pr-2">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-[#16233B] truncate">
+                      <span className="text-xs font-bold text-[#171717] truncate">
                         {c.peerUser.email.split('@')[0]}
                       </span>
-                      <span className="text-[9px] font-mono text-[#8C5D17] border border-[#E3DED4] px-1 rounded">
+                      <span className="text-[9px] font-mono text-[#0070F3] border border-[#EBEBEB] px-1 rounded">
                         {c.peerUser.role}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#5B6B79] truncate mt-0.5 font-sans">
+                    <p className="text-[11px] text-[#4D4D4D] truncate mt-0.5 font-sans">
                       {c.lastMessage?.body}
                     </p>
                   </div>
                   {c.unreadCount > 0 && (
-                    <span className="px-1.5 py-0.5 bg-[#8C5D17] text-white rounded-full text-[9px] font-mono font-bold shrink-0">
+                    <span className="px-1.5 py-0.5 bg-[#0070F3] text-white rounded-full text-[9px] font-mono font-bold shrink-0">
                       {c.unreadCount}
                     </span>
                   )}
@@ -272,18 +272,18 @@ export default function DirectChatDesk() {
         {selectedPeer ? (
           <>
             {/* Peer Header */}
-            <div className="p-3.5 border-b border-[#E3DED4] bg-[#FAF8F5] flex items-center justify-between">
+            <div className="p-3.5 border-b border-[#EBEBEB] bg-[#FAFAFA] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-[#16233B] text-[#E5B56A] flex items-center justify-center font-bold text-xs font-serif">
+                <div className="w-8 h-8 rounded-full bg-[#171717] text-[#0070F3] flex items-center justify-center font-bold text-xs font-serif">
                   {selectedPeer.email?.charAt(0).toUpperCase()}
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold text-[#16233B]">
+                  <h3 className="text-xs font-bold text-[#171717]">
                     {selectedPeer.firstName
                       ? `${selectedPeer.firstName} ${selectedPeer.lastName || ''}`
                       : selectedPeer.email}
                   </h3>
-                  <span className="text-[10px] font-mono text-[#728294]">
+                  <span className="text-[10px] font-mono text-[#4D4D4D]">
                     Tenant Room Enclave // {selectedPeer.role}
                   </span>
                 </div>
@@ -291,13 +291,13 @@ export default function DirectChatDesk() {
             </div>
 
             {/* Messages Feed */}
-            <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#FAF8F5]/30">
+            <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#FAFAFA]/30">
               {loading ? (
-                <div className="text-center py-10 font-mono text-xs text-[#728294]">
+                <div className="text-center py-10 font-mono text-xs text-[#4D4D4D]">
                   Decrypting thread messages...
                 </div>
               ) : messages.length === 0 ? (
-                <div className="text-center py-10 font-mono text-xs text-[#728294]">
+                <div className="text-center py-10 font-mono text-xs text-[#4D4D4D]">
                   No messages exchanged yet. Send a greetings dispatch below.
                 </div>
               ) : (
@@ -311,13 +311,13 @@ export default function DirectChatDesk() {
                       <div
                         className={`max-w-[70%] p-2.5 px-3.5 rounded-lg text-xs font-sans leading-relaxed select-text shadow-2xs ${
                           isMine
-                            ? 'bg-[#16233B] text-white rounded-tr-none'
-                            : 'bg-white border border-[#D8D3C7] text-[#16233B] rounded-tl-none'
+                            ? 'bg-[#171717] text-white rounded-tr-none'
+                            : 'bg-white border border-[#EBEBEB] text-[#171717] rounded-tl-none'
                         }`}
                       >
                         {m.body}
                       </div>
-                      <div className="flex items-center gap-1.5 mt-1 text-[9px] font-mono text-[#728294] px-1">
+                      <div className="flex items-center gap-1.5 mt-1 text-[9px] font-mono text-[#4D4D4D] px-1">
                         <span>
                           {new Date(m.createdAt).toLocaleTimeString([], {
                             hour: '2-digit',
@@ -325,7 +325,7 @@ export default function DirectChatDesk() {
                           })}
                         </span>
                         {isMine && (
-                          <span className={m.readAt ? 'text-[#8C5D17] font-bold' : ''}>
+                          <span className={m.readAt ? 'text-[#0070F3] font-bold' : ''}>
                             {m.readAt ? '✓✓ Seen' : '✓ Sent'}
                           </span>
                         )}
@@ -338,18 +338,18 @@ export default function DirectChatDesk() {
             </div>
 
             {/* Input Bar */}
-            <form onSubmit={handleSend} className="p-3 border-t border-[#E3DED4] bg-white flex gap-2">
+            <form onSubmit={handleSend} className="p-3 border-t border-[#EBEBEB] bg-white flex gap-2">
               <input
                 type="text"
                 placeholder="Type your message..."
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                className="flex-1 px-3.5 py-2 border border-[#D8D3C7] rounded text-xs outline-none focus:border-[#8C5D17] font-sans"
+                className="flex-1 px-3.5 py-2 border border-[#EBEBEB] rounded text-xs outline-none focus:border-[#0070F3] font-sans"
               />
               <button
                 type="submit"
                 disabled={!text.trim()}
-                className="px-5 py-2 bg-[#8C5D17] hover:bg-[#784F14] text-white text-xs font-mono font-bold rounded cursor-pointer transition-all disabled:opacity-50"
+                className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-all disabled:opacity-50"
               >
                 SEND
               </button>
@@ -358,8 +358,8 @@ export default function DirectChatDesk() {
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-8 space-y-2">
             <span className="text-3xl">💬</span>
-            <h3 className="text-sm font-bold text-[#16233B]">Direct Communication Desk</h3>
-            <p className="text-xs text-[#5B6B79] max-w-sm">
+            <h3 className="text-sm font-bold text-[#171717]">Direct Communication Desk</h3>
+            <p className="text-xs text-[#4D4D4D] max-w-sm">
               Select an active conversation on the left or initiate a new direct thread with any workforce colleague.
             </p>
           </div>

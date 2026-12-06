@@ -134,3 +134,100 @@ export const deductLeaveBalanceAtomic = async ({
 
   return updatedBalance;
 };
+
+// ---------------------------------------------------------------------------
+// Quota provisioning: every active employee gets one balance per active leave
+// type per year, created lazily so new types and new hires never need a manual
+// "initialize balances" step.
+// ---------------------------------------------------------------------------
+
+const toObjectId = (id) => (id instanceof mongoose.Types.ObjectId ? id : new mongoose.Types.ObjectId(String(id)));
+
+const balanceUpsertOp = (companyId, employeeId, leaveType, year) => ({
+  updateOne: {
+    filter: { companyId, employeeId, leaveTypeId: leaveType._id, year },
+    update: {
+      $setOnInsert: {
+        companyId,
+        employeeId,
+        leaveTypeId: leaveType._id,
+        year,
+        allotted: leaveType.defaultAllotment,
+        used: 0,
+        pending: 0,
+        remaining: leaveType.defaultAllotment,
+      },
+    },
+    upsert: true,
+  },
+});
+
+/** Make sure one employee has a balance for every active leave type in `year`. */
+export const ensureEmployeeLeaveBalances = async (
+  companyId,
+  employeeId,
+  year = new Date().getFullYear(),
+  { session = null, seedTypes = true } = {}
+) => {
+  const compId = toObjectId(companyId);
+  const empId = toObjectId(employeeId);
+  if (seedTypes) await seedDefaultLeaveTypes(compId);
+  const typesQuery = LeaveType.find({ companyId: compId, isActive: { $ne: false } })
+    .select('_id defaultAllotment')
+    .lean();
+  if (session) typesQuery.session(session);
+  const types = await typesQuery;
+  if (types.length === 0) return;
+  await LeaveBalance.bulkWrite(
+    types.map((lt) => balanceUpsertOp(compId, empId, lt, year)),
+    { ordered: false, session }
+  );
+};
+
+/** Get (creating if needed) the balance row for one employee, type and year. */
+export const ensureLeaveBalance = async ({ companyId, employeeId, leaveType, year, session = null }) => {
+  const compId = toObjectId(companyId);
+  const empId = toObjectId(employeeId);
+  await LeaveBalance.bulkWrite([balanceUpsertOp(compId, empId, leaveType, year)], { session });
+  return LeaveBalance.findOne({ companyId: compId, employeeId: empId, leaveTypeId: leaveType._id, year }).session(session);
+};
+
+const ACTIVE_EMPLOYEE_FILTER = { employmentStatus: { $nin: ['TERMINATED', 'RESIGNED'] } };
+
+/** Give every current employee a balance for one (new) leave type. */
+export const provisionLeaveTypeForCompany = async (leaveType, year = new Date().getFullYear()) => {
+  const compId = toObjectId(leaveType.companyId);
+  const employeeIds = await Employee.find({ companyId: compId, ...ACTIVE_EMPLOYEE_FILTER }).distinct('_id');
+  if (employeeIds.length === 0) return 0;
+  const result = await LeaveBalance.bulkWrite(
+    employeeIds.map((empId) => balanceUpsertOp(compId, empId, leaveType, year)),
+    { ordered: false }
+  );
+  return result.upsertedCount;
+};
+
+/**
+ * When HR changes a type's quota, shift this year's balances by the same
+ * difference (allotted and remaining), never below what is already used/pending.
+ */
+export const applyAllotmentChange = async (leaveType, previousAllotment, year = new Date().getFullYear()) => {
+  const delta = Number(leaveType.defaultAllotment) - Number(previousAllotment);
+  if (!delta) return 0;
+  const compId = toObjectId(leaveType.companyId);
+  const balances = await LeaveBalance.find({ companyId: compId, leaveTypeId: leaveType._id, year });
+  const ops = balances.map((b) => {
+    const allotted = Math.max(0, b.allotted + delta, b.used + b.pending);
+    return {
+      updateOne: {
+        filter: { _id: b._id },
+        update: { $set: { allotted, remaining: allotted - b.used } },
+      },
+    };
+  });
+  if (ops.length) await LeaveBalance.bulkWrite(ops);
+  return ops.length;
+};
+
+/** Days of the quota still free to request: remaining minus requests awaiting approval. */
+export const availableDays = (balance) =>
+  Math.max(0, Number(balance?.remaining || 0) - Number(balance?.pending || 0));

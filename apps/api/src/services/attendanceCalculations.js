@@ -106,6 +106,7 @@ export const calculateAttendanceRecord = ({ checkInTime, checkOutTime, config = 
     config.overtimeMinimumMinutes !== undefined
       ? Number(config.overtimeMinimumMinutes)
       : DEFAULT_ATTENDANCE_SETTINGS.overtimeMinimumMinutes;
+  const isFlexibleTiming = Boolean(config.isFlexibleTiming);
 
   // Case 1: Absence (No check-in at all)
   if (!checkInTime) {
@@ -166,7 +167,7 @@ export const calculateAttendanceRecord = ({ checkInTime, checkOutTime, config = 
 
   // Early leave calculation
   let earlyLeaveMinutes = 0;
-  if (checkOutZoned < shiftEndDateTime) {
+  if (!isFlexibleTiming && checkOutZoned < shiftEndDateTime) {
     const earlyDiff = shiftEndDateTime.diff(checkOutZoned, 'minutes').toObject();
     earlyLeaveMinutes = Math.max(0, Math.round(earlyDiff.minutes));
   }

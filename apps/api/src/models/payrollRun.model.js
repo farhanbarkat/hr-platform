@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { plainMoney } from '../utils/money.js';
 
 const payrollRunSchema = new mongoose.Schema(
   {
@@ -75,7 +76,11 @@ const payrollRunSchema = new mongoose.Schema(
       default: null,
     },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    // Decimal128 money fields serialize as plain numbers (not { $numberDecimal }).
+    toJSON: { transform: (_doc, ret) => plainMoney(ret) },
+  }
 );
 
 // One payroll run per month per company

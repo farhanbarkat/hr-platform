@@ -49,6 +49,14 @@ const leaveRequestSchema = new mongoose.Schema(
       default: 'PENDING_MANAGER',
       index: true,
     },
+    // Who currently owns the PENDING_MANAGER queue for this request.
+    // Updated when the employee's reporting manager changes.
+    assignedManagerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Employee',
+      default: null,
+      index: true,
+    },
     // Manager stage audit
     managerApprovedBy: {
       type: mongoose.Schema.Types.ObjectId,
@@ -83,6 +91,12 @@ const leaveRequestSchema = new mongoose.Schema(
       default: false,
     },
     isUnpaidOverride: {
+      type: Boolean,
+      default: false,
+    },
+    // True while totalDays are held in LeaveBalance.pending for this request
+    // (set on submit, cleared when it is approved, rejected or cancelled).
+    quotaReserved: {
       type: Boolean,
       default: false,
     },

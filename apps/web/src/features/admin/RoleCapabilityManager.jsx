@@ -125,8 +125,8 @@ export default function RoleCapabilityManager() {
   // Common State
   const [employees, setEmployees] = useState([]);
   const [customRoles, setCustomRoles] = useState([]);
+  const [starterTemplates, setStarterTemplates] = useState([]);
   const [permissionGroups, setPermissionGroups] = useState(PERMISSION_CATALOG);
-  const [defaultTemplates, setDefaultTemplates] = useState({});
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -149,15 +149,35 @@ export default function RoleCapabilityManager() {
     basedOnSystemRole: 'EMPLOYEE',
     permissions: [],
   });
+  const [templateStartMode, setTemplateStartMode] = useState('BLANK');
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+
+  const resetRoleForm = () => {
+    setEditingRoleId(null);
+    setRoleForm({
+      name: '',
+      description: '',
+      basedOnSystemRole: 'EMPLOYEE',
+      permissions: [],
+    });
+    setTemplateStartMode('BLANK');
+    setSelectedTemplateId('');
+  };
+
+  const closeRoleModal = () => {
+    setIsRoleModalOpen(false);
+    resetRoleForm();
+  };
 
   // 1. Load Employees, Overrides, and Custom Roles
   const loadData = async (preserveSelectedId = null) => {
     try {
       setLoading(true);
-      const [empRes, overridesRes, customRolesRes, catalogRes] = await Promise.allSettled([
+      const [empRes, overridesRes, customRolesRes, templatesRes, catalogRes] = await Promise.allSettled([
         apiClient.get('/employees?limit=200'),
         apiClient.get('/role-overrides'),
-        apiClient.get('/custom-roles'),
+        apiClient.get('/custom-roles?scope=custom'),
+        apiClient.get('/custom-roles?scope=templates'),
         apiClient.get('/custom-roles/permissions-catalog'),
       ]);
 
@@ -178,10 +198,14 @@ export default function RoleCapabilityManager() {
         setCustomRoles(Array.isArray(roles) ? roles : []);
       }
 
+      if (templatesRes.status === 'fulfilled') {
+        const templates = templatesRes.value.data?.data || templatesRes.value.data || [];
+        setStarterTemplates(Array.isArray(templates) ? templates : []);
+      }
+
       if (catalogRes.status === 'fulfilled') {
         const catalog = catalogRes.value.data?.data || catalogRes.value.data || {};
         setPermissionGroups(normalizePermissionGroups(catalog.modules));
-        setDefaultTemplates(catalog.defaultTemplates || {});
       }
 
       const merged = (empList || []).map((emp) => {
@@ -213,7 +237,8 @@ export default function RoleCapabilityManager() {
   };
 
   useEffect(() => {
-    loadData();
+    const timeout = window.setTimeout(() => loadData(), 0);
+    return () => window.clearTimeout(timeout);
   }, []);
 
   // When an employee is selected from directory
@@ -364,13 +389,7 @@ export default function RoleCapabilityManager() {
       }
 
       setIsRoleModalOpen(false);
-      setEditingRoleId(null);
-      setRoleForm({
-        name: '',
-        description: '',
-        basedOnSystemRole: 'EMPLOYEE',
-        permissions: [...(defaultTemplates.EMPLOYEE || [])],
-      });
+      resetRoleForm();
       loadData(selectedEmployee?._id);
     } catch (err) {
       setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to save custom role.' });
@@ -379,14 +398,6 @@ export default function RoleCapabilityManager() {
     }
   };
 
-  const applySystemRoleTemplate = (role) => {
-    const template = defaultTemplates[role] || [];
-    setRoleForm((current) => ({
-      ...current,
-      basedOnSystemRole: role,
-      permissions: [...template],
-    }));
-  };
 
   const selectedRole = customRoles.find(
     (role) => role._id === (selectedEmployee?.customRoleId?._id || selectedEmployee?.customRoleId)
@@ -412,14 +423,14 @@ export default function RoleCapabilityManager() {
   }, [employees, searchQuery]);
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#16233B] pb-24">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-24">
       {/* Top Banner Feedback */}
       {feedback.text && (
         <div
           className={`p-3 rounded text-xs font-mono flex items-center justify-between ${
             feedback.type === 'success'
-              ? 'bg-[#EBF7F0] border border-[#C6EAD3] text-[#1E7E34]'
-              : 'bg-[#FDEEEB] border border-[#F5C2BA] text-[#B83E28]'
+              ? 'bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3]'
+              : 'bg-[#F7D4D6] border border-[#F7D4D6] text-[#EE0000]'
           }`}
         >
           <span>{feedback.type === 'success' ? '✓' : '⚠️'} {feedback.text}</span>
@@ -428,15 +439,15 @@ export default function RoleCapabilityManager() {
       )}
 
       {/* Screen Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E3DED4] gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EBEBEB] gap-4">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#728294] uppercase font-semibold">
+          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
             TENANT GOVERNANCE // RBAC BUNDLES & CAPABILITIES
           </span>
-          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#16233B] mt-0.5">
+          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#171717] mt-0.5">
             Role Delegation & Custom Role Engine
           </h1>
-          <p className="text-xs text-[#5B6B79] mt-0.5 max-w-2xl">
+          <p className="text-xs text-[#4D4D4D] mt-0.5 max-w-2xl">
             Create composite custom roles (e.g. HOD, Shift Incharge), assign them to personnel, or configure explicit permission overrides.
           </p>
         </div>
@@ -447,8 +458,8 @@ export default function RoleCapabilityManager() {
             onClick={() => setActiveTab('EMPLOYEE_POWERS')}
             className={`px-3.5 py-1.5 text-xs font-mono font-bold rounded cursor-pointer transition-colors ${
               activeTab === 'EMPLOYEE_POWERS'
-                ? 'bg-[#16233B] text-white'
-                : 'bg-white border border-[#D8D3C7] text-[#728294] hover:bg-[#FAF8F5]'
+                ? 'bg-[#171717] text-white'
+                : 'bg-white border border-[#EBEBEB] text-[#4D4D4D] hover:bg-[#FAFAFA]'
             }`}
           >
             Staff Overrides & Assignment
@@ -457,24 +468,18 @@ export default function RoleCapabilityManager() {
             onClick={() => setActiveTab('CUSTOM_ROLE_TEMPLATES')}
             className={`px-3.5 py-1.5 text-xs font-mono font-bold rounded cursor-pointer transition-colors ${
               activeTab === 'CUSTOM_ROLE_TEMPLATES'
-                ? 'bg-[#16233B] text-white'
-                : 'bg-white border border-[#D8D3C7] text-[#728294] hover:bg-[#FAF8F5]'
+                ? 'bg-[#171717] text-white'
+                : 'bg-white border border-[#EBEBEB] text-[#4D4D4D] hover:bg-[#FAFAFA]'
             }`}
           >
             Custom Role Templates ({customRoles.length})
           </button>
           <button
             onClick={() => {
-              setEditingRoleId(null);
-              setRoleForm({
-                name: '',
-                description: '',
-                basedOnSystemRole: 'EMPLOYEE',
-                permissions: [...(defaultTemplates.EMPLOYEE || [])],
-              });
+              resetRoleForm();
               setIsRoleModalOpen(true);
             }}
-            className="px-3.5 py-1.5 bg-[#8C5D17] hover:bg-[#784F14] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
+            className="px-3.5 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
           >
             + New Role Template
           </button>
@@ -485,9 +490,9 @@ export default function RoleCapabilityManager() {
       {activeTab === 'EMPLOYEE_POWERS' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Staff Directory */}
-          <div className="lg:col-span-4 bg-white rounded-lg border border-[#E3DED4] p-4 shadow-xs space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-[#F4F1EA]">
-              <h2 className="text-xs font-bold text-[#16233B] uppercase tracking-wider font-mono">
+          <div className="lg:col-span-4 bg-white rounded-lg border border-[#EBEBEB] p-4 shadow-xs space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-[#F5F5F5]">
+              <h2 className="text-xs font-bold text-[#171717] uppercase tracking-wider font-mono">
                 STAFF DIRECTORY ({filteredEmployees.length})
               </h2>
             </div>
@@ -497,16 +502,16 @@ export default function RoleCapabilityManager() {
               placeholder="Search by name, email, code..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full px-3 py-1.5 bg-[#FAF8F5] border border-[#D8D3C7] rounded text-xs font-mono outline-none focus:border-[#8C5D17]"
+              className="w-full px-3 py-1.5 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono outline-none focus:border-[#0070F3]"
             />
 
-            <div className="divide-y divide-[#F4F1EA] max-h-[580px] overflow-y-auto pr-1">
+            <div className="divide-y divide-[#F5F5F5] max-h-[580px] overflow-y-auto pr-1">
               {loading ? (
-                <div className="py-8 text-center text-xs font-mono text-[#728294]">
+                <div className="py-8 text-center text-xs font-mono text-[#4D4D4D]">
                   Loading staff directory...
                 </div>
               ) : filteredEmployees.length === 0 ? (
-                <div className="py-8 text-center text-xs font-mono text-[#728294]">
+                <div className="py-8 text-center text-xs font-mono text-[#4D4D4D]">
                   No personnel found matching search.
                 </div>
               ) : (
@@ -524,36 +529,36 @@ export default function RoleCapabilityManager() {
                       onClick={() => selectUser(emp)}
                       className={`p-3 rounded cursor-pointer transition-all ${
                         isSelected
-                          ? 'bg-[#FAF4E8] border-l-4 border-[#8C5D17]'
-                          : 'hover:bg-[#FAF8F5]'
+                          ? 'bg-[#D3E5FF] border-l-4 border-[#0070F3]'
+                          : 'hover:bg-[#FAFAFA]'
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#16233B]">
+                        <span className="text-xs font-bold text-[#171717]">
                           {emp.firstName} {emp.lastName}
                         </span>
                         <div className="flex items-center gap-1">
                           {customRoleName && (
-                            <span className="text-[9px] font-mono px-1.5 py-0.5 bg-[#FAF4E8] text-[#8C5D17] border border-[#E3DED4] rounded font-bold">
+                            <span className="text-[9px] font-mono px-1.5 py-0.5 bg-[#D3E5FF] text-[#0070F3] border border-[#EBEBEB] rounded font-bold">
                               {customRoleName}
                             </span>
                           )}
                           {grantedCount > 0 && (
-                            <span className="text-[9px] font-mono px-1.5 py-0.5 bg-[#EBF7F0] text-[#1E7E34] border border-[#C6EAD3] rounded font-bold">
+                            <span className="text-[9px] font-mono px-1.5 py-0.5 bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF] rounded font-bold">
                               +{grantedCount} Powers
                             </span>
                           )}
                           {revokedCount > 0 && (
-                            <span className="text-[9px] font-mono px-1.5 py-0.5 bg-[#FDEEEB] text-[#B83E28] border border-[#F5C2BA] rounded font-bold">
+                            <span className="text-[9px] font-mono px-1.5 py-0.5 bg-[#F7D4D6] text-[#EE0000] border border-[#F7D4D6] rounded font-bold">
                               -{revokedCount}
                             </span>
                           )}
                         </div>
                       </div>
-                      <div className="text-[11px] text-[#728294] truncate">{emp.email}</div>
-                      <div className="text-[10px] font-mono text-[#8C5D17] mt-1 flex justify-between">
+                      <div className="text-[11px] text-[#4D4D4D] truncate">{emp.email}</div>
+                      <div className="text-[10px] font-mono text-[#0070F3] mt-1 flex justify-between">
                         <span className="truncate">{emp.jobTitle || emp.override?.jobTitle || emp.designation || 'Staff'}</span>
-                        <span className="text-[#728294] shrink-0">{emp.role || 'EMPLOYEE'}</span>
+                        <span className="text-[#4D4D4D] shrink-0">{emp.role || 'EMPLOYEE'}</span>
                       </div>
                     </div>
                   );
@@ -563,28 +568,28 @@ export default function RoleCapabilityManager() {
           </div>
 
           {/* Right Column: Permission Matrix & Role Selection */}
-          <div className="lg:col-span-8 bg-white rounded-lg border border-[#E3DED4] p-6 shadow-xs space-y-6">
+          <div className="lg:col-span-8 bg-white rounded-lg border border-[#EBEBEB] p-6 shadow-xs space-y-6">
             {selectedEmployee ? (
               <>
                 {/* Selected User Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#F4F1EA] gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#F5F5F5] gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h2 className="text-base font-bold text-[#16233B]">
+                      <h2 className="text-base font-bold text-[#171717]">
                         {selectedEmployee.firstName} {selectedEmployee.lastName}
                       </h2>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FAF8F5] border border-[#E3DED4] text-[#728294] uppercase font-semibold">
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FAFAFA] border border-[#EBEBEB] text-[#4D4D4D] uppercase font-semibold">
                         Base: {selectedEmployee.role || selectedEmployee.userId?.role || 'EMPLOYEE'}
                       </span>
                     </div>
                     <div className="flex items-center gap-3 mt-1.5 text-[11px] font-mono">
-                      <span className="text-[#16233B]">
+                      <span className="text-[#171717]">
                         Active Powers: <b>{permissionGroups.flatMap((g) => g.permissions).filter((p) => isPermissionActive(p.key)).length}</b>
                       </span>
-                      <span className="text-[#1E7E34]">
+                      <span className="text-[#0070F3]">
                         Extra Granted: <b>+{grantedPermissions.size}</b>
                       </span>
-                      <span className="text-[#B83E28]">
+                      <span className="text-[#EE0000]">
                         Revoked: <b>-{removedPermissions.size}</b>
                       </span>
                     </div>
@@ -594,24 +599,24 @@ export default function RoleCapabilityManager() {
                     type="button"
                     onClick={handleSaveOverrides}
                     disabled={saving}
-                    className="px-4 py-2 bg-[#8C5D17] hover:bg-[#784F14] text-white text-xs font-mono font-bold rounded shadow-xs uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                    className="px-4 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded shadow-xs uppercase tracking-wider cursor-pointer disabled:opacity-50"
                   >
                     {saving ? 'SAVING POWERS...' : 'SAVE CAPABILITIES'}
                   </button>
                 </div>
 
-                <div className="rounded border border-[#D8D3C7] bg-[#FFFDF8] p-4">
+                <div className="rounded border border-[#EBEBEB] bg-[#FAFAFA] p-4">
                   <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#5B6B79]">
+                    <h3 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
                       WHAT WILL CHANGE FOR THIS EMPLOYEE
                     </h3>
-                    <span className="text-[10px] font-mono text-[#728294]">
+                    <span className="text-[10px] font-mono text-[#4D4D4D]">
                       {assignedCustomRoleId === (selectedRole?._id || '') && addedRolePermissions.length === 0 && removedRolePermissions.length === 0
                         ? 'No pending role change'
                         : 'Pending assignment'}
                     </span>
                   </div>
-                  <p className="text-xs text-[#16233B] mt-2">
+                  <p className="text-xs text-[#171717] mt-2">
                     {assignedCustomRoleId
                       ? `${nextRole?.name || 'Selected role'} will ${selectedRole ? 'replace' : 'give'} ${selectedRole ? `${selectedRole.name}'s` : 'the employee a'} permission bundle.`
                       : selectedRole
@@ -619,7 +624,7 @@ export default function RoleCapabilityManager() {
                         : 'The employee will keep their system role defaults.'}
                   </p>
                   {(addedRolePermissions.length > 0 || removedRolePermissions.length > 0) && (
-                    <p className="text-[11px] text-[#5B6B79] mt-1">
+                    <p className="text-[11px] text-[#4D4D4D] mt-1">
                       {addedRolePermissions.length > 0 && `Adds ${addedRolePermissions.length} permission${addedRolePermissions.length === 1 ? '' : 's'}`}
                       {addedRolePermissions.length > 0 && removedRolePermissions.length > 0 ? ' and ' : ''}
                       {removedRolePermissions.length > 0 && `removes ${removedRolePermissions.length} permission${removedRolePermissions.length === 1 ? '' : 's'}`}.
@@ -628,16 +633,16 @@ export default function RoleCapabilityManager() {
                 </div>
 
                 {/* 1. Custom Role Selector & Designation Strip */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-[#FAF8F5] rounded border border-[#E3DED4]">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-[#FAFAFA] rounded border border-[#EBEBEB]">
                   {/* Attach Custom Role Dropdown */}
                   <div className="space-y-1">
-                    <label className="text-[10px] font-mono uppercase font-bold text-[#5B6B79]">
+                    <label className="text-[10px] font-mono uppercase font-bold text-[#4D4D4D]">
                       ATTACH CUSTOM ROLE TEMPLATE
                     </label>
                     <select
                       value={assignedCustomRoleId}
                       onChange={(e) => setAssignedCustomRoleId(e.target.value)}
-                      className="w-full px-2.5 py-1.5 bg-white border border-[#D8D3C7] rounded text-xs font-mono outline-none focus:border-[#8C5D17]"
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#EBEBEB] rounded text-xs font-mono outline-none focus:border-[#0070F3]"
                     >
                       <option value="">None (Standard Role Defaults)</option>
                       {customRoles.map((r) => (
@@ -646,14 +651,14 @@ export default function RoleCapabilityManager() {
                         </option>
                       ))}
                     </select>
-                    <span className="text-[9px] text-[#728294] block">
+                    <span className="text-[9px] text-[#4D4D4D] block">
                       Inherits predefined bundle of authorities.
                     </span>
                   </div>
 
                   {/* Badge Job Title */}
                   <div className="space-y-1">
-                    <label className="text-[10px] font-mono uppercase font-bold text-[#5B6B79]">
+                    <label className="text-[10px] font-mono uppercase font-bold text-[#4D4D4D]">
                       BADGE DESIGNATION / TITLE
                     </label>
                     <input
@@ -661,25 +666,25 @@ export default function RoleCapabilityManager() {
                       placeholder="e.g. Floor 1 Supervisor"
                       value={jobTitle}
                       onChange={(e) => setJobTitle(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-white border border-[#D8D3C7] rounded text-xs font-mono outline-none focus:border-[#8C5D17]"
+                      className="w-full px-3 py-1.5 bg-white border border-[#EBEBEB] rounded text-xs font-mono outline-none focus:border-[#0070F3]"
                     />
-                    <span className="text-[9px] text-[#728294] block">
+                    <span className="text-[9px] text-[#4D4D4D] block">
                       Displays on live telemetry desk & reports.
                     </span>
                   </div>
 
                   {/* Justification */}
                   <div className="space-y-1">
-                    <label className="text-[10px] font-mono uppercase font-bold text-[#5B6B79]">
+                    <label className="text-[10px] font-mono uppercase font-bold text-[#4D4D4D]">
                       DELEGATION REASON
                     </label>
                     <input
                       type="text"
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-white border border-[#D8D3C7] rounded text-xs outline-none focus:border-[#8C5D17]"
+                      className="w-full px-3 py-1.5 bg-white border border-[#EBEBEB] rounded text-xs outline-none focus:border-[#0070F3]"
                     />
-                    <span className="text-[9px] text-[#728294] block">
+                    <span className="text-[9px] text-[#4D4D4D] block">
                       Compliance audit trail logging.
                     </span>
                   </div>
@@ -688,21 +693,21 @@ export default function RoleCapabilityManager() {
                 {/* 2. Permission Checklist Matrix */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#728294]">
+                    <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
                       POWER & PERMISSIONS MATRIX
                     </h3>
                     <div className="flex items-center gap-4 text-[10.5px] font-mono">
                       <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-[#728294]"></span> Base
+                        <span className="w-2 h-2 rounded-full bg-[#4D4D4D]"></span> Base
                       </span>
-                      <span className="flex items-center gap-1.5 text-[#8C5D17]">
-                        <span className="w-2 h-2 rounded-full bg-[#8C5D17]"></span> Custom Role
+                      <span className="flex items-center gap-1.5 text-[#0070F3]">
+                        <span className="w-2 h-2 rounded-full bg-[#0070F3]"></span> Custom Role
                       </span>
-                      <span className="flex items-center gap-1.5 text-[#1E7E34]">
-                        <span className="w-2 h-2 rounded-full bg-[#1E7E34]"></span> Added
+                      <span className="flex items-center gap-1.5 text-[#0070F3]">
+                        <span className="w-2 h-2 rounded-full bg-[#0070F3]"></span> Added
                       </span>
-                      <span className="flex items-center gap-1.5 text-[#B83E28]">
-                        <span className="w-2 h-2 rounded-full bg-[#B83E28]"></span> Revoked
+                      <span className="flex items-center gap-1.5 text-[#EE0000]">
+                        <span className="w-2 h-2 rounded-full bg-[#EE0000]"></span> Revoked
                       </span>
                     </div>
                   </div>
@@ -714,15 +719,15 @@ export default function RoleCapabilityManager() {
                       const isAllSelected = activeCount === allKeys.length;
 
                       return (
-                        <div key={group.category} className="p-4 rounded border border-[#EFECE6] bg-[#FAF8F5] space-y-3 shadow-2xs">
-                          <div className="flex items-center justify-between pb-1 border-b border-[#E3DED4]">
-                            <span className="text-xs font-bold text-[#16233B]">
+                        <div key={group.category} className="p-4 rounded border border-[#F5F5F5] bg-[#FAFAFA] space-y-3 shadow-2xs">
+                          <div className="flex items-center justify-between pb-1 border-b border-[#EBEBEB]">
+                            <span className="text-xs font-bold text-[#171717]">
                               {group.category}
                             </span>
                             <button
                               type="button"
                               onClick={() => handleToggleGroup(group.permissions)}
-                              className="text-[9.5px] font-mono text-[#8C5D17] hover:underline cursor-pointer"
+                              className="text-[9.5px] font-mono text-[#0070F3] hover:underline cursor-pointer"
                             >
                               {isAllSelected ? 'Deselect All' : 'Select All'} ({activeCount}/{allKeys.length})
                             </button>
@@ -742,10 +747,10 @@ export default function RoleCapabilityManager() {
                                   className={`flex items-start gap-2.5 p-2 rounded border transition-colors cursor-pointer ${
                                     isChecked
                                       ? isCustomGranted
-                                        ? 'bg-[#EBF7F0]/60 border-[#C6EAD3]'
-                                        : 'bg-white border-[#E3DED4]'
+                                        ? 'bg-[#D3E5FF]/60 border-[#D3E5FF]'
+                                        : 'bg-white border-[#EBEBEB]'
                                       : isRevoked
-                                      ? 'bg-[#FDEEEB]/40 border-[#F5C2BA]'
+                                      ? 'bg-[#F7D4D6]/40 border-[#F7D4D6]'
                                       : 'bg-transparent border-transparent opacity-60'
                                   }`}
                                 >
@@ -753,34 +758,34 @@ export default function RoleCapabilityManager() {
                                     type="checkbox"
                                     checked={isChecked}
                                     onChange={() => handleTogglePermission(perm.key)}
-                                    className="mt-0.5 accent-[#8C5D17] cursor-pointer"
+                                    className="mt-0.5 accent-[#0070F3] cursor-pointer"
                                   />
                                   <div className="leading-tight flex-1">
                                     <div className="flex items-center justify-between">
-                                      <span className="font-medium text-xs text-[#16233B]">
+                                      <span className="font-medium text-xs text-[#171717]">
                                         {perm.label}
                                       </span>
 
                                       {/* Status Badges */}
                                       {isRevoked ? (
-                                        <span className="text-[8.5px] font-mono px-1.5 py-0.2 rounded bg-[#FDEEEB] text-[#B83E28] font-bold">
+                                        <span className="text-[8.5px] font-mono px-1.5 py-0.2 rounded bg-[#F7D4D6] text-[#EE0000] font-bold">
                                           REVOKED
                                         </span>
                                       ) : isCustomGranted ? (
-                                        <span className="text-[8.5px] font-mono px-1.5 py-0.2 rounded bg-[#EBF7F0] text-[#1E7E34] font-bold">
+                                        <span className="text-[8.5px] font-mono px-1.5 py-0.2 rounded bg-[#D3E5FF] text-[#0070F3] font-bold">
                                           +GRANTED
                                         </span>
                                       ) : customRoleHasIt ? (
-                                        <span className="text-[8.5px] font-mono px-1.5 py-0.2 rounded bg-[#FAF4E8] text-[#8C5D17] border border-[#E3DED4] font-bold">
+                                        <span className="text-[8.5px] font-mono px-1.5 py-0.2 rounded bg-[#D3E5FF] text-[#0070F3] border border-[#EBEBEB] font-bold">
                                           ROLE BUNDLE
                                         </span>
                                       ) : baseHasIt ? (
-                                        <span className="text-[8.5px] font-mono px-1.5 py-0.2 rounded bg-[#FAF8F5] border border-[#E3DED4] text-[#728294]">
+                                        <span className="text-[8.5px] font-mono px-1.5 py-0.2 rounded bg-[#FAFAFA] border border-[#EBEBEB] text-[#4D4D4D]">
                                           BASE ROLE
                                         </span>
                                       ) : null}
                                     </div>
-                                    <span className="block text-[9.5px] font-mono text-[#728294] mt-0.5">
+                                    <span className="block text-[9.5px] font-mono text-[#4D4D4D] mt-0.5">
                                       {perm.key}
                                     </span>
                                   </div>
@@ -795,7 +800,7 @@ export default function RoleCapabilityManager() {
                 </div>
               </>
             ) : (
-              <div className="p-12 text-center text-xs text-[#728294] font-mono">
+              <div className="p-12 text-center text-xs text-[#4D4D4D] font-mono">
                 Select an employee from the staff directory to configure custom role bundles or overrides.
               </div>
             )}
@@ -805,54 +810,60 @@ export default function RoleCapabilityManager() {
 
       {/* VIEW 2: CUSTOM ROLE TEMPLATES CATALOG */}
       {activeTab === 'CUSTOM_ROLE_TEMPLATES' && (
-        <div className="bg-white border border-[#E3DED4] rounded-lg p-6 shadow-2xs space-y-4">
-          <div className="flex justify-between items-center pb-3 border-b border-[#F4F1EA]">
+        <div className="bg-white border border-[#EBEBEB] rounded-lg p-6 shadow-2xs space-y-4">
+          <div className="flex justify-between items-center pb-3 border-b border-[#F5F5F5]">
             <div>
-              <h3 className="text-sm font-bold text-[#16233B] font-serif">
+              <h3 className="text-sm font-bold text-[#171717] font-serif">
                 Configured Company Role Templates ({customRoles.length})
               </h3>
-              <p className="text-xs text-[#728294]">
+              <p className="text-xs text-[#4D4D4D]">
                 Templates can be attached to any staff member in the staff directory tab.
               </p>
             </div>
           </div>
 
           {customRoles.length === 0 ? (
-            <div className="py-12 text-center text-xs font-mono text-[#728294]">
+            <div className="py-12 text-center text-xs font-mono text-[#4D4D4D]">
               No custom roles created yet. Click '+ New Role Template' at the top to configure one.
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {customRoles.map((r) => (
-                <div key={r._id} className="p-4 rounded-lg border border-[#E3DED4] bg-[#FAF8F5] space-y-2 flex flex-col justify-between">
+                <div key={r._id} className="p-4 rounded-lg border border-[#EBEBEB] bg-[#FAFAFA] space-y-2 flex flex-col justify-between">
                   <div>
                     <div className="flex justify-between items-start">
-                      <span className="font-bold text-sm text-[#16233B]">{r.name}</span>
-                      <span className="text-[9.5px] font-mono px-2 py-0.5 rounded bg-[#EBF7F0] text-[#1E7E34] border border-[#C6EAD3] font-bold">
-                        {r.permissions?.length || 0} Powers
+                      <span className="font-bold text-sm text-[#171717]">{r.name}</span>
+                      <span className="text-[9.5px] font-mono px-2 py-0.5 rounded bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF] font-bold">
+                        Custom Role
                       </span>
                     </div>
+                    <div className="mt-2 flex items-center justify-between text-[10px] font-mono text-[#4D4D4D]">
+                      <span>{r.assignedUserCount || 0} assigned users</span>
+                      <span>{r.permissions?.length || 0} permissions</span>
+                    </div>
                     {r.description && (
-                      <p className="text-xs text-[#5B6B79] mt-1 line-clamp-2">{r.description}</p>
+                      <p className="text-xs text-[#4D4D4D] mt-1 line-clamp-2">{r.description}</p>
                     )}
                     <div className="flex flex-wrap gap-1 mt-3">
                       {r.permissions?.slice(0, 4).map((p) => (
-                        <span key={p} className="text-[9px] font-mono px-1.5 py-0.5 bg-white border border-[#D8D3C7] rounded text-[#728294]">
+                        <span key={p} className="text-[9px] font-mono px-1.5 py-0.5 bg-white border border-[#EBEBEB] rounded text-[#4D4D4D]">
                           {p}
                         </span>
                       ))}
                       {r.permissions?.length > 4 && (
-                        <span className="text-[9px] font-mono text-[#8C5D17] self-center">
+                        <span className="text-[9px] font-mono text-[#0070F3] self-center">
                           +{r.permissions.length - 4} more
                         </span>
                       )}
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-[#E3DED4]/60 flex justify-end">
+                  <div className="pt-3 border-t border-[#EBEBEB]/60 flex justify-end gap-3">
                     <button
                       onClick={() => {
                         setEditingRoleId(r._id);
+                        setTemplateStartMode('BLANK');
+                        setSelectedTemplateId('');
                         setRoleForm({
                           name: r.name,
                           description: r.description || '',
@@ -861,9 +872,24 @@ export default function RoleCapabilityManager() {
                         });
                         setIsRoleModalOpen(true);
                       }}
-                      className="text-xs font-mono font-bold text-[#8C5D17] hover:underline cursor-pointer"
+                      className="text-xs font-mono font-bold text-[#0070F3] hover:underline cursor-pointer"
                     >
-                      Edit Template &rarr;
+                      Edit
+                    </button>
+                    <button
+                      onClick={async () => {
+                        if (!window.confirm(`Delete custom role '${r.name}'?`)) return;
+                        try {
+                          await apiClient.delete(`/custom-roles/${r._id}`);
+                          setFeedback({ type: 'success', text: `Custom role '${r.name}' deleted successfully.` });
+                          loadData(selectedEmployee?._id);
+                        } catch (err) {
+                          setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to delete custom role.' });
+                        }
+                      }}
+                      className="text-xs font-mono font-bold text-[#EE0000] hover:underline cursor-pointer"
+                    >
+                      Delete
                     </button>
                   </div>
                 </div>
@@ -876,17 +902,74 @@ export default function RoleCapabilityManager() {
       {/* MODAL: CREATE / EDIT CUSTOM ROLE TEMPLATE */}
       {isRoleModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 font-sans">
-          <div className="bg-white border border-[#E3DED4] rounded-lg shadow-xl w-full max-w-2xl p-6 max-h-[90vh] flex flex-col">
-            <div className="flex justify-between items-start pb-3 border-b border-[#E3DED4]">
-              <h3 className="text-base font-bold text-[#16233B]">
+          <div className="bg-white border border-[#EBEBEB] rounded-lg shadow-xl w-full max-w-2xl p-6 max-h-[90vh] flex flex-col">
+            <div className="flex justify-between items-start pb-3 border-b border-[#EBEBEB]">
+              <h3 className="text-base font-bold text-[#171717]">
                 {editingRoleId ? 'Edit Custom Role Template' : 'Create Custom Role Template'}
               </h3>
-              <button onClick={() => setIsRoleModalOpen(false)} className="text-lg font-bold text-[#728294] hover:text-[#16233B] cursor-pointer">&times;</button>
+              <button onClick={closeRoleModal} className="text-lg font-bold text-[#4D4D4D] hover:text-[#171717] cursor-pointer">&times;</button>
             </div>
 
             <form onSubmit={handleSaveCustomRoleTemplate} className="space-y-4 mt-4 text-xs flex-1 overflow-y-auto pr-1">
+              {!editingRoleId && (
+                <div className="space-y-2 rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3">
+                  <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold">Start a new role</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label className={`cursor-pointer rounded border p-2.5 ${templateStartMode === 'BLANK' ? 'border-[#0070F3] bg-white' : 'border-[#EBEBEB]'}`}>
+                      <input
+                        type="radio"
+                        name="roleStart"
+                        checked={templateStartMode === 'BLANK'}
+                        onChange={() => {
+                          setTemplateStartMode('BLANK');
+                          setSelectedTemplateId('');
+                          setRoleForm((current) => ({ ...current, permissions: [] }));
+                        }}
+                        className="mr-2 accent-[#0070F3]"
+                      />
+                      <strong>Blank Role (Start from Scratch)</strong>
+                    </label>
+                    <label className={`cursor-pointer rounded border p-2.5 ${templateStartMode === 'TEMPLATE' ? 'border-[#0070F3] bg-white' : 'border-[#EBEBEB]'}`}>
+                      <input
+                        type="radio"
+                        name="roleStart"
+                        checked={templateStartMode === 'TEMPLATE'}
+                        onChange={() => setTemplateStartMode('TEMPLATE')}
+                        className="mr-2 accent-[#0070F3]"
+                      />
+                      <strong>Load Starter Template</strong>
+                    </label>
+                  </div>
+                  {templateStartMode === 'TEMPLATE' && (
+                    <select
+                      value={selectedTemplateId}
+                      onChange={(event) => {
+                        const templateId = event.target.value;
+                        setSelectedTemplateId(templateId);
+                        const template = starterTemplates.find((item) => item._id === templateId);
+                        if (template) {
+                          setRoleForm((current) => ({
+                            ...current,
+                            description: current.description || template.description,
+                            basedOnSystemRole: template.basedOnSystemRole || 'EMPLOYEE',
+                            permissions: [...template.permissions],
+                          }));
+                        }
+                      }}
+                      className="w-full rounded border border-[#EBEBEB] p-2"
+                    >
+                      <option value="">Select a system starter template</option>
+                      {starterTemplates.map((template) => (
+                        <option key={template._id} value={template._id}>
+                          {template.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
               <div>
-                <label className="text-[10px] font-mono uppercase text-[#728294] block mb-1 font-bold">
+                <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1 font-bold">
                   Role Name *
                 </label>
                 <input
@@ -895,12 +978,12 @@ export default function RoleCapabilityManager() {
                   placeholder="e.g. Head of Department (HOD) / Shift Incharge"
                   value={roleForm.name}
                   onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
-                  className="w-full p-2 border border-[#D8D3C7] rounded outline-none focus:border-[#8C5D17]"
+                  className="w-full p-2 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3]"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-mono uppercase text-[#728294] block mb-1 font-bold">
+                <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1 font-bold">
                   Description
                 </label>
                 <textarea
@@ -908,33 +991,24 @@ export default function RoleCapabilityManager() {
                   placeholder="Operational scope of this role bundle..."
                   value={roleForm.description}
                   onChange={(e) => setRoleForm({ ...roleForm, description: e.target.value })}
-                  className="w-full p-2 border border-[#D8D3C7] rounded outline-none focus:border-[#8C5D17]"
+                  className="w-full p-2 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3]"
                 />
               </div>
 
               {/* Permission Checklist Selection */}
               <div>
                 <div className="flex justify-between items-center mb-1.5">
-                  <label className="text-[10px] font-mono uppercase text-[#728294] font-bold">
+                  <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold">
                     Assign Permissions Bundle ({roleForm.permissions.length} Selected)
                   </label>
                 </div>
-                <select
-                  value={roleForm.basedOnSystemRole}
-                  onChange={(e) => applySystemRoleTemplate(e.target.value)}
-                  className="w-full mb-2 p-2 border border-[#D8D3C7] rounded outline-none focus:border-[#8C5D17]"
-                >
-                  {Object.keys(defaultTemplates).map((role) => (
-                    <option key={role} value={role}>Start from {role.replace(/_/g, ' ')}</option>
-                  ))}
-                </select>
-                <div className="space-y-3 max-h-[360px] overflow-y-auto p-2.5 border border-[#D8D3C7] rounded bg-[#FAF8F5]">
+                <div className="space-y-3 max-h-[360px] overflow-y-auto p-2.5 border border-[#EBEBEB] rounded bg-[#FAFAFA]">
                   {permissionGroups.map((group) => (
-                    <fieldset key={group.key || group.category} className="bg-white border border-[#EFECE6] rounded p-2.5">
-                      <legend className="px-1 text-[10px] font-mono font-bold uppercase tracking-wider text-[#5B6B79]">{group.category}</legend>
+                    <fieldset key={group.key || group.category} className="bg-white border border-[#F5F5F5] rounded p-2.5">
+                      <legend className="px-1 text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">{group.category}</legend>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
                         {group.permissions.map((perm) => (
-                          <label key={perm.key} className="flex items-center gap-2 p-1.5 border border-[#EFECE6] rounded cursor-pointer hover:border-[#8C5D17]">
+                          <label key={perm.key} className="flex items-center gap-2 p-1.5 border border-[#F5F5F5] rounded cursor-pointer hover:border-[#0070F3]">
                             <input
                               type="checkbox"
                               checked={roleForm.permissions.includes(perm.key)}
@@ -947,11 +1021,11 @@ export default function RoleCapabilityManager() {
                                     : [...roleForm.permissions, perm.key],
                                 });
                               }}
-                              className="accent-[#8C5D17]"
+                              className="accent-[#0070F3]"
                             />
                             <div className="truncate">
-                              <span className="block font-bold text-[11px] text-[#16233B]">{perm.label}</span>
-                              <span className="block font-mono text-[9px] text-[#728294]">{perm.key}</span>
+                              <span className="block font-bold text-[11px] text-[#171717]">{perm.label}</span>
+                              <span className="block font-mono text-[9px] text-[#4D4D4D]">{perm.key}</span>
                             </div>
                           </label>
                         ))}
@@ -961,18 +1035,18 @@ export default function RoleCapabilityManager() {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#E3DED4]">
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#EBEBEB]">
                 <button
                   type="button"
-                  onClick={() => setIsRoleModalOpen(false)}
-                  className="px-3.5 py-1.5 border border-[#D8D3C7] rounded text-[#728294]"
+                  onClick={closeRoleModal}
+                  className="px-3.5 py-1.5 border border-[#EBEBEB] rounded text-[#4D4D4D]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-1.5 bg-[#8C5D17] hover:bg-[#784F14] text-white font-mono font-bold rounded cursor-pointer disabled:opacity-50"
+                  className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white font-mono font-bold rounded cursor-pointer disabled:opacity-50"
                 >
                   {saving ? 'Saving...' : 'Save Role Template'}
                 </button>

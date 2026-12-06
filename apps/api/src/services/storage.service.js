@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { deleteS3Object } from '../utils/s3.js';
 
 /**
  * Uploads a file buffer to S3 or local disk fallback
@@ -54,4 +55,24 @@ export const uploadCertificateFile = async (buffer, key, contentType = 'applicat
 
   const localUrl = `/uploads/${key.replace(/\\/g, '/')}`;
   return { s3Key: key, s3Url: localUrl };
+};
+
+export const deleteUploadedFile = async ({ s3Key, s3Url }) => {
+  if (!s3Key || !s3Url) {
+    throw new Error('An uploaded file key and URL are required for cleanup.');
+  }
+
+  if (!s3Url.startsWith('/uploads/')) {
+    await deleteS3Object(s3Key);
+    return;
+  }
+
+  const uploadsRoot = path.resolve(process.cwd(), 'public/uploads');
+  const filePath = path.resolve(uploadsRoot, s3Key);
+  const relativePath = path.relative(uploadsRoot, filePath);
+  if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
+    throw new Error('Uploaded file path is outside the public uploads directory.');
+  }
+
+  await fs.promises.unlink(filePath);
 };

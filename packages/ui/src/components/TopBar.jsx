@@ -39,7 +39,7 @@ export const TopBar = ({
 
   return (
     <header
-      className={`h-16 px-6 bg-[#F6F5F1] border-b border-[#D8D3C7] flex items-center justify-between gap-4 sticky top-0 z-30 select-none ${className}`}
+      className={`h-16 px-6 bg-[#FAFAFA] border-b border-[#EBEBEB] flex items-center justify-between gap-4 sticky top-0 z-30 select-none ${className}`}
     >
       {/* Left Slot: Optional Leading element (e.g., Breadcrumb or mobile toggle) */}
       <div className="flex items-center gap-4 min-w-0">
@@ -47,7 +47,7 @@ export const TopBar = ({
 
         {showSearch && (
           <form onSubmit={handleSubmit} className="relative w-72 sm:w-96">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#5B6B79]">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#4D4D4D]">
               <svg
                 style={{ width: '16px', height: '16px', minWidth: '16px' }}
                 className="w-4 h-4 shrink-0"
@@ -68,10 +68,10 @@ export const TopBar = ({
               value={searchValue}
               onChange={(e) => onSearchChange && onSearchChange(e.target.value)}
               placeholder={searchPlaceholder}
-              className="w-full pl-9 pr-8 py-1.5 text-xs bg-white border border-[#D8D3C7] rounded-[6px] text-[#16233B] placeholder-[#8796A5] font-sans focus:outline-none focus:border-[#B9812E] focus:ring-1 focus:ring-[#B9812E] transition-all shadow-2xs"
+              className="w-full pl-9 pr-8 py-1.5 text-xs bg-white border border-[#EBEBEB] rounded-[6px] text-[#171717] placeholder-[#888888] font-sans focus:outline-none focus:border-[#0070F3] focus:ring-1 focus:ring-[#0070F3] transition-all shadow-2xs"
             />
             <div className="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none">
-              <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[9px] font-mono uppercase bg-[#F6F5F1] text-[#5B6B79] border border-[#D8D3C7] rounded">
+              <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[9px] font-mono uppercase bg-[#FAFAFA] text-[#4D4D4D] border border-[#EBEBEB] rounded">
                 ⌘K
               </kbd>
             </div>
@@ -88,7 +88,7 @@ export const TopBar = ({
             type="button"
             onClick={onNotificationsClick}
             aria-label="Open notifications"
-            className="relative p-2 rounded-[6px] text-[#5B6B79] hover:text-[#16233B] hover:bg-[#E4E0D5]/60 transition-colors cursor-pointer"
+            className="relative p-2 rounded-[6px] text-[#4D4D4D] hover:text-[#171717] hover:bg-[#EBEBEB]/60 transition-colors cursor-pointer"
           >
             <svg
               style={{ width: '18px', height: '18px', minWidth: '18px' }}
@@ -106,7 +106,7 @@ export const TopBar = ({
             </svg>
 
             {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 flex items-center justify-center min-w-[15px] h-[15px] px-0.5 text-[9px] font-mono font-bold leading-none bg-[#B3432E] text-white rounded-full ring-2 ring-[#F6F5F1]">
+              <span className="absolute top-1.5 right-1.5 flex items-center justify-center min-w-[15px] h-[15px] px-0.5 text-[9px] font-mono font-bold leading-none bg-[#EE0000] text-white rounded-full ring-2 ring-[#FAFAFA]">
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}
@@ -118,7 +118,7 @@ export const TopBar = ({
             type="button"
             onClick={onHelpClick}
             aria-label="Help documentation"
-            className="p-2 rounded-[6px] text-[#5B6B79] hover:text-[#16233B] hover:bg-[#E4E0D5]/60 transition-colors cursor-pointer"
+            className="p-2 rounded-[6px] text-[#4D4D4D] hover:text-[#171717] hover:bg-[#EBEBEB]/60 transition-colors cursor-pointer"
           >
             <svg
               style={{ width: '18px', height: '18px', minWidth: '18px' }}

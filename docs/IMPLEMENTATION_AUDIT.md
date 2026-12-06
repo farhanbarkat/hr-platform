@@ -59,7 +59,7 @@
 | 031 Tax slabs | Complete | Complete | Slab editor, presets, simulation, and tax workspace exist. |
 | 031B Tax presets | Complete | Complete | Preset API/UI exist; country selection/unsupported-country messaging needs explicit UX verification. |
 | 032 Tax certificates | Complete | Complete | Generation/list/download UI and APIs exist. |
-| 033 Finance dashboard | Complete | Complete | Dashboard, income, expenses, and claims are wired. |
+| 033 Company finance dashboard | Removed | Removed | Company revenue, operating expense, profit, and margin reporting removed from HR; employee claims remain. |
 | 034 Direct chat | Complete | Complete | REST chat UI exists; Socket.io live delivery/read receipt behavior needs runtime verification. |
 | 035 Channels/groups | Missing | Missing | No channel/group route or feature was found. |
 | 036 Helpdesk | Complete | Complete | Employee/company helpdesk and super-admin support surfaces exist. |

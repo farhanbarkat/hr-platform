@@ -18,14 +18,14 @@ export default function ImpersonationBanner() {
   };
 
   return (
-    <div className="bg-[#B9812E] text-[#0E1826] px-4 py-2 flex items-center justify-between gap-3 text-xs font-mono font-semibold">
+    <div className="bg-[#0070F3] text-[#171717] px-4 py-2 flex items-center justify-between gap-3 text-xs font-mono font-semibold">
       <span className="truncate">
         ACTIVE READ-ONLY IMPERSONATION: {companyName} | Reason: {reason}
       </span>
       <button
         type="button"
         onClick={exitImpersonation}
-        className="shrink-0 bg-[#0E1826] text-white px-2 py-0.5 rounded text-[11px] hover:bg-[#16233B]"
+        className="shrink-0 bg-[#171717] text-white px-2 py-0.5 rounded text-[11px] hover:bg-[#171717]"
       >
         Exit Impersonation
       </button>

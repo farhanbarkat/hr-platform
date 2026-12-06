@@ -85,28 +85,6 @@
           }
         }
       }
-    },
-    "/api/v1/finance/dashboard": {
-      "get": {
-        "summary": "Get Company Finance Overview",
-        "responses": {
-          "200": {
-            "description": "Financial metrics",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "statusCode": { "type": "number" },
-                    "success": { "type": "boolean" },
-                    "data": { "$ref": "#/components/schemas/FinanceDashboard" }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
@@ -128,17 +106,6 @@
           "user": { "$ref": "#/components/schemas/User" },
           "accessToken": { "type": "string" },
           "refreshToken": { "type": "string" }
-        }
-      },
-      "FinanceDashboard": {
-        "type": "object",
-        "properties": {
-          "period": { "type": "string" },
-          "totalRevenue": { "type": "number" },
-          "totalExpense": { "type": "number" },
-          "netProfit": { "type": "number" },
-          "marginPercentage": { "type": "number" },
-          "isOverspending": { "type": "boolean" }
         }
       }
     }

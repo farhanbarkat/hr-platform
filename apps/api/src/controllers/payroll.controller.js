@@ -4,6 +4,53 @@ import { calculatePayrollRunOrchestrator } from '../services/payrollOrchestratio
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { Company } from '../models/company.model.js';
+import { Employee } from '../models/employee.model.js';
+import { sendEmail } from '../utils/sendEmail.js';
+import { payslipReadyEmail } from '../utils/emailTemplates.js';
+import { plainMoney, toMoney, withEmployeeCode } from '../utils/money.js';
+
+// Payslip/run JSON for the web & mobile apps: plain numeric amounts and the
+// real employee code (stored on Employee as `employeeId`).
+const EMPLOYEE_FIELDS = 'firstName lastName employeeId email designation departmentId';
+const serializePayslips = (payslips) => plainMoney(payslips).map(withEmployeeCode);
+
+// Email each employee in an approved run that their payslip is ready.
+// Runs after the HTTP response; sends one at a time to respect SMTP rate
+// limits and never throws.
+const notifyPayslipsReady = async (companyId, run) => {
+  try {
+    const [company, payslips] = await Promise.all([
+      Company.findById(companyId).select('name currency').lean(),
+      Payslip.find({ payrollRunId: run._id, companyId }).select('employeeId netPay period').lean(),
+    ]);
+    const employees = await Employee.find({
+      _id: { $in: payslips.map((p) => p.employeeId) },
+      companyId,
+    }).select('email firstName name').lean();
+    const employeeById = new Map(employees.map((e) => [String(e._id), e]));
+
+    let sent = 0;
+    for (const payslip of payslips) {
+      const employee = employeeById.get(String(payslip.employeeId));
+      if (!employee?.email) continue;
+      const result = await sendEmail({
+        to: employee.email,
+        ...payslipReadyEmail({
+          firstName: employee.firstName || employee.name,
+          companyName: company?.name,
+          period: payslip.period || run.period,
+          netPay: toMoney(payslip.netPay),
+          currency: company?.currency,
+        }),
+      });
+      if (result.success) sent += 1;
+    }
+    console.log(`[Payroll] Payslip emails for run ${run._id}: ${sent}/${payslips.length} sent.`);
+  } catch (error) {
+    console.error(`[Payroll] Failed to send payslip emails for run ${run._id}:`, error.message);
+  }
+};
 
 /**
  * 1. Initialize a new Payroll Run in DRAFT state
@@ -43,7 +90,7 @@ export const createPayrollRun = asyncHandler(async (req, res) => {
 
   return res
     .status(201)
-    .json(new ApiResponse(201, run, `Payroll run initialized for ${month}/${year} in DRAFT state.`));
+    .json(new ApiResponse(201, plainMoney(run), `Payroll run initialized for ${month}/${year} in DRAFT state.`));
 });
 
 /**
@@ -57,7 +104,7 @@ export const calculatePayrollRun = asyncHandler(async (req, res) => {
 
   return res
     .status(200)
-    .json(new ApiResponse(200, result, 'Payroll run calculated successfully. Ready for review.'));
+    .json(new ApiResponse(200, { ...result, run: plainMoney(result.run) }, 'Payroll run calculated successfully. Ready for review.'));
 });
 
 /**
@@ -86,9 +133,11 @@ export const approvePayrollRun = asyncHandler(async (req, res) => {
     { $set: { status: 'APPROVED' } }
   );
 
+  void notifyPayslipsReady(companyId, run);
+
   return res
     .status(200)
-    .json(new ApiResponse(200, run, 'Payroll run approved and locked successfully.'));
+    .json(new ApiResponse(200, plainMoney(run), 'Payroll run approved and locked successfully.'));
 });
 
 /**
@@ -101,7 +150,7 @@ export const getPayrollRuns = asyncHandler(async (req, res) => {
     .populate('approvedBy', 'name email')
     .sort({ 'period.year': -1, 'period.month': -1 });
 
-  return res.status(200).json(new ApiResponse(200, runs, 'Payroll runs retrieved successfully.'));
+  return res.status(200).json(new ApiResponse(200, plainMoney(runs), 'Payroll runs retrieved successfully.'));
 });
 
 /**
@@ -114,12 +163,12 @@ export const getPayrollRunPayslips = asyncHandler(async (req, res) => {
   const payslips = await Payslip.find({ payrollRunId: id, companyId })
     .populate({
       path: 'employeeId',
-      select: 'firstName lastName employeeCode',
+      select: EMPLOYEE_FIELDS,
       populate: { path: 'userId', select: 'name email' },
     })
     .sort({ createdAt: 1 });
 
-  return res.status(200).json(new ApiResponse(200, payslips, 'Payslips retrieved successfully.'));
+  return res.status(200).json(new ApiResponse(200, serializePayslips(payslips), 'Payslips retrieved successfully.'));
 });
 
 /**
@@ -136,11 +185,11 @@ export const getMyPayslips = asyncHandler(async (req, res) => {
     .populate({
       path: 'employeeId',
       match: { $or: [{ userId }, { _id: req.user.employeeId }] },
-      select: 'firstName lastName employeeCode',
+      select: EMPLOYEE_FIELDS,
     })
     .sort({ 'period.year': -1, 'period.month': -1 });
 
   const myPayslips = payslips.filter((p) => p.employeeId !== null);
 
-  return res.status(200).json(new ApiResponse(200, myPayslips, 'My payslips retrieved successfully.'));
+  return res.status(200).json(new ApiResponse(200, serializePayslips(myPayslips), 'My payslips retrieved successfully.'));
 });

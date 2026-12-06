@@ -37,11 +37,23 @@ export const authService = {
     };
   },
 
+  requestPasswordReset: async (email) => {
+    const response = await apiClient.post('/auth/password/forgot', {
+      email: email.trim().toLowerCase(),
+    });
+    return response.data?.data || response.data || {};
+  },
+
+  resetPassword: async (token, password) => {
+    const response = await apiClient.post('/auth/password/reset', { token, password });
+    return response.data?.data || response.data || {};
+  },
+
   verify2FA: async (challengeToken, totpToken) => {
     const cleanCode = String(totpToken).trim();
     const response = await apiClient.post(
       '/auth/2fa/verify-login',
-      { totpToken: cleanCode, code: cleanCode },
+      { totpToken: cleanCode, code: cleanCode, challengeToken },
       {
         headers: {
           Authorization: `Bearer ${challengeToken}`,

@@ -18,6 +18,8 @@ export const resolveHomeRoute = (user) => {
     return '/super-admin/telemetry';
   }
 
+  if (role === 'HELPDESK') return '/helpdesk';
+
   // 2. Tenant Owner / System Administrator
   if (['COMPANY_ADMIN', 'ADMIN'].includes(role) || user.isCompanyOwner) {
     return '/company-admin/overview';
@@ -114,8 +116,10 @@ export function AuthProvider({ children }) {
         setUser(freshUser);
         tokenStorage.setUser(freshUser);
       }
+      return freshUser || null;
     } catch (err) {
       console.error('Failed to refresh user session permissions:', err);
+      return null;
     }
   }, []);
 
@@ -175,19 +179,23 @@ export function AuthProvider({ children }) {
   const verify2FA = async (challengeToken, code, isEnrolled = true) => {
     setLoading(true);
     try {
-      const cleanCode = String(code).trim();
+      const cleanCode = String(code).replace(/\D/g, '').slice(0, 6);
 
       const requestConfig = {
         headers: { Authorization: `Bearer ${challengeToken}` },
       };
 
       if (!isEnrolled) {
-        await apiClient.post('/auth/2fa/confirm', { code: cleanCode }, requestConfig);
+        await apiClient.post(
+          '/auth/2fa/confirm',
+          { code: cleanCode, challengeToken },
+          requestConfig
+        );
       }
 
       const response = await apiClient.post(
         '/auth/2fa/verify-login',
-        { totpToken: cleanCode, code: cleanCode },
+        { totpToken: cleanCode, code: cleanCode, challengeToken },
         requestConfig
       );
 

@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { PERMISSIONS } from '../config/permissions.js';
+import useModuleAccess from '../hooks/useModuleAccess.js';
 
 const Icons = {
   Overview: () => (
@@ -132,9 +133,12 @@ const Icons = {
 };
 
 export default function AppSidebar() {
-  const { user, logout, hasPermission } = useAuth();
+  const { user, logout, hasPermission, refreshUser } = useAuth();
+  const { hasModule } = useModuleAccess();
+  const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const previousPathname = useRef(location.pathname);
 
   // Robust permission resolver jo direct user permissions array/capabilities ko bhi check karega
   const checkAccess = (permissionString) => {
@@ -149,6 +153,7 @@ export default function AppSidebar() {
   };
 
   const checkAnyAccess = (permissions) => permissions.some(checkAccess);
+  const isHelpdesk = String(user?.role || '').toUpperCase() === 'HELPDESK';
 
   const [resolvedCompanyName, setResolvedCompanyName] = useState(() => {
     return user?.companyName || user?.company?.name || 'Cloudlogic';
@@ -162,6 +167,14 @@ export default function AppSidebar() {
     }, 0);
     return () => clearTimeout(timeout);
   }, [user]);
+
+  useEffect(() => {
+    if (previousPathname.current === location.pathname) return;
+    previousPathname.current = location.pathname;
+    if (user?.companyId && String(user.role || '').toUpperCase() !== 'SUPER_ADMIN') {
+      refreshUser();
+    }
+  }, [location.pathname, refreshUser, user?.companyId, user?.role]);
 
   const operationsNav = [
     {
@@ -192,6 +205,7 @@ export default function AppSidebar() {
       label: 'Departments & Shifts',
       path: '/company-admin/departments',
       Icon: Icons.Departments,
+      moduleKey: 'SHIFTS_ROSTER',
       isAccessible: checkAccess(PERMISSIONS.COMPANY.READ),
     },
     {
@@ -204,12 +218,25 @@ export default function AppSidebar() {
       label: 'Time & Attendance',
       path: '/company-admin/attendance',
       Icon: Icons.Attendance,
+      moduleKey: 'ATTENDANCE',
       isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.READ),
+    },
+    {
+      label: 'Monthly Reports',
+      path: '/company-admin/monthly-reports',
+      Icon: Icons.Ledger,
+      moduleKey: 'REPORTS',
+      isAccessible: checkAnyAccess([
+        PERMISSIONS.ATTENDANCE.READ,
+        PERMISSIONS.ATTENDANCE.VIEW_TEAM,
+        PERMISSIONS.ATTENDANCE.VIEW_OWN,
+      ]),
     },
     {
       label: 'Task & Workspace',
       path: '/company-admin/tasks',
       Icon: Icons.Tasks,
+      moduleKey: 'TASKS',
       isAccessible: checkAnyAccess(['task.read', 'tasks.read']),
     },
     {
@@ -222,6 +249,7 @@ export default function AppSidebar() {
       label: 'Company Calendar',
       path: '/company-admin/calendar',
       Icon: Icons.Calendar,
+      moduleKey: 'EVENTS',
       isAccessible: checkAccess(PERMISSIONS.CALENDAR.READ),
     },
     {
@@ -234,18 +262,21 @@ export default function AppSidebar() {
       label: 'Helpdesk Triage',
       path: '/company-admin/helpdesk',
       Icon: Icons.Chat,
+      moduleKey: 'HELPDESK',
       isAccessible: checkAccess('helpdesk.read'),
     },
     {
       label: 'Leave Operations',
       path: '/company-admin/leaves',
       Icon: Icons.Leaves,
+      moduleKey: 'LEAVES',
       isAccessible: checkAccess(PERMISSIONS.LEAVE.READ),
     },
     {
       label: 'Payroll & Compensation',
       path: '/company-admin/payroll',
       Icon: Icons.Payroll,
+      moduleKey: 'PAYROLL',
       isAccessible: checkAccess(PERMISSIONS.PAYROLL.READ),
     },
     {
@@ -264,6 +295,7 @@ export default function AppSidebar() {
       label: 'Loan & Advances',
       path: '/company-admin/loans',
       Icon: Icons.Loan,
+      moduleKey: 'LOANS_ADVANCES',
       isAccessible: checkAnyAccess([
         PERMISSIONS.FINANCE.VIEW_DASHBOARD,
         PERMISSIONS.FINANCE.VIEW_OWN,
@@ -273,15 +305,10 @@ export default function AppSidebar() {
 
   const platformNav = [
     {
-      label: 'Executive Financials',
-      path: '/company-admin/finance-overview',
-      Icon: Icons.Finance,
-      isAccessible: checkAccess(PERMISSIONS.FINANCE.VIEW_DASHBOARD),
-    },
-    {
-      label: 'Finance & Claims Desk',
+      label: 'Expense Claims',
       path: '/company-admin/finance',
       Icon: Icons.Ledger,
+      moduleKey: 'EXPENSES',
       isAccessible: checkAccess(PERMISSIONS.FINANCE.VIEW_DASHBOARD),
     },
     {
@@ -302,12 +329,25 @@ export default function AppSidebar() {
       Icon: Icons.Settings,
       isAccessible: checkAccess(PERMISSIONS.SETTINGS.READ),
     },
+    {
+      label: 'Subscription & Billing',
+      path: '/company-admin/subscription',
+      Icon: Icons.Finance,
+      isAccessible: ['COMPANY_ADMIN', 'ADMIN'].includes(String(user?.role || '').toUpperCase()),
+    },
   ];
 
-  const visibleOperations = operationsNav.filter((i) => i.isAccessible);
-  const visiblePlatform = platformNav.filter((i) => i.isAccessible);
+  const helpdeskNav = [
+    { label: 'Help Desk Queue', path: '/helpdesk', Icon: Icons.Chat, isAccessible: true },
+    { label: 'My Attendance & Leaves', path: '/employee/dashboard', Icon: Icons.Attendance, isAccessible: true },
+    { label: 'My Payslips', path: '/employee/dashboard', Icon: Icons.Payroll, isAccessible: true },
+    { label: 'Company Events', path: '/helpdesk/calendar', Icon: Icons.Calendar, isAccessible: true },
+  ];
 
-  const renderItem = ({ label, path, Icon }) => (
+  const visibleOperations = (isHelpdesk ? helpdeskNav : operationsNav).filter((i) => i.isAccessible);
+  const visiblePlatform = isHelpdesk ? [] : platformNav.filter((i) => i.isAccessible);
+
+  const renderItem = ({ label, path, Icon, moduleKey }) => (
     <NavLink
       key={path}
       to={path}
@@ -315,28 +355,33 @@ export default function AppSidebar() {
       className={({ isActive }) =>
         `flex items-center gap-2.5 px-3 py-[7px] text-[11px] font-sans transition-colors rounded-[3px] ${
           isActive
-            ? 'bg-[#B9812E] text-white font-medium shadow-xs'
-            : 'text-[#8C9BAE] hover:text-[#D4DEEB] hover:bg-[#141F32]'
+            ? 'bg-[#0070F3] text-white font-medium shadow-xs'
+            : 'text-[#888888] hover:text-[#D3E5FF] hover:bg-[#171717]'
         }`
       }
     >
       {({ isActive }) => (
         <>
-          <span className={isActive ? 'text-white' : 'text-[#6C7D93]'}>
+          <span className={isActive ? 'text-white' : 'text-[#4D4D4D]'}>
             <Icon />
           </span>
           <span className="truncate">{label}</span>
+          {moduleKey && !hasModule(moduleKey) && (
+            <span className="ml-auto text-[8px] font-mono rounded border border-[#0070F3]/40 px-1 py-0.5 text-[#0070F3]">
+              LOCK
+            </span>
+          )}
         </>
       )}
     </NavLink>
   );
 
   const sidebarContent = (
-    <aside className="w-[230px] h-full shrink-0 bg-[#0B1320] text-[#8C9BAE] flex flex-col justify-between border-r border-[#162235] select-none font-sans">
+    <aside className="w-[230px] h-full shrink-0 bg-[#171717] text-[#888888] flex flex-col justify-between border-r border-[#171717] select-none font-sans">
       <div>
-        <div className="p-3.5 pb-3 border-b border-[#162235]">
+        <div className="p-3.5 pb-3 border-b border-[#171717]">
           <div className="flex items-center gap-2.5">
-            <div className="w-6 h-6 rounded bg-[#18263D] text-[#C98A2C] border border-[#273B5B] flex items-center justify-center font-serif font-bold text-xs">
+            <div className="w-6 h-6 rounded bg-[#171717] text-[#F5A623] border border-[#171717] flex items-center justify-center font-serif font-bold text-xs">
               {resolvedCompanyName.charAt(0).toUpperCase()}
             </div>
 
@@ -345,7 +390,7 @@ export default function AppSidebar() {
                 {resolvedCompanyName}
               </h2>
 
-              <span className="inline-block px-1.5 py-[0.5px] bg-[#C98A2C]/15 text-[#E5B56A] border border-[#C98A2C]/30 text-[8px] font-mono tracking-wider rounded-[2px] uppercase mt-0.5 truncate max-w-[170px]">
+              <span className="inline-block px-1.5 py-[0.5px] bg-[#F5A623]/15 text-[#0070F3] border border-[#F5A623]/30 text-[8px] font-mono tracking-wider rounded-[2px] uppercase mt-0.5 truncate max-w-[170px]">
                 {user?.jobTitle ||
                   user?.designation ||
                   (user?.role ? String(user.role).replace('_', ' ') : 'STAFF')}
@@ -357,7 +402,7 @@ export default function AppSidebar() {
         {visibleOperations.length > 0 && (
           <>
             <div className="px-3 pt-3.5 pb-1">
-              <span className="text-[8.5px] font-mono tracking-widest text-[#4E6178] uppercase font-semibold">
+              <span className="text-[8.5px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
                 OPERATIONS DIRECTORY
               </span>
             </div>
@@ -371,7 +416,7 @@ export default function AppSidebar() {
         {visiblePlatform.length > 0 && (
           <>
             <div className="px-3 pt-4 pb-1">
-              <span className="text-[8.5px] font-mono tracking-widest text-[#4E6178] uppercase font-semibold">
+              <span className="text-[8.5px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
                 PLATFORM ARCHITECTURE
               </span>
             </div>
@@ -383,10 +428,10 @@ export default function AppSidebar() {
         )}
       </div>
 
-      <div className="p-3 border-t border-[#162235] bg-[#080E18] space-y-2">
+      <div className="p-3 border-t border-[#171717] bg-[#171717] space-y-2">
         <div className="flex items-center justify-between px-0.5">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-[#18263D] border border-[#2B3E5E] flex items-center justify-center text-[10.5px] font-bold text-white">
+            <div className="w-7 h-7 rounded-full bg-[#171717] border border-[#171717] flex items-center justify-center text-[10.5px] font-bold text-white">
               {user?.firstName?.charAt(0) ||
                 user?.email?.charAt(0).toUpperCase() ||
                 'A'}
@@ -399,7 +444,7 @@ export default function AppSidebar() {
                   : user?.email?.split('@')[0] || 'Admin'}
               </div>
 
-              <div className="text-[9px] text-[#556982] font-mono leading-tight truncate">
+              <div className="text-[9px] text-[#4D4D4D] font-mono leading-tight truncate">
                 {user?.email || 'admin@cloudlogic.com'}
               </div>
             </div>
@@ -411,7 +456,7 @@ export default function AppSidebar() {
               navigate('/login');
             }}
             title="Sign Out"
-            className="text-[#556982] hover:text-[#E05238] transition-colors p-1 cursor-pointer"
+            className="text-[#4D4D4D] hover:text-[#EE0000] transition-colors p-1 cursor-pointer"
           >
             <Icons.SignOut />
           </button>
@@ -419,10 +464,10 @@ export default function AppSidebar() {
 
         <button
           onClick={() => navigate('/employee/dashboard')}
-          className="w-full py-1.5 px-2 bg-[#101A2B] hover:bg-[#16243C] text-[9.5px] font-mono text-[#8C9BAE] rounded-[3px] flex items-center justify-between border border-[#1C2C45] transition-all cursor-pointer"
+          className="w-full py-1.5 px-2 bg-[#171717] hover:bg-[#171717] text-[9.5px] font-mono text-[#888888] rounded-[3px] flex items-center justify-between border border-[#171717] transition-all cursor-pointer"
         >
           <span>⇄ ESS Portal View</span>
-          <span className="text-[#C98A2C] font-mono">&rarr;</span>
+          <span className="text-[#F5A623] font-mono">&rarr;</span>
         </button>
       </div>
     </aside>
@@ -430,7 +475,7 @@ export default function AppSidebar() {
 
   return (
     <>
-      <div className="md:hidden flex items-center justify-between p-3 bg-[#0B1320] border-b border-[#162235]">
+      <div className="md:hidden flex items-center justify-between p-3 bg-[#171717] border-b border-[#171717]">
         <span className="text-xs font-mono font-bold text-white uppercase truncate">
           {resolvedCompanyName}
         </span>
@@ -438,7 +483,7 @@ export default function AppSidebar() {
           type="button"
           onClick={() => setMobileOpen(true)}
           aria-label="Open navigation menu"
-          className="p-1.5 rounded text-[#8C9BAE] hover:text-white bg-[#16233B]"
+          className="p-1.5 rounded text-[#888888] hover:text-white bg-[#171717]"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />

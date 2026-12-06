@@ -1,21 +1,53 @@
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
-import bcrypt from 'bcrypt';
+import { configureDnsResolvers } from '../config/dns.js';
 import { User } from '../models/user.model.js';
 import { Company } from '../models/company.model.js';
 
-dotenv.config({ path: './.env' });
+dotenv.config({ path: '../../.env' });
+configureDnsResolvers();
+
+const requiredEnv = (name) => {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`${name} must be set before seeding a Super Admin.`);
+  }
+  return value;
+};
 
 const seedSuperAdmin = async () => {
   try {
-    const mongoUri = process.env.MONGODB_URI || 'mongodb+srv://farhanbarkat33_db_user:Farhan.123@cluster0.haqsjjk.mongodb.net/?appName=Cluster0';
-    if (!mongoUri) throw new Error('MONGODB_URI missing');
+    if (process.env.CONFIRM_SUPERADMIN_SEED !== 'true') {
+      throw new Error(
+        'Set CONFIRM_SUPERADMIN_SEED=true only after verifying MONGODB_URI points to the intended database.'
+      );
+    }
 
-    console.log('⏳ Connecting to Database...');
+    const mongoUri = requiredEnv('MONGODB_URI');
+    const superAdminEmail = requiredEnv('SUPERADMIN_EMAIL').trim().toLowerCase();
+    const plainPassword = requiredEnv('SUPERADMIN_PASSWORD');
+    const expectedDatabase = requiredEnv('SUPERADMIN_DATABASE_NAME');
+
     await mongoose.connect(mongoUri);
-    console.log('✅ Connected to MongoDB.');
 
-    // 1. Ensure System Root Company
+    if (mongoose.connection.name !== expectedDatabase) {
+      throw new Error('Connected database does not match SUPERADMIN_DATABASE_NAME.');
+    }
+
+    const existingSuperAdmin = await User.findOne({ role: 'SUPER_ADMIN' }).select('_id email');
+    if (existingSuperAdmin) {
+      throw new Error(
+        'A Super Admin already exists; seeding only creates accounts and never changes credentials. Use the guarded reset:superadmin-password command to reset its password.'
+      );
+    }
+
+    const existingUser = await User.findOne({ email: superAdminEmail }).select('_id role');
+    if (existingUser) {
+      throw new Error(
+        `The configured email already belongs to a ${existingUser.role} account; refusing to promote it.`
+      );
+    }
+
     let systemCompany = await Company.findOne({ slug: 'system-root' });
     if (!systemCompany) {
       systemCompany = await Company.create({
@@ -27,41 +59,24 @@ const seedSuperAdmin = async () => {
       });
     }
 
-    const superAdminEmail = (process.env.SUPERADMIN_EMAIL || 'superadmin@hrplatform.com').toLowerCase();
-    const plainPassword = 'Farhan.123@#-=[]'; // Default password for seeding; should be changed after first login
+    await User.create({
+      email: superAdminEmail,
+      password: plainPassword,
+      role: 'SUPER_ADMIN',
+      companyId: systemCompany._id,
+      status: 'active',
+    });
 
-    // Hash manually with salt factor 10
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(plainPassword, salt);
-
-    // Use updateOne with upsert to bypass pre-save hooks completely
-    await User.updateOne(
-      { email: superAdminEmail },
-      {
-        $set: {
-          firstName: 'System',
-          lastName: 'Admin',
-          password: hashedPassword,
-          role: 'SUPER_ADMIN',
-          companyId: systemCompany._id,
-          isEmailVerified: true,
-          isActive: true,
-        },
-      },
-      { upsert: true }
-    );
-
-    console.log('====================================================');
-    console.log('🚀 Super Admin Password Forced Cleanly via Direct Mongo Update!');
-    console.log(`📧 Email:    ${superAdminEmail}`);
-    console.log(`🔑 Password: ${plainPassword}`);
-    console.log('====================================================');
+    console.log('Super Admin bootstrap account created for the configured database.');
   } catch (error) {
-    console.error('❌ Error during seeding:', error.message);
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    const safeMessage = message.replace(/mongodb(?:\+srv)?:\/\/\S+/gi, '[redacted MongoDB URI]');
+    console.error('Super Admin seed failed:', safeMessage);
+    process.exitCode = 1;
   } finally {
-    await mongoose.connection.close();
-    console.log('🔌 Database connection closed.');
-    process.exit(0);
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.connection.close();
+    }
   }
 };
 

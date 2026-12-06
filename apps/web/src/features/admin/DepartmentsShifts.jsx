@@ -2,11 +2,13 @@ import { useState, useEffect } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { PERMISSIONS } from '../../config/permissions.js';
+import ShiftFormModal from './ShiftFormModal.jsx';
+import ShiftRosterPlanner from './ShiftRosterPlanner.jsx';
 
 export default function DepartmentsShifts() {
   const { user, isSuperAdmin, hasPermission } = useAuth();
 
-  const [activeTab, setActiveTab] = useState('ROSTER'); // ROSTER | SHIFTS | DEPARTMENTS
+  const [activeTab, setActiveTab] = useState('ROSTER'); // ROSTER | PLANNER | SHIFTS | DEPARTMENTS
   const [departments, setDepartments] = useState([]);
   const [departmentFilter, setDepartmentFilter] = useState('ACTIVE');
   const [editingDepartment, setEditingDepartment] = useState(null);
@@ -30,6 +32,9 @@ export default function DepartmentsShifts() {
     endTime: '18:00',
     gracePeriodOverride: 15,
     isNightShift: false,
+    weeklyOffDays: [0],
+    isFlexibleTiming: false,
+    requiredWorkMinutes: 480,
   });
 
   const [assignForm, setAssignForm] = useState({
@@ -189,6 +194,9 @@ export default function DepartmentsShifts() {
         endTime: shiftForm.endTime,
         gracePeriodOverride: Number(shiftForm.gracePeriodOverride) || 0,
         isNightShift: Boolean(shiftForm.isNightShift),
+        weeklyOffDays: shiftForm.weeklyOffDays,
+        isFlexibleTiming: Boolean(shiftForm.isFlexibleTiming),
+        requiredWorkMinutes: Number(shiftForm.requiredWorkMinutes) || 480,
       };
 
       await apiClient.post('/shifts/templates', payload);
@@ -200,6 +208,9 @@ export default function DepartmentsShifts() {
         endTime: '18:00',
         gracePeriodOverride: 15,
         isNightShift: false,
+        weeklyOffDays: [0],
+        isFlexibleTiming: false,
+        requiredWorkMinutes: 480,
       });
       fetchData();
     } catch (err) {
@@ -248,18 +259,18 @@ export default function DepartmentsShifts() {
   };
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#16233B] pb-12">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-12">
       
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E3DED4] gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EBEBEB] gap-4">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#728294] uppercase font-semibold">
+          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
             ORGANIZATION ARCHITECTURE // ROTATIONS & SUPERVISION
           </span>
-          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#16233B] mt-0.5">
+          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#171717] mt-0.5">
             Shift Rostering & Department Structure
           </h1>
-          <p className="text-xs text-[#5B6B79] mt-0.5">
+          <p className="text-xs text-[#4D4D4D] mt-0.5">
             Assign shifts to employees, nominate Shift Incharges, and manage operational templates.
           </p>
         </div>
@@ -268,19 +279,19 @@ export default function DepartmentsShifts() {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => setIsAssignModalOpen(true)}
-              className="px-3.5 py-1.5 bg-[#1E7E34] hover:bg-[#18662A] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
+              className="px-3.5 py-1.5 bg-[#0070F3] hover:bg-[#0070F3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
             >
               + ASSIGN SHIFT & INCHARGE
             </button>
             <button
               onClick={() => setIsShiftModalOpen(true)}
-              className="px-3.5 py-1.5 bg-[#8C5D17] hover:bg-[#734B12] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
+              className="px-3.5 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
             >
               + CONFIGURE SHIFT
             </button>
             <button
               onClick={openCreateDepartment}
-              className="px-3.5 py-1.5 bg-[#FAF8F5] hover:bg-[#FAF4E8] border border-[#D8D3C7] text-[#8C5D17] text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
+              className="px-3.5 py-1.5 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-[#0070F3] text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
             >
               + NEW DEPARTMENT
             </button>
@@ -292,8 +303,8 @@ export default function DepartmentsShifts() {
       {feedback && (
         <div className={`p-3 text-xs font-mono rounded border ${
           feedback.ok
-            ? 'bg-[#EBF7F0] border-[#C6EAD3] text-[#1E7E34]'
-            : 'bg-[#FDEEEB] border-[#F5C2BA] text-[#B83E28]'
+            ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]'
+            : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
         }`}>
           {feedback.ok ? '✓ ' : '⚠️ '}
           {feedback.text}
@@ -301,23 +312,33 @@ export default function DepartmentsShifts() {
       )}
 
       {/* Tab Navigation */}
-      <div className="flex gap-2 border-b border-[#E3DED4]">
+      <div className="flex gap-2 border-b border-[#EBEBEB]">
         <button
           onClick={() => setActiveTab('ROSTER')}
           className={`pb-2.5 px-3 text-xs font-mono font-bold tracking-wider cursor-pointer border-b-2 transition-colors ${
             activeTab === 'ROSTER'
-              ? 'border-[#8C5D17] text-[#8C5D17]'
-              : 'border-transparent text-[#728294] hover:text-[#16233B]'
+              ? 'border-[#0070F3] text-[#0070F3]'
+              : 'border-transparent text-[#4D4D4D] hover:text-[#171717]'
           }`}
         >
           ACTIVE ROSTER & INCHARGES ({assignments.length})
         </button>
         <button
+          onClick={() => setActiveTab('PLANNER')}
+          className={`pb-2.5 px-3 text-xs font-mono font-bold tracking-wider cursor-pointer border-b-2 transition-colors ${
+            activeTab === 'PLANNER'
+              ? 'border-[#0070F3] text-[#0070F3]'
+              : 'border-transparent text-[#4D4D4D] hover:text-[#171717]'
+          }`}
+        >
+          SHIFT ROSTER PLANNER
+        </button>
+        <button
           onClick={() => setActiveTab('SHIFTS')}
           className={`pb-2.5 px-3 text-xs font-mono font-bold tracking-wider cursor-pointer border-b-2 transition-colors ${
             activeTab === 'SHIFTS'
-              ? 'border-[#8C5D17] text-[#8C5D17]'
-              : 'border-transparent text-[#728294] hover:text-[#16233B]'
+              ? 'border-[#0070F3] text-[#0070F3]'
+              : 'border-transparent text-[#4D4D4D] hover:text-[#171717]'
           }`}
         >
           SHIFT TEMPLATES ({shifts.length})
@@ -326,20 +347,22 @@ export default function DepartmentsShifts() {
           onClick={() => setActiveTab('DEPARTMENTS')}
           className={`pb-2.5 px-3 text-xs font-mono font-bold tracking-wider cursor-pointer border-b-2 transition-colors ${
             activeTab === 'DEPARTMENTS'
-              ? 'border-[#8C5D17] text-[#8C5D17]'
-              : 'border-transparent text-[#728294] hover:text-[#16233B]'
+              ? 'border-[#0070F3] text-[#0070F3]'
+              : 'border-transparent text-[#4D4D4D] hover:text-[#171717]'
           }`}
         >
           DEPARTMENTS ({departments.length})
         </button>
       </div>
 
+      {activeTab === 'PLANNER' && <ShiftRosterPlanner />}
+
       {/* Tab 1: Live Shift Assignments & Incharges */}
       {activeTab === 'ROSTER' && (
-        <div className="bg-white border border-[#E3DED4] rounded-lg overflow-hidden shadow-2xs">
+        <div className="bg-white border border-[#EBEBEB] rounded-lg overflow-hidden shadow-2xs">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#E3DED4] bg-[#FAF8F5] text-[10px] font-mono uppercase tracking-wider text-[#728294]">
+              <tr className="border-b border-[#EBEBEB] bg-[#FAFAFA] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">
                 <th className="py-3 px-4">Allocated Employee</th>
                 <th className="py-3 px-4">Assigned Shift</th>
                 <th className="py-3 px-4">Designated Shift Incharge</th>
@@ -347,16 +370,16 @@ export default function DepartmentsShifts() {
                 <th className="py-3 px-4 text-right">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EFECE6] text-xs">
+            <tbody className="divide-y divide-[#F5F5F5] text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center font-mono text-xs text-[#728294]">
+                  <td colSpan={5} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
                     Loading shift roster assignments...
                   </td>
                 </tr>
               ) : assignments.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center font-mono text-xs text-[#728294]">
+                  <td colSpan={5} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
                     No shift allocations recorded. Click "+ ASSIGN SHIFT & INCHARGE" to allocate personnel.
                   </td>
                 </tr>
@@ -367,23 +390,23 @@ export default function DepartmentsShifts() {
                   const incharge = item.inchargeId;
 
                   return (
-                    <tr key={item._id} className="hover:bg-[#FAF8F5]/60 transition-colors">
+                    <tr key={item._id} className="hover:bg-[#FAFAFA]/60 transition-colors">
                       {/* Employee Info */}
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-[#16233B]">
+                        <div className="font-bold text-[#171717]">
                           {emp ? `${emp.firstName || ''} ${emp.lastName || ''}`.trim() : 'Staff Member'}
                         </div>
-                        <div className="text-[10px] font-mono text-[#728294]">
+                        <div className="text-[10px] font-mono text-[#4D4D4D]">
                           {emp?.designation || 'Staff'} • {emp?.employeeId || emp?.employeeCode || 'ID'}
                         </div>
                       </td>
 
                       {/* Shift Timing */}
                       <td className="py-3.5 px-4">
-                        <span className="font-bold font-mono text-[#8C5D17]">
+                        <span className="font-bold font-mono text-[#0070F3]">
                           {shift?.name || 'Assigned Shift'}
                         </span>
-                        <div className="text-[10px] font-mono text-[#5B6B79]">
+                        <div className="text-[10px] font-mono text-[#4D4D4D]">
                           {shift?.startTime} &rarr; {shift?.endTime}
                         </div>
                       </td>
@@ -392,27 +415,27 @@ export default function DepartmentsShifts() {
                       <td className="py-3.5 px-4">
                         {incharge ? (
                           <div className="flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#1E7E34]"></span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#0070F3]"></span>
                             <div>
-                              <div className="font-bold text-xs text-[#16233B]">
+                              <div className="font-bold text-xs text-[#171717]">
                                 {incharge.firstName} {incharge.lastName}
                               </div>
-                              <div className="text-[9px] font-mono text-[#8C5D17]">
+                              <div className="text-[9px] font-mono text-[#0070F3]">
                                 {incharge.designation || 'Supervisor'}
                               </div>
                             </div>
                           </div>
                         ) : (
-                          <span className="text-[10px] font-mono text-[#8C9BAE] italic">
+                          <span className="text-[10px] font-mono text-[#888888] italic">
                             Direct Admin Oversight
                           </span>
                         )}
                       </td>
 
                       {/* Timeline */}
-                      <td className="py-3.5 px-4 font-mono text-[11px] text-[#5B6B79]">
+                      <td className="py-3.5 px-4 font-mono text-[11px] text-[#4D4D4D]">
                         <div>From: {new Date(item.startDate).toLocaleDateString()}</div>
-                        <div className="text-[10px] text-[#8C9BAE]">
+                        <div className="text-[10px] text-[#888888]">
                           {item.endDate ? `To: ${new Date(item.endDate).toLocaleDateString()}` : 'Continuous Schedule'}
                         </div>
                       </td>
@@ -421,8 +444,8 @@ export default function DepartmentsShifts() {
                       <td className="py-3.5 px-4 text-right">
                         <span className={`inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold uppercase ${
                           item.status === 'ACTIVE'
-                            ? 'bg-[#EBF7F0] text-[#1E7E34] border border-[#C6EAD3]'
-                            : 'bg-[#FAF4E8] text-[#8C5D17] border border-[#E3DED4]'
+                            ? 'bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF]'
+                            : 'bg-[#D3E5FF] text-[#0070F3] border border-[#EBEBEB]'
                         }`}>
                           {item.status || 'ACTIVE'}
                         </span>
@@ -438,10 +461,10 @@ export default function DepartmentsShifts() {
 
       {/* Tab 2: Shifts Templates */}
       {activeTab === 'SHIFTS' && (
-        <div className="bg-white border border-[#E3DED4] rounded-lg overflow-hidden shadow-2xs">
+        <div className="bg-white border border-[#EBEBEB] rounded-lg overflow-hidden shadow-2xs">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#E3DED4] bg-[#FAF8F5] text-[10px] font-mono uppercase tracking-wider text-[#728294]">
+              <tr className="border-b border-[#EBEBEB] bg-[#FAFAFA] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">
                 <th className="py-3 px-4">Shift Name</th>
                 <th className="py-3 px-4">Timing Window</th>
                 <th className="py-3 px-4">Grace Override</th>
@@ -449,23 +472,32 @@ export default function DepartmentsShifts() {
                 <th className="py-3 px-4">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EFECE6] text-xs">
+            <tbody className="divide-y divide-[#F5F5F5] text-xs">
               {shifts.map((s) => (
-                <tr key={s._id} className="hover:bg-[#FAF8F5]/60 transition-colors">
-                  <td className="py-3.5 px-4 font-bold text-[#16233B]">{s.name}</td>
-                  <td className="py-3.5 px-4 font-mono font-semibold text-[#8C5D17]">{s.startTime} &rarr; {s.endTime}</td>
-                  <td className="py-3.5 px-4 font-mono text-[#5B6B79]">
+                <tr key={s._id} className="hover:bg-[#FAFAFA]/60 transition-colors">
+                  <td className="py-3.5 px-4 font-bold text-[#171717]">
+                    {s.name}
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {(s.weeklyOffDays || [0]).map((day) => (
+                        <span key={day} className="rounded-full bg-[#D3E5FF] px-1.5 py-0.5 text-[9px] font-mono text-[#0070F3]">
+                          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][day]}
+                        </span>
+                      ))}
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-4 font-mono font-semibold text-[#0070F3]">{s.startTime} &rarr; {s.endTime}</td>
+                  <td className="py-3.5 px-4 font-mono text-[#4D4D4D]">
                     {s.gracePeriodOverride !== null && s.gracePeriodOverride !== undefined ? `${s.gracePeriodOverride} mins` : 'Default (15m)'}
                   </td>
                   <td className="py-3.5 px-4 font-mono text-[10px]">
                     {s.isNightShift ? (
-                      <span className="px-1.5 py-0.5 bg-[#141F32] text-[#8C9BAE] rounded">NIGHT</span>
+                      <span className="px-1.5 py-0.5 bg-[#171717] text-[#888888] rounded">NIGHT</span>
                     ) : (
-                      <span className="px-1.5 py-0.5 bg-[#FAF4E8] text-[#8C5D17] rounded">REGULAR</span>
+                      <span className="px-1.5 py-0.5 bg-[#D3E5FF] text-[#0070F3] rounded">REGULAR</span>
                     )}
                   </td>
                   <td className="py-3.5 px-4">
-                    <span className="inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold bg-[#EBF7F0] text-[#1E7E34] border border-[#C6EAD3]">
+                    <span className="inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF]">
                       {s.isActive ? 'ACTIVE' : 'INACTIVE'}
                     </span>
                   </td>
@@ -478,13 +510,13 @@ export default function DepartmentsShifts() {
 
       {/* Tab 3: Departments */}
       {activeTab === 'DEPARTMENTS' && (
-        <div className="bg-white border border-[#E3DED4] rounded-lg overflow-hidden shadow-2xs">
-          <div className="flex flex-col gap-3 border-b border-[#E3DED4] bg-[#FAF8F5] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="bg-white border border-[#EBEBEB] rounded-lg overflow-hidden shadow-2xs">
+          <div className="flex flex-col gap-3 border-b border-[#EBEBEB] bg-[#FAFAFA] p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-sm font-bold text-[#16233B]">Department Directory</h2>
-              <p className="text-[11px] text-[#728294]">Inactive departments remain available for historical references.</p>
+              <h2 className="text-sm font-bold text-[#171717]">Department Directory</h2>
+              <p className="text-[11px] text-[#4D4D4D]">Inactive departments remain available for historical references.</p>
             </div>
-            <div className="flex items-center gap-1 rounded border border-[#D8D3C7] bg-white p-1">
+            <div className="flex items-center gap-1 rounded border border-[#EBEBEB] bg-white p-1">
               {[
                 ['ACTIVE', 'Active'],
                 ['INACTIVE', 'Inactive'],
@@ -495,7 +527,7 @@ export default function DepartmentsShifts() {
                   type="button"
                   onClick={() => setDepartmentFilter(value)}
                   className={`px-3 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wide ${
-                    departmentFilter === value ? 'bg-[#16233B] text-white' : 'text-[#728294] hover:bg-[#FAF8F5]'
+                    departmentFilter === value ? 'bg-[#171717] text-white' : 'text-[#4D4D4D] hover:bg-[#FAFAFA]'
                   }`}
                 >
                   {label}
@@ -505,7 +537,7 @@ export default function DepartmentsShifts() {
           </div>
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#E3DED4] bg-[#FAF8F5] text-[10px] font-mono uppercase tracking-wider text-[#728294]">
+              <tr className="border-b border-[#EBEBEB] bg-[#FAFAFA] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">
                 <th className="py-3 px-4">Department Name</th>
                 <th className="py-3 px-4">Unit Code</th>
                 <th className="py-3 px-4">Head of Department</th>
@@ -513,18 +545,18 @@ export default function DepartmentsShifts() {
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EFECE6] text-xs">
+            <tbody className="divide-y divide-[#F5F5F5] text-xs">
               {visibleDepartments.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center font-mono text-xs text-[#728294]">
+                  <td colSpan={5} className="py-10 text-center font-mono text-xs text-[#4D4D4D]">
                     No {departmentFilter.toLowerCase()} departments found.
                   </td>
                 </tr>
               ) : visibleDepartments.map((dept) => (
-                <tr key={dept._id} className="hover:bg-[#FAF8F5]/60 transition-colors">
-                  <td className="py-3.5 px-4 font-bold text-[#16233B]">{dept.name}</td>
-                  <td className="py-3.5 px-4 font-mono font-semibold text-[#8C5D17]">{dept.code || 'DEPT'}</td>
-                  <td className="py-3.5 px-4 text-[#5B6B79]">
+                <tr key={dept._id} className="hover:bg-[#FAFAFA]/60 transition-colors">
+                  <td className="py-3.5 px-4 font-bold text-[#171717]">{dept.name}</td>
+                  <td className="py-3.5 px-4 font-mono font-semibold text-[#0070F3]">{dept.code || 'DEPT'}</td>
+                  <td className="py-3.5 px-4 text-[#4D4D4D]">
                     {dept.headOfDepartment
                       ? `${dept.headOfDepartment.firstName || ''} ${dept.headOfDepartment.lastName || ''}`.trim()
                       : 'Not assigned'}
@@ -532,8 +564,8 @@ export default function DepartmentsShifts() {
                   <td className="py-3.5 px-4">
                     <span className={`inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold border ${
                       dept.isActive === false
-                        ? 'bg-[#FDEEEB] text-[#B83E28] border-[#F5C2BA]'
-                        : 'bg-[#EBF7F0] text-[#1E7E34] border-[#C6EAD3]'
+                        ? 'bg-[#F7D4D6] text-[#EE0000] border-[#F7D4D6]'
+                        : 'bg-[#D3E5FF] text-[#0070F3] border-[#D3E5FF]'
                     }`}>
                       {dept.isActive === false ? 'INACTIVE' : 'ACTIVE'}
                     </span>
@@ -543,7 +575,7 @@ export default function DepartmentsShifts() {
                       <button
                         type="button"
                         onClick={() => openEditDepartment(dept)}
-                        className="text-[10px] font-mono font-bold text-[#8C5D17] hover:underline"
+                        className="text-[10px] font-mono font-bold text-[#0070F3] hover:underline"
                       >
                         EDIT
                       </button>
@@ -552,7 +584,7 @@ export default function DepartmentsShifts() {
                           type="button"
                           onClick={() => handleDeactivateDepartment(dept)}
                           disabled={submitting}
-                          className="text-[10px] font-mono font-bold text-[#B83E28] hover:underline disabled:opacity-50"
+                          className="text-[10px] font-mono font-bold text-[#EE0000] hover:underline disabled:opacity-50"
                         >
                           DEACTIVATE
                         </button>
@@ -569,15 +601,15 @@ export default function DepartmentsShifts() {
       {/* Modal 1: Assign Shift & Incharge */}
       {isAssignModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white border border-[#E3DED4] rounded-lg shadow-xl w-full max-w-lg overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#E3DED4] flex justify-between items-center bg-[#FAF8F5]">
+          <div className="bg-white border border-[#EBEBEB] rounded-lg shadow-xl w-full max-w-lg overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#EBEBEB] flex justify-between items-center bg-[#FAFAFA]">
               <div>
-                <span className="text-[9px] font-mono uppercase tracking-wider text-[#728294] font-bold">ROSTER ALLOCATION</span>
-                <h2 className="text-sm font-bold text-[#16233B]">Assign Shift & Nominate Incharge</h2>
+                <span className="text-[9px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold">ROSTER ALLOCATION</span>
+                <h2 className="text-sm font-bold text-[#171717]">Assign Shift & Nominate Incharge</h2>
               </div>
               <button
                 onClick={() => setIsAssignModalOpen(false)}
-                className="text-[#728294] hover:text-[#16233B] text-lg font-mono leading-none cursor-pointer"
+                className="text-[#4D4D4D] hover:text-[#171717] text-lg font-mono leading-none cursor-pointer"
               >
                 &times;
               </button>
@@ -586,14 +618,14 @@ export default function DepartmentsShifts() {
               
               {/* Select Employee */}
               <div>
-                <label className="block text-[10px] font-mono uppercase text-[#728294] font-semibold mb-1">
+                <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold mb-1">
                   Target Employee *
                 </label>
                 <select
                   required
                   value={assignForm.employeeId}
                   onChange={(e) => setAssignForm({ ...assignForm, employeeId: e.target.value })}
-                  className="w-full px-3 py-2 border border-[#D8D3C7] rounded focus:outline-none focus:border-[#8C5D17] bg-[#FAF8F5]/30 font-sans text-xs"
+                  className="w-full px-3 py-2 border border-[#EBEBEB] rounded focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/30 font-sans text-xs"
                 >
                   <option value="">Select Employee...</option>
                   {employees.map((emp) => (
@@ -606,14 +638,14 @@ export default function DepartmentsShifts() {
 
               {/* Select Shift Template */}
               <div>
-                <label className="block text-[10px] font-mono uppercase text-[#728294] font-semibold mb-1">
+                <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold mb-1">
                   Shift Schedule *
                 </label>
                 <select
                   required
                   value={assignForm.shiftTemplateId}
                   onChange={(e) => setAssignForm({ ...assignForm, shiftTemplateId: e.target.value })}
-                  className="w-full px-3 py-2 border border-[#D8D3C7] rounded focus:outline-none focus:border-[#8C5D17] bg-[#FAF8F5]/30 font-sans text-xs"
+                  className="w-full px-3 py-2 border border-[#EBEBEB] rounded focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/30 font-sans text-xs"
                 >
                   <option value="">Select Shift Schedule...</option>
                   {shifts.map((s) => (
@@ -626,13 +658,13 @@ export default function DepartmentsShifts() {
 
               {/* Nominate Shift Incharge / Line Supervisor */}
               <div>
-                <label className="block text-[10px] font-mono uppercase text-[#728294] font-semibold mb-1">
+                <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold mb-1">
                   Designated Shift Incharge / Supervisor
                 </label>
                 <select
                   value={assignForm.inchargeId}
                   onChange={(e) => setAssignForm({ ...assignForm, inchargeId: e.target.value })}
-                  className="w-full px-3 py-2 border border-[#D8D3C7] rounded focus:outline-none focus:border-[#8C5D17] bg-[#FAF8F5]/30 font-sans text-xs"
+                  className="w-full px-3 py-2 border border-[#EBEBEB] rounded focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/30 font-sans text-xs"
                 >
                   <option value="">Direct Admin Oversight (No Incharge)</option>
                   {employees.map((emp) => (
@@ -641,7 +673,7 @@ export default function DepartmentsShifts() {
                     </option>
                   ))}
                 </select>
-                <span className="text-[9px] text-[#728294] font-mono block mt-0.5">
+                <span className="text-[9px] text-[#4D4D4D] font-mono block mt-0.5">
                   The incharge will get real-time live monitoring of this employee on their dashboard.
                 </span>
               </div>
@@ -649,7 +681,7 @@ export default function DepartmentsShifts() {
               {/* Date Bounds */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] font-mono uppercase text-[#728294] font-semibold mb-1">
+                  <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold mb-1">
                     Start Date *
                   </label>
                   <input
@@ -657,11 +689,11 @@ export default function DepartmentsShifts() {
                     required
                     value={assignForm.startDate}
                     onChange={(e) => setAssignForm({ ...assignForm, startDate: e.target.value })}
-                    className="w-full px-3 py-2 border border-[#D8D3C7] rounded focus:outline-none focus:border-[#8C5D17] bg-[#FAF8F5]/30 font-mono"
+                    className="w-full px-3 py-2 border border-[#EBEBEB] rounded focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/30 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono uppercase text-[#728294] font-semibold mb-1">
+                  <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold mb-1">
                     End Date (Optional)
                   </label>
                   <input
@@ -669,23 +701,23 @@ export default function DepartmentsShifts() {
                     min={assignForm.startDate}
                     value={assignForm.endDate}
                     onChange={(e) => setAssignForm({ ...assignForm, endDate: e.target.value })}
-                    className="w-full px-3 py-2 border border-[#D8D3C7] rounded focus:outline-none focus:border-[#8C5D17] bg-[#FAF8F5]/30 font-mono"
+                    className="w-full px-3 py-2 border border-[#EBEBEB] rounded focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/30 font-mono"
                   />
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-[#E3DED4] flex justify-end gap-2">
+              <div className="pt-3 border-t border-[#EBEBEB] flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsAssignModalOpen(false)}
-                  className="px-4 py-2 bg-white border border-[#D8D3C7] hover:bg-[#FAF8F5] text-xs font-mono rounded cursor-pointer"
+                  className="px-4 py-2 bg-white border border-[#EBEBEB] hover:bg-[#FAFAFA] text-xs font-mono rounded cursor-pointer"
                 >
                   CANCEL
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-[#1E7E34] hover:bg-[#18662A] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-[#0070F3] hover:bg-[#0070F3] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50"
                 >
                   {submitting ? 'ALLOCATING...' : 'CONFIRM ASSIGNMENT'}
                 </button>
@@ -696,21 +728,21 @@ export default function DepartmentsShifts() {
       )}
 
       {/* Modal 2: Create Shift Template */}
-      {isShiftModalOpen && (
+      {isShiftModalOpen && typeof window === 'undefined' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white border border-[#E3DED4] rounded-lg shadow-xl w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#E3DED4] flex justify-between items-center bg-[#FAF8F5]">
-              <h2 className="text-sm font-bold text-[#16233B]">Configure Shift Template</h2>
+          <div className="bg-white border border-[#EBEBEB] rounded-lg shadow-xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#EBEBEB] flex justify-between items-center bg-[#FAFAFA]">
+              <h2 className="text-sm font-bold text-[#171717]">Configure Shift Template</h2>
               <button
                 onClick={() => setIsShiftModalOpen(false)}
-                className="text-[#728294] hover:text-[#16233B] text-lg font-mono leading-none cursor-pointer"
+                className="text-[#4D4D4D] hover:text-[#171717] text-lg font-mono leading-none cursor-pointer"
               >
                 &times;
               </button>
             </div>
             <form onSubmit={handleCreateShift} className="p-5 space-y-4 text-xs">
               <div>
-                <label className="block text-[10px] font-mono uppercase text-[#728294] font-semibold mb-1">
+                <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold mb-1">
                   Shift Template Name *
                 </label>
                 <input
@@ -719,13 +751,13 @@ export default function DepartmentsShifts() {
                   value={shiftForm.name}
                   onChange={(e) => setShiftForm({ ...shiftForm, name: e.target.value })}
                   placeholder="e.g. Night Operation Shift"
-                  className="w-full px-3 py-2 border border-[#D8D3C7] rounded focus:outline-none focus:border-[#8C5D17] bg-[#FAF8F5]/30 font-sans"
+                  className="w-full px-3 py-2 border border-[#EBEBEB] rounded focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/30 font-sans"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] font-mono uppercase text-[#728294] font-semibold mb-1">
+                  <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold mb-1">
                     Start Time *
                   </label>
                   <input
@@ -733,11 +765,11 @@ export default function DepartmentsShifts() {
                     required
                     value={shiftForm.startTime}
                     onChange={(e) => setShiftForm({ ...shiftForm, startTime: e.target.value })}
-                    className="w-full px-3 py-2 border border-[#D8D3C7] rounded focus:outline-none focus:border-[#8C5D17] bg-[#FAF8F5]/30 font-mono"
+                    className="w-full px-3 py-2 border border-[#EBEBEB] rounded focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/30 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono uppercase text-[#728294] font-semibold mb-1">
+                  <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold mb-1">
                     End Time *
                   </label>
                   <input
@@ -745,14 +777,14 @@ export default function DepartmentsShifts() {
                     required
                     value={shiftForm.endTime}
                     onChange={(e) => setShiftForm({ ...shiftForm, endTime: e.target.value })}
-                    className="w-full px-3 py-2 border border-[#D8D3C7] rounded focus:outline-none focus:border-[#8C5D17] bg-[#FAF8F5]/30 font-mono"
+                    className="w-full px-3 py-2 border border-[#EBEBEB] rounded focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/30 font-mono"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3 items-center">
                 <div>
-                  <label className="block text-[10px] font-mono uppercase text-[#728294] font-semibold mb-1">
+                  <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold mb-1">
                     Grace Override (Mins)
                   </label>
                   <input
@@ -760,7 +792,7 @@ export default function DepartmentsShifts() {
                     min="0"
                     value={shiftForm.gracePeriodOverride}
                     onChange={(e) => setShiftForm({ ...shiftForm, gracePeriodOverride: e.target.value })}
-                    className="w-full px-3 py-2 border border-[#D8D3C7] rounded focus:outline-none focus:border-[#8C5D17] bg-[#FAF8F5]/30 font-mono"
+                    className="w-full px-3 py-2 border border-[#EBEBEB] rounded focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/30 font-mono"
                   />
                 </div>
                 <div className="pt-4">
@@ -769,25 +801,25 @@ export default function DepartmentsShifts() {
                       type="checkbox"
                       checked={shiftForm.isNightShift}
                       onChange={(e) => setShiftForm({ ...shiftForm, isNightShift: e.target.checked })}
-                      className="rounded border-[#D8D3C7] text-[#8C5D17] focus:ring-0"
+                      className="rounded border-[#EBEBEB] text-[#0070F3] focus:ring-0"
                     />
-                    <span className="text-[11px] font-mono text-[#16233B] font-semibold">Overnight Shift</span>
+                    <span className="text-[11px] font-mono text-[#171717] font-semibold">Overnight Shift</span>
                   </label>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-[#E3DED4] flex justify-end gap-2">
+              <div className="pt-3 border-t border-[#EBEBEB] flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsShiftModalOpen(false)}
-                  className="px-4 py-2 bg-white border border-[#D8D3C7] hover:bg-[#FAF8F5] text-xs font-mono rounded cursor-pointer"
+                  className="px-4 py-2 bg-white border border-[#EBEBEB] hover:bg-[#FAFAFA] text-xs font-mono rounded cursor-pointer"
                 >
                   CANCEL
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-[#8C5D17] hover:bg-[#734B12] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50"
                 >
                   {submitting ? 'SAVING...' : 'SAVE SHIFT TEMPLATE'}
                 </button>
@@ -797,24 +829,33 @@ export default function DepartmentsShifts() {
         </div>
       )}
 
+      <ShiftFormModal
+        isOpen={isShiftModalOpen}
+        form={shiftForm}
+        onChange={setShiftForm}
+        onClose={() => setIsShiftModalOpen(false)}
+        onSubmit={handleCreateShift}
+        submitting={submitting}
+      />
+
       {/* Modal 3: Create Department */}
       {isDeptModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white border border-[#E3DED4] rounded-lg shadow-xl w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#E3DED4] flex justify-between items-center bg-[#FAF8F5]">
-              <h2 className="text-sm font-bold text-[#16233B]">
+          <div className="bg-white border border-[#EBEBEB] rounded-lg shadow-xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#EBEBEB] flex justify-between items-center bg-[#FAFAFA]">
+              <h2 className="text-sm font-bold text-[#171717]">
                 {editingDepartment ? 'Edit Department' : 'Provision Department'}
               </h2>
               <button
                 onClick={() => setIsDeptModalOpen(false)}
-                className="text-[#728294] hover:text-[#16233B] text-lg font-mono leading-none cursor-pointer"
+                className="text-[#4D4D4D] hover:text-[#171717] text-lg font-mono leading-none cursor-pointer"
               >
                 &times;
               </button>
             </div>
             <form onSubmit={editingDepartment ? handleUpdateDepartment : handleCreateDepartment} className="p-5 space-y-4 text-xs">
               <div>
-                <label className="block text-[10px] font-mono uppercase text-[#728294] font-semibold mb-1">
+                <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold mb-1">
                   Department Name *
                 </label>
                 <input
@@ -823,12 +864,12 @@ export default function DepartmentsShifts() {
                   value={deptForm.name}
                   onChange={(e) => setDeptForm({ ...deptForm, name: e.target.value })}
                   placeholder="e.g. Quality Assurance"
-                  className="w-full px-3 py-2 border border-[#D8D3C7] rounded focus:outline-none focus:border-[#8C5D17] bg-[#FAF8F5]/30 font-sans"
+                  className="w-full px-3 py-2 border border-[#EBEBEB] rounded focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/30 font-sans"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase text-[#728294] font-semibold mb-1">
+                <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold mb-1">
                   Department Code *
                 </label>
                 <input
@@ -837,19 +878,19 @@ export default function DepartmentsShifts() {
                   value={deptForm.code}
                   onChange={(e) => setDeptForm({ ...deptForm, code: e.target.value.toUpperCase() })}
                   placeholder="e.g. QA"
-                  className="w-full px-3 py-2 border border-[#D8D3C7] rounded focus:outline-none focus:border-[#8C5D17] bg-[#FAF8F5]/30 font-mono"
+                  className="w-full px-3 py-2 border border-[#EBEBEB] rounded focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/30 font-mono"
                   disabled={Boolean(editingDepartment)}
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase text-[#728294] font-semibold mb-1">
+                <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold mb-1">
                   Head of Department (Optional)
                 </label>
                 <select
                   value={deptForm.headOfDepartment}
                   onChange={(e) => setDeptForm({ ...deptForm, headOfDepartment: e.target.value })}
-                  className="w-full px-3 py-2 border border-[#D8D3C7] rounded focus:outline-none focus:border-[#8C5D17] bg-[#FAF8F5]/30 font-sans text-xs"
+                  className="w-full px-3 py-2 border border-[#EBEBEB] rounded focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/30 font-sans text-xs"
                 >
                   <option value="">No head assigned</option>
                   {employees.map((employee) => (
@@ -861,7 +902,7 @@ export default function DepartmentsShifts() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase text-[#728294] font-semibold mb-1">
+                <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold mb-1">
                   Description
                 </label>
                 <textarea
@@ -869,22 +910,22 @@ export default function DepartmentsShifts() {
                   value={deptForm.description}
                   onChange={(e) => setDeptForm({ ...deptForm, description: e.target.value })}
                   placeholder="Operational scope of this department..."
-                  className="w-full px-3 py-2 border border-[#D8D3C7] rounded focus:outline-none focus:border-[#8C5D17] bg-[#FAF8F5]/30 font-sans"
+                  className="w-full px-3 py-2 border border-[#EBEBEB] rounded focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/30 font-sans"
                 />
               </div>
 
-              <div className="pt-3 border-t border-[#E3DED4] flex justify-end gap-2">
+              <div className="pt-3 border-t border-[#EBEBEB] flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsDeptModalOpen(false)}
-                  className="px-4 py-2 bg-white border border-[#D8D3C7] hover:bg-[#FAF8F5] text-xs font-mono rounded cursor-pointer"
+                  className="px-4 py-2 bg-white border border-[#EBEBEB] hover:bg-[#FAFAFA] text-xs font-mono rounded cursor-pointer"
                 >
                   CANCEL
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-[#8C5D17] hover:bg-[#734B12] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50"
                 >
                   {submitting ? 'SAVING...' : editingDepartment ? 'SAVE DEPARTMENT' : 'CREATE DEPARTMENT'}
                 </button>

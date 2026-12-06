@@ -11,12 +11,48 @@ import { AuditLog } from '../models/auditLog.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { CANONICAL_PLAN_KEYS, getSaasPlanCatalog } from '../services/saasPlanCatalog.service.js';
 
 // ==========================================
 // 1. PLANS & SUBSCRIPTIONS
 // ==========================================
+const CANONICAL_PLAN_NAMES = { STARTER: 'Starter', BUSINESS_PRO: 'Business Pro', ENTERPRISE: 'Enterprise' };
+
+/**
+ * The real subscription plans live in the SaaS plan catalog, but billing
+ * records reference Plan documents. Keep one Plan document per canonical plan
+ * (same code, current price and seat limit) so the billing form can list them.
+ */
+export const syncCanonicalPlanDocuments = async () => {
+  const catalog = await getSaasPlanCatalog();
+  const ops = CANONICAL_PLAN_KEYS.map((code) => ({
+    updateOne: {
+      filter: { code },
+      update: {
+        $set: {
+          price: Number(catalog[code]?.monthlyPricePkr ?? 0),
+          employeeLimit: Math.max(1, Number(catalog[code]?.maxEmployees) || 1),
+          currency: 'PKR',
+          billingCycle: 'MONTHLY',
+          features: catalog[code]?.enabledModules || [],
+          isActive: true,
+        },
+        $setOnInsert: { name: CANONICAL_PLAN_NAMES[code] || code },
+      },
+      upsert: true,
+    },
+  }));
+  try {
+    await Plan.bulkWrite(ops, { ordered: false });
+  } catch (error) {
+    // e.g. an older custom plan already uses the name "Starter": keep the rest.
+    console.error('[Plans] Could not sync every canonical plan:', error.message);
+  }
+};
+
 export const getAllPlans = asyncHandler(async (req, res) => {
-  const plans = await Plan.find().sort({ price: 1 });
+  await syncCanonicalPlanDocuments();
+  const plans = await Plan.find({ isActive: { $ne: false } }).sort({ price: 1 });
   return res.status(200).json(new ApiResponse(200, plans, 'Plans retrieved successfully.'));
 });
 
@@ -63,8 +99,20 @@ export const assignPlanToCompany = asyncHandler(async (req, res) => {
   if (!company) throw new ApiError(404, 'Company not found.');
   if (!plan) throw new ApiError(404, 'Plan not found.');
 
-  company.subscriptionPlan = plan.name;
-  company.maxEmployees = plan.employeeLimit;
+  const planKey = String(plan.code || '').toUpperCase();
+  if (!CANONICAL_PLAN_KEYS.includes(planKey)) {
+    throw new ApiError(400, 'Only Starter, Business Pro, or Enterprise can be assigned as a standard plan.');
+  }
+  const catalog = await getSaasPlanCatalog();
+  const selectedPlan = catalog[planKey];
+  company.subscriptionPlan = planKey;
+  company.maxEmployees = selectedPlan.maxEmployees;
+  company.maxSeats = selectedPlan.maxEmployees;
+  company.monthlyPricePkr = selectedPlan.monthlyPricePkr;
+  company.enabledModules = [...selectedPlan.enabledModules];
+  company.subscriptionStatus = 'ACTIVE';
+  company.plan = planKey === 'BUSINESS_PRO' ? 'Business Pro' : planKey;
+  company.tier = company.plan;
   await company.save();
 
   return res.status(200).json(
@@ -94,6 +142,13 @@ export const createBillingRecord = asyncHandler(async (req, res) => {
   if (!companyId || !planId || !startDate || !endDate || amount === undefined) {
     throw new ApiError(400, 'companyId, planId, startDate, endDate, and amount are required.');
   }
+
+  const [company, plan] = await Promise.all([
+    Company.findById(companyId).select('_id'),
+    mongoose.isValidObjectId(planId) ? Plan.findById(planId).select('_id') : null,
+  ]);
+  if (!company) throw new ApiError(404, 'Company not found.');
+  if (!plan) throw new ApiError(400, 'Please choose a subscription plan from the list.');
 
   const invoiceNumber = `INV-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
 

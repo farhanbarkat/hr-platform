@@ -4,6 +4,12 @@ import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { User } from '../models/user.model.js';
 import { Employee } from '../models/employee.model.js';
+import mongoose from 'mongoose';
+import { Company } from '../models/company.model.js';
+import { CustomRole } from '../models/customRole.model.js';
+import { ShiftTemplate } from '../models/shiftTemplate.model.js';
+import { LeaveType } from '../models/leaveType.model.js';
+import { getSaasPlanCatalog } from '../services/saasPlanCatalog.service.js';
 import { rbacService } from '../services/rbac.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
@@ -16,6 +22,18 @@ import {
   hashToken,
   TOKEN_TYPES,
 } from '../utils/token.util.js';
+import { acceptInvite, getInviteDetails } from '../services/invite.service.js';
+import { sendEmail } from '../utils/sendEmail.js';
+import {
+  frontendUrl,
+  passwordChangedEmail,
+  passwordResetEmail,
+  workspaceCreatedEmail,
+} from '../utils/emailTemplates.js';
+import { v4 as uuidv4 } from 'uuid';
+import { deleteUploadedFile, uploadCertificateFile } from '../services/storage.service.js';
+import { buildAuthSessionPayload } from '../utils/authSessionResponse.js';
+import { getCompanyLogoExtension } from '../utils/companyLogo.js';
 
 const cookieOptions = {
   httpOnly: true,
@@ -26,8 +44,51 @@ const cookieOptions = {
 
 const MANDATORY_2FA_ROLES = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HR'];
 
+const normalizeTotpCode = (value) => String(value || '').replace(/\D/g, '').slice(0, 6);
+const normalizeTotpSecret = (value) => String(value || '').replace(/\s+/g, '').toUpperCase();
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+const PASSWORD_RESET_MESSAGE = 'If an active account matches that email, a password reset link has been sent.';
+
 const getChallengeUserId = (req) => req.challengeUser?._id;
 const getChallengeCompanyId = (req) => req.challengeUser?.companyId;
+
+const hydrateCompanySession = async (companyId) => {
+  if (!companyId) return null;
+  const company = await Company.findById(companyId?._id || companyId).select(
+    'name slug logo country currency timezone defaultTimezone plan tier subscriptionPlan subscriptionStatus trialEndsAt maxEmployees maxSeats enabledModules monthlyPricePkr renewsAt onboardingCompleted onboardingSteps setupStep'
+  );
+  if (!company) return null;
+  Company.normalizeSaasEntitlements(company);
+  if (company.isModified()) await company.save();
+  const session = company.toObject();
+  session.isSetupComplete = !!company.onboardingCompleted;
+  return session;
+};
+
+/**
+ * Whether the signed-in member still has to complete their own employee
+ * profile (invited staff, or staff backfilled with a placeholder record).
+ */
+const resolveProfileStatus = async (user) => {
+  if (!user?.companyId || !['HR', 'MANAGER', 'HELPDESK', 'EMPLOYEE'].includes(user.role)) {
+    return { profileComplete: true, employeeId: user?.employeeId || null };
+  }
+  const employee = await Employee.findOne({
+    companyId: user.companyId?._id || user.companyId,
+    $or: [{ userId: user._id }, ...(user.employeeId ? [{ _id: user.employeeId }] : [])],
+  }).select('_id isProfileComplete').lean();
+  return {
+    profileComplete: employee ? employee.isProfileComplete !== false : false,
+    employeeId: employee?._id || null,
+  };
+};
+
+const attachProfileStatus = async (userResponse, user) => {
+  const status = await resolveProfileStatus(user);
+  userResponse.profileComplete = status.profileComplete;
+  if (status.employeeId) userResponse.employeeId = status.employeeId;
+  return userResponse;
+};
 
 /**
  * Helper to resolve dynamic effective permissions during login/token generation
@@ -35,6 +96,223 @@ const getChallengeCompanyId = (req) => req.challengeUser?.companyId;
 const resolveUserPermissionsForToken = async (user) => {
   return rbacService.getEffectivePermissions(user);
 };
+
+const normalizeSlug = (value) => String(value || '')
+  .toLowerCase()
+  .trim()
+  .replace(/[^a-z0-9]+/g, '-')
+  .replace(/^-+|-+$/g, '')
+  .slice(0, 80);
+
+
+export const checkWorkspaceSlug = asyncHandler(async (req, res) => {
+  const slug = normalizeSlug(req.query.slug);
+  if (!slug) throw new ApiError(400, 'A workspace slug is required.');
+
+  const exact = await Company.findOne({ slug }).select('_id');
+  if (!exact) {
+    return res.status(200).json(new ApiResponse(200, { available: true }, 'Workspace slug is available.'));
+  }
+
+  let suffix = 1;
+  let suggestedSlug = `${slug}-${suffix}`;
+  while (await Company.exists({ slug: suggestedSlug })) {
+    suffix += 1;
+    suggestedSlug = `${slug}-${suffix}`;
+  }
+  return res.status(200).json(
+    new ApiResponse(200, { available: false, suggestedSlug }, 'Workspace slug is already taken.')
+  );
+});
+
+export const getPublicSaasPlans = asyncHandler(async (req, res) => {
+  const plans = await getSaasPlanCatalog();
+  return res.status(200).json(
+    new ApiResponse(200, { plans }, 'Subscription plans retrieved successfully.')
+  );
+});
+
+export const registerCompany = asyncHandler(async (req, res) => {
+  const {
+    companyName,
+    slug: requestedSlug,
+    adminName,
+    email,
+    password,
+    selectedPlan = 'STARTER',
+  } = req.body;
+
+  const slug = normalizeSlug(requestedSlug);
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const plan = String(selectedPlan).toUpperCase();
+
+  if (!companyName?.trim() || !slug || !adminName?.trim() || !normalizedEmail) {
+    throw new ApiError(400, 'Company name, slug, admin name, and email are required.');
+  }
+  if (!/^[a-z0-9-]+$/.test(slug)) {
+    throw new ApiError(400, 'Slug may contain only lowercase letters, numbers, and hyphens.');
+  }
+  if (!password || password.length < 10) {
+    throw new ApiError(400, 'Password must be at least 10 characters.');
+  }
+  if (!['STARTER', 'GROWTH', 'BUSINESS_PRO', 'ENTERPRISE'].includes(plan)) {
+    throw new ApiError(400, 'Selected plan must be STARTER, BUSINESS_PRO, or ENTERPRISE.');
+  }
+  if (await Company.findOne({ slug }).select('_id')) {
+    throw new ApiError(409, 'This workspace slug is already in use.');
+  }
+  if (await User.findOne({ email: normalizedEmail }).select('_id')) {
+    throw new ApiError(409, 'A user account with this email already exists.');
+  }
+
+  const canonicalPlan = plan === 'GROWTH' ? 'BUSINESS_PRO' : plan;
+  const planCatalog = await getSaasPlanCatalog();
+  const selectedPlanConfig = planCatalog[canonicalPlan];
+  if (!selectedPlanConfig) throw new ApiError(400, 'The selected subscription plan is unavailable.');
+
+  const session = await mongoose.startSession();
+  let company;
+  let adminUser;
+  let permissions;
+  let uploadedLogo;
+
+  try {
+    if (req.file) {
+      const extension = getCompanyLogoExtension(req.file);
+      uploadedLogo = await uploadCertificateFile(
+        req.file.buffer,
+        `companies/${slug}/branding/${uuidv4()}.${extension}`,
+        req.file.mimetype
+      );
+    }
+
+    await session.withTransaction(async () => {
+      const logoUrl = uploadedLogo?.s3Url.startsWith('/uploads/')
+        ? new URL(uploadedLogo.s3Url, `${req.protocol}://${req.get('host')}`).toString()
+        : uploadedLogo?.s3Url || '';
+
+      [company] = await Company.create([{
+        name: companyName.trim(),
+        slug,
+        logo: logoUrl,
+        currency: 'PKR',
+        defaultTimezone: 'Asia/Karachi',
+        timezone: 'Asia/Karachi',
+        isActive: true,
+        status: 'ACTIVE',
+        subscriptionPlan: canonicalPlan,
+        plan: canonicalPlan === 'BUSINESS_PRO' ? 'Business Pro' : canonicalPlan,
+        tier: canonicalPlan === 'BUSINESS_PRO' ? 'Business Pro' : canonicalPlan,
+        subscriptionStatus: 'TRIAL',
+        trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+        maxEmployees: selectedPlanConfig.maxEmployees,
+        maxSeats: selectedPlanConfig.maxEmployees,
+        monthlyPricePkr: selectedPlanConfig.monthlyPricePkr,
+        enabledModules: [...selectedPlanConfig.enabledModules],
+        onboardingCompleted: false,
+        onboardingSteps: {
+          profileConfigured: false,
+          officeConfigured: false,
+          departmentsConfigured: false,
+          teamInvited: false,
+        },
+      }], { session });
+
+      const nameParts = adminName.trim().split(/\s+/);
+      [adminUser] = await User.create([{
+        firstName: nameParts.shift() || 'Company',
+        lastName: nameParts.join(' ') || 'Admin',
+        email: normalizedEmail,
+        password,
+        status: 'active',
+        role: 'COMPANY_ADMIN',
+        companyId: company._id,
+      }], { session });
+
+      const [adminEmployee] = await Employee.create([{
+        companyId: company._id,
+        userId: adminUser._id,
+        firstName: adminUser.firstName,
+        lastName: adminUser.lastName,
+        email: normalizedEmail,
+        cnic: `SIGNUP-${company._id.toString()}`,
+        employeeId: `ADMIN-${company._id.toString().slice(-8).toUpperCase()}`,
+        designation: 'Company Administrator',
+        dateOfJoining: new Date(),
+        employmentStatus: 'ACTIVE',
+      }], { session });
+
+      adminUser.employeeId = adminEmployee._id;
+      await adminUser.save({ session });
+
+      await CustomRole.insertMany([
+        { companyId: company._id, name: 'Starter Template: HR Operations', description: 'Manage employee directory, attendance, shifts, and leave approvals.', basedOnSystemRole: 'HR', permissions: ['employee.read','employee.create','attendance.read','leave.read','leave.approve_hr','company.read'], createdBy: adminUser._id, isSystemTemplate: true },
+        { companyId: company._id, name: 'Starter Template: Payroll & Finance Officer', description: 'Execute monthly payroll and manage finance operations.', basedOnSystemRole: 'EMPLOYEE', permissions: ['payroll.read','payroll.run','finance.read_expense','finance.approve_expense'], createdBy: adminUser._id, isSystemTemplate: true },
+        { companyId: company._id, name: 'Starter Template: Department Team Lead', description: 'Approve direct reports, assign rosters, and manage team tasks.', basedOnSystemRole: 'MANAGER', permissions: ['leave.view_team','leave.approve_manager','attendance.view_team','task.read','task.create'], createdBy: adminUser._id, isSystemTemplate: true },
+        { companyId: company._id, name: 'Starter Template: Help Desk Support', description: 'Triage, assign, and resolve employee support tickets.', basedOnSystemRole: 'EMPLOYEE', permissions: ['helpdesk.read','helpdesk.update','helpdesk.comment'], createdBy: adminUser._id, isSystemTemplate: true },
+      ], { session });
+
+      await ShiftTemplate.create([{
+        companyId: company._id,
+        name: 'General Office Shift',
+        startTime: '09:00',
+        endTime: '18:00',
+        gracePeriodOverride: 15,
+        weeklyOffDays: [0],
+        requiredWorkMinutes: 480,
+        createdBy: adminUser._id,
+      }], { session });
+
+      await LeaveType.insertMany([
+        { companyId: company._id, name: 'Annual Leave', code: 'ANNUAL', defaultAllotment: 20, isPaid: true, isDefault: true },
+        { companyId: company._id, name: 'Sick Leave', code: 'SICK', defaultAllotment: 10, isPaid: true, isDefault: true },
+        { companyId: company._id, name: 'Casual Leave', code: 'CASUAL', defaultAllotment: 7, isPaid: true, isDefault: true },
+      ], { session });
+
+      permissions = await resolveUserPermissionsForToken(adminUser);
+    });
+  } catch (error) {
+    if (uploadedLogo) {
+      try {
+        await deleteUploadedFile(uploadedLogo);
+      } catch (cleanupError) {
+        console.error('Failed to clean up company logo after workspace registration failed.', cleanupError);
+      }
+    }
+    throw error;
+  } finally {
+    await session.endSession();
+  }
+
+  if (!company || !adminUser) throw new ApiError(500, 'Workspace provisioning failed.');
+
+  adminUser.permissions = permissions || [];
+  const accessToken = generateAccessToken(adminUser);
+  const refreshToken = generateRefreshToken(adminUser);
+  adminUser.refreshTokens = adminUser.refreshTokens || [];
+  adminUser.refreshTokens.push({ tokenHash: hashToken(refreshToken) });
+  await adminUser.save();
+
+  const userResponse = adminUser.toObject();
+  userResponse.permissions = permissions || [];
+  userResponse.company = company.toObject();
+  delete userResponse.password;
+  delete userResponse.refreshTokens;
+
+  await sendEmail({
+    to: adminUser.email,
+    ...workspaceCreatedEmail({
+      firstName: adminUser.firstName,
+      companyName: company.name,
+      email: adminUser.email,
+    }),
+  });
+
+  return res
+    .status(201)
+    .cookie('refreshToken', refreshToken, cookieOptions)
+    .json(new ApiResponse(201, { user: userResponse, company, token: accessToken }, 'Workspace created successfully.'));
+});
 
 /**
  * @desc    Login Step 1 (Password verification & 2FA evaluation)
@@ -56,6 +334,12 @@ export const login = asyncHandler(async (req, res) => {
   const GENERIC_ERROR = 'Email or password is incorrect.';
 
   if (!user) {
+    console.warn('[POST /api/v1/auth/login] Authentication rejected: account_not_found.');
+    throw new ApiError(401, GENERIC_ERROR);
+  }
+
+  if (user.status !== 'active') {
+    console.warn(`[POST /api/v1/auth/login] Authentication rejected: account_${user.status}.`);
     throw new ApiError(401, GENERIC_ERROR);
   }
 
@@ -71,6 +355,7 @@ export const login = asyncHandler(async (req, res) => {
       user.lockUntil = new Date(Date.now() + 15 * 60 * 1000);
     }
     await user.save();
+    console.warn('[POST /api/v1/auth/login] Authentication rejected: password_mismatch.');
     throw new ApiError(401, GENERIC_ERROR);
   }
 
@@ -118,6 +403,8 @@ export const login = asyncHandler(async (req, res) => {
 
   const userResponse = user.toObject();
   userResponse.permissions = permissions;
+  userResponse.company = await hydrateCompanySession(user.companyId);
+  await attachProfileStatus(userResponse, user);
   delete userResponse.password;
   delete userResponse.twoFactorSecret;
   delete userResponse.twoFactorRecoveryCodes;
@@ -129,10 +416,134 @@ export const login = asyncHandler(async (req, res) => {
     .json(
       new ApiResponse(
         200,
-        { user: userResponse, accessToken },
+        buildAuthSessionPayload(req, { user: userResponse, accessToken }, refreshToken),
         'User logged in successfully.'
       )
     );
+});
+
+export const getUserInvite = asyncHandler(async (req, res) => {
+  const details = await getInviteDetails(String(req.body?.token || req.query?.token || ''));
+  return res.status(200).json(new ApiResponse(200, details, 'Invite is valid.'));
+});
+
+export const acceptUserInvite = asyncHandler(async (req, res) => {
+  const user = await acceptInvite(req.body?.token, req.body?.password, req.body?.profile);
+  return res.status(200).json(
+    new ApiResponse(200, { userId: user._id, email: user.email, role: user.role }, 'Account activated. Signing you in...')
+  );
+});
+
+export const requestPasswordReset = asyncHandler(async (req, res) => {
+  const normalizedEmail = String(req.body?.email || '').trim().toLowerCase();
+  if (!normalizedEmail) throw new ApiError(400, 'Email is required.');
+
+  const user = await User.findOne({ email: normalizedEmail, status: 'active' })
+    .select('+passwordResetTokenHash +passwordResetExpiresAt');
+
+  if (!user) {
+    return res.status(200).json(new ApiResponse(200, {}, PASSWORD_RESET_MESSAGE));
+  }
+
+  const resetToken = crypto.randomBytes(32).toString('hex');
+  user.passwordResetTokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+  user.passwordResetExpiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS);
+  await user.save();
+
+  const resetLink = frontendUrl(`/reset-password?token=${resetToken}`);
+  // Not awaited: waiting on SMTP only for real accounts would let response
+  // timing reveal which emails are registered. sendEmail never rejects.
+  void sendEmail({
+    to: user.email,
+    ...passwordResetEmail({ firstName: user.firstName, resetLink }),
+  });
+
+  return res.status(200).json(new ApiResponse(200, {}, PASSWORD_RESET_MESSAGE));
+});
+
+export const resetPassword = asyncHandler(async (req, res) => {
+  const token = String(req.body?.token || '').trim();
+  const password = String(req.body?.password || '');
+  if (!token || password.length < 10) {
+    throw new ApiError(400, 'A valid reset link and password of at least 10 characters are required.');
+  }
+
+  const passwordResetTokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const user = await User.findOne({
+    passwordResetTokenHash,
+    passwordResetExpiresAt: { $gt: new Date() },
+    status: 'active',
+  }).select('+passwordResetTokenHash +passwordResetExpiresAt +password');
+
+  if (!user) throw new ApiError(400, 'This password reset link is invalid or expired.');
+
+  user.password = password;
+  user.passwordResetTokenHash = null;
+  user.passwordResetExpiresAt = null;
+  user.failedLoginAttempts = 0;
+  user.lockUntil = null;
+  user.refreshTokens = [];
+  await user.save();
+
+  await sendEmail({
+    to: user.email,
+    ...passwordChangedEmail({ firstName: user.firstName, email: user.email }),
+  });
+
+  return res.status(200).json(new ApiResponse(200, {}, 'Password reset successfully. You can now sign in.'));
+});
+
+/**
+ * @desc    Change password for the signed-in user
+ * @route   POST /api/v1/auth/change-password
+ */
+export const changePassword = asyncHandler(async (req, res) => {
+  const currentPassword = String(req.body?.currentPassword || '');
+  const newPassword = String(req.body?.newPassword || '');
+  const confirmPassword = req.body?.confirmPassword !== undefined
+    ? String(req.body.confirmPassword)
+    : null;
+
+  if (!currentPassword || !newPassword) {
+    throw new ApiError(400, 'Current password and new password are required.');
+  }
+  if (newPassword.length < 10) {
+    throw new ApiError(400, 'New password must be at least 10 characters.');
+  }
+  if (confirmPassword !== null && confirmPassword !== newPassword) {
+    throw new ApiError(400, 'New password and confirmation do not match.');
+  }
+  if (currentPassword === newPassword) {
+    throw new ApiError(400, 'New password must be different from your current password.');
+  }
+
+  const user = await User.findById(req.user?._id).select('+password firstName email');
+  if (!user) {
+    throw new ApiError(404, 'Active user session not found.');
+  }
+  if (!user.password) {
+    throw new ApiError(400, 'Your account has no password set. Use the invite or password-reset flow first.');
+  }
+
+  const matches = await user.isPasswordCorrect(currentPassword);
+  if (!matches) {
+    throw new ApiError(401, 'Current password is incorrect.');
+  }
+
+  user.password = newPassword;
+  user.refreshTokens = [];
+  user.failedLoginAttempts = 0;
+  user.lockUntil = null;
+  await user.save();
+
+  void sendEmail({
+    to: user.email,
+    ...passwordChangedEmail({ firstName: user.firstName, email: user.email }),
+  });
+
+  return res.status(200).json(
+    new ApiResponse(200, {}, 'Password changed successfully. Please sign in again on other devices.')
+  );
 });
 
 /**
@@ -144,18 +555,33 @@ export const setup2FA = asyncHandler(async (req, res) => {
   const user = await User.findOne({
     _id: userId,
     companyId: getChallengeCompanyId(req),
-  });
+  }).select('+twoFactorSecret');
 
   if (!user) {
     throw new ApiError(404, 'User not found.');
   }
 
-  const secret = speakeasy.generateSecret({
-    length: 20,
-    name: `HR Platform (${user.email})`,
+  if (user.isTwoFactorEnabled && user.twoFactorSecret) {
+    throw new ApiError(409, 'Two-factor authentication is already enabled. Enter the OTP from your authenticator app.');
+  }
+
+  const secret = user.twoFactorSecret
+    ? { base32: normalizeTotpSecret(user.twoFactorSecret) }
+    : speakeasy.generateSecret({
+      length: 20,
+      name: `OpsDeck (${user.email})`,
+    });
+  const otpAuthUrl = speakeasy.otpauthURL({
+    secret: secret.base32,
+    encoding: 'base32',
+    label: user.email,
+    issuer: 'OpsDeck',
+    algorithm: 'SHA1',
+    digits: 6,
+    period: 30,
   });
 
-  const qrCodeUrl = await QRCode.toDataURL(secret.otpauth_url);
+  const qrCodeUrl = await QRCode.toDataURL(otpAuthUrl);
 
   const plainRecoveryCodes = Array.from({ length: 8 }, () =>
     crypto.randomBytes(4).toString('hex')
@@ -173,10 +599,32 @@ export const setup2FA = asyncHandler(async (req, res) => {
   return res.status(200).json(
     new ApiResponse(
       200,
-      { qrCodeUrl, secret: secret.base32, recoveryCodes: plainRecoveryCodes },
+      {
+        qrCodeUrl,
+        secret: secret.base32,
+        otpAuthUrl,
+        recoveryCodes: plainRecoveryCodes,
+        serverTime: new Date().toISOString(),
+      },
       '2FA setup initialized.'
     )
   );
+});
+
+export const reset2FASetup = asyncHandler(async (req, res) => {
+  const userId = getChallengeUserId(req);
+  const companyId = getChallengeCompanyId(req);
+  const user = await User.findOne({ _id: userId, companyId }).select('+twoFactorSecret');
+
+  if (!user) throw new ApiError(404, 'User not found.');
+  if (user.isTwoFactorEnabled) {
+    throw new ApiError(409, 'Two-factor authentication is already enabled.');
+  }
+
+  user.twoFactorSecret = undefined;
+  user.twoFactorRecoveryCodes = [];
+  await user.save();
+  return res.status(204).send();
 });
 
 /**
@@ -184,7 +632,7 @@ export const setup2FA = asyncHandler(async (req, res) => {
  * @route   POST /api/v1/auth/2fa/confirm
  */
 export const confirm2FASetup = asyncHandler(async (req, res) => {
-  const { code } = req.body || {};
+  const code = normalizeTotpCode(req.body?.code || req.body?.totpToken);
   const userId = getChallengeUserId(req) || req.user?._id;
   const user = await User.findOne({
     _id: userId,
@@ -200,10 +648,10 @@ export const confirm2FASetup = asyncHandler(async (req, res) => {
   }
 
   const isValid = speakeasy.totp.verify({
-    secret: user.twoFactorSecret,
+    secret: normalizeTotpSecret(user.twoFactorSecret),
     encoding: 'base32',
     token: code,
-    window: 1,
+    window: 2,
   });
 
   if (!isValid) {
@@ -221,7 +669,8 @@ export const confirm2FASetup = asyncHandler(async (req, res) => {
  * @route   POST /api/v1/auth/2fa/verify-login
  */
 export const verify2FALogin = asyncHandler(async (req, res) => {
-  const { code, recoveryCode } = req.body;
+  const code = normalizeTotpCode(req.body?.code || req.body?.totpToken);
+  const recoveryCode = req.body?.recoveryCode;
 
   if (!code && !recoveryCode) {
     throw new ApiError(400, 'Verification code or recovery code is required.');
@@ -245,10 +694,10 @@ export const verify2FALogin = asyncHandler(async (req, res) => {
 
   if (code && user.twoFactorSecret) {
     isValid = speakeasy.totp.verify({
-      secret: user.twoFactorSecret,
+      secret: normalizeTotpSecret(user.twoFactorSecret),
       encoding: 'base32',
       token: String(code).trim(),
-      window: 1,
+      window: 2,
     });
   }
 
@@ -285,6 +734,8 @@ export const verify2FALogin = asyncHandler(async (req, res) => {
 
   const userResponse = user.toObject();
   userResponse.permissions = permissions;
+  userResponse.company = await hydrateCompanySession(user.companyId);
+  await attachProfileStatus(userResponse, user);
   delete userResponse.password;
   delete userResponse.twoFactorSecret;
   delete userResponse.twoFactorRecoveryCodes;
@@ -296,7 +747,7 @@ export const verify2FALogin = asyncHandler(async (req, res) => {
     .json(
       new ApiResponse(
         200,
-        { user: userResponse, accessToken },
+        buildAuthSessionPayload(req, { user: userResponse, accessToken }, refreshToken),
         '2FA verified and login complete.'
       )
     );
@@ -329,6 +780,12 @@ export const refreshToken = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'User not found.');
   }
 
+  if (user.status !== 'active') {
+    user.refreshTokens = [];
+    await user.save();
+    throw new ApiError(401, 'This account is no longer active. Please contact your company admin.');
+  }
+
   const incomingHash = hashToken(incomingRefreshToken);
   const tokenIndex = (user.refreshTokens || []).findIndex((t) => t.tokenHash === incomingHash);
 
@@ -352,7 +809,13 @@ export const refreshToken = asyncHandler(async (req, res) => {
   return res
     .status(200)
     .cookie('refreshToken', newRefreshToken, cookieOptions)
-    .json(new ApiResponse(200, { accessToken: newAccessToken }, 'Tokens refreshed.'));
+    .json(
+      new ApiResponse(
+        200,
+        buildAuthSessionPayload(req, { accessToken: newAccessToken }, newRefreshToken),
+        'Tokens refreshed.'
+      )
+    );
 });
 
 /**
@@ -424,6 +887,8 @@ export const getCurrentUser = asyncHandler(async (req, res) => {
   }
 
   user.permissions = req.user.permissions || [];
+  user.company = await hydrateCompanySession(user.companyId);
+  await attachProfileStatus(user, user);
 
   delete user.password;
   delete user.twoFactorSecret;

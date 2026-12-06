@@ -14,6 +14,12 @@ const loanSchema = new Schema(
       required: true,
       index: true,
     },
+    requestType: {
+      type: String,
+      enum: ['LOAN', 'SALARY_ADVANCE'],
+      default: 'LOAN',
+      index: true,
+    },
     principal: {
       type: Schema.Types.Decimal128,
       required: true,
@@ -29,6 +35,7 @@ const loanSchema = new Schema(
     tenureMonths: {
       type: Number,
       required: true,
+      default: 1,
     },
     purpose: {
       type: String,
@@ -37,7 +44,7 @@ const loanSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ['APPLIED', 'APPROVED', 'REJECTED', 'COMPLETED', 'CANCELLED'],
+      enum: ['PENDING', 'APPLIED', 'APPROVED', 'ACTIVE', 'REJECTED', 'COMPLETED', 'CANCELLED'],
       default: 'APPLIED',
       index: true,
     },
@@ -89,5 +96,11 @@ const loanSchema = new Schema(
 );
 
 loanSchema.index({ companyId: 1, employeeId: 1, status: 1 });
+loanSchema.index({ companyId: 1, employeeId: 1, requestType: 1, status: 1 });
+
+loanSchema.pre('validate', function setSalaryAdvanceTenure(next) {
+  if (this.requestType === 'SALARY_ADVANCE') this.tenureMonths = 1;
+  next();
+});
 
 export const Loan = mongoose.model('Loan', loanSchema);

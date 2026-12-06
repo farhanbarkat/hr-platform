@@ -6,6 +6,11 @@ import { HelpdeskTicket } from '../models/helpdeskTicket.model.js';
 import { TicketComment } from '../models/ticketComment.model.js';
 import { User } from '../models/user.model.js';
 
+const isHelpdeskOperator = (user) =>
+  ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HR', 'HELPDESK'].includes(
+    String(user?.role || '').toUpperCase()
+  );
+
 /**
  * Helper: Generate Tenant-Scoped Unique Ticket Identifier
  */
@@ -43,8 +48,8 @@ export const raiseTicket = asyncHandler(async (req, res) => {
   });
 
   const populated = await HelpdeskTicket.findById(ticket._id)
-    .populate('raisedBy', 'email role')
-    .populate('assignedTo', 'email role');
+    .populate('raisedBy', 'firstName lastName email role employeeId')
+    .populate('assignedTo', 'firstName lastName email role employeeId');
 
   return res.status(201).json(
     new ApiResponse(201, populated, 'Helpdesk ticket raised successfully.')
@@ -64,7 +69,7 @@ export const getMyTickets = asyncHandler(async (req, res) => {
   if (category) query.category = category;
 
   const tickets = await HelpdeskTicket.find(query)
-    .populate('assignedTo', 'email role')
+    .populate('assignedTo', 'firstName lastName email role employeeId')
     .sort({ createdAt: -1 });
 
   return res.status(200).json(
@@ -91,8 +96,8 @@ export const getTriageQueue = asyncHandler(async (req, res) => {
 
   const [tickets, total] = await Promise.all([
     HelpdeskTicket.find(query)
-      .populate('raisedBy', 'email role')
-      .populate('assignedTo', 'email role')
+      .populate('raisedBy', 'firstName lastName email role employeeId')
+      .populate('assignedTo', 'firstName lastName email role employeeId')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(parseInt(limit, 10)),
@@ -141,7 +146,7 @@ export const getTicketDetails = asyncHandler(async (req, res) => {
 
   const isRaiser = ticket.raisedBy._id.toString() === user._id.toString();
   const isAssigned = ticket.assignedTo?._id.toString() === user._id.toString();
-  const isPrivileged = ['COMPANY_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'HR'].includes(user.role);
+  const isPrivileged = isHelpdeskOperator(user);
 
   if (!isRaiser && !isAssigned && !isPrivileged) {
     throw new ApiError(403, 'Unauthorized to view this ticket.');
@@ -156,7 +161,7 @@ export const getTicketDetails = asyncHandler(async (req, res) => {
   }
 
   const comments = await TicketComment.find(commentQuery)
-    .populate('authorId', 'email role')
+    .populate('authorId', 'firstName lastName email role employeeId')
     .sort({ createdAt: 1 });
 
   return res.status(200).json(
@@ -185,7 +190,10 @@ export const updateTicketTriage = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Ticket not found.');
   }
 
-  if (assignedTo) {
+  if (Object.prototype.hasOwnProperty.call(req.body, 'assignedTo')) {
+    if (!assignedTo) {
+      ticket.assignedTo = null;
+    } else {
     if (!mongoose.Types.ObjectId.isValid(assignedTo)) {
       throw new ApiError(400, 'Invalid assigned user ID.');
     }
@@ -196,11 +204,15 @@ export const updateTicketTriage = asyncHandler(async (req, res) => {
     if (!assignee) {
       throw new ApiError(404, 'Assigned user does not exist in your company.');
     }
+    if (!['HELPDESK', 'COMPANY_ADMIN', 'HR'].includes(String(assignee.role || '').toUpperCase())) {
+      throw new ApiError(400, 'Tickets can only be assigned to Help Desk, HR, or Company Admin staff.');
+    }
     ticket.assignedTo = new mongoose.Types.ObjectId(assignedTo);
+    }
   }
 
   if (status) {
-    const validStatuses = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
+    const validStatuses = ['OPEN', 'IN_PROGRESS', 'WAITING_ON_USER', 'RESOLVED', 'CLOSED'];
     if (!validStatuses.includes(status)) {
       throw new ApiError(400, 'Invalid ticket status.');
     }
@@ -221,8 +233,8 @@ export const updateTicketTriage = asyncHandler(async (req, res) => {
   await ticket.save();
 
   const populated = await HelpdeskTicket.findById(ticket._id)
-    .populate('raisedBy', 'email role')
-    .populate('assignedTo', 'email role');
+    .populate('raisedBy', 'firstName lastName email role employeeId')
+    .populate('assignedTo', 'firstName lastName email role employeeId');
 
   return res.status(200).json(
     new ApiResponse(200, populated, 'Ticket updated successfully.')
@@ -257,7 +269,7 @@ export const addTicketComment = asyncHandler(async (req, res) => {
 
   const isRaiser = ticket.raisedBy.toString() === authorId.toString();
   const isAssigned = ticket.assignedTo?.toString() === authorId.toString();
-  const isPrivileged = ['COMPANY_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'HR'].includes(req.user.role);
+  const isPrivileged = isHelpdeskOperator(req.user);
 
   if (!isRaiser && !isAssigned && !isPrivileged) {
     throw new ApiError(403, 'Unauthorized to comment on this ticket.');
@@ -273,9 +285,26 @@ export const addTicketComment = asyncHandler(async (req, res) => {
     isInternalNote: internalFlag,
   });
 
-  const populated = await TicketComment.findById(comment._id).populate('authorId', 'email role');
+  const populated = await TicketComment.findById(comment._id)
+    .populate('authorId', 'firstName lastName email role employeeId');
 
   return res.status(201).json(
     new ApiResponse(201, populated, 'Comment added to ticket.')
+  );
+});
+
+export const getHelpdeskAgents = asyncHandler(async (req, res) => {
+  const agents = await User.find({
+    companyId: req.companyId,
+    role: { $in: ['HELPDESK', 'COMPANY_ADMIN', 'HR'] },
+    status: { $ne: 'disabled' },
+  })
+    .select('firstName lastName email role employeeId')
+    .populate('employeeId', 'firstName lastName employeeId departmentId')
+    .sort({ firstName: 1, lastName: 1 })
+    .lean();
+
+  return res.status(200).json(
+    new ApiResponse(200, agents, 'Helpdesk agent directory retrieved.')
   );
 });

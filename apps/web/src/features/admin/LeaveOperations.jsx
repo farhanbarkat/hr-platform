@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import ApplyLeaveModal from '../leave/ApplyLeaveModal.jsx';
+import LeaveTypesManager from '../leave/LeaveTypesManager.jsx';
 
 export default function LeaveOperations() {
   const { user, isSuperAdmin } = useAuth();
@@ -120,25 +121,25 @@ export default function LeaveOperations() {
   const isHrOrAdmin = isSuperAdmin || ['COMPANY_ADMIN', 'ADMIN', 'HR', 'HR_MANAGER'].includes(String(user?.role || '').toUpperCase());
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#16233B] pb-12">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-12">
       
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E3DED4] gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EBEBEB] gap-4">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#728294] uppercase font-semibold">
+          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
             WORKFLOW ENGINE // ABSENCE GOVERNANCE
           </span>
-          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#16233B] mt-0.5">
+          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#171717] mt-0.5">
             Leave Operations & Approval Desk
           </h1>
-          <p className="text-xs text-[#5B6B79] mt-0.5">
-            Active Approval Queue: <span className="font-mono font-bold text-[#8C5D17]">{visibleRequests.length}</span> requests pending decision
+          <p className="text-xs text-[#4D4D4D] mt-0.5">
+            Active Approval Queue: <span className="font-mono font-bold text-[#0070F3]">{visibleRequests.length}</span> requests pending decision
           </p>
         </div>
 
         <button
           onClick={() => setIsApplyModalOpen(true)}
-          className="px-4 py-2 bg-[#8C5D17] hover:bg-[#734B12] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs self-start sm:self-auto"
+          className="px-4 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs self-start sm:self-auto"
         >
           + APPLY FOR LEAVE
         </button>
@@ -148,8 +149,8 @@ export default function LeaveOperations() {
       {feedback && (
         <div className={`p-3 text-xs font-mono rounded border ${
           feedback.ok
-            ? 'bg-[#EBF7F0] border-[#C6EAD3] text-[#1E7E34]'
-            : 'bg-[#FDEEEB] border-[#F5C2BA] text-[#B83E28]'
+            ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]'
+            : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
         }`}>
           {feedback.ok ? '✓ ' : '⚠️ '}
           {feedback.text}
@@ -158,43 +159,43 @@ export default function LeaveOperations() {
 
       {/* KPI Ribbon */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#E3DED4] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#728294] uppercase tracking-wider block">QUEUE VOLUME</span>
-          <div className="text-xl font-bold font-mono text-[#8C5D17] mt-1">{pendingRequests.length}</div>
-          <div className="text-[10px] text-[#728294] mt-0.5">Awaiting line or HR action</div>
+        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">QUEUE VOLUME</span>
+          <div className="text-xl font-bold font-mono text-[#0070F3] mt-1">{pendingRequests.length}</div>
+          <div className="text-[10px] text-[#4D4D4D] mt-0.5">Awaiting line or HR action</div>
         </div>
 
-        <div className="bg-white border border-[#E3DED4] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#728294] uppercase tracking-wider block">COMPLEX WORKFLOW MATRIX</span>
-          <div className="text-xl font-bold font-mono text-[#1E7E34] mt-1">2-STAGE</div>
-          <div className="text-[10px] text-[#728294] mt-0.5">Manager Review &rarr; HR Final Dec</div>
+        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">COMPLEX WORKFLOW MATRIX</span>
+          <div className="text-xl font-bold font-mono text-[#0070F3] mt-1">2-STAGE</div>
+          <div className="text-[10px] text-[#4D4D4D] mt-0.5">Manager Review &rarr; HR Final Dec</div>
         </div>
 
-        <div className="bg-white border border-[#E3DED4] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#728294] uppercase tracking-wider block">POLICY GOVERNANCE</span>
-          <div className="text-xl font-bold font-mono text-[#16233B] mt-1">ACTIVE</div>
-          <div className="text-[10px] text-[#728294] mt-0.5">Quota deduction on approval</div>
+        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">POLICY GOVERNANCE</span>
+          <div className="text-xl font-bold font-mono text-[#171717] mt-1">ACTIVE</div>
+          <div className="text-[10px] text-[#4D4D4D] mt-0.5">Quota deduction on approval</div>
         </div>
       </div>
 
       {/* Queue Table */}
-      <div className="bg-white border border-[#E3DED4] rounded-lg overflow-hidden shadow-2xs">
-        <div className="px-4 py-3 border-b border-[#E3DED4] bg-[#FAF8F5] flex justify-between items-center">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[#728294] font-bold">
+      <div className="bg-white border border-[#EBEBEB] rounded-lg overflow-hidden shadow-2xs">
+        <div className="px-4 py-3 border-b border-[#EBEBEB] bg-[#FAFAFA] flex justify-between items-center">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold">
             Pending Leave Requests Waiting For Action
           </span>
           <div className="flex items-center gap-2">
-            <select value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)} className="rounded border border-[#D8D3C7] bg-white px-2 py-1 text-[10px] font-mono text-[#16233B]">
+            <select value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)} className="rounded border border-[#EBEBEB] bg-white px-2 py-1 text-[10px] font-mono text-[#171717]">
               <option value="ALL">All departments</option>
               {departments.map((department) => <option key={department._id} value={department._id}>{department.name}</option>)}
             </select>
-            <span className="text-[10px] font-mono text-[#8C5D17] bg-white px-2 py-0.5 border border-[#E3DED4] rounded">Live Queue</span>
+            <span className="text-[10px] font-mono text-[#0070F3] bg-white px-2 py-0.5 border border-[#EBEBEB] rounded">Live Queue</span>
           </div>
         </div>
 
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-[#E3DED4] text-[10px] font-mono uppercase tracking-wider text-[#728294] bg-[#FAF8F5]/50">
+            <tr className="border-b border-[#EBEBEB] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D] bg-[#FAFAFA]/50">
               <th className="py-3 px-4">Applicant</th>
               <th className="py-3 px-4">Category</th>
               <th className="py-3 px-4">Duration</th>
@@ -203,16 +204,16 @@ export default function LeaveOperations() {
               <th className="py-3 px-4 text-right">Review Action</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#EFECE6] text-xs">
+          <tbody className="divide-y divide-[#F5F5F5] text-xs">
             {loading ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center font-mono text-xs text-[#728294]">
+                <td colSpan={6} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
                   Synchronizing leave approval queue...
                 </td>
               </tr>
             ) : visibleRequests.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center font-mono text-xs text-[#728294]">
+                <td colSpan={6} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
                   Queue clear. No pending leave applications require review.
                 </td>
               </tr>
@@ -224,47 +225,47 @@ export default function LeaveOperations() {
                   : applicant ? `${applicant.firstName} ${applicant.lastName || ''}` : req.employeeName || 'Staff Member';
                 const canApproveStage = req.status === (isHrOrAdmin ? 'PENDING_HR' : 'PENDING_MANAGER');
                 return (
-                <tr key={req._id} onClick={() => openRequest(req)} className="cursor-pointer hover:bg-[#FAF8F5]/60 transition-colors">
+                <tr key={req._id} onClick={() => openRequest(req)} className="cursor-pointer hover:bg-[#FAFAFA]/60 transition-colors">
                   <td className="py-3 px-4">
-                    <div className="font-bold text-[#16233B]">
+                    <div className="font-bold text-[#171717]">
                       {applicantName}
                     </div>
-                    <div className="text-[10px] font-mono text-[#728294]">
+                    <div className="text-[10px] font-mono text-[#4D4D4D]">
                       {req.employeeId?.employeeId || applicant?.employeeId || req.employeeId?.email || applicant?.email || 'EMP'}
                     </div>
                   </td>
-                  <td className="py-3 px-4 font-mono font-semibold text-[#8C5D17]">
-                    {req.leaveType}
+                  <td className="py-3 px-4 font-mono font-semibold text-[#0070F3]">
+                    {req.leaveTypeId?.name || req.leaveType || 'Leave'}
                   </td>
                   <td className="py-3 px-4">
-                    <div className="font-mono text-[#16233B]">
+                    <div className="font-mono text-[#171717]">
                       {new Date(req.startDate).toLocaleDateString()} &rarr; {new Date(req.endDate).toLocaleDateString()}
                     </div>
-                    <div className="text-[10px] font-mono text-[#728294]">
-                      Total: <b className="text-[#16233B]">{req.totalDays} day(s)</b>
+                    <div className="text-[10px] font-mono text-[#4D4D4D]">
+                      Total: <b className="text-[#171717]">{req.totalDays} day(s)</b>
                     </div>
                   </td>
-                  <td className="py-3 px-4 max-w-xs truncate text-[#5B6B79]" title={req.reason}>
+                  <td className="py-3 px-4 max-w-xs truncate text-[#4D4D4D]" title={req.reason}>
                     {req.reason || 'No justification provided.'}
                   </td>
                   <td className="py-3 px-4">
-                    <span className="inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold uppercase bg-[#FAF4E8] text-[#8C5D17] border border-[#E3DED4]">
+                    <span className="inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold uppercase bg-[#D3E5FF] text-[#0070F3] border border-[#EBEBEB]">
                       {req.status}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-right space-x-2">
-                    <button type="button" onClick={(event) => { event.stopPropagation(); openRequest(req); }} className="px-2.5 py-1 bg-[#16233B] text-white text-[10px] font-mono font-bold rounded">DETAILS</button>
+                    <button type="button" onClick={(event) => { event.stopPropagation(); openRequest(req); }} className="px-2.5 py-1 bg-[#171717] text-white text-[10px] font-mono font-bold rounded">DETAILS</button>
                     <button
                       onClick={(event) => { event.stopPropagation(); handleDecision(req._id, 'APPROVE'); }}
                       disabled={actionLoading === req._id || !canApproveStage}
-                      className="px-2.5 py-1 bg-[#1E7E34] hover:bg-[#18662A] text-white text-[10px] font-mono font-bold rounded cursor-pointer transition-colors disabled:opacity-50"
+                      className="px-2.5 py-1 bg-[#0070F3] hover:bg-[#0070F3] text-white text-[10px] font-mono font-bold rounded cursor-pointer transition-colors disabled:opacity-50"
                     >
                       {actionLoading === req._id ? '...' : canApproveStage ? 'APPROVE' : 'WAITING'}
                     </button>
                     <button
                       onClick={(event) => { event.stopPropagation(); handleDecision(req._id, 'REJECT'); }}
                       disabled={actionLoading === req._id || !canApproveStage}
-                      className="px-2.5 py-1 bg-[#B83E28] hover:bg-[#97321F] text-white text-[10px] font-mono font-bold rounded cursor-pointer transition-colors disabled:opacity-50"
+                      className="px-2.5 py-1 bg-[#EE0000] hover:bg-[#C50000] text-white text-[10px] font-mono font-bold rounded cursor-pointer transition-colors disabled:opacity-50"
                     >
                       REJECT
                     </button>
@@ -277,6 +278,9 @@ export default function LeaveOperations() {
         </table>
       </div>
 
+      {/* Leave types & quotas (HR / Company Admin) */}
+      {isHrOrAdmin && <LeaveTypesManager />}
+
       {/* Apply Leave Modal */}
       <ApplyLeaveModal
         isOpen={isApplyModalOpen}
@@ -286,31 +290,31 @@ export default function LeaveOperations() {
 
       {selectedRequest && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg border border-[#E3DED4] bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#E3DED4] bg-[#FAF8F5] px-5 py-4">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg border border-[#EBEBEB] bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#EBEBEB] bg-[#FAFAFA] px-5 py-4">
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#728294]">Leave Request // STATUS TIMELINE</span>
-                <h2 className="mt-1 text-lg font-serif font-bold text-[#16233B]">{selectedRequest.leaveTypeId?.name || selectedRequest.leaveType || 'Leave request'}</h2>
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">Leave Request // STATUS TIMELINE</span>
+                <h2 className="mt-1 text-lg font-serif font-bold text-[#171717]">{selectedRequest.leaveTypeId?.name || selectedRequest.leaveType || 'Leave request'}</h2>
               </div>
-              <button type="button" onClick={() => { setSelectedRequest(null); setUnpaidPrompt(null); }} className="p-1 text-xl text-[#728294]">&times;</button>
+              <button type="button" onClick={() => { setSelectedRequest(null); setUnpaidPrompt(null); }} className="p-1 text-xl text-[#4D4D4D]">&times;</button>
             </div>
             <div className="space-y-5 p-5">
               <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-                <div><span className="block text-[10px] font-mono uppercase text-[#728294]">Applicant</span><b>{selectedRequest.employeeId?.firstName || 'Employee'} {selectedRequest.employeeId?.lastName || ''}</b></div>
-                <div><span className="block text-[10px] font-mono uppercase text-[#728294]">Status</span><b className="text-[#8C5D17]">{selectedRequest.status}</b></div>
-                <div><span className="block text-[10px] font-mono uppercase text-[#728294]">From</span><b>{new Date(selectedRequest.startDate).toLocaleDateString()}</b></div>
-                <div><span className="block text-[10px] font-mono uppercase text-[#728294]">To</span><b>{new Date(selectedRequest.endDate).toLocaleDateString()}</b></div>
+                <div><span className="block text-[10px] font-mono uppercase text-[#4D4D4D]">Applicant</span><b>{selectedRequest.employeeId?.firstName || 'Employee'} {selectedRequest.employeeId?.lastName || ''}</b></div>
+                <div><span className="block text-[10px] font-mono uppercase text-[#4D4D4D]">Status</span><b className="text-[#0070F3]">{selectedRequest.status}</b></div>
+                <div><span className="block text-[10px] font-mono uppercase text-[#4D4D4D]">From</span><b>{new Date(selectedRequest.startDate).toLocaleDateString()}</b></div>
+                <div><span className="block text-[10px] font-mono uppercase text-[#4D4D4D]">To</span><b>{new Date(selectedRequest.endDate).toLocaleDateString()}</b></div>
               </div>
-              <div className="rounded border border-[#E3DED4] p-4">
-                <h3 className="mb-3 text-[10px] font-mono font-bold uppercase tracking-wider text-[#728294]">Audit timeline</h3>
-                {timelineLoading ? <p className="text-xs text-[#728294]">Loading status history...</p> : timeline.length === 0 ? <p className="text-xs text-[#728294]">No timeline records found.</p> : <div className="space-y-3">{timeline.map((entry) => <div key={entry._id} className="border-l-2 border-[#8C5D17] pl-3 text-xs"><p className="font-bold text-[#16233B]">{entry.fromStatus || 'SUBMITTED'} &rarr; {entry.toStatus}</p><p className="text-[#5B6B79]">{entry.actedBy?.name || entry.actedBy?.email || 'System'} · {new Date(entry.timestamp).toLocaleString()}</p>{entry.note && <p className="text-[#728294]">{entry.note}</p>}</div>)}</div>}
+              <div className="rounded border border-[#EBEBEB] p-4">
+                <h3 className="mb-3 text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">Audit timeline</h3>
+                {timelineLoading ? <p className="text-xs text-[#4D4D4D]">Loading status history...</p> : timeline.length === 0 ? <p className="text-xs text-[#4D4D4D]">No timeline records found.</p> : <div className="space-y-3">{timeline.map((entry) => <div key={entry._id} className="border-l-2 border-[#0070F3] pl-3 text-xs"><p className="font-bold text-[#171717]">{entry.fromStatus || 'SUBMITTED'} &rarr; {entry.toStatus}</p><p className="text-[#4D4D4D]">{entry.actedBy?.name || entry.actedBy?.email || 'System'} · {new Date(entry.timestamp).toLocaleString()}</p>{entry.note && <p className="text-[#4D4D4D]">{entry.note}</p>}</div>)}</div>}
               </div>
-              {unpaidPrompt === selectedRequest._id && <div className="rounded border border-[#E8D4B5] bg-[#FAF4E8] p-3 text-xs text-[#8C5D17]">Leave balance is insufficient. Approving as unpaid requires explicit confirmation.</div>}
-              <div className="flex justify-end gap-2 border-t border-[#E3DED4] pt-4">
-                <button type="button" onClick={() => setSelectedRequest(null)} className="rounded border border-[#D8D3C7] px-4 py-2 text-xs font-mono font-bold">CLOSE</button>
+              {unpaidPrompt === selectedRequest._id && <div className="rounded border border-[#D3E5FF] bg-[#D3E5FF] p-3 text-xs text-[#0070F3]">Leave balance is insufficient. Approving as unpaid requires explicit confirmation.</div>}
+              <div className="flex justify-end gap-2 border-t border-[#EBEBEB] pt-4">
+                <button type="button" onClick={() => setSelectedRequest(null)} className="rounded border border-[#EBEBEB] px-4 py-2 text-xs font-mono font-bold">CLOSE</button>
                 {selectedRequest.status === (isHrOrAdmin ? 'PENDING_HR' : 'PENDING_MANAGER') && <>
-                  <button type="button" onClick={() => processDecision(selectedRequest._id, 'REJECT', false)} className="rounded bg-[#B83E28] px-4 py-2 text-xs font-mono font-bold text-white">REJECT</button>
-                  <button type="button" onClick={() => processDecision(selectedRequest._id, 'APPROVE', unpaidPrompt === selectedRequest._id)} className="rounded bg-[#1E7E34] px-4 py-2 text-xs font-mono font-bold text-white">{unpaidPrompt === selectedRequest._id ? 'APPROVE AS UNPAID' : 'APPROVE'}</button>
+                  <button type="button" onClick={() => processDecision(selectedRequest._id, 'REJECT', false)} className="rounded bg-[#EE0000] px-4 py-2 text-xs font-mono font-bold text-white">REJECT</button>
+                  <button type="button" onClick={() => processDecision(selectedRequest._id, 'APPROVE', unpaidPrompt === selectedRequest._id)} className="rounded bg-[#0070F3] px-4 py-2 text-xs font-mono font-bold text-white">{unpaidPrompt === selectedRequest._id ? 'APPROVE AS UNPAID' : 'APPROVE'}</button>
                 </>}
               </div>
             </div>

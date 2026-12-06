@@ -1,7 +1,7 @@
 # Product Requirements Document
 
 ## Vision
-A multi-tenant HR & Team Management Platform for companies to manage attendance, leave, payroll, tasks, and finance — usable on factory floors, in HR offices, and on low-end Android phones.
+A multi-tenant HR & Team Management Platform for companies to manage attendance, leave, payroll, tasks, and employee services — usable on factory floors, in HR offices, and on low-end Android phones.
 
 ## Target Users
 | Persona | Primary Needs |
@@ -29,13 +29,12 @@ A multi-tenant HR & Team Management Platform for companies to manage attendance,
 - [ ] Leave balances & carry-over
 - [ ] Holiday calendar per company
 
-### Phase 3: Payroll & Finance
+### Phase 3: Payroll & Employee Services
 - [ ] Payroll runs (monthly/bi-weekly)
 - [ ] Payslip generation (PDF) + email delivery
 - [ ] Tax certificates (annual)
 - [ ] Expense claims (receipts via S3)
 - [ ] Salary advances & loans
-- [ ] Finance dashboard (income vs expenses)
 
 ### Phase 4: Tasks & Collaboration
 - [ ] Kanban board (To Do / In Progress / Review / Done)

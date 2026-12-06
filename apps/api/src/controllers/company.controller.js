@@ -5,6 +5,222 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { autoSeedCompanyTaxPreset } from '../services/taxCalculation.service.js';
 import redis from '../db/redis.js';
+import { initializeCompanyDefaults } from '../services/companyBootstrap.service.js';
+import { getCompanyReadiness } from '../services/companyReadiness.service.js';
+import { Employee } from '../models/employee.model.js';
+import { MODULE_KEYS } from '../constants/modules.js';
+import { Department } from '../models/department.model.js';
+import { ShiftTemplate } from '../models/shiftTemplate.model.js';
+import { User } from '../models/user.model.js';
+import { assertSeatsAvailable, provisionTeamMember } from '../services/teamMember.service.js';
+import { SubscriptionRequest } from '../models/subscriptionRequest.model.js';
+import { getSaasPlanCatalog } from '../services/saasPlanCatalog.service.js';
+
+export const getCompanySubscription = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  const company = await Company.findById(companyId).select(
+    'name plan tier subscriptionPlan subscriptionStatus trialEndsAt maxEmployees maxSeats enabledModules monthlyPricePkr renewsAt'
+  );
+  if (!company) throw new ApiError(404, 'Company not found.');
+  Company.normalizeSaasEntitlements(company);
+  if (company.isModified()) await company.save();
+
+  const activeEmployees = await Employee.countDocuments({
+    companyId,
+    employmentStatus: { $nin: ['TERMINATED', 'RESIGNED'] },
+  });
+  const trialDaysRemaining = company.trialEndsAt
+    ? Math.max(0, Math.ceil((new Date(company.trialEndsAt).getTime() - Date.now()) / 86400000))
+    : 0;
+  const pendingRequest = await SubscriptionRequest.findOne({
+    companyId,
+    status: 'PENDING',
+  }).populate('requestedBy', 'firstName lastName email').sort({ createdAt: -1 });
+  const planConfig = await getSaasPlanCatalog();
+  const planPresets = Object.fromEntries(
+    Object.entries(planConfig).map(([plan, config]) => [plan, config.enabledModules])
+  );
+
+  return res.status(200).json(
+    new ApiResponse(200, {
+      company,
+      activeEmployees,
+      maxEmployees: company.maxEmployees,
+      trialDaysRemaining,
+      planPresets,
+      planConfig,
+      moduleKeys: MODULE_KEYS,
+      pendingRequest,
+    }, 'Company subscription retrieved successfully.')
+  );
+});
+
+export const requestSubscriptionUpgrade = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  const {
+    requestedPlan,
+    requestedModules = [],
+    requestedSeats,
+    note = '',
+  } = req.body;
+  if (!['STARTER', 'BUSINESS_PRO', 'ENTERPRISE', 'CUSTOM_ADDON'].includes(requestedPlan)) {
+    throw new ApiError(400, 'Invalid requested plan.');
+  }
+  if (!Array.isArray(requestedModules)) {
+    throw new ApiError(400, 'requestedModules must be an array.');
+  }
+  const invalidModules = requestedModules.filter((key) => !MODULE_KEYS.includes(key));
+  if (invalidModules.length > 0) {
+    throw new ApiError(400, `Invalid requested module keys: ${invalidModules.join(', ')}`);
+  }
+  const normalizedSeats = requestedSeats === undefined || requestedSeats === null || requestedSeats === ''
+    ? null
+    : Number(requestedSeats);
+  if (normalizedSeats !== null && (!Number.isInteger(normalizedSeats) || normalizedSeats < 1 || normalizedSeats > 10000)) {
+    throw new ApiError(400, 'Requested seats must be between 1 and 10,000.');
+  }
+  if (typeof note !== 'string') {
+    throw new ApiError(400, 'Request note must be a string.');
+  }
+
+  const company = await Company.findById(companyId);
+  if (!company) throw new ApiError(404, 'Company not found.');
+  Company.normalizeSaasEntitlements(company);
+  if (company.isModified()) await company.save();
+
+  const duplicate = await SubscriptionRequest.findOne({
+    companyId,
+    status: 'PENDING',
+    requestedPlan,
+  });
+  if (duplicate) {
+    throw new ApiError(409, 'A pending request for this plan already exists.');
+  }
+
+  let subscriptionRequest;
+  try {
+    subscriptionRequest = await SubscriptionRequest.create({
+      companyId,
+      requestedBy: req.user._id || req.user.id,
+      currentPlan: company.subscriptionPlan,
+      requestedPlan,
+      requestedModules: [...new Set(requestedModules)],
+      requestedSeats: normalizedSeats,
+      note: note.trim(),
+    });
+  } catch (error) {
+    if (error?.code === 11000) {
+      throw new ApiError(409, 'A pending request for this plan already exists.');
+    }
+    throw error;
+  }
+
+  return res.status(202).json(
+    new ApiResponse(202, subscriptionRequest, 'Subscription upgrade request submitted for billing review.')
+  );
+});
+
+export const saveOnboardingStep = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  const company = await Company.findById(companyId);
+  if (!company) throw new ApiError(404, 'Company not found.');
+
+  const { step } = req.body;
+  if (!['profile', 'office', 'departments', 'invites'].includes(step)) {
+    throw new ApiError(400, 'Invalid onboarding step.');
+  }
+
+  if (step === 'profile') {
+    if (req.body.logo !== undefined) company.logo = String(req.body.logo).trim();
+    if (req.body.currency) company.currency = String(req.body.currency).toUpperCase();
+    if (req.body.timezone) company.timezone = String(req.body.timezone).trim();
+    if (req.body.payCycleDay !== undefined) {
+      const payCycleDay = Number(req.body.payCycleDay);
+      if (!Number.isInteger(payCycleDay) || payCycleDay < 1 || payCycleDay > 31) {
+        throw new ApiError(400, 'Pay cycle day must be between 1 and 31.');
+      }
+      company.payCycleDay = payCycleDay;
+    }
+    company.onboardingSteps.profileConfigured = true;
+  }
+
+  if (step === 'office') {
+    const { name, address, latitude, longitude, geofenceRadiusMeters } = req.body;
+    const lat = Number(latitude);
+    const lng = Number(longitude);
+    if (!name?.trim() || !address?.trim() || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+      throw new ApiError(400, 'Office name, address, latitude, and longitude are required.');
+    }
+    company.worksiteLocation = {
+      name: name.trim(),
+      address: address.trim(),
+      latitude: lat,
+      longitude: lng,
+    };
+    if (geofenceRadiusMeters !== undefined) {
+      const radius = Number(geofenceRadiusMeters);
+      if (!Number.isInteger(radius) || radius < 50 || radius > 500) {
+        throw new ApiError(400, 'Geofence radius must be between 50m and 500m.');
+      }
+      company.allowedRadiusMeters = radius;
+    }
+    company.onboardingSteps.officeConfigured = true;
+  }
+
+  if (step === 'departments') {
+    const departments = Array.isArray(req.body.departments) ? req.body.departments : [];
+    const cleanDepartments = [...new Set(departments.map((item) => String(item).trim()).filter(Boolean))];
+    if (cleanDepartments.length > 0) {
+      const docs = cleanDepartments.map((departmentName) => ({
+        companyId,
+        name: departmentName,
+        code: departmentName.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 20),
+      }));
+      for (const doc of docs) {
+        await Department.updateOne(
+          { companyId, code: doc.code },
+          { $set: doc },
+          { upsert: true }
+        );
+      }
+    }
+    if (req.body.shiftStart && req.body.shiftEnd) {
+      await ShiftTemplate.updateOne(
+        { companyId, name: 'General Office Shift' },
+        { $set: { startTime: req.body.shiftStart, endTime: req.body.shiftEnd } },
+        { upsert: false }
+      );
+    }
+    company.onboardingSteps.departmentsConfigured = true;
+  }
+
+  if (step === 'invites') {
+    // Every invite creates a linked User + Employee so the member shows up in
+    // the directory, attendance and payroll (previously only a User was made).
+    const invites = (Array.isArray(req.body.invites) ? req.body.invites : [])
+      .filter((invite) => String(invite?.email || '').trim());
+    if (invites.length) await assertSeatsAvailable(companyId, invites.length);
+    for (const invite of invites) {
+      const normalizedEmail = String(invite.email || '').trim().toLowerCase();
+      if (await User.exists({ email: normalizedEmail })) continue;
+      await provisionTeamMember({
+        companyId,
+        invitedBy: req.user._id,
+        email: normalizedEmail,
+        role: invite.role,
+        departmentId: invite.departmentId || null,
+        designation: invite.designation,
+        skipSeatCheck: true,
+      });
+    }
+    company.onboardingSteps.teamInvited = true;
+  }
+
+  await company.save();
+  return res.status(200).json(
+    new ApiResponse(200, { company }, `Onboarding step '${step}' saved successfully.`)
+  );
+});
 
 /**
  * @desc    Create a new Company (Tenant)
@@ -34,6 +250,13 @@ export const createCompany = asyncHandler(async (req, res) => {
     settings: settings || {},
   });
 
+  await initializeCompanyDefaults(company._id, {
+    country: companyCountry,
+    currency: currency || 'PKR',
+    timezone: defaultTimezone || 'Asia/Karachi',
+    createdBy: req.user?._id || req.user?.id,
+  });
+
   if (company.country) {
     try {
       await autoSeedCompanyTaxPreset(company._id, company.country, req.user?._id, false);
@@ -45,6 +268,20 @@ export const createCompany = asyncHandler(async (req, res) => {
   return res
     .status(201)
     .json(new ApiResponse(201, company, 'Company registered successfully.'));
+});
+
+export const getCompanyReadinessStatus = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  if (!companyId) throw new ApiError(400, 'Company ID not found in session context.');
+
+  const year = Number(req.query.year);
+  const month = Number(req.query.month);
+  const periodEnd =
+    year && month
+      ? new Date(Date.UTC(year, month, 0, 23, 59, 59, 999))
+      : new Date();
+  const readiness = await getCompanyReadiness(companyId, periodEnd);
+  return res.status(200).json(new ApiResponse(200, readiness, 'Company readiness checked.'));
 });
 
 /**
@@ -61,35 +298,16 @@ export const getCurrentCompany = asyncHandler(async (req, res) => {
   }
 
   const companyId = String(rawId);
-  const cacheKey = `tenant:${companyId}`;
-
-  // Check Redis Cache
-  try {
-    const tenantData = await redis.get(cacheKey);
-    if (tenantData) {
-      return res
-        .status(200)
-        .json(new ApiResponse(200, JSON.parse(tenantData), 'Company details fetched from cache.'));
-    }
-  } catch (redisErr) {
-    console.warn('[Redis Cache Error]:', redisErr.message);
-  }
-
-  const company = await Company.findById(companyId).lean();
+  const company = await Company.findById(companyId);
   if (!company) {
     throw new ApiError(404, 'Company record not found.');
   }
-
-  // Cache for 1 Hour safely
-  try {
-    await redis.set(cacheKey, JSON.stringify(company), 'EX', 3600);
-  } catch (redisSetErr) {
-    console.warn('[Redis Set Error]:', redisSetErr.message);
-  }
+  company.normalizeSaasEntitlements();
+  if (company.isModified()) await company.save();
 
   return res
     .status(200)
-    .json(new ApiResponse(200, company, 'Company details fetched from DB.'));
+    .json(new ApiResponse(200, company.toObject(), 'Company details fetched from DB.'));
 });
 
 /**
@@ -156,6 +374,15 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
 
   // Support comprehensive settings payload without wiping existing keys
   if (settings && typeof settings === 'object') {
+    if (settings.weeklyOffDays !== undefined &&
+      (!Array.isArray(settings.weeklyOffDays) ||
+        settings.weeklyOffDays.some((day) => !Number.isInteger(Number(day)) || Number(day) < 0 || Number(day) > 6))) {
+      throw new ApiError(400, 'Weekly off days must be weekday numbers from 0 (Sunday) to 6 (Saturday).');
+    }
+    if (settings.unpaidLeaveFixedFine !== undefined &&
+      (!Number.isFinite(Number(settings.unpaidLeaveFixedFine)) || Number(settings.unpaidLeaveFixedFine) < 0)) {
+      throw new ApiError(400, 'Fixed unpaid leave fine must be a non-negative number.');
+    }
     for (const [sectionKey, sectionVal] of Object.entries(settings)) {
       if (typeof sectionVal === 'object' && sectionVal !== null) {
         for (const [subKey, subVal] of Object.entries(sectionVal)) {
@@ -196,4 +423,3 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
     new ApiResponse(200, company, 'Company settings updated successfully.')
   );
 });
-

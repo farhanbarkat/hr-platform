@@ -1,11 +1,18 @@
 import { Router } from 'express';
 import {
   createEmployee,
+  checkEmployeeAvailability,
   getEmployees,
   getEmployeeById,
   updateEmployee,
+  patchEmployment,
+  getEmploymentMeta,
   getMyProfile,
   updateMyProfile,
+  getManagerDirectReports,
+  reassignManager,
+  getMyProfileForm,
+  completeMyProfile,
 } from '../controllers/employee.controller.js';
 import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
@@ -17,12 +24,76 @@ import {
   bulkImportEmployees,
   getImportJobStatus,
 } from '../controllers/bulkImport.controller.js';
+import { inviteRateLimit } from '../middlewares/rateLimit.middleware.js';
+import { issueInvite } from '../services/invite.service.js';
+import { Employee } from '../models/employee.model.js';
+import { User } from '../models/user.model.js';
+import { ApiError } from '../utils/ApiError.js';
+import { ApiResponse } from '../utils/ApiResponse.js';
+import { AuditLog } from '../models/auditLog.model.js';
+import { requireModule } from '../middlewares/entitlement.middleware.js';
 
 const router = Router();
 
 // Base Middlewares
 router.use(verifyJWT, tenantMiddleware);
+router.use(requireModule('CORE_HR'));
 router.use(enforceReadOnlyImpersonation);
+
+// Hire wizard step-1 uniqueness (must stay before /:id routes)
+router.get(
+  '/availability',
+  requirePermission(PERMISSIONS.EMPLOYEE.CREATE),
+  checkEmployeeAvailability
+);
+
+router.post('/:id/invite/resend', inviteRateLimit, requirePermission(PERMISSIONS.EMPLOYEE.CREATE), async (req, res, next) => {
+  try {
+    const employee = await Employee.findOne({ _id: req.params.id, companyId: req.companyId }).select('userId');
+    if (!employee) throw new ApiError(404, 'Employee not found.');
+    const user = await User.findOne({ _id: employee.userId, companyId: req.companyId }).select('+inviteTokenHash +inviteExpiresAt');
+    if (!user) throw new ApiError(404, 'User account not found.');
+    const invite = await issueInvite(user, { invitedBy: req.user._id || req.user.id });
+    await AuditLog.create({
+      companyId: req.companyId,
+      performedBy: req.user._id || req.user.id,
+      action: 'EMPLOYEE_INVITE_RESENT',
+      targetResource: 'Employee',
+      targetId: employee._id,
+      ipAddress: req.ip,
+    });
+    return res.status(200).json(
+      new ApiResponse(
+        200,
+        { expiresAt: invite.expiresAt, emailSent: invite.emailSent },
+        invite.emailSent ? 'Invite resent.' : 'Invite renewed, but the email could not be sent. Share the invite link instead.'
+      )
+    );
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/:id/invite-link', inviteRateLimit, requirePermission(PERMISSIONS.EMPLOYEE.CREATE), async (req, res, next) => {
+  try {
+    const employee = await Employee.findOne({ _id: req.params.id, companyId: req.companyId }).select('userId');
+    if (!employee) throw new ApiError(404, 'Employee not found.');
+    const user = await User.findOne({ _id: employee.userId, companyId: req.companyId }).select('+inviteTokenHash +inviteExpiresAt');
+    if (!user) throw new ApiError(404, 'User account not found.');
+    const invite = await issueInvite(user, { invitedBy: req.user._id || req.user.id, sendEmail: false });
+    await AuditLog.create({
+      companyId: req.companyId,
+      performedBy: req.user._id || req.user.id,
+      action: 'EMPLOYEE_INVITE_LINK_GENERATED',
+      targetResource: 'Employee',
+      targetId: employee._id,
+      ipAddress: req.ip,
+    });
+    return res.status(200).json(new ApiResponse(200, invite, 'One-time invite link generated.'));
+  } catch (error) {
+    return next(error);
+  }
+});
 
 // --- Employee Self-Service Routes (Any authenticated employee) ---
 
@@ -41,7 +112,9 @@ router.use(enforceReadOnlyImpersonation);
  *       401:
  *         description: Unauthorized
  */
-router.get('/me/profile', requirePermission(PERMISSIONS.EMPLOYEE.VIEW_OWN), getMyProfile);
+// Own profile is always readable for any authenticated company member.
+router.get('/me', getMyProfile);
+router.get('/me/profile', getMyProfile);
 
 /**
  * @openapi
@@ -58,7 +131,12 @@ router.get('/me/profile', requirePermission(PERMISSIONS.EMPLOYEE.VIEW_OWN), getM
  *       400:
  *         description: Validation error
  */
-router.patch('/me/profile', requirePermission(PERMISSIONS.EMPLOYEE.VIEW_OWN), updateMyProfile);
+router.patch('/me', updateMyProfile);
+router.patch('/me/profile', updateMyProfile);
+
+// Mandatory first-time profile (any signed-in member; always scoped to self).
+router.get('/me/complete-profile', getMyProfileForm);
+router.put('/me/complete-profile', completeMyProfile);
 
 // --- Bulk import routes (Restricted to COMPANY_ADMIN, HR, SUPER_ADMIN) ---
 
@@ -122,6 +200,14 @@ router.get(
   requirePermission(PERMISSIONS.EMPLOYEE.CREATE),
   getImportJobStatus
 );
+
+router.get(
+  '/manager/:managerId/direct-reports',
+  requirePermission(PERMISSIONS.EMPLOYEE.READ),
+  getManagerDirectReports
+);
+
+router.patch('/reassign-manager', reassignManager);
 
 // --- Employees List & Create Routes (TICKET-005C: MANAGER added to GET) ---
 
@@ -236,6 +322,17 @@ router.route('/')
  *       404:
  *         description: Employee not found
  */
+router.patch(
+  '/:id/employment',
+  requirePermission(PERMISSIONS.EMPLOYEE.UPDATE),
+  patchEmployment
+);
+router.get(
+  '/:id/employment-meta',
+  requirePermission(PERMISSIONS.EMPLOYEE.READ),
+  getEmploymentMeta
+);
+
 router.route('/:id')
   .get(requirePermission(PERMISSIONS.EMPLOYEE.READ), getEmployeeById)
   .put(requirePermission(PERMISSIONS.EMPLOYEE.UPDATE), updateEmployee);

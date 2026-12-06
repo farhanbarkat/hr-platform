@@ -40,10 +40,10 @@ import teamRouter from './src/routes/team.routes.js';
 import loanRouter from './src/routes/loan.routes.js';
 import taxSlabRouter from './src/routes/taxSlab.routes.js';
 import taxCertificateRouter from './src/routes/taxCertificate.routes.js';
-import financeRouter from './src/routes/finance.routes.js';
 import helpdeskRouter from './src/routes/helpdesk.routes.js';
 import chatRouter from './src/routes/chat.routes.js';
 import promotionRouter from './src/routes/promotion.routes.js';
+import monthlyTelemetryRouter from './src/routes/monthlyTelemetry.routes.js';
 
 const app = express();
 
@@ -103,6 +103,7 @@ app.use('/api/v1/super-admin/advanced', superAdminAdvancedRouter);
 
 // Organization & Department routes
 app.use('/api/v1/companies', companyRouter);
+app.use('/api/v1/company', companyRouter);
 app.use('/api/v1/departments', departmentRouter);
 app.use('/api/v1/calendar', calendarRoutes);
 app.use('/api/v1/role-overrides', roleOverrideRouter);
@@ -112,12 +113,15 @@ app.use('/api/v1/custom-roles', customRoleRouter);
 app.use('/api/v1/employees', enforceReadOnlyImpersonation, employeeRouter);
 app.use('/api/v1/documents', documentRouter);
 app.use('/api/v1/attendance', attendanceRouter);
+app.use('/api/v1/reports/monthly-telemetry', monthlyTelemetryRouter);
 app.use('/api/v1/tasks', taskRoutes);
 
 // Leaves & Salary types routes
 app.use('/api/v1/leaves', leaveRoutes);
-app.use('/api/v1/salaries', salaryStructureRouter);
-app.use('/api/v1/salary-types', salaryTypeRouter);
+// The mobile app calls /leave/* (singular); serve the same routes there.
+app.use('/api/v1/leave', leaveRoutes);
+app.use('/api/v1/salary-structures', salaryStructureRouter);
+app.use('/api/v1/salary-types', salaryTypeRouter);  
 
 // Payroll & Payslips routes
 app.use('/api/v1/payroll', payrollRoutes);
@@ -165,9 +169,6 @@ app.use('/api/v1/tax-slabs', taxSlabRouter);
 
 // Tax Certificate Routes (TICKET-032)
 app.use('/api/v1/tax-certificates', taxCertificateRouter);
-
-// Finance Dashboard & Metrics (TICKET-033)
-app.use('/api/v1/finance', financeRouter);
 
 app.use('/api/v1/helpdesk', helpdeskRouter);
 

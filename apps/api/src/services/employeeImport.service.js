@@ -1,8 +1,12 @@
 import { Readable } from 'stream';
 import csv from 'csv-parser';
-import crypto from 'crypto';
 import { Employee } from '../models/employee.model.js';
 import { User } from '../models/user.model.js';
+import { Company } from '../models/company.model.js';
+import { SalaryStructure } from '../models/salaryStructure.model.js';
+import mongoose from 'mongoose';
+import { issueInvite } from './invite.service.js';
+import ExcelJS from 'exceljs';
 
 /**
  * Parses raw CSV buffer into an array of row objects
@@ -24,10 +28,45 @@ export const parseCsvBuffer = (buffer) => {
   });
 };
 
+export const parseXlsxBuffer = async (buffer) => {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const sheet = workbook.worksheets[0];
+  if (!sheet) return [];
+  const headers = [];
+  sheet.getRow(1).eachCell((cell, index) => {
+    headers[index - 1] = String(cell.value || '').trim();
+  });
+  const rows = [];
+  sheet.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) return;
+    const data = {};
+    row.eachCell((cell, index) => {
+      let value = cell.value;
+      if (value && typeof value === 'object' && value instanceof Date) value = value.toISOString().slice(0, 10);
+      if (typeof value === 'string' && /^[=+\-@]/.test(value)) value = `'${value}`;
+      data[headers[index - 1]] = value == null ? '' : String(value);
+    });
+    if (Object.values(data).some(Boolean)) rows.push(data);
+  });
+  return rows;
+};
+
 /**
  * Validates and processes employee rows with per-row failure isolation
  */
-export const processEmployeeRows = async (rows, companyId) => {
+export const processEmployeeRows = async (rows, companyId, uploadedBy) => {
+  const company = await Company.findById(companyId).select(
+    'plan tier subscriptionPlan maxEmployees maxSeats monthlyPricePkr enabledModules'
+  );
+  if (!company) throw new Error('Company subscription record not found.');
+  company.normalizeSaasEntitlements();
+  if (company.isModified()) await company.save();
+  let activeEmployeeCount = await Employee.countDocuments({
+    companyId,
+    employmentStatus: { $nin: ['TERMINATED', 'RESIGNED'] },
+  });
+
   const summary = {
     totalRows: rows.length,
     successfulCount: 0,
@@ -55,6 +94,7 @@ export const processEmployeeRows = async (rows, companyId) => {
     const phone = row.phone?.trim() || '';
     const dateOfJoining = row.dateOfJoining ? new Date(row.dateOfJoining.trim()) : null;
     const employmentStatus = row.employmentStatus?.trim().toUpperCase() || 'PROBATION';
+    const basicPay = Number(String(row.basic || row.basicPay || '').replace(/,/g, ''));
 
     // 1. Mandatory Field Validations
     if (!firstName || !lastName || !email || !cnic || !employeeId || !department || !designation) {
@@ -73,6 +113,16 @@ export const processEmployeeRows = async (rows, companyId) => {
         rowNumber,
         data: row,
         error: 'Invalid or missing dateOfJoining (Format: YYYY-MM-DD).',
+      });
+      continue;
+    }
+
+    if (!Number.isFinite(basicPay) || basicPay <= 0 || !uploadedBy) {
+      summary.failedCount++;
+      summary.failed.push({
+        rowNumber,
+        data: row,
+        error: 'A positive basic salary and importing user are required to create a payroll-ready employee.',
       });
       continue;
     }
@@ -141,21 +191,31 @@ export const processEmployeeRows = async (rows, companyId) => {
       continue;
     }
 
-    // 4. Create User & Employee atomically per row
-    try {
-      const tempPassword = crypto.randomBytes(6).toString('hex') + 'A1!';
+    const consumesSeat = !['TERMINATED', 'RESIGNED'].includes(employmentStatus);
+    if (consumesSeat && activeEmployeeCount >= company.maxEmployees) {
+      summary.failedCount++;
+      summary.failed.push({
+        rowNumber,
+        data: row,
+        error: `Employee seat limit reached (${company.maxEmployees}). Upgrade your subscription to add more employees.`,
+      });
+      continue;
+    }
 
-      const newUser = await User.create({
+    // 4. Create User & Employee atomically per row
+    let newUser;
+    let newEmployee;
+    try {
+      newUser = await User.create({
         firstName,
         lastName,
         email,
-        password: tempPassword,
         role: 'EMPLOYEE',
         companyId,
-        isEmailVerified: true,
+        status: 'invited',
       });
 
-      const newEmployee = await Employee.create({
+      newEmployee = await Employee.create({
         companyId,
         userId: newUser._id,
         firstName,
@@ -170,6 +230,18 @@ export const processEmployeeRows = async (rows, companyId) => {
         employmentStatus,
       });
 
+      await SalaryStructure.create({
+        companyId,
+        employeeId: newEmployee._id,
+        effectiveFrom: dateOfJoining,
+        basicPay: mongoose.Types.Decimal128.fromString(basicPay.toFixed(2)),
+        allowances: [],
+        createdBy: uploadedBy,
+      });
+      await issueInvite(newUser, { invitedBy: uploadedBy });
+
+      if (consumesSeat) activeEmployeeCount++;
+
       // Record in local de-dup trackers
       seenCnicsInCsv.add(cnic);
       seenEmailsInCsv.add(email);
@@ -183,9 +255,10 @@ export const processEmployeeRows = async (rows, companyId) => {
         name: `${newEmployee.firstName} ${newEmployee.lastName}`,
         department: newEmployee.department,
         designation: newEmployee.designation,
-        tempPassword,
       });
     } catch (err) {
+      if (newEmployee?._id) await Employee.findByIdAndDelete(newEmployee._id);
+      if (newUser?._id) await User.findByIdAndDelete(newUser._id);
       summary.failedCount++;
       summary.failed.push({
         rowNumber,
