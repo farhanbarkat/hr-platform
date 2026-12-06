@@ -7,6 +7,7 @@ import {
   updateEmployee,
   patchEmployment,
   getEmploymentMeta,
+  reviewEmployeeBankChange,
   getMyProfile,
   updateMyProfile,
   getManagerDirectReports,
@@ -331,6 +332,11 @@ router.get(
   '/:id/employment-meta',
   requirePermission(PERMISSIONS.EMPLOYEE.READ),
   getEmploymentMeta
+);
+router.post(
+  '/:id/bank-change/review',
+  requirePermission(PERMISSIONS.EMPLOYEE.UPDATE),
+  reviewEmployeeBankChange
 );
 
 router.route('/:id')

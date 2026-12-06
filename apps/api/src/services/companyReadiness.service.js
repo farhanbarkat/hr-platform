@@ -35,7 +35,7 @@ export async function getCompanyReadiness(companyId, periodEnd = new Date()) {
         { $or: [{ lastWorkingDate: { $gte: monthStart } }, { lastWorkingDate: null }] },
       ],
     })
-      .select('_id userId firstName lastName dateOfJoining joiningDate lastWorkingDate employmentStatus basicSalary salaryStructure excludeFromPayroll finalSettlementPayslipId finalSettlementPeriod')
+      .select('_id userId firstName lastName dateOfJoining joiningDate lastWorkingDate employmentStatus basicSalary salaryStructure excludeFromPayroll finalSettlementPayslipId finalSettlementPeriod paymentMethod bankDetails bankChangeRequest')
       .populate('userId', 'role')
       .lean(),
   ]);
@@ -57,6 +57,8 @@ export async function getCompanyReadiness(companyId, periodEnd = new Date()) {
 
   const missingSalary = [];
   const missingJoiningDate = [];
+  const missingBankDetails = [];
+  const pendingBankChanges = [];
   const skipped = [];
   let usingCompanyDefault = 0;
   for (const employee of employees) {
@@ -76,6 +78,27 @@ export async function getCompanyReadiness(companyId, periodEnd = new Date()) {
     else if (salary.source === 'COMPANY_DEFAULT') usingCompanyDefault += 1;
     if (!employee.dateOfJoining) {
       missingJoiningDate.push({ employeeId: employee._id, employeeName: name });
+    }
+    const method = String(employee.paymentMethod || 'BANK').toUpperCase();
+    if (method !== 'CASH') {
+      const bank = employee.bankDetails || {};
+      const hasAccount = Boolean(String(bank.accountNumber || '').trim() || String(bank.iban || '').trim());
+      const hasTitle = Boolean(String(bank.accountTitle || '').trim());
+      const hasBankName = Boolean(String(bank.bankName || '').trim());
+      if (!hasBankName || !hasTitle || !hasAccount) {
+        missingBankDetails.push({
+          employeeId: employee._id,
+          employeeName: name,
+          reason: 'Bank name, account title, and account number/IBAN are required for Bank/Cheque payees.',
+        });
+      }
+    }
+    if (employee.bankChangeRequest?.status === 'PENDING') {
+      pendingBankChanges.push({
+        employeeId: employee._id,
+        employeeName: name,
+        reason: 'Bank detail change is waiting for HR approval.',
+      });
     }
   }
 
@@ -115,6 +138,22 @@ export async function getCompanyReadiness(companyId, periodEnd = new Date()) {
       label: missingJoiningDate.length ? 'Active employees have no joining date' : 'All active employees have joining dates',
       status: missingJoiningDate.length ? 'blocking' : 'ok',
       missing: missingJoiningDate,
+    },
+    {
+      key: 'bankDetails',
+      label: missingBankDetails.length
+        ? `${missingBankDetails.length} Bank/Cheque employee(s) missing bank details`
+        : 'Bank/Cheque employees have bank details (Cash exempt)',
+      status: missingBankDetails.length ? 'warning' : 'ok',
+      missing: missingBankDetails,
+    },
+    {
+      key: 'pendingBankChanges',
+      label: pendingBankChanges.length
+        ? `${pendingBankChanges.length} bank change request(s) pending HR approval`
+        : 'No pending bank change requests',
+      status: pendingBankChanges.length ? 'warning' : 'ok',
+      missing: pendingBankChanges,
     },
   ];
 

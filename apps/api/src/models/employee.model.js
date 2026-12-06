@@ -71,11 +71,42 @@ const employeeSchema = new Schema(
       relationship: String,
       phone: String,
     },
+    // How this employee is paid in monthly payroll disbursement.
+    paymentMethod: {
+      type: String,
+      enum: ['BANK', 'CASH', 'CHEQUE'],
+      default: 'BANK',
+      index: true,
+    },
     bankDetails: {
       bankName: { type: String, trim: true },
       accountTitle: { type: String, trim: true },
       accountNumber: { type: String, trim: true },
       iban: { type: String, trim: true, uppercase: true },
+      // Last time live bankDetails were applied (hire, HR edit, or approved request).
+      lastChangedAt: { type: Date, default: null },
+    },
+    // Employee-submitted bank change waiting for HR approval.
+    bankChangeRequest: {
+      status: {
+        type: String,
+        enum: ['NONE', 'PENDING'],
+        default: 'NONE',
+      },
+      proposed: {
+        bankName: { type: String, trim: true, default: '' },
+        accountTitle: { type: String, trim: true, default: '' },
+        accountNumber: { type: String, trim: true, default: '' },
+        iban: { type: String, trim: true, uppercase: true, default: '' },
+      },
+      proposedPaymentMethod: {
+        type: String,
+        enum: ['BANK', 'CASH', 'CHEQUE', null],
+        default: null,
+      },
+      requestedAt: { type: Date, default: null },
+      requestedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+      reviewNote: { type: String, default: '' },
     },
     // false while an invited member still has to fill in their own details.
     // Records created before this field existed are treated as complete.

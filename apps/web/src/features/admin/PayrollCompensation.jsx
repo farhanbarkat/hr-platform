@@ -23,13 +23,27 @@ export default function PayrollCompensation() {
   // Modular Modals State
   const [inspectSlip, setInspectSlip] = useState(null);
   const [adjustingSlip, setAdjustingSlip] = useState(null);
+  const [readiness, setReadiness] = useState(null);
+  const [disbursement, setDisbursement] = useState(null);
+  const [selectedPaidIds, setSelectedPaidIds] = useState([]);
+  const [paidDate, setPaidDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [bankReference, setBankReference] = useState('');
+  const [markPaidBusy, setMarkPaidBusy] = useState(false);
 
   const canManagePayroll =
     isSuperAdmin ||
     user?.role === 'COMPANY_ADMIN' ||
     user?.role === 'ADMIN' ||
+    user?.role === 'HR' ||
     hasPermission(PERMISSIONS.PAYROLL.CREATE) ||
     hasPermission(PERMISSIONS.PAYROLL.RUN);
+
+  const canExportDisbursement =
+    isSuperAdmin ||
+    user?.role === 'COMPANY_ADMIN' ||
+    user?.role === 'HR' ||
+    user?.role === 'ADMIN' ||
+    hasPermission(PERMISSIONS.PAYROLL.EXPORT);
 
   // 1. Fetch Runs List
   const fetchPayslipsForRun = useCallback(async (runId) => {
@@ -69,10 +83,46 @@ export default function PayrollCompensation() {
     }
   }, [selectedMonth, selectedYear, fetchPayslipsForRun]);
 
+  const fetchReadiness = useCallback(async () => {
+    try {
+      const res = await apiClient.get('/company/readiness', {
+        params: { year: selectedYear, month: selectedMonth },
+      });
+      setReadiness(res?.data?.data || null);
+    } catch {
+      setReadiness(null);
+    }
+  }, [selectedMonth, selectedYear]);
+
+  const fetchDisbursement = useCallback(async (runId) => {
+    if (!runId) {
+      setDisbursement(null);
+      return;
+    }
+    try {
+      const res = await apiClient.get(`/payroll/runs/${runId}/disbursement`);
+      setDisbursement(res?.data?.data || null);
+    } catch {
+      setDisbursement(null);
+    }
+  }, []);
+
   useEffect(() => {
-    const timeout = setTimeout(() => fetchRuns(), 0);
+    const timeout = setTimeout(() => {
+      fetchRuns();
+      fetchReadiness();
+    }, 0);
     return () => clearTimeout(timeout);
-  }, [fetchRuns]);
+  }, [fetchRuns, fetchReadiness]);
+
+  useEffect(() => {
+    if (activeRun && ['APPROVED', 'PAID'].includes(activeRun.status)) {
+      fetchDisbursement(activeRun._id);
+    } else {
+      setDisbursement(null);
+      setSelectedPaidIds([]);
+    }
+  }, [activeRun, fetchDisbursement]);
 
   // 3. Stage 1 & 2: Calculate Run
   const handleRunPayroll = async () => {
@@ -123,7 +173,7 @@ export default function PayrollCompensation() {
       await apiClient.post(`/payroll/runs/${activeRun._id}/approve`);
       await fetchRuns();
       setFeedback({
-        text: `Payroll run approved and locked. Payslips released for disbursement.`,
+        text: 'Payroll approved and locked. Employees notified that payslips are ready. Open Disbursement to pay.',
         ok: true,
       });
     } catch (err) {
@@ -133,6 +183,110 @@ export default function PayrollCompensation() {
       });
     } finally {
       setExecuting(false);
+    }
+  };
+
+  const handleReverseRun = async () => {
+    if (!activeRun?._id) return;
+    const reason = window.prompt('Reason for reversing this approved run (required):');
+    if (!reason || reason.trim().length < 3) {
+      setFeedback({ text: 'Reverse cancelled — a reason is required.', ok: false });
+      return;
+    }
+    try {
+      setExecuting(true);
+      await apiClient.post(`/payroll/runs/${activeRun._id}/reverse`, { reason: reason.trim() });
+      await fetchRuns();
+      await fetchReadiness();
+      setFeedback({ text: 'Run reversed to DRAFT. Recalculate when ready.', ok: true });
+    } catch (err) {
+      setFeedback({ text: err.response?.data?.message || 'Reverse failed.', ok: false });
+    } finally {
+      setExecuting(false);
+    }
+  };
+
+  const handleExportDisbursement = async (method) => {
+    if (!activeRun?._id) return;
+    try {
+      const res = await apiClient.get(`/payroll/runs/${activeRun._id}/disbursement/export`, {
+        params: method ? { method } : undefined,
+        responseType: 'blob',
+      });
+      const blob = new Blob([res.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const mon = monthNames[selectedMonth - 1].slice(0, 3);
+      const suffix = method
+        ? method.charAt(0) + method.slice(1).toLowerCase()
+        : 'Disbursement';
+      const fileName = `OpsDeck_Payroll_${mon}${selectedYear}_${suffix}.xlsx`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+      setFeedback({ text: `Downloaded ${fileName} (audited).`, ok: true });
+    } catch (err) {
+      setFeedback({ text: err.response?.data?.message || 'Excel export failed.', ok: false });
+    }
+  };
+
+  const unpaidDisbursementRows = (disbursement?.rows || []).filter((r) =>
+    ['APPROVED', 'RETURNED'].includes(r.status)
+  );
+
+  const handleMarkPaid = async () => {
+    if (!activeRun?._id || markPaidBusy) return;
+    const targets = selectedPaidIds.length
+      ? unpaidDisbursementRows.filter((r) => selectedPaidIds.includes(r.payslipId))
+      : unpaidDisbursementRows;
+    if (!targets.length) {
+      setFeedback({ text: 'No unpaid payslips to mark as paid.', ok: false });
+      return;
+    }
+    const total = targets.reduce((s, r) => s + Number(r.netPay || 0), 0);
+    const ok = window.confirm(
+      `Mark ${targets.length} employee(s) as paid for ${formatAmount(total)} PKR?\n\nPaid date: ${paidDate}\nBank ref: ${bankReference || '(none)'}\n\nEmployees will receive a “Salary credited” notice.`
+    );
+    if (!ok) return;
+
+    try {
+      setMarkPaidBusy(true);
+      setExecuting(true);
+      const res = await apiClient.post(`/payroll/runs/${activeRun._id}/mark-paid`, {
+        paidDate,
+        bankReference,
+        payslipIds: selectedPaidIds.length ? selectedPaidIds : undefined,
+      });
+      await fetchRuns();
+      setSelectedPaidIds([]);
+      setFeedback({
+        text: res?.data?.message || 'Marked as paid.',
+        ok: true,
+      });
+    } catch (err) {
+      setFeedback({ text: err.response?.data?.message || 'Mark as Paid failed.', ok: false });
+    } finally {
+      setMarkPaidBusy(false);
+      setExecuting(false);
+    }
+  };
+
+  const handleReturnPayslip = async (payslipId) => {
+    const reason = window.prompt('Return / failed payment reason (required):');
+    if (!reason || reason.trim().length < 3) return;
+    try {
+      await apiClient.post(`/payroll/runs/${activeRun._id}/return-payslip`, {
+        payslipId,
+        reason: reason.trim(),
+      });
+      await fetchDisbursement(activeRun._id);
+      await fetchRuns();
+      setFeedback({ text: 'Payslip marked RETURNED (still unpaid). Fix bank details, then Mark as Paid again.', ok: true });
+    } catch (err) {
+      setFeedback({ text: err.response?.data?.message || 'Return failed.', ok: false });
     }
   };
 
@@ -190,8 +344,12 @@ export default function PayrollCompensation() {
   });
 
   const missingData = Array.isArray(activeRun?.validationErrors) ? activeRun.validationErrors : [];
-  const allPayslipsCalculated = payslips.length > 0 && payslips.every((slip) => ['CALCULATED', 'APPROVED', 'PAID'].includes(slip.status));
-  const canApproveRun = activeRun?.status === 'CALCULATED' && missingData.length === 0 && allPayslipsCalculated;
+  const allPayslipsCalculated = payslips.length > 0 && payslips.every((slip) => ['CALCULATED', 'APPROVED', 'PAID', 'RETURNED'].includes(slip.status));
+  const hasNeedsReview = payslips.some((slip) => slip.status === 'NEEDS_REVIEW');
+  const canApproveRun = activeRun?.status === 'CALCULATED' && missingData.length === 0 && allPayslipsCalculated && !hasNeedsReview;
+  const readinessBlocking = (readiness?.items || []).filter((i) => i.status === 'blocking');
+  const readinessWarnings = (readiness?.items || []).filter((i) => i.status === 'warning');
+  const canCalculate = readiness?.ready !== false;
 
   const monthNames = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -246,7 +404,8 @@ export default function PayrollCompensation() {
               {(!activeRun || ['DRAFT', 'CALCULATED', 'FAILED'].includes(activeRun.status)) && (
                 <button
                   onClick={handleRunPayroll}
-                  disabled={executing}
+                  disabled={executing || !canCalculate}
+                  title={!canCalculate ? 'Resolve blocking readiness items first.' : ''}
                   className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
                 >
                   {executing
@@ -269,10 +428,55 @@ export default function PayrollCompensation() {
                   ✓ APPROVE & LOCK
                 </button>
               )}
+
+              {activeRun?.status === 'APPROVED' && (
+                <button
+                  onClick={handleReverseRun}
+                  disabled={executing}
+                  className="px-4 py-1.5 bg-white border border-[#F7D4D6] text-[#EE0000] text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
+                >
+                  ↩ REVERSE RUN
+                </button>
+              )}
             </>
           )}
         </div>
       </div>
+
+      {/* Readiness checklist */}
+      {readiness?.items?.length > 0 && (!activeRun || ['DRAFT', 'FAILED', 'CALCULATED'].includes(activeRun.status)) && (
+        <div className="rounded-lg border border-[#EBEBEB] bg-white p-4 shadow-2xs">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#171717]">
+              Readiness checklist — {monthNames[selectedMonth - 1]} {selectedYear}
+            </h2>
+            <span className={`text-[10px] font-mono font-bold uppercase ${readiness.ready ? 'text-[#0070F3]' : 'text-[#EE0000]'}`}>
+              {readiness.ready ? 'Ready to calculate' : 'Blocked'}
+            </span>
+          </div>
+          <ul className="mt-3 space-y-2">
+            {[...readinessBlocking, ...readinessWarnings].map((item) => (
+              <li key={item.key} className="text-xs text-[#4D4D4D]">
+                <span className={`font-mono font-bold mr-2 ${item.status === 'blocking' ? 'text-[#EE0000]' : 'text-[#B45309]'}`}>
+                  {item.status === 'blocking' ? 'BLOCK' : 'WARN'}
+                </span>
+                {item.label}
+                {Array.isArray(item.missing) && item.missing.length > 0 && (
+                  <span className="block mt-1 text-[11px] text-[#888]">
+                    {item.missing.slice(0, 5).map((m) => m.employeeName || m.employeeId).join(', ')}
+                    {item.missing.length > 5 ? ` +${item.missing.length - 5} more` : ''}
+                    {' · '}
+                    <a className="text-[#0070F3] underline" href="/company-admin/employees">Fix in Workforce</a>
+                  </span>
+                )}
+              </li>
+            ))}
+            {readinessBlocking.length === 0 && readinessWarnings.length === 0 && (
+              <li className="text-xs text-[#0070F3] font-mono">All checklist items OK.</li>
+            )}
+          </ul>
+        </div>
+      )}
 
       {/* Feedback Banner */}
       {feedback && (
@@ -341,6 +545,122 @@ export default function PayrollCompensation() {
           <div className="text-[10px] text-[#0070F3] mt-0.5">Payable across {payslips.length} employees</div>
         </div>
       </div>
+
+      {/* Disbursement (locked runs) */}
+      {activeRun && ['APPROVED', 'PAID'].includes(activeRun.status) && disbursement && (
+        <div className="bg-white border border-[#EBEBEB] rounded-lg p-4 shadow-2xs space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#171717]">Disbursement</h2>
+              <p className="text-[11px] text-[#4D4D4D] mt-0.5">
+                Unpaid {disbursement.totals?.unpaidCount || 0} · Paid {disbursement.totals?.paidCount || 0}
+                {disbursement.totals?.returnedCount ? ` · Returned ${disbursement.totals.returnedCount}` : ''}
+                {' · '}Total unpaid {formatAmount(disbursement.totals?.unpaid || 0)} PKR
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {canExportDisbursement && (
+                <>
+                  <button type="button" onClick={() => handleExportDisbursement('BANK')} className="px-3 py-1.5 border border-[#EBEBEB] rounded text-[10px] font-mono font-bold">Excel Bank</button>
+                  <button type="button" onClick={() => handleExportDisbursement('CASH')} className="px-3 py-1.5 border border-[#EBEBEB] rounded text-[10px] font-mono font-bold">Excel Cash</button>
+                  <button type="button" onClick={() => handleExportDisbursement('CHEQUE')} className="px-3 py-1.5 border border-[#EBEBEB] rounded text-[10px] font-mono font-bold">Excel Cheque</button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {activeRun.status === 'APPROVED' && (
+            <div className="flex flex-wrap items-end gap-2 rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3">
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D]">
+                Paid date
+                <input type="date" value={paidDate} onChange={(e) => setPaidDate(e.target.value)} className="mt-1 block px-2 py-1 border border-[#EBEBEB] rounded text-xs bg-white" />
+              </label>
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] flex-1 min-w-[160px]">
+                Bank reference
+                <input type="text" value={bankReference} onChange={(e) => setBankReference(e.target.value)} className="mt-1 block w-full px-2 py-1 border border-[#EBEBEB] rounded text-xs bg-white" placeholder="FT / cheque no." />
+              </label>
+              <button
+                type="button"
+                onClick={handleMarkPaid}
+                disabled={executing || markPaidBusy || unpaidDisbursementRows.length === 0}
+                className="px-4 py-1.5 bg-[#0070F3] text-white text-xs font-mono font-bold rounded disabled:opacity-50"
+              >
+                {markPaidBusy ? 'MARKING…' : selectedPaidIds.length ? `MARK ${selectedPaidIds.length} PAID` : 'MARK ALL UNPAID'}
+              </button>
+            </div>
+          )}
+
+          <div className="overflow-x-auto rounded border border-[#EBEBEB]">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#FAFAFA] text-[10px] font-mono uppercase text-[#4D4D4D]">
+                <tr>
+                  <th className="px-2 py-2">{activeRun.status === 'APPROVED' ? 'Sel' : ''}</th>
+                  <th className="px-2 py-2">Code</th>
+                  <th className="px-2 py-2">Name</th>
+                  <th className="px-2 py-2">CNIC</th>
+                  <th className="px-2 py-2">Dept</th>
+                  <th className="px-2 py-2">Bank</th>
+                  <th className="px-2 py-2">Title</th>
+                  <th className="px-2 py-2">Account</th>
+                  <th className="px-2 py-2">Net</th>
+                  <th className="px-2 py-2">Method</th>
+                  <th className="px-2 py-2">Status</th>
+                  <th className="px-2 py-2">Warn</th>
+                  <th className="px-2 py-2"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F5F5F5]">
+                {(disbursement.rows || []).map((row) => {
+                  const unpaid = ['APPROVED', 'RETURNED'].includes(row.status);
+                  const warns = Object.entries(row.warnings || {}).filter(([, v]) => v).map(([k]) => k);
+                  return (
+                    <tr key={row.payslipId} className={row.status === 'RETURNED' ? 'bg-[#FFF7ED]' : ''}>
+                      <td className="px-2 py-2">
+                        {activeRun.status === 'APPROVED' && unpaid && (
+                          <input
+                            type="checkbox"
+                            checked={selectedPaidIds.includes(row.payslipId)}
+                            onChange={(e) => {
+                              setSelectedPaidIds((prev) =>
+                                e.target.checked ? [...prev, row.payslipId] : prev.filter((id) => id !== row.payslipId)
+                              );
+                            }}
+                          />
+                        )}
+                      </td>
+                      <td className="px-2 py-2 font-mono">{row.employeeCode}</td>
+                      <td className="px-2 py-2 font-bold">{row.employeeName}</td>
+                      <td className="px-2 py-2 font-mono">{row.cnic || '—'}</td>
+                      <td className="px-2 py-2">{row.departmentName || '—'}</td>
+                      <td className="px-2 py-2">{row.bankName || '—'}</td>
+                      <td className="px-2 py-2">{row.accountTitle || '—'}</td>
+                      <td className="px-2 py-2 font-mono">{row.accountNumberMasked || '—'}</td>
+                      <td className="px-2 py-2 font-mono font-bold text-[#0070F3]">{formatAmount(row.netPay)}</td>
+                      <td className="px-2 py-2 font-mono">{row.paymentMethod}</td>
+                      <td className="px-2 py-2 font-mono text-[10px]">{row.status}</td>
+                      <td className="px-2 py-2 text-[10px] text-[#B45309]">{warns.join(', ') || '—'}</td>
+                      <td className="px-2 py-2 text-right">
+                        {activeRun.status === 'APPROVED' && unpaid && (
+                          <button type="button" onClick={() => handleReturnPayslip(row.payslipId)} className="text-[10px] font-mono text-[#EE0000] underline">
+                            Return
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="bg-[#FAFAFA] font-mono font-bold text-xs">
+                  <td colSpan={8} className="px-2 py-2 text-right">TOTAL</td>
+                  <td className="px-2 py-2 text-[#0070F3]">{formatAmount(disbursement.totals?.all || 0)}</td>
+                  <td colSpan={4}></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* 3. Search Bar */}
       <div className="bg-white border border-[#EBEBEB] rounded-lg p-3 flex justify-between items-center shadow-2xs">

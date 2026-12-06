@@ -256,6 +256,33 @@ export const payslipReadyEmail = ({ firstName, companyName, period, netPay, curr
   });
 };
 
+/** Sent only after Mark as Paid — not on Approve & Lock. */
+export const salaryCreditedEmail = ({
+  firstName, companyName, period, netPay, currency, paidDate, bankReference,
+}) => {
+  const label = formatPeriod(period);
+  const money =
+    netPay !== undefined && netPay !== null
+      ? `${currency ? `${currency} ` : ''}${Number(netPay).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
+      : '';
+  const rows = [
+    ['Pay period', label],
+    ['Amount credited', money],
+    ['Paid date', formatDate(paidDate)],
+  ];
+  if (bankReference) rows.push(['Bank reference', String(bankReference)]);
+  return build(`Salary credited for ${label}`, {
+    preheader: `Your ${label} salary of ${money} has been marked as paid.`,
+    heading: 'Salary credited',
+    intro: [
+      `Hi ${firstName || 'there'}, ${companyName || 'your company'} has marked your ${label} salary as paid.`,
+    ],
+    rows,
+    ctaText: 'View payslip',
+    ctaUrl: frontendUrl('/employee/dashboard'),
+  });
+};
+
 /** Full & Final settlement payslip for a leaving employee. */
 export const finalSettlementEmail = ({
   firstName, companyName, currency, lastWorkingDate, payableDays, totalBasisDays,

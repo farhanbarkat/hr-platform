@@ -28,6 +28,10 @@ import {
   getEmploymentEditMeta,
   canEditEmployeePay,
 } from '../services/employmentPatch.service.js';
+import {
+  applyOrRequestBankDetails,
+  reviewBankChangeRequest,
+} from '../services/bankDetails.service.js';
 
 const PK_CNIC_RE = /^(\d{5})-?(\d{7})-?(\d)$/;
 
@@ -787,6 +791,23 @@ export const updateEmployee = asyncHandler(async (req, res) => {
     if (nested in updates && !asObjectOrUndefined(updates[nested])) delete updates[nested];
   }
 
+  const actorRole = String(req.user?.role || '').toUpperCase();
+  const isHrBankEditor = ['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN', 'ADMIN'].includes(actorRole);
+  const bankPayload = updates.bankDetails;
+  const paymentMethodPayload = updates.paymentMethod;
+  if (bankPayload || paymentMethodPayload !== undefined) {
+    delete updates.bankDetails;
+    delete updates.paymentMethod;
+    await applyOrRequestBankDetails({
+      companyId,
+      employeeId: id,
+      actor: req.user,
+      bankDetails: bankPayload || employee.bankDetails,
+      paymentMethod: paymentMethodPayload,
+      asHr: isHrBankEditor,
+    });
+  }
+
   if (Object.prototype.hasOwnProperty.call(req.body, 'role')) {
     const requestedRole = String(req.body.role || '').toUpperCase();
     const actorRole = String(req.user?.role || '').toUpperCase();
@@ -1058,6 +1079,29 @@ export const patchEmployment = asyncHandler(async (req, res) => {
  * @desc    Meta for Edit person Pay step (min effectiveFrom, active salary, history)
  * @route   GET /api/v1/employees/:id/employment-meta
  */
+export const reviewEmployeeBankChange = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  const role = String(req.user?.role || '').toUpperCase();
+  if (!['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN', 'ADMIN'].includes(role)) {
+    throw new ApiError(403, 'Only Company Admin or HR can review bank changes.');
+  }
+  const approve = req.body.approve !== false && req.body.approve !== 'false';
+  const employee = await reviewBankChangeRequest({
+    companyId,
+    employeeId: req.params.id,
+    actor: req.user,
+    approve,
+    reviewNote: req.body.reviewNote,
+  });
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      employee,
+      approve ? 'Bank change approved and applied.' : 'Bank change request rejected.'
+    )
+  );
+});
+
 export const getEmploymentMeta = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   const employee = await Employee.findOne({ _id: req.params.id, companyId }).select('_id');

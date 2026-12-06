@@ -1,6 +1,16 @@
 import { PayrollRun } from '../models/payrollRun.model.js';
 import { Payslip } from '../models/payslip.model.js';
 import { calculatePayrollRunOrchestrator } from '../services/payrollOrchestration.service.js';
+import {
+  snapshotPayslipsForRun,
+  getDisbursementRows,
+  exportDisbursementExcel,
+  markPayslipsPaid,
+  markPayslipReturned,
+  updateUnpaidPayoutSnapshot,
+  reversePayrollRun,
+  setPayslipArrears,
+} from '../services/payrollDisbursement.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -123,21 +133,108 @@ export const approvePayrollRun = asyncHandler(async (req, res) => {
     throw new ApiError(400, `Cannot approve a run in '${run.status}' state. Run must be in 'CALCULATED' state.`);
   }
 
+  // Block approve while any slip still needs review.
+  const needsReview = await Payslip.countDocuments({
+    companyId,
+    payrollRunId: run._id,
+    status: 'NEEDS_REVIEW',
+  });
+  if (needsReview > 0) {
+    throw new ApiError(400, `${needsReview} payslip(s) still need review before Approve & Lock.`);
+  }
+
   run.status = 'APPROVED';
   run.approvedBy = req.user._id || req.user.id;
   run.lockedAt = new Date();
   await run.save();
 
   await Payslip.updateMany(
-    { payrollRunId: run._id, companyId },
-    { $set: { status: 'APPROVED' } }
+    { payrollRunId: run._id, companyId, status: { $in: ['CALCULATED', 'DRAFT'] } },
+    { $set: { status: 'APPROVED' } },
+    { bypassImmutability: true }
   );
 
+  await snapshotPayslipsForRun(companyId, run, req.user._id || req.user.id);
+
+  // Payslip ready only — Salary credited is sent later on Mark as Paid.
   void notifyPayslipsReady(companyId, run);
 
   return res
     .status(200)
-    .json(new ApiResponse(200, plainMoney(run), 'Payroll run approved and locked successfully.'));
+    .json(new ApiResponse(200, plainMoney(run), 'Payroll run approved and locked. Disbursement is ready.'));
+});
+
+export const getPayrollDisbursement = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  const data = await getDisbursementRows(companyId, req.params.id);
+  return res.status(200).json(new ApiResponse(200, data, 'Disbursement rows retrieved.'));
+});
+
+export const exportPayrollDisbursement = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  const role = String(req.user?.role || '').toUpperCase();
+  if (!['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN', 'ADMIN'].includes(role)) {
+    throw new ApiError(403, 'Only Company Admin or HR can download disbursement Excel.');
+  }
+  const { buffer, fileName, contentType } = await exportDisbursementExcel(
+    companyId,
+    req.params.id,
+    req.user,
+    { method: req.query.method }
+  );
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+  return res.status(200).send(buffer);
+});
+
+export const markPayrollPaid = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  const result = await markPayslipsPaid(companyId, req.params.id, req.user, {
+    paidDate: req.body.paidDate,
+    bankReference: req.body.bankReference,
+    payslipIds: req.body.payslipIds,
+  });
+  return res.status(200).json(
+    new ApiResponse(200, {
+      ...result,
+      run: plainMoney(result.run),
+    }, result.markedCount
+      ? `Marked ${result.markedCount} payslip(s) as paid.`
+      : 'No new payslips marked (already paid — idempotent).')
+  );
+});
+
+export const returnPayrollPayslip = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  const result = await markPayslipReturned(companyId, req.params.id, req.user, {
+    payslipId: req.body.payslipId,
+    reason: req.body.reason,
+  });
+  return res.status(200).json(new ApiResponse(200, result, 'Payslip marked as RETURNED (unpaid).'));
+});
+
+export const updatePayrollPayoutSnapshot = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  const result = await updateUnpaidPayoutSnapshot(companyId, req.params.id, req.user, {
+    payslipId: req.body.payslipId,
+    snapshot: req.body.snapshot,
+    reason: req.body.reason,
+  });
+  return res.status(200).json(new ApiResponse(200, result, 'Payout snapshot updated for unpaid slip.'));
+});
+
+export const reversePayrollRunHandler = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  const result = await reversePayrollRun(companyId, req.params.id, req.user, {
+    reason: req.body.reason,
+  });
+  return res.status(200).json(new ApiResponse(200, result, 'Payroll run reversed to DRAFT.'));
+});
+
+export const setPayrollArrears = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  const result = await setPayslipArrears(companyId, req.params.id, req.user, req.body);
+  return res.status(200).json(new ApiResponse(200, result, 'Arrears applied to payslip.'));
 });
 
 /**
@@ -180,7 +277,7 @@ export const getMyPayslips = asyncHandler(async (req, res) => {
 
   const payslips = await Payslip.find({
     companyId,
-    status: { $in: ['APPROVED', 'PAID'] },
+    status: { $in: ['APPROVED', 'RETURNED', 'PAID'] },
   })
     .populate({
       path: 'employeeId',

@@ -6,6 +6,13 @@ import {
   getPayrollRuns,
   getPayrollRunPayslips,
   getMyPayslips,
+  getPayrollDisbursement,
+  exportPayrollDisbursement,
+  markPayrollPaid,
+  returnPayrollPayslip,
+  updatePayrollPayoutSnapshot,
+  reversePayrollRunHandler,
+  setPayrollArrears,
 } from '../controllers/payroll.controller.js';
 import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
@@ -27,6 +34,15 @@ router.get('/runs', requirePermission(PERMISSIONS.PAYROLL.READ), getPayrollRuns)
 router.post('/runs', requirePermission(PERMISSIONS.PAYROLL.CREATE), createPayrollRun);
 router.post('/runs/:id/calculate', requirePermission(PERMISSIONS.PAYROLL.RUN), calculatePayrollRun);
 router.post('/runs/:id/approve', requirePermission(PERMISSIONS.PAYROLL.APPROVE), approvePayrollRun);
+router.post('/runs/:id/reverse', requirePermission(PERMISSIONS.PAYROLL.APPROVE), reversePayrollRunHandler);
 router.get('/runs/:id/payslips', requirePermission(PERMISSIONS.PAYROLL.VIEW_PAYSLIPS), getPayrollRunPayslips);
+router.post('/runs/:id/arrears', requirePermission(PERMISSIONS.PAYROLL.UPDATE), setPayrollArrears);
+
+// Disbursement (locked runs)
+router.get('/runs/:id/disbursement', requirePermission(PERMISSIONS.PAYROLL.VIEW_PAYSLIPS), getPayrollDisbursement);
+router.get('/runs/:id/disbursement/export', requirePermission(PERMISSIONS.PAYROLL.EXPORT), exportPayrollDisbursement);
+router.post('/runs/:id/mark-paid', requirePermission(PERMISSIONS.PAYROLL.APPROVE), markPayrollPaid);
+router.post('/runs/:id/return-payslip', requirePermission(PERMISSIONS.PAYROLL.APPROVE), returnPayrollPayslip);
+router.patch('/runs/:id/payout-snapshot', requirePermission(PERMISSIONS.PAYROLL.UPDATE), updatePayrollPayoutSnapshot);
 
 export default router;

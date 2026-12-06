@@ -115,6 +115,16 @@ const payslipSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Decimal128,
       required: true,
     },
+    // Positive = underpayment catch-up; negative = overpayment recovery (deduction).
+    arrears: {
+      amount: {
+        type: mongoose.Schema.Types.Decimal128,
+        default: mongoose.Types.Decimal128.fromString('0.00'),
+      },
+      relatedYear: { type: Number, default: null },
+      relatedMonth: { type: Number, default: null },
+      note: { type: String, default: '' },
+    },
     attendanceSummary: {
       presentDays: { type: Number, default: 0 },
       absentDays: { type: Number, default: 0 },
@@ -124,9 +134,34 @@ const payslipSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-    enum: ['DRAFT', 'CALCULATED', 'NEEDS_REVIEW', 'APPROVED', 'PAID'],
+      enum: ['DRAFT', 'CALCULATED', 'NEEDS_REVIEW', 'APPROVED', 'RETURNED', 'PAID'],
       default: 'DRAFT',
     },
+    // Frozen at Approve & Lock (and updatable only while unpaid — never after PAID).
+    payoutSnapshot: {
+      paymentMethod: {
+        type: String,
+        enum: ['BANK', 'CASH', 'CHEQUE', null],
+        default: null,
+      },
+      bankName: { type: String, default: '' },
+      accountTitle: { type: String, default: '' },
+      accountNumber: { type: String, default: '' },
+      iban: { type: String, default: '' },
+      accountLast4: { type: String, default: '' },
+      departmentName: { type: String, default: '' },
+      employeeCode: { type: String, default: '' },
+      employeeName: { type: String, default: '' },
+      cnic: { type: String, default: '' },
+      snapshottedAt: { type: Date, default: null },
+    },
+    paidDate: { type: Date, default: null },
+    bankReference: { type: String, default: '' },
+    markedPaidBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    markedPaidAt: { type: Date, default: null },
+    returnReason: { type: String, default: null },
+    returnedAt: { type: Date, default: null },
+    returnedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     trace: {
     type: [mongoose.Schema.Types.Mixed],
     default: [],
@@ -170,20 +205,57 @@ payslipSchema.index({ companyId: 1, employeeId: 1, 'period.year': 1, 'period.mon
 
 // --- IMMUTABILITY GUARD (DATABASE LAYER) ---
 const allowedPdfFields = ['pdfS3Key', 'pdfUrl', 'pdfGeneratedAt'];
+const lockedStatuses = new Set(['APPROVED', 'RETURNED', 'PAID']);
+// Disbursement / mark-paid / return flows set these via bypassImmutability.
+const disbursementFields = new Set([
+  'status',
+  'payoutSnapshot',
+  'paidDate',
+  'bankReference',
+  'markedPaidBy',
+  'markedPaidAt',
+  'returnReason',
+  'returnedAt',
+  'returnedBy',
+  'arrears',
+  'netPay',
+  'earnings',
+  'deductions',
+]);
+
+const pathAllowedWhileLocked = (path) =>
+  allowedPdfFields.includes(path) ||
+  disbursementFields.has(path) ||
+  path.startsWith('payoutSnapshot.') ||
+  path.startsWith('arrears.');
 
 // Clean Async Hook without next()
 payslipSchema.pre('save', async function () {
   if (!this.isNew && this.isModified()) {
-    if (this.isModified('status')) return;
+    if (this.isModified('status') && !this.isModified('earnings') && !this.isModified('deductions') && !this.isModified('netPay')) {
+      return;
+    }
 
-    if (this.status === 'APPROVED' || this.status === 'PAID') {
-      const modified = this.modifiedPaths();
-      const isOnlyPdf = modified.every((p) => allowedPdfFields.includes(p));
-      if (!isOnlyPdf) {
-        throw new ApiError(
-          400,
-          'IMMUTABLE_RECORD: Cannot modify a payslip once it is APPROVED or PAID. Post-approval adjustments must be recorded using PayslipAdjustment.'
+    if (lockedStatuses.has(this.status) || this.isModified('status')) {
+      const prior = this.$__.priorDoc?.status || this.status;
+      if (prior === 'PAID') {
+        const modified = this.modifiedPaths();
+        const touchingMoneyOrSnapshot = modified.some(
+          (p) => p === 'payoutSnapshot' || p.startsWith('payoutSnapshot.') || p === 'netPay' || p.startsWith('earnings') || p.startsWith('deductions') || p.startsWith('arrears')
         );
+        if (touchingMoneyOrSnapshot) {
+          throw new ApiError(400, 'IMMUTABLE_RECORD: PAID payslip amounts and payout snapshot cannot change.');
+        }
+      }
+      if (lockedStatuses.has(prior) || lockedStatuses.has(this.status)) {
+        const modified = this.modifiedPaths();
+        const isOnlyAllowed = modified.every((p) => pathAllowedWhileLocked(p) || p === 'updatedAt');
+        if (!isOnlyAllowed) {
+          throw new ApiError(
+            400,
+            'IMMUTABLE_RECORD: Cannot modify a locked payslip. Use adjustments, disbursement snapshot update, return, or mark-paid.'
+          );
+        }
       }
     }
   }
@@ -205,11 +277,20 @@ payslipSchema.pre(['updateOne', 'findOneAndUpdate', 'updateMany'], async functio
   }
 
   const docToUpdate = await this.model.findOne(this.getQuery());
-  if (docToUpdate && (docToUpdate.status === 'APPROVED' || docToUpdate.status === 'PAID')) {
-    throw new ApiError(
-      400,
-      'IMMUTABLE_RECORD: Cannot modify a payslip once it is APPROVED or PAID. Post-approval adjustments must be recorded using PayslipAdjustment.'
-    );
+  if (docToUpdate && lockedStatuses.has(docToUpdate.status)) {
+    if (docToUpdate.status === 'PAID') {
+      const touchingSnapshot = updateKeys.some((k) => k === 'payoutSnapshot' || k.startsWith('payoutSnapshot.'));
+      if (touchingSnapshot) {
+        throw new ApiError(400, 'IMMUTABLE_RECORD: PAID payslip payout snapshot cannot change.');
+      }
+    }
+    const isOnlyDisbursement = updateKeys.every((k) => pathAllowedWhileLocked(k));
+    if (!isOnlyDisbursement) {
+      throw new ApiError(
+        400,
+        'IMMUTABLE_RECORD: Cannot modify a locked payslip. Use adjustments, disbursement snapshot update, return, or mark-paid.'
+      );
+    }
   }
 });
 
