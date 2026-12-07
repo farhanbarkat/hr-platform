@@ -25,6 +25,8 @@ Suggested domains (adjust to your DNS):
 | Healthcheck path | `/health` (or `/api/v1/health`) |
 | Domains | `api.opsdeck.pk` |
 
+`apps/api` is **standalone** (no `@repo/...` workspace imports). Keep Base Directory as `apps/api` and commit `apps/api/package-lock.json` so the image runs `npm ci --omit=dev`. Do **not** put secrets (`REDIS_PASSWORD`, `AWS_*`, JWTs) in the Dockerfile — only Coolify runtime env.
+
 ### API environment variables (Coolify → Environment)
 
 Required:

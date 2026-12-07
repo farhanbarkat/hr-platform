@@ -9,10 +9,10 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 make g++ \
   && rm -rf /var/lib/apt/lists/*
 
-COPY package.json ./
-# Prefer a lockfile when present; fall back to package.json install for workspace layouts.
-COPY package-lock.json* ./
-RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi
+COPY package.json package-lock.json ./
+# Standalone apps/api lockfile — npm ci keeps Coolify builds reproducible.
+# No workspace (@repo/...) deps; Base Directory can stay apps/api.
+RUN npm ci --omit=dev
 
 FROM node:22.18.0-bookworm-slim AS runner
 WORKDIR /app
