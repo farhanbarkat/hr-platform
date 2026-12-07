@@ -1,10 +1,11 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Card, EmptyState, ErrorNotice, Page, SectionHeading, StatusPill, Button } from '../../components/ui';
 import { CalendarEventCard } from '../../components/CalendarEventCard';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../services/api';
+import { submitAttendancePunch } from '../../services/attendancePunch';
 import { getUpcomingCalendarEvents } from '../../services/calendar';
 import { COLORS } from '../../theme';
 import type { CalendarEvent, EssDashboard } from '../../types';
@@ -16,6 +17,8 @@ export default function HomeScreen() {
   const [dashboard, setDashboard] = useState<EssDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [punchError, setPunchError] = useState<string | null>(null);
+  const [punching, setPunching] = useState(false);
   const [upcomingEvents, setUpcomingEvents] = useState<CalendarEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [eventsError, setEventsError] = useState<string | null>(null);
@@ -49,6 +52,19 @@ export default function HomeScreen() {
     void loadDashboard();
     void loadUpcomingEvents();
   }, [loadDashboard, loadUpcomingEvents]));
+
+  const handlePunch = async (direction: 'in' | 'out') => {
+    setPunching(true);
+    setPunchError(null);
+    try {
+      await submitAttendancePunch(direction);
+      await loadDashboard();
+    } catch (requestError) {
+      setPunchError(requestError instanceof Error ? requestError.message : 'Attendance punch failed.');
+    } finally {
+      setPunching(false);
+    }
+  };
 
   const handleSignOut = () => {
     Alert.alert('Sign out', 'Sign out of this OpsDeck account?', [
@@ -107,7 +123,7 @@ export default function HomeScreen() {
         <>
           <Card style={styles.attendanceCard}>
             <View style={styles.cardHeading}>
-              <View>
+              <View style={styles.cardHeadingText}>
                 <Text style={styles.eyebrow}>TODAY</Text>
                 <Text style={styles.cardTitle}>Attendance</Text>
               </View>
@@ -127,6 +143,28 @@ export default function HomeScreen() {
                 <Text style={styles.time}>{formatTime(todayRecord?.checkOutTime)}</Text>
               </View>
             </View>
+            {punchError ? (
+              <View style={styles.punchErrorBox}>
+                <Text style={styles.punchErrorText}>{punchError}</Text>
+              </View>
+            ) : null}
+            {todayRecord?.checkInTime && !todayRecord?.checkOutTime ? (
+              <Button
+                label="Punch out"
+                onPress={() => { void handlePunch('out'); }}
+                loading={punching}
+                style={styles.punchButton}
+              />
+            ) : !todayRecord?.checkInTime ? (
+              <Button
+                label="Punch in"
+                onPress={() => { void handlePunch('in'); }}
+                loading={punching}
+                style={styles.punchButton}
+              />
+            ) : (
+              <Text style={styles.punchDone}>Today’s punches are complete.</Text>
+            )}
             <Button label="Open attendance" secondary onPress={() => router.push('/(tabs)/attendance')} />
           </Card>
 
@@ -214,10 +252,15 @@ const styles = StyleSheet.create({
     borderColor: COLORS.deepInk,
   },
   cardHeading: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 10,
     marginBottom: 16,
+  },
+  cardHeadingText: {
+    flex: 1,
+    flexShrink: 1,
   },
   eyebrow: {
     color: COLORS.link,
@@ -235,6 +278,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     marginBottom: 17,
+  },
+  punchButton: {
+    marginBottom: 10,
+    backgroundColor: COLORS.link,
+  },
+  punchDone: {
+    color: COLORS.hairlineStrong,
+    fontSize: 13,
+    marginBottom: 10,
+  },
+  punchErrorBox: {
+    backgroundColor: 'rgba(180, 35, 24, 0.18)',
+    borderColor: COLORS.error,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  punchErrorText: {
+    color: COLORS.white,
+    fontSize: 13,
+    lineHeight: 18,
   },
   timeBlock: {
     flex: 1,

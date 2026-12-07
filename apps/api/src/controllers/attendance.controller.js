@@ -46,7 +46,11 @@ const resolvePunchLocation = ({ employee, company, lat, lng, requireGps }) => {
     return { locationData, locationMode, remoteAllowed };
   }
 
-  throw new ApiError(403, `Geofence Validation Failed: ${geoValidation.reason}`);
+  throw new ApiError(
+    403,
+    geoValidation.reason
+      || `Outside office geofence${geoValidation.distanceMeters != null ? `: ${geoValidation.distanceMeters}m away` : ''}.`
+  );
 };
 
 const minutesToHours = (minutes = 0) => Number((Number(minutes || 0) / 60).toFixed(2));
