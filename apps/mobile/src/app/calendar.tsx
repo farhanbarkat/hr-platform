@@ -1,11 +1,14 @@
 import React, { useCallback, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { CalendarEventCard } from '../components/CalendarEventCard';
 import { Card, EmptyState, ErrorNotice, Page } from '../components/ui';
 import { getUpcomingCalendarEvents } from '../services/calendar';
+import { COLORS } from '../theme';
 import type { CalendarEvent } from '../types';
 
 export default function CalendarScreen() {
+  const router = useRouter();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +36,11 @@ export default function CalendarScreen() {
       refreshing={loading}
       onRefresh={() => void loadEvents()}
     >
+      <View style={styles.backRow}>
+        <Pressable accessibilityRole="button" onPress={() => router.back()}>
+          <Text style={styles.backLink}>← Back</Text>
+        </Pressable>
+      </View>
       {error ? <ErrorNotice message={error} /> : null}
       {loading && !events.length ? (
         <Card><EmptyState title="Loading calendar" detail="Fetching upcoming company events." /></Card>
@@ -44,3 +52,14 @@ export default function CalendarScreen() {
     </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  backRow: {
+    marginBottom: 12,
+  },
+  backLink: {
+    color: COLORS.link,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+});

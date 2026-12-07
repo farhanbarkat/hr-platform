@@ -479,6 +479,8 @@ export default function OpsDeckLandingPage() {
         <span>PEOPLE, PAYROLL & OPERATIONS / ONE COMMAND DECK</span>
         <div>
           <a href="/login">Sign in</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/delete-account">Delete account</a>
           <a href={whatsappHref('Hi OpsDeck, I have a question about the platform.')} target="_blank" rel="noreferrer">WhatsApp: 0341 556 3050</a>
         </div>
       </footer>

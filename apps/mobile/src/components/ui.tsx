@@ -43,8 +43,8 @@ export function Page({ title, subtitle, children, refreshing = false, onRefresh,
         showsVerticalScrollIndicator={false}
       >
         <Image source={require('../../assets/opsdeck-logo.png')} style={styles.brand} resizeMode="contain" />
-        <Text style={styles.pageTitle}>{title}</Text>
-        {subtitle ? <Text style={styles.pageSubtitle}>{subtitle}</Text> : null}
+        <Text style={styles.pageTitle} maxFontSizeMultiplier={1.3}>{title}</Text>
+        {subtitle ? <Text style={styles.pageSubtitle} maxFontSizeMultiplier={1.3}>{subtitle}</Text> : null}
         <View style={styles.pageBody}>{children}</View>
       </ScrollView>
     </SafeAreaView>
@@ -163,12 +163,14 @@ const styles = StyleSheet.create({
     fontSize: 27,
     fontWeight: '700',
     letterSpacing: -0.6,
+    flexShrink: 1,
   },
   pageSubtitle: {
     color: COLORS.body,
     fontSize: 14,
     lineHeight: 20,
     marginTop: 5,
+    flexShrink: 1,
   },
   pageBody: {
     marginTop: 20,

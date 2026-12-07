@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../services/api';
 import { getUpcomingCalendarEvents } from '../../services/calendar';
 import { COLORS } from '../../theme';
-import type { AssignedTask, CalendarEvent, EssDashboard } from '../../types';
+import type { CalendarEvent, EssDashboard } from '../../types';
 import { formatDateKey, formatDisplayDate, formatMoney, formatPeriod, formatTime, readableStatus } from '../../utils/format';
 
 export default function HomeScreen() {
@@ -148,21 +148,10 @@ export default function HomeScreen() {
             style={styles.calendarButton}
           />
 
-          <SectionHeading
-            title="My tasks"
-            detail={`${dashboard.tasks.activeCount} active`}
-          />
-          {dashboard.tasks.items.length ? (
-            dashboard.tasks.items.map((task) => <TaskCard key={task._id} task={task} />)
-          ) : (
-            <Card><EmptyState title="No active tasks" detail="Your assigned tasks will appear here." /></Card>
-          )}
-
           <SectionHeading title="Your month" />
           <View style={styles.metrics}>
             <Metric label="Present days" value={dashboard.attendance.presentDays} />
             <Metric label="Late days" value={dashboard.attendance.lateDays} />
-            <Metric label="Active tasks" value={dashboard.tasks.activeCount} />
           </View>
 
           <SectionHeading title="Quick look" />
@@ -189,34 +178,6 @@ export default function HomeScreen() {
         </>
       ) : null}
     </Page>
-  );
-}
-
-function TaskCard({ task }: { task: AssignedTask }) {
-  const statusTone = task.isOverdue
-    ? 'danger'
-    : task.status === 'IN_PROGRESS'
-      ? 'success'
-      : 'warning';
-
-  return (
-    <Card>
-      <View style={styles.taskHeader}>
-        <Text style={styles.taskTitle}>{task.title}</Text>
-        <StatusPill label={readableStatus(task.status)} tone={statusTone} />
-      </View>
-      {task.description ? (
-        <Text numberOfLines={2} style={styles.taskDescription}>{task.description}</Text>
-      ) : null}
-      <View style={styles.taskMeta}>
-        <Text style={styles.taskPriority}>{readableStatus(task.priority)}</Text>
-        {task.deadline ? (
-          <Text style={[styles.taskDeadline, task.isOverdue && styles.taskOverdue]}>
-            {task.isOverdue ? 'Overdue · ' : 'Due · '}{formatDisplayDate(task.deadline)}
-          </Text>
-        ) : null}
-      </View>
-    </Card>
   );
 }
 
@@ -247,44 +208,6 @@ const styles = StyleSheet.create({
   },
   calendarButton: {
     marginBottom: 20,
-  },
-  taskHeader: {
-    alignItems: 'flex-start',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  taskTitle: {
-    color: COLORS.ink,
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  taskDescription: {
-    color: COLORS.body,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 7,
-  },
-  taskMeta: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    marginTop: 10,
-  },
-  taskPriority: {
-    color: COLORS.body,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  taskDeadline: {
-    color: COLORS.body,
-    fontSize: 11,
-  },
-  taskOverdue: {
-    color: COLORS.error,
-    fontWeight: '700',
   },
   attendanceCard: {
     backgroundColor: COLORS.deepInk,
@@ -339,8 +262,10 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   metric: {
-    flex: 1,
-    minWidth: 72,
+    flexGrow: 1,
+    flexBasis: '42%',
+    maxWidth: '100%',
+    minWidth: 120,
     minHeight: 88,
     justifyContent: 'center',
     backgroundColor: COLORS.white,
@@ -357,8 +282,9 @@ const styles = StyleSheet.create({
   metricLabel: {
     color: COLORS.body,
     fontSize: 11,
-    lineHeight: 15,
+    lineHeight: 16,
     marginTop: 4,
+    flexShrink: 1,
   },
   quickRow: {
     alignItems: 'center',

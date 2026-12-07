@@ -11,6 +11,8 @@ import AcceptInvite from './features/auth/AcceptInvite.jsx';
 import PasswordRecoveryScreen from './features/auth/PasswordRecoveryScreen.jsx';
 import ComponentShowcase from './pages/ComponentShowcase.jsx';
 import OpsDeckLandingPage from './pages/OpsDeckLandingPage.jsx';
+import PrivacyPolicyPage from './pages/PrivacyPolicyPage.jsx';
+import DeleteAccountPage from './pages/DeleteAccountPage.jsx';
 
 // Super Admin Layout & Views
 import SuperAdminLayout from './features/superAdmin/SuperAdminLayout.jsx';
@@ -190,6 +192,8 @@ export default function App() {
       <Route path="/accept-invite" element={<AcceptInvite />} />
       <Route path="/forgot-password" element={<PasswordRecoveryScreen mode="request" />} />
       <Route path="/reset-password" element={<PasswordRecoveryScreen mode="reset" />} />
+      <Route path="/privacy" element={<PrivacyPolicyPage />} />
+      <Route path="/delete-account" element={<DeleteAccountPage />} />
 
       <Route path="/dev/components" element={<ComponentShowcase />} />
 

@@ -125,6 +125,12 @@ const companySchema = new mongoose.Schema(
       default: true,
       index: true,
     },
+    // Play Store / QA demo tenants: password login without 2FA challenge.
+    isDemoCompany: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     onboardingCompleted: {
       type: Boolean,
       default: false,
@@ -321,6 +327,12 @@ const companySchema = new mongoose.Schema(
         type: String,
         enum: ['CALENDAR_DAYS', 'WORKING_DAYS'],
         default: 'CALENDAR_DAYS',
+      },
+
+      // When true, EMPLOYEE / MANAGER / HELPDESK must use 2FA (HR/Admin always must).
+      requireStaffTwoFactor: {
+        type: Boolean,
+        default: false,
       },
 
       weeklyOffDays: {

@@ -175,17 +175,18 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // 3. 2FA Verification Flow
-  const verify2FA = async (challengeToken, code, isEnrolled = true) => {
+  // 3. 2FA Verification Flow (TOTP or one-time recovery code)
+  const verify2FA = async (challengeToken, code, isEnrolled = true, recoveryCode = null) => {
     setLoading(true);
     try {
-      const cleanCode = String(code).replace(/\D/g, '').slice(0, 6);
+      const cleanRecovery = String(recoveryCode || '').trim();
+      const cleanCode = String(code || '').replace(/\D/g, '').slice(0, 6);
 
       const requestConfig = {
         headers: { Authorization: `Bearer ${challengeToken}` },
       };
 
-      if (!isEnrolled) {
+      if (!isEnrolled && !cleanRecovery) {
         await apiClient.post(
           '/auth/2fa/confirm',
           { code: cleanCode, challengeToken },
@@ -193,9 +194,13 @@ export function AuthProvider({ children }) {
         );
       }
 
+      const verifyBody = cleanRecovery
+        ? { recoveryCode: cleanRecovery, challengeToken }
+        : { totpToken: cleanCode, code: cleanCode, challengeToken };
+
       const response = await apiClient.post(
         '/auth/2fa/verify-login',
-        { totpToken: cleanCode, code: cleanCode, challengeToken },
+        verifyBody,
         requestConfig
       );
 

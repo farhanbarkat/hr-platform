@@ -154,6 +154,10 @@ export default function ProfileScreen() {
   const [showPasswords, setShowPasswords] = useState({ current: false, next: false, confirm: false });
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -258,6 +262,15 @@ export default function ProfileScreen() {
     }
   };
 
+  const clearLocalSession = async () => {
+    try {
+      await signOut();
+    } catch {
+      // Local logout still proceeds to login.
+    }
+    router.replace('/login');
+  };
+
   const handleSignOut = () => {
     Alert.alert('Sign out', 'Sign out of this OpsDeck account?', [
       { text: 'Cancel', style: 'cancel' },
@@ -265,12 +278,31 @@ export default function ProfileScreen() {
         text: 'Sign out',
         style: 'destructive',
         onPress: () => {
-          void signOut()
-            .then(() => router.replace('/login'))
-            .catch(() => router.replace('/login'));
+          void clearLocalSession();
         },
       },
     ]);
+  };
+
+  const submitDeleteAccount = async () => {
+    setDeleteError(null);
+    if (deleteConfirmation.trim().toUpperCase() !== 'DELETE') {
+      setDeleteError('Type DELETE to confirm.');
+      return;
+    }
+    setDeletingAccount(true);
+    try {
+      await apiRequest('/auth/delete-account', {
+        method: 'POST',
+        body: { confirmation: 'DELETE' },
+      });
+      setDeleteOpen(false);
+      await clearLocalSession();
+    } catch (requestError) {
+      setDeleteError(requestError instanceof Error ? requestError.message : 'Unable to delete account.');
+    } finally {
+      setDeletingAccount(false);
+    }
   };
 
   return (
@@ -394,6 +426,23 @@ export default function ProfileScreen() {
             />
             <Button label="Sign out" onPress={handleSignOut} danger style={styles.sectionButton} />
           </Card>
+
+          <SectionHeading title="Account" />
+          <Card>
+            <Text style={styles.securityCopy}>
+              Delete your OpsDeck login. Your account is disabled immediately; company HR may retain payroll records as required by law.
+            </Text>
+            <Button
+              label="Delete account"
+              danger
+              onPress={() => {
+                setDeleteError(null);
+                setDeleteConfirmation('');
+                setDeleteOpen(true);
+              }}
+              style={styles.sectionButton}
+            />
+          </Card>
         </>
       ) : null}
 
@@ -430,6 +479,41 @@ export default function ProfileScreen() {
             />
             <Text style={styles.hint}>Minimum 10 characters.</Text>
             <Button label="Update password" onPress={() => { void submitPassword(); }} loading={savingPassword} />
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={deleteOpen} animationType="slide" transparent onRequestClose={() => setDeleteOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Delete account</Text>
+              <Pressable accessibilityRole="button" onPress={() => setDeleteOpen(false)}>
+                <MaterialCommunityIcons name="close" size={22} color={COLORS.body} />
+              </Pressable>
+            </View>
+            <Text style={styles.securityCopy}>
+              This disables your login immediately. Type DELETE to confirm.
+            </Text>
+            {deleteError ? <ErrorNotice message={deleteError} /> : null}
+            <View style={styles.fieldBlock}>
+              <Text style={styles.fieldLabel}>Confirmation</Text>
+              <TextInput
+                value={deleteConfirmation}
+                onChangeText={setDeleteConfirmation}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                placeholder="DELETE"
+                placeholderTextColor={COLORS.muted}
+                style={styles.input}
+              />
+            </View>
+            <Button
+              label="Permanently delete account"
+              danger
+              onPress={() => { void submitDeleteAccount(); }}
+              loading={deletingAccount}
+            />
           </View>
         </View>
       </Modal>

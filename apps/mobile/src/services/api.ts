@@ -4,6 +4,7 @@ import {
   getRefreshToken,
   storeAuthTokens,
 } from './sessionStorage';
+import { notifySessionExpired } from './sessionExpire';
 import type { ApiEnvelope } from '../types';
 
 export class ApiError extends Error {
@@ -140,6 +141,7 @@ export const refreshSessionToken = async () => {
     } catch (error) {
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
         await clearAuthTokens();
+        notifySessionExpired();
       }
       throw error;
     }

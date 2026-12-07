@@ -58,7 +58,7 @@ function PayslipCard({ payslip }: { payslip: Payslip }) {
   return (
     <Card>
       <View style={styles.payslipHeader}>
-        <View>
+        <View style={styles.payslipMeta}>
           <Text style={styles.period}>{formatPeriod(payslip.period, payslip.payPeriodMonth, payslip.payPeriodYear)}</Text>
           <Text style={styles.description}>Net pay</Text>
         </View>
@@ -71,9 +71,14 @@ function PayslipCard({ payslip }: { payslip: Payslip }) {
 
 const styles = StyleSheet.create({
   payslipHeader: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 10,
+  },
+  payslipMeta: {
+    flex: 1,
+    flexShrink: 1,
   },
   period: {
     color: COLORS.ink,
@@ -84,6 +89,7 @@ const styles = StyleSheet.create({
     color: COLORS.body,
     fontSize: 12,
     marginTop: 4,
+    lineHeight: 17,
   },
   netPay: {
     color: COLORS.success,
