@@ -8,6 +8,8 @@ import {
   reset2FASetup,
   confirm2FASetup,
   verify2FALogin,
+  adminReset2FA,
+  deleteAccount,
   registerDeviceToken,
   getCurrentUser, 
   acceptUserInvite,
@@ -18,7 +20,7 @@ import {
   registerCompany,
   getPublicSaasPlans,
 } from '../controllers/auth.controller.js';
-import { verify2FAChallenge, verifyJWT } from '../middlewares/auth.middleware.js';
+import { authorizeRoles, verify2FAChallenge, verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
 import { loginRateLimit, passwordResetRateLimit, signupRateLimit } from '../middlewares/rateLimit.middleware.js';
 import { uploadCompanyLogo } from '../middlewares/upload.middleware.js';
@@ -86,6 +88,13 @@ router.post('/2fa/confirm', verify2FAChallenge, confirm2FASetup);
  *       - Authentication (2FA)
  */
 router.post('/2fa/verify-login', verify2FAChallenge, verify2FALogin);
+router.post(
+  '/2fa/admin-reset/:userId',
+  verifyJWT,
+  tenantMiddleware,
+  authorizeRoles('COMPANY_ADMIN', 'HR', 'SUPER_ADMIN'),
+  adminReset2FA
+);
 
 /**
  * @openapi
@@ -95,6 +104,7 @@ router.post('/2fa/verify-login', verify2FAChallenge, verify2FALogin);
  *       - Authentication
  */
 router.post('/logout', verifyJWT, tenantMiddleware, logout);
+router.post('/delete-account', verifyJWT, tenantMiddleware, deleteAccount);
 
 /**
  * @openapi

@@ -30,6 +30,7 @@ export default function WorkforceDirectory() {
   const [documentsEmployee, setDocumentsEmployee] = useState(null);
   const [reassignModal, setReassignModal] = useState(null);
   const [reassignFeedback, setReassignFeedback] = useState('');
+  const [resetting2FA, setResetting2FA] = useState(false);
 
   const managementRoles = ['COMPANY_ADMIN', 'ADMIN', 'HR', 'HR_MANAGER'];
   const isEmployeeManager = managementRoles.includes(
@@ -243,6 +244,37 @@ export default function WorkforceDirectory() {
       setDetailError(err.response?.data?.message || 'Could not resend invite.');
     } finally {
       setResendingInvite(false);
+    }
+  };
+
+  const handleAdminReset2FA = async () => {
+    const loginUserId =
+      selectedEmployee?.userId?._id ||
+      selectedEmployee?.userId ||
+      selectedEmployee?.user?._id;
+    if (!loginUserId) {
+      setDetailError('This person has no linked login account.');
+      return;
+    }
+    const reason = window.prompt(
+      'Reason for resetting two-factor authentication (required for audit log):'
+    );
+    if (!reason || reason.trim().length < 5) {
+      setDetailError('A reset reason of at least 5 characters is required.');
+      return;
+    }
+    try {
+      setResetting2FA(true);
+      setDetailError('');
+      setInviteFeedback('');
+      await apiClient.post(`/auth/2fa/admin-reset/${loginUserId}`, {
+        reason: reason.trim(),
+      });
+      setInviteFeedback('2FA reset. The user must enroll again on next login if policy requires it.');
+    } catch (err) {
+      setDetailError(err.response?.data?.message || 'Could not reset 2FA.');
+    } finally {
+      setResetting2FA(false);
     }
   };
 
@@ -524,6 +556,16 @@ export default function WorkforceDirectory() {
                     className="rounded border border-amber-200 bg-amber-50 px-3 py-1.5 text-[10px] font-mono font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
                   >
                     {resendingInvite ? 'SENDING…' : 'RESEND INVITE'}
+                  </button>
+                )}
+                {canManage && (selectedEmployee.userId?._id || selectedEmployee.userId) && (
+                  <button
+                    type="button"
+                    disabled={resetting2FA}
+                    onClick={() => { void handleAdminReset2FA(); }}
+                    className="rounded border border-[#EBEBEB] bg-white px-3 py-1.5 text-[10px] font-mono font-bold text-[#171717] hover:bg-[#FAFAFA] disabled:opacity-50"
+                  >
+                    {resetting2FA ? 'RESETTING…' : 'RESET 2FA'}
                   </button>
                 )}
                 <button

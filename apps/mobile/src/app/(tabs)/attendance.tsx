@@ -1,11 +1,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card, EmptyState, ErrorNotice, Page, SectionHeading, StatusPill } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../services/api';
+import { submitAttendancePunch } from '../../services/attendancePunch';
 import { COLORS } from '../../theme';
 import type { AttendanceRecord, EssDashboard, MyAttendancePayload } from '../../types';
 import { formatDateKey, formatDisplayDate, formatTime } from '../../utils/format';
@@ -167,23 +167,7 @@ export default function AttendanceScreen() {
     setPunching(true);
     setError(null);
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== 'granted') {
-        throw new Error('Allow location access while using OpsDeck to submit a GPS attendance punch.');
-      }
-      if (!(await Location.hasServicesEnabledAsync())) {
-        throw new Error('Turn on device location services and try again.');
-      }
-
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      await apiRequest(`/attendance/check-${direction}`, {
-        method: 'POST',
-        body: {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-          [`check${direction === 'in' ? 'In' : 'Out'}Method`]: 'GPS',
-        },
-      });
+      await submitAttendancePunch(direction);
       await Promise.all([loadMonth(cursor), loadTodayPunch()]);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Attendance punch failed.');

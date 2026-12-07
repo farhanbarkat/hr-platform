@@ -34,6 +34,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { deleteUploadedFile, uploadCertificateFile } from '../services/storage.service.js';
 import { buildAuthSessionPayload } from '../utils/authSessionResponse.js';
 import { getCompanyLogoExtension } from '../utils/companyLogo.js';
+import { evaluateTwoFactorRequirement } from '../services/twoFactorPolicy.service.js';
+import { AuditLog } from '../models/auditLog.model.js';
 
 const cookieOptions = {
   httpOnly: true,
@@ -41,8 +43,6 @@ const cookieOptions = {
   sameSite: 'strict',
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };
-
-const MANDATORY_2FA_ROLES = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HR'];
 
 const normalizeTotpCode = (value) => String(value || '').replace(/\D/g, '').slice(0, 6);
 const normalizeTotpSecret = (value) => String(value || '').replace(/\s+/g, '').toUpperCase();
@@ -363,29 +363,38 @@ export const login = asyncHandler(async (req, res) => {
   user.lockUntil = null;
   await user.save();
 
-  const hasEnrolledSecret = Boolean(user.twoFactorSecret && user.isTwoFactorEnabled);
-  const isMandatoryRole = MANDATORY_2FA_ROLES.includes(user.role);
+  const company = user.companyId
+    ? await Company.findById(user.companyId).select('isDemoCompany settings.requireStaffTwoFactor').lean()
+    : null;
+  const twoFactorPolicy = evaluateTwoFactorRequirement({ user, company });
 
-  // Fixed: Prevent mandatory role bypass if 2FA is not yet enrolled (resolves deadlock via challenge)
-  if (isMandatoryRole && !hasEnrolledSecret) {
+  if (twoFactorPolicy.requireEnrollment) {
     const challengeToken = generate2FAChallengeToken(user);
     return res.status(200).json(
       new ApiResponse(
         200,
-        { requires2FA: true, isEnrolled: false, challengeToken },
+        {
+          requires2FA: true,
+          isEnrolled: false,
+          challengeToken,
+          policyReason: twoFactorPolicy.reason,
+        },
         'Mandatory 2FA setup required for your role.'
       )
     );
   }
 
-  const requires2FA = user.isTwoFactorEnabled && hasEnrolledSecret;
-
-  if (requires2FA) {
+  if (twoFactorPolicy.requireChallenge) {
     const challengeToken = generate2FAChallengeToken(user);
     return res.status(200).json(
       new ApiResponse(
         200,
-        { requires2FA: true, isEnrolled: true, challengeToken },
+        {
+          requires2FA: true,
+          isEnrolled: true,
+          challengeToken,
+          policyReason: twoFactorPolicy.reason,
+        },
         '2FA verification required.'
       )
     );
@@ -869,6 +878,128 @@ export const registerDeviceToken = asyncHandler(async (req, res) => {
 
   return res.status(200).json(
     new ApiResponse(200, { registered: true }, 'Device token registered successfully.')
+  );
+});
+
+/**
+ * @desc    Admin/HR resets another user's 2FA (lost phone). Audited.
+ * @route   POST /api/v1/auth/2fa/admin-reset/:userId
+ */
+export const adminReset2FA = asyncHandler(async (req, res) => {
+  const targetUserId = req.params.userId;
+  const reason = String(req.body?.reason || '').trim();
+  if (!reason || reason.length < 5) {
+    throw new ApiError(400, 'A reset reason of at least 5 characters is required.');
+  }
+  if (!targetUserId) {
+    throw new ApiError(400, 'Target user id is required.');
+  }
+
+  const actor = req.user;
+  const companyId = actor.companyId?._id || actor.companyId;
+  const target = await User.findOne({ _id: targetUserId, companyId }).select(
+    '+twoFactorSecret +twoFactorRecoveryCodes'
+  );
+
+  if (!target) {
+    throw new ApiError(404, 'User not found in your company.');
+  }
+
+  if (String(target._id) === String(actor._id)) {
+    throw new ApiError(400, 'Use recovery codes or contact another admin to reset your own 2FA.');
+  }
+
+  // Prevent HR from resetting COMPANY_ADMIN / SUPER_ADMIN without matching rank.
+  const actorRole = String(actor.role || '').toUpperCase();
+  const targetRole = String(target.role || '').toUpperCase();
+  if (actorRole === 'HR' && ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR'].includes(targetRole)) {
+    throw new ApiError(403, 'HR cannot reset 2FA for admin or peer HR accounts.');
+  }
+
+  target.isTwoFactorEnabled = false;
+  target.twoFactorSecret = undefined;
+  target.twoFactorRecoveryCodes = [];
+  target.refreshTokens = [];
+  await target.save();
+
+  await AuditLog.create({
+    companyId,
+    performedBy: actor._id,
+    action: 'AUTH_2FA_ADMIN_RESET',
+    targetResource: 'User',
+    targetId: target._id,
+    details: {
+      reason,
+      targetEmail: target.email,
+      targetRole,
+      actorRole,
+    },
+    ipAddress: req.ip || req.headers['x-forwarded-for'] || '127.0.0.1',
+    userAgent: req.headers['user-agent'],
+  });
+
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      { userId: target._id, isTwoFactorEnabled: false },
+      'Two-factor authentication reset. The user must enroll again on next login if policy requires it.'
+    )
+  );
+});
+
+/**
+ * @desc    Authenticated account deletion request (Play Store / GDPR).
+ * @route   POST /api/v1/auth/delete-account
+ */
+export const deleteAccount = asyncHandler(async (req, res) => {
+  const confirmation = String(req.body?.confirmation || '').trim().toUpperCase();
+  if (confirmation !== 'DELETE') {
+    throw new ApiError(400, 'Type DELETE to confirm account deletion.');
+  }
+
+  const user = await User.findById(req.user._id).select(
+    '+password +twoFactorSecret +twoFactorRecoveryCodes'
+  );
+  if (!user) {
+    throw new ApiError(404, 'User not found.');
+  }
+
+  if (String(user.role || '').toUpperCase() === 'SUPER_ADMIN') {
+    throw new ApiError(403, 'Super Admin accounts cannot be self-deleted from the app.');
+  }
+
+  const companyId = user.companyId;
+  user.status = 'disabled';
+  user.refreshTokens = [];
+  user.pushTokens = [];
+  user.isTwoFactorEnabled = false;
+  user.twoFactorSecret = undefined;
+  user.twoFactorRecoveryCodes = [];
+  user.password = null;
+  await user.save();
+
+  await AuditLog.create({
+    companyId,
+    performedBy: user._id,
+    action: 'AUTH_ACCOUNT_DELETE_REQUEST',
+    targetResource: 'User',
+    targetId: user._id,
+    details: {
+      email: user.email,
+      role: user.role,
+      source: req.headers['x-opsdeck-client'] || 'unknown',
+    },
+    ipAddress: req.ip || req.headers['x-forwarded-for'] || '127.0.0.1',
+    userAgent: req.headers['user-agent'],
+  });
+
+  res.clearCookie('refreshToken', cookieOptions);
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      { deleted: true },
+      'Your account has been disabled and scheduled for data removal. Contact support if you need a status update.'
+    )
   );
 });
 

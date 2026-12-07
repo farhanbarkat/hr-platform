@@ -1,7 +1,14 @@
 import dotenv from 'dotenv';
 import path from 'node:path';
 import { configureDnsResolvers } from './config/dns.js';
-dotenv.config({ path: process.env.DOTENV_CONFIG_PATH || path.resolve(process.cwd(), '../../.env') });
+// Coolify / Docker inject env vars directly. Local monorepo still uses root .env.
+const dotenvPath =
+  process.env.DOTENV_CONFIG_PATH
+  || path.resolve(process.cwd(), '.env');
+dotenv.config({ path: dotenvPath });
+if (!process.env.MONGODB_URI) {
+  dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
+}
 configureDnsResolvers();
 import { createServer } from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';

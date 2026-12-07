@@ -48,6 +48,7 @@ export default function OrganizationSettings() {
     holidays: [],
     unpaidLeaveFineType: 'PER_DAY_SALARY',
     unpaidLeaveFixedFine: 0,
+    requireStaffTwoFactor: false,
   });
   const [originalTimezone, setOriginalTimezone] = useState('Asia/Karachi');
 
@@ -157,6 +158,7 @@ export default function OrganizationSettings() {
         holidays: (settings.holidays || []).map((date) => String(date).slice(0, 10)),
         unpaidLeaveFineType: settings.unpaidLeaveFineType || prev.unpaidLeaveFineType,
         unpaidLeaveFixedFine: settings.unpaidLeaveFixedFine ?? prev.unpaidLeaveFixedFine,
+        requireStaffTwoFactor: Boolean(settings.requireStaffTwoFactor),
         currency: company.currency || prev.currency,
         timezone,
       }));
@@ -429,6 +431,7 @@ export default function OrganizationSettings() {
           holidays: operatingParams.holidays,
           unpaidLeaveFineType: operatingParams.unpaidLeaveFineType,
           unpaidLeaveFixedFine: Number(operatingParams.unpaidLeaveFixedFine),
+          requireStaffTwoFactor: Boolean(operatingParams.requireStaffTwoFactor),
         },
       });
       setOriginalTimezone(operatingParams.timezone);
@@ -1507,6 +1510,24 @@ export default function OrganizationSettings() {
                 <option value="America/New_York">America/New_York</option>
                 <option value="UTC">UTC</option>
               </select>
+            </div>
+
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">STAFF TWO-FACTOR AUTH</label>
+              <label className="flex items-start gap-3 rounded border border-[#EBEBEB] bg-[#FAFAFA] px-3 py-3 text-xs text-[#171717]">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={Boolean(operatingParams.requireStaffTwoFactor)}
+                  onChange={(e) =>
+                    setOperatingParams({ ...operatingParams, requireStaffTwoFactor: e.target.checked })
+                  }
+                />
+                <span>
+                  Require 2FA for Employee / Manager / Helpdesk. Company Admin and HR always require 2FA
+                  (demo companies are exempt server-side).
+                </span>
+              </label>
             </div>
           </div>
 

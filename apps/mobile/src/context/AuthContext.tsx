@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ApiError, apiRequest, refreshSessionToken } from '../services/api';
+import { onSessionExpired } from '../services/sessionExpire';
 import {
   clearAuthTokens,
   getAccessToken,
@@ -53,6 +54,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void hydrateSession();
   }, [hydrateSession]);
+
+  useEffect(() => {
+    return onSessionExpired(() => {
+      setUser(null);
+      setSessionError(null);
+      setIsLoading(false);
+    });
+  }, []);
 
   const establishSession = useCallback(async (session: LoginSession) => {
     if (!session.accessToken || !session.refreshToken) {

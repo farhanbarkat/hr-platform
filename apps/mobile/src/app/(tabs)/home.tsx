@@ -1,13 +1,14 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Card, EmptyState, ErrorNotice, Page, SectionHeading, StatusPill, Button } from '../../components/ui';
 import { CalendarEventCard } from '../../components/CalendarEventCard';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../services/api';
+import { submitAttendancePunch } from '../../services/attendancePunch';
 import { getUpcomingCalendarEvents } from '../../services/calendar';
 import { COLORS } from '../../theme';
-import type { AssignedTask, CalendarEvent, EssDashboard } from '../../types';
+import type { CalendarEvent, EssDashboard } from '../../types';
 import { formatDateKey, formatDisplayDate, formatMoney, formatPeriod, formatTime, readableStatus } from '../../utils/format';
 
 export default function HomeScreen() {
@@ -16,6 +17,8 @@ export default function HomeScreen() {
   const [dashboard, setDashboard] = useState<EssDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [punchError, setPunchError] = useState<string | null>(null);
+  const [punching, setPunching] = useState(false);
   const [upcomingEvents, setUpcomingEvents] = useState<CalendarEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [eventsError, setEventsError] = useState<string | null>(null);
@@ -49,6 +52,19 @@ export default function HomeScreen() {
     void loadDashboard();
     void loadUpcomingEvents();
   }, [loadDashboard, loadUpcomingEvents]));
+
+  const handlePunch = async (direction: 'in' | 'out') => {
+    setPunching(true);
+    setPunchError(null);
+    try {
+      await submitAttendancePunch(direction);
+      await loadDashboard();
+    } catch (requestError) {
+      setPunchError(requestError instanceof Error ? requestError.message : 'Attendance punch failed.');
+    } finally {
+      setPunching(false);
+    }
+  };
 
   const handleSignOut = () => {
     Alert.alert('Sign out', 'Sign out of this OpsDeck account?', [
@@ -107,7 +123,7 @@ export default function HomeScreen() {
         <>
           <Card style={styles.attendanceCard}>
             <View style={styles.cardHeading}>
-              <View>
+              <View style={styles.cardHeadingText}>
                 <Text style={styles.eyebrow}>TODAY</Text>
                 <Text style={styles.cardTitle}>Attendance</Text>
               </View>
@@ -127,6 +143,28 @@ export default function HomeScreen() {
                 <Text style={styles.time}>{formatTime(todayRecord?.checkOutTime)}</Text>
               </View>
             </View>
+            {punchError ? (
+              <View style={styles.punchErrorBox}>
+                <Text style={styles.punchErrorText}>{punchError}</Text>
+              </View>
+            ) : null}
+            {todayRecord?.checkInTime && !todayRecord?.checkOutTime ? (
+              <Button
+                label="Punch out"
+                onPress={() => { void handlePunch('out'); }}
+                loading={punching}
+                style={styles.punchButton}
+              />
+            ) : !todayRecord?.checkInTime ? (
+              <Button
+                label="Punch in"
+                onPress={() => { void handlePunch('in'); }}
+                loading={punching}
+                style={styles.punchButton}
+              />
+            ) : (
+              <Text style={styles.punchDone}>Today’s punches are complete.</Text>
+            )}
             <Button label="Open attendance" secondary onPress={() => router.push('/(tabs)/attendance')} />
           </Card>
 
@@ -148,21 +186,10 @@ export default function HomeScreen() {
             style={styles.calendarButton}
           />
 
-          <SectionHeading
-            title="My tasks"
-            detail={`${dashboard.tasks.activeCount} active`}
-          />
-          {dashboard.tasks.items.length ? (
-            dashboard.tasks.items.map((task) => <TaskCard key={task._id} task={task} />)
-          ) : (
-            <Card><EmptyState title="No active tasks" detail="Your assigned tasks will appear here." /></Card>
-          )}
-
           <SectionHeading title="Your month" />
           <View style={styles.metrics}>
             <Metric label="Present days" value={dashboard.attendance.presentDays} />
             <Metric label="Late days" value={dashboard.attendance.lateDays} />
-            <Metric label="Active tasks" value={dashboard.tasks.activeCount} />
           </View>
 
           <SectionHeading title="Quick look" />
@@ -189,34 +216,6 @@ export default function HomeScreen() {
         </>
       ) : null}
     </Page>
-  );
-}
-
-function TaskCard({ task }: { task: AssignedTask }) {
-  const statusTone = task.isOverdue
-    ? 'danger'
-    : task.status === 'IN_PROGRESS'
-      ? 'success'
-      : 'warning';
-
-  return (
-    <Card>
-      <View style={styles.taskHeader}>
-        <Text style={styles.taskTitle}>{task.title}</Text>
-        <StatusPill label={readableStatus(task.status)} tone={statusTone} />
-      </View>
-      {task.description ? (
-        <Text numberOfLines={2} style={styles.taskDescription}>{task.description}</Text>
-      ) : null}
-      <View style={styles.taskMeta}>
-        <Text style={styles.taskPriority}>{readableStatus(task.priority)}</Text>
-        {task.deadline ? (
-          <Text style={[styles.taskDeadline, task.isOverdue && styles.taskOverdue]}>
-            {task.isOverdue ? 'Overdue · ' : 'Due · '}{formatDisplayDate(task.deadline)}
-          </Text>
-        ) : null}
-      </View>
-    </Card>
   );
 }
 
@@ -248,53 +247,20 @@ const styles = StyleSheet.create({
   calendarButton: {
     marginBottom: 20,
   },
-  taskHeader: {
-    alignItems: 'flex-start',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  taskTitle: {
-    color: COLORS.ink,
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  taskDescription: {
-    color: COLORS.body,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 7,
-  },
-  taskMeta: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    marginTop: 10,
-  },
-  taskPriority: {
-    color: COLORS.body,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  taskDeadline: {
-    color: COLORS.body,
-    fontSize: 11,
-  },
-  taskOverdue: {
-    color: COLORS.error,
-    fontWeight: '700',
-  },
   attendanceCard: {
     backgroundColor: COLORS.deepInk,
     borderColor: COLORS.deepInk,
   },
   cardHeading: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 10,
     marginBottom: 16,
+  },
+  cardHeadingText: {
+    flex: 1,
+    flexShrink: 1,
   },
   eyebrow: {
     color: COLORS.link,
@@ -312,6 +278,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     marginBottom: 17,
+  },
+  punchButton: {
+    marginBottom: 10,
+    backgroundColor: COLORS.link,
+  },
+  punchDone: {
+    color: COLORS.hairlineStrong,
+    fontSize: 13,
+    marginBottom: 10,
+  },
+  punchErrorBox: {
+    backgroundColor: 'rgba(180, 35, 24, 0.18)',
+    borderColor: COLORS.error,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  punchErrorText: {
+    color: COLORS.white,
+    fontSize: 13,
+    lineHeight: 18,
   },
   timeBlock: {
     flex: 1,
@@ -339,8 +328,10 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   metric: {
-    flex: 1,
-    minWidth: 72,
+    flexGrow: 1,
+    flexBasis: '42%',
+    maxWidth: '100%',
+    minWidth: 120,
     minHeight: 88,
     justifyContent: 'center',
     backgroundColor: COLORS.white,
@@ -357,8 +348,9 @@ const styles = StyleSheet.create({
   metricLabel: {
     color: COLORS.body,
     fontSize: 11,
-    lineHeight: 15,
+    lineHeight: 16,
     marginTop: 4,
+    flexShrink: 1,
   },
   quickRow: {
     alignItems: 'center',

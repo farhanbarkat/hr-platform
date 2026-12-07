@@ -22,6 +22,8 @@ export default function LoginScreen() {
   const [isEnrolled, setIsEnrolled] = useState(true);
   const [setupData, setSetupData] = useState(null);
   const [setupLoading, setSetupLoading] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -161,12 +163,18 @@ export default function LoginScreen() {
     }
   };
 
-  // Step 2: Verify OTP via AuthContext Engine
+  // Step 2: Verify OTP (or recovery code) via AuthContext Engine
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     const enteredOtp = otpCode.join('');
+    const enteredRecovery = recoveryCode.trim();
 
-    if (enteredOtp.length < 6) {
+    if (useRecoveryCode) {
+      if (!enteredRecovery) {
+        setErrorMessage('Enter a one-time recovery code.');
+        return;
+      }
+    } else if (enteredOtp.length < 6) {
       setErrorMessage('Please enter the full 6-digit verification code.');
       return;
     }
@@ -175,8 +183,12 @@ export default function LoginScreen() {
     setLoading(true);
 
     try {
-      // Calls AuthContext verify2FA so tokens & react state update synchronously
-      const res = await verify2FA(challengeToken, enteredOtp, isEnrolled);
+      const res = await verify2FA(
+        challengeToken,
+        enteredOtp,
+        isEnrolled,
+        useRecoveryCode ? enteredRecovery : null
+      );
       const targetDestination = returnTo || res?.homeRoute || resolveHomeRoute(res?.user || res);
       navigate(targetDestination, { replace: true });
     } catch (err) {
@@ -408,30 +420,56 @@ export default function LoginScreen() {
                     </button>
                   </div>
                 )}
-                <div
-                  onPaste={handleOtpPaste}
-                  className="flex justify-between gap-2 max-w-[340px] mx-auto"
-                >
-                  {otpCode.map((digit, idx) => (
-                    <input
-                      key={idx}
-                      id={`otp-${idx}`}
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={1}
-                      value={digit}
-                      onChange={(e) => handleOtpChange(idx, e.target.value)}
-                      onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                      className="w-11 h-12 text-center text-lg font-mono font-bold text-[#171717] bg-white border border-[#EBEBEB] rounded-md focus:border-[#0070F3] focus:ring-1 focus:ring-[#0070F3] focus:outline-none"
-                    />
-                  ))}
-                </div>
+                {!useRecoveryCode ? (
+                  <div
+                    onPaste={handleOtpPaste}
+                    className="flex justify-between gap-2 max-w-[340px] mx-auto"
+                  >
+                    {otpCode.map((digit, idx) => (
+                      <input
+                        key={idx}
+                        id={`otp-${idx}`}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={1}
+                        value={digit}
+                        onChange={(e) => handleOtpChange(idx, e.target.value)}
+                        onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                        className="w-11 h-12 text-center text-lg font-mono font-bold text-[#171717] bg-white border border-[#EBEBEB] rounded-md focus:border-[#0070F3] focus:ring-1 focus:ring-[#0070F3] focus:outline-none"
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <input
+                    type="text"
+                    value={recoveryCode}
+                    onChange={(e) => setRecoveryCode(e.target.value)}
+                    placeholder="One-time recovery code"
+                    className="w-full rounded-md border border-[#EBEBEB] bg-white px-3 py-3 text-sm font-mono text-[#171717] outline-none focus:border-[#0070F3]"
+                  />
+                )}
+                {isEnrolled ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseRecoveryCode((prev) => !prev);
+                      setErrorMessage('');
+                    }}
+                    className="mt-3 w-full text-center text-[11px] font-mono text-[#0070F3] underline"
+                  >
+                    {useRecoveryCode ? 'Use authenticator code instead' : 'Lost phone? Use a recovery code'}
+                  </button>
+                ) : null}
               </div>
 
               <div className="space-y-2">
                 <button
                   type="submit"
-                  disabled={loading || setupLoading || otpCode.some((d) => !d)}
+                  disabled={
+                    loading
+                    || setupLoading
+                    || (useRecoveryCode ? !recoveryCode.trim() : otpCode.some((d) => !d))
+                  }
                   className="w-full py-3 px-4 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-semibold rounded-md shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <span>{loading ? 'Verifying Credentials...' : isEnrolled ? 'Verify & Access Workspace' : 'Enable 2FA & Access Workspace'}</span>
@@ -443,6 +481,8 @@ export default function LoginScreen() {
                   onClick={() => {
                     setStep('CREDENTIALS');
                     setOtpCode(['', '', '', '', '', '']);
+                    setRecoveryCode('');
+                    setUseRecoveryCode(false);
                     setErrorMessage('');
                   }}
                   className="w-full py-2 text-xs font-mono text-[#4D4D4D] hover:text-[#171717] cursor-pointer"

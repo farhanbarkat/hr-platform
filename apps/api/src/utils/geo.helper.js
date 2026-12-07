@@ -60,7 +60,7 @@ export const validateGeofence = (userLat, userLng, company) => {
       isValid: false,
       distanceMeters,
       allowedRadius,
-      reason: `You are ${distanceMeters}m away from the office. Allowed radius is ${allowedRadius}m.`,
+      reason: `You are ${distanceMeters}m away from the office. Allowed radius is ${allowedRadius}m. Move closer to punch in.`,
     };
   }
 
