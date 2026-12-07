@@ -6,6 +6,7 @@ import { swaggerSpec } from './src/config/swagger.js';
 
 import { enforceReadOnlyImpersonation } from './src/middlewares/readOnly.middleware.js';
 import { errorHandler } from './src/middlewares/error.middleware.js';
+import { getHealth } from './src/controllers/health.controller.js';
 
 // Routers Import
 import authRouter from './src/routes/auth.routes.js';
@@ -70,15 +71,9 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.options(/(.*)/, cors(corsOptions));
 
-// 2. AB ROUTES LIKHEIN (Ab in sab par CORS headers lagenge):
-app.get('/api/v1/health', (req, res) => {
-  res.status(200).json({
-    status: 'OPERATIONAL',
-    nodeRegion: process.env.AWS_REGION || 'local',
-    tlsStandard: 'TLS 1.3 / AES-256-GCM',
-    timestamp: new Date().toISOString(),
-  });
-});
+// Health probes (Coolify often hits /health; app clients use /api/v1/health)
+app.get('/health', getHealth);
+app.get('/api/v1/health', getHealth);
 
 app.use(express.json({ limit: '16kb' }));
 app.use(express.urlencoded({ extended: true, limit: '16kb' }));
