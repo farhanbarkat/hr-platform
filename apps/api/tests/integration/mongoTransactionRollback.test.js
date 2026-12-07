@@ -80,29 +80,46 @@ describe('Mongo replica-set transactions (rollback)', () => {
   });
 
   test('abortTransaction rolls back manager + leave reassignment', async () => {
-    const session = await mongoose.startSession();
-    try {
-      session.startTransaction();
+    // Retry once — memory RS can throw TransientTransactionError / catalog-change
+    // when collections are first touched inside a multi-doc transaction.
+    let lastError;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const session = await mongoose.startSession();
+      try {
+        session.startTransaction();
 
-      await Employee.updateOne(
-        { _id: employee._id },
-        { $set: { managerId: managerB } },
-        { session }
-      );
-      await LeaveRequest.updateMany(
-        {
-          companyId,
-          employeeId: employee._id,
-          status: 'PENDING_MANAGER',
-        },
-        { $set: { assignedManagerId: managerB } },
-        { session }
-      );
+        await Employee.updateOne(
+          { _id: employee._id },
+          { $set: { managerId: managerB } },
+          { session }
+        );
+        await LeaveRequest.updateMany(
+          {
+            companyId,
+            employeeId: employee._id,
+            status: 'PENDING_MANAGER',
+          },
+          { $set: { assignedManagerId: managerB } },
+          { session }
+        );
 
-      await session.abortTransaction();
-    } finally {
-      session.endSession();
+        await session.abortTransaction();
+        lastError = null;
+        break;
+      } catch (error) {
+        lastError = error;
+        if (session.inTransaction()) {
+          try {
+            await session.abortTransaction();
+          } catch {
+            // ignore abort after failed ops
+          }
+        }
+      } finally {
+        session.endSession();
+      }
     }
+    if (lastError) throw lastError;
 
     const refreshed = await Employee.findById(employee._id).lean();
     expect(String(refreshed.managerId)).toBe(String(managerA));

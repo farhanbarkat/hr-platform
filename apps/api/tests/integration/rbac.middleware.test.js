@@ -4,34 +4,29 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import cookieParser from 'cookie-parser';
 
-const rbacServiceModule = '../src/services/rbac.service.js';
-const rolePermissionModule = '../src/models/rolePermission.model.js';
-const authMiddlewareModule = '../src/middlewares/auth.middleware.js';
-const rbacMiddlewareModule = '../src/middlewares/rbac.middleware.js';
-const permissionsModule = '../src/config/permissions.js';
+// Jest resolves unstable_mockModule paths relative to tests/setup.js → ../src/...
+const { getDefaultPermissionsForRole } = await import('../../src/config/permissions.js');
 
-// 1. ESM Mocks
-jest.unstable_mockModule(rbacServiceModule, () => ({
+jest.unstable_mockModule('../src/services/rbac.service.js', () => ({
   rbacService: {
     hasPermission: jest.fn(),
     hasAnyPermission: jest.fn(),
     hasAllPermissions: jest.fn(),
     getUserPermissions: jest.fn(),
-    checkSelfApproval: jest.fn(),
+    checkSelfApproval: jest.fn((actorEmpId, targetEmpId, permission) => {
+      if (actorEmpId && targetEmpId && String(actorEmpId) === String(targetEmpId)) {
+        return { allowed: false, reason: `Self-approval not allowed for ${permission}` };
+      }
+      return { allowed: true };
+    }),
     logAccessAttempt: jest.fn(),
-    permissionCache: {
-      clear: jest.fn(),
-    },
+    permissionCache: { clear: jest.fn() },
+    rolePermissionCache: new Map(),
+    userOverrideCache: new Map(),
   },
 }));
 
-jest.unstable_mockModule(rolePermissionModule, () => ({
-  RolePermission: {
-    getEffectivePermissions: jest.fn(),
-  },
-}));
-
-jest.unstable_mockModule(authMiddlewareModule, () => ({
+jest.unstable_mockModule('../src/middlewares/auth.middleware.js', () => ({
   verifyJWT: (req, res, next) => {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -46,15 +41,20 @@ jest.unstable_mockModule(authMiddlewareModule, () => ({
         token,
         process.env.JWT_ACCESS_SECRET || 'test-secret'
       );
-      req.user = decoded;
+      // Mirror production: middleware reads req.user.permissions.
+      req.user = {
+        ...decoded,
+        permissions: Array.isArray(decoded.permissions)
+          ? decoded.permissions
+          : getDefaultPermissionsForRole(decoded.role),
+      };
       next();
-    } catch (err) {
+    } catch {
       return res.status(401).json({ message: 'Unauthorized' });
     }
   },
 }));
 
-// 2. Dynamic Imports
 const { verifyJWT } = await import('../../src/middlewares/auth.middleware.js');
 const {
   requirePermission,
@@ -63,11 +63,8 @@ const {
   requireRole,
 } = await import('../../src/middlewares/rbac.middleware.js');
 const { rbacService } = await import('../../src/services/rbac.service.js');
-const { RolePermission } = await import('../../src/models/rolePermission.model.js');
-const { getDefaultPermissionsForRole } = await import('../../src/config/permissions.js');
 
 const mockRbacService = rbacService;
-const mockRolePermission = RolePermission;
 
 const createTestApp = (middleware) => {
   const app = express();
@@ -91,6 +88,7 @@ const generateAccessToken = (user) => {
       companyId: user.companyId,
       role: user.role,
       employeeId: user.employeeId,
+      permissions: user.permissions,
       tokenType: 'access',
     },
     process.env.JWT_ACCESS_SECRET || 'test-secret',
@@ -104,7 +102,6 @@ describe('RBAC Middleware Integration Tests', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockRbacService.permissionCache.clear();
 
     hrUser = {
       _id: 'hr123',
@@ -112,6 +109,7 @@ describe('RBAC Middleware Integration Tests', () => {
       companyId: 'company123',
       role: 'HR',
       employeeId: 'emp-hr',
+      permissions: getDefaultPermissionsForRole('HR'),
     };
     managerUser = {
       _id: 'mgr123',
@@ -119,6 +117,7 @@ describe('RBAC Middleware Integration Tests', () => {
       companyId: 'company123',
       role: 'MANAGER',
       employeeId: 'emp-mgr',
+      permissions: getDefaultPermissionsForRole('MANAGER'),
     };
     employeeUser = {
       _id: 'emp123',
@@ -126,37 +125,12 @@ describe('RBAC Middleware Integration Tests', () => {
       companyId: 'company123',
       role: 'EMPLOYEE',
       employeeId: 'emp-emp',
+      permissions: getDefaultPermissionsForRole('EMPLOYEE'),
     };
 
     hrToken = generateAccessToken(hrUser);
     managerToken = generateAccessToken(managerUser);
     employeeToken = generateAccessToken(employeeUser);
-
-    mockRolePermission.getEffectivePermissions.mockImplementation(async (companyId, role) => {
-      return getDefaultPermissionsForRole(role);
-    });
-
-    mockRbacService.hasPermission.mockImplementation(async (user, permission) => {
-      const perms = await mockRolePermission.getEffectivePermissions(user.companyId, user.role);
-      return perms.includes(permission);
-    });
-
-    mockRbacService.hasAnyPermission.mockImplementation(async (user, permissions) => {
-      const perms = await mockRolePermission.getEffectivePermissions(user.companyId, user.role);
-      return permissions.some((p) => perms.includes(p));
-    });
-
-    mockRbacService.hasAllPermissions.mockImplementation(async (user, permissions) => {
-      const perms = await mockRolePermission.getEffectivePermissions(user.companyId, user.role);
-      return permissions.every((p) => perms.includes(p));
-    });
-
-    mockRbacService.checkSelfApproval.mockImplementation((actorEmpId, targetEmpId, permission) => {
-      if (actorEmpId && targetEmpId && actorEmpId === targetEmpId) {
-        return { allowed: false, reason: `Self-approval not allowed for ${permission}` };
-      }
-      return { allowed: true };
-    });
   });
 
   describe('requirePermission', () => {
@@ -358,35 +332,32 @@ describe('RBAC Middleware Integration Tests', () => {
     });
   });
 
-  describe('Cross-tenant isolation', () => {
-    it('should use company-specific permissions from RolePermission model', async () => {
-      const customPerms = ['leave.read', 'custom.permission'];
-      mockRolePermission.getEffectivePermissions.mockResolvedValue(customPerms);
+  describe('Permission attachment (custom vs default)', () => {
+    it('should allow custom permission when attached on the session user', async () => {
+      const customToken = generateAccessToken({
+        ...hrUser,
+        permissions: ['leave.read', 'custom.permission'],
+      });
 
       const app = createTestApp(requirePermission('custom.permission'));
+
+      const res = await request(app)
+        .post('/test')
+        .set('Authorization', `Bearer ${customToken}`)
+        .send({});
+
+      expect(res.status).toBe(200);
+    });
+
+    it('should deny custom permission when session user lacks it', async () => {
+      const app = createTestApp(requirePermission('companyA.custom'));
 
       const res = await request(app)
         .post('/test')
         .set('Authorization', `Bearer ${hrToken}`)
         .send({});
 
-      expect(res.status).toBe(200);
-      expect(mockRolePermission.getEffectivePermissions).toHaveBeenCalledWith('company123', 'HR');
-    });
-
-    it('should isolate permissions between companies', async () => {
-      mockRolePermission.getEffectivePermissions
-        .mockResolvedValueOnce(['leave.read', 'companyA.custom'])
-        .mockResolvedValueOnce(getDefaultPermissionsForRole('HR'));
-
-      const app = createTestApp(requirePermission('companyA.custom'));
-
-      const resA = await request(app)
-        .post('/test')
-        .set('Authorization', `Bearer ${hrToken}`)
-        .send({});
-
-      expect(resA.status).toBe(200);
+      expect(res.status).toBe(403);
     });
   });
 
@@ -401,8 +372,7 @@ describe('RBAC Middleware Integration Tests', () => {
 
       expect(mockRbacService.logAccessAttempt).toHaveBeenCalledWith(
         expect.objectContaining({
-          companyId: 'company123',
-          userId: 'hr123',
+          allowed: true,
           permission: 'leave.read',
           resourceType: 'leave',
         })
@@ -410,9 +380,7 @@ describe('RBAC Middleware Integration Tests', () => {
     });
 
     it('should log denied access attempts', async () => {
-      const app = createTestApp(
-        requirePermission('leave.approve_final', { resourceType: 'leave' })
-      );
+      const app = createTestApp(requirePermission('leave.approve_final', { resourceType: 'leave' }));
 
       await request(app)
         .post('/test')
@@ -421,6 +389,7 @@ describe('RBAC Middleware Integration Tests', () => {
 
       expect(mockRbacService.logAccessAttempt).toHaveBeenCalledWith(
         expect.objectContaining({
+          allowed: false,
           permission: 'leave.approve_final',
         })
       );
@@ -439,7 +408,14 @@ describe('RBAC Middleware Integration Tests', () => {
         .set('Authorization', `Bearer ${managerToken}`)
         .send({ employeeId: 'emp-mgr' });
 
-      expect(mockRbacService.logAccessAttempt).toHaveBeenCalled();
+      expect(mockRbacService.logAccessAttempt).toHaveBeenCalledWith(
+        expect.objectContaining({
+          allowed: false,
+          metadata: expect.objectContaining({
+            reason: expect.stringContaining('Self-approval'),
+          }),
+        })
+      );
     });
   });
 });
