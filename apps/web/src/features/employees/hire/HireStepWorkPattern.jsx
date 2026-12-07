@@ -1,0 +1,219 @@
+import { forwardRef, useImperativeHandle, useState } from 'react';
+import { apiClient } from '../../../lib/apiClient.js';
+
+const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
+  { value, onChange, disabled = false, shifts = [], onShiftsChange, mode = 'hire' },
+  ref
+) {
+  const isEdit = mode === 'edit';
+  const [localError, setLocalError] = useState('');
+  const [showNewShift, setShowNewShift] = useState(false);
+  const [creatingShift, setCreatingShift] = useState(false);
+  const [shiftForm, setShiftForm] = useState({
+    name: '',
+    startTime: '09:00',
+    endTime: '18:00',
+    gracePeriodOverride: 15,
+  });
+
+  const setField = (field, next) => onChange({ ...value, [field]: next });
+
+  useImperativeHandle(ref, () => ({
+    async validate() {
+      setLocalError('');
+      if (!value.workMode) {
+        setLocalError('Work mode is required.');
+        return false;
+      }
+      return true;
+    },
+  }));
+
+  const createShift = async () => {
+    setLocalError('');
+    if (!shiftForm.name.trim()) {
+      setLocalError('Shift name is required.');
+      return;
+    }
+    try {
+      setCreatingShift(true);
+      const res = await apiClient.post('/shifts/templates', {
+        name: shiftForm.name.trim(),
+        startTime: shiftForm.startTime,
+        endTime: shiftForm.endTime,
+        gracePeriodOverride: Number(shiftForm.gracePeriodOverride) || 0,
+        isNightShift: false,
+        weeklyOffDays: [0],
+        isFlexibleTiming: false,
+        requiredWorkMinutes: 480,
+      });
+      const created = res.data?.data || res.data;
+      const id = created?._id || created?.id;
+      onShiftsChange?.([...(shifts || []), created]);
+      onChange({ ...value, shiftId: id });
+      setShowNewShift(false);
+      setShiftForm({ name: '', startTime: '09:00', endTime: '18:00', gracePeriodOverride: 15 });
+    } catch (err) {
+      setLocalError(err.response?.data?.message || 'Failed to create shift.');
+    } finally {
+      setCreatingShift(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3.5 text-xs font-sans">
+      {localError ? (
+        <div className="rounded border border-[#F7D4D6] bg-[#F7D4D6] p-3 font-mono text-[#EE0000]">
+          {localError}
+        </div>
+      ) : null}
+
+      <label className="block">
+        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Shift</span>
+        <select
+          disabled={disabled}
+          value={value.shiftId || ''}
+          onChange={(e) => {
+            if (e.target.value === '__new__') {
+              setShowNewShift(true);
+              return;
+            }
+            setField('shiftId', e.target.value);
+          }}
+          className="w-full rounded border border-[#EBEBEB] bg-white px-3 py-1.5 outline-none focus:border-[#0070F3]"
+        >
+          <option value="">Assign later</option>
+          {shifts.map((s) => (
+            <option key={s._id || s.id} value={s._id || s.id}>
+              {s.name}
+              {s.startTime && s.endTime ? ` (${s.startTime}–${s.endTime})` : ''}
+            </option>
+          ))}
+          <option value="__new__">+ New shift</option>
+        </select>
+      </label>
+
+      {showNewShift ? (
+        <div className="space-y-2 rounded border border-[#D3E5FF] bg-[#F5F9FF] p-3">
+          <p className="text-[10px] font-mono font-bold uppercase text-[#0070F3]">Create shift template</p>
+          <input
+            disabled={creatingShift || disabled}
+            placeholder="Name *"
+            value={shiftForm.name}
+            onChange={(e) => setShiftForm({ ...shiftForm, name: e.target.value })}
+            className="w-full rounded border border-[#EBEBEB] bg-white px-3 py-1.5 outline-none focus:border-[#0070F3]"
+          />
+          <div className="grid grid-cols-3 gap-2">
+            <label className="block">
+              <span className="mb-1 block text-[9px] font-mono uppercase text-[#4D4D4D]">Start</span>
+              <input
+                type="time"
+                disabled={creatingShift || disabled}
+                value={shiftForm.startTime}
+                onChange={(e) => setShiftForm({ ...shiftForm, startTime: e.target.value })}
+                className="w-full rounded border border-[#EBEBEB] bg-white px-2 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[9px] font-mono uppercase text-[#4D4D4D]">End</span>
+              <input
+                type="time"
+                disabled={creatingShift || disabled}
+                value={shiftForm.endTime}
+                onChange={(e) => setShiftForm({ ...shiftForm, endTime: e.target.value })}
+                className="w-full rounded border border-[#EBEBEB] bg-white px-2 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[9px] font-mono uppercase text-[#4D4D4D]">Grace (min)</span>
+              <input
+                type="number"
+                disabled={creatingShift || disabled}
+                value={shiftForm.gracePeriodOverride}
+                onChange={(e) => setShiftForm({ ...shiftForm, gracePeriodOverride: e.target.value })}
+                className="w-full rounded border border-[#EBEBEB] bg-white px-2 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+              />
+            </label>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={creatingShift || disabled}
+              onClick={createShift}
+              className="rounded bg-[#0070F3] px-3 py-1.5 text-[10px] font-mono font-bold text-white disabled:opacity-50"
+            >
+              {creatingShift ? 'SAVING…' : 'SAVE SHIFT'}
+            </button>
+            <button
+              type="button"
+              disabled={creatingShift}
+              onClick={() => setShowNewShift(false)}
+              className="rounded border border-[#EBEBEB] bg-white px-3 py-1.5 text-[10px] font-mono font-bold"
+            >
+              CANCEL
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {isEdit ? (
+        <label className="block">
+          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Shift effective from</span>
+          <input
+            type="date"
+            disabled={disabled}
+            value={value.shiftEffectiveFrom || ''}
+            onChange={(e) => setField('shiftEffectiveFrom', e.target.value)}
+            className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+          />
+          <span className="mt-1 block text-[10px] text-[#4D4D4D]">
+            Creates a dated shift assignment. Attendance before this date stays on the previous shift.
+          </span>
+        </label>
+      ) : null}
+
+      <label className="block">
+        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Work mode *</span>
+        <select
+          disabled={disabled}
+          value={value.workMode || 'ON_SITE'}
+          onChange={(e) => setField('workMode', e.target.value)}
+          className="w-full rounded border border-[#EBEBEB] bg-white px-3 py-1.5 outline-none focus:border-[#0070F3]"
+        >
+          <option value="ON_SITE">On-site</option>
+          <option value="HYBRID">Hybrid</option>
+          <option value="REMOTE">Remote</option>
+        </select>
+      </label>
+
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          disabled={disabled}
+          checked={Boolean(value.allowRemoteAttendance)}
+          onChange={(e) => setField('allowRemoteAttendance', e.target.checked)}
+          className="mt-0.5"
+        />
+        <span>
+          <span className="block font-medium text-[#171717]">Allow remote / WFH punch</span>
+          <span className="text-[10px] text-[#4D4D4D]">Bypasses office geofence when punching from outside.</span>
+        </span>
+      </label>
+
+      {value.allowRemoteAttendance || value.workMode === 'REMOTE' || value.workMode === 'HYBRID' ? (
+        <label className="block">
+          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Remote access until</span>
+          <input
+            type="date"
+            disabled={disabled}
+            value={value.remoteAccessUntil || ''}
+            onChange={(e) => setField('remoteAccessUntil', e.target.value)}
+            className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+          />
+        </label>
+      ) : null}
+    </div>
+  );
+});
+
+export default HireStepWorkPattern;

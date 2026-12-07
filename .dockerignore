@@ -1,0 +1,19 @@
+# Used when Coolify build context is the repository root (web image).
+node_modules
+**/node_modules
+.git
+.github
+.expo
+**/.env
+**/.env.*
+!**/.env.example
+**/coverage
+**/dist
+apps/api/Public
+apps/api/public/uploads
+apps/api/public/temp
+apps/mobile
+*.log
+.DS_Store
+agent-transcripts
+docs/internal

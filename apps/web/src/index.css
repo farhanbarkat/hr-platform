@@ -1,0 +1,44 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+/* Point explicitly to packages/ui and apps/web */
+@source "../../../packages/ui/src/**/*.{js,jsx,ts,tsx}";
+@source "../../packages/ui/src/**/*.{js,jsx,ts,tsx}";
+@source "./**/*.{js,jsx,ts,tsx}";
+
+@theme {
+  --color-ink: #171717;
+  --color-paper: #FAFAFA;
+  --color-slate: #4D4D4D;
+  --color-brass: #0070F3;
+  --color-ledger: #EBEBEB;
+  --color-deep-ink: #171717;
+  --color-semantic-green: #0070F3;
+  --color-semantic-amber: #F5A623;
+  --color-semantic-red: #EE0000;
+  --color-semantic-blue: #0070F3;
+  --color-link: #0070F3;
+  --color-link-deep: #0761D1;
+  --color-link-soft: #D3E5FF;
+  --color-canvas: #FFFFFF;
+  --color-canvas-soft: #FAFAFA;
+  --color-canvas-soft-2: #F5F5F5;
+  --color-hairline: #EBEBEB;
+  --color-muted: #888888;
+  --color-violet: #7928CA;
+  --color-cyan: #50E3C2;
+  --font-sans: 'IBM Plex Sans', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+}
+
+body {
+  margin: 0;
+  background-color: #FAFAFA;
+  color: #171717;
+  font-family: 'IBM Plex Sans', sans-serif;
+}
+
+::selection {
+  background: #171717;
+  color: #F2F2F2;
+}

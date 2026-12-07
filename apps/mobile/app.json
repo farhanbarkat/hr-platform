@@ -1,0 +1,79 @@
+{
+  "expo": {
+    "name": "OpsDeck",
+    "slug": "opsdeck-mobile",
+    "scheme": "opsdeck",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/app-icon.png",
+    "privacy": "https://app.opsdeck.pk/privacy",
+    "extra": {
+      "privacyPolicyUrl": "https://app.opsdeck.pk/privacy",
+      "deleteAccountUrl": "https://app.opsdeck.pk/delete-account"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.nexustech.hrplatform",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "OpsDeck uses your location only when you submit an attendance punch."
+      }
+    },
+    "android": {
+      "package": "com.nexustech.hrplatform",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/app-mark.png",
+        "backgroundColor": "#0E1826"
+      },
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.ACTIVITY_RECOGNITION"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "OpsDeck uses your location only when you submit an attendance punch.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": false
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/opsdeck-logo.png",
+          "imageWidth": 240,
+          "resizeMode": "contain",
+          "backgroundColor": "#F6F5F1"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
+            "minSdkVersion": 24
+          }
+        }
+      ]
+    ]
+  }
+}

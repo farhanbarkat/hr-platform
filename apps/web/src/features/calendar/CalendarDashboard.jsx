@@ -1,0 +1,144 @@
+import { useState, useEffect } from 'react';
+import { apiClient } from '../../lib/apiClient.js';
+import EventFormModal from './EventFormModal.jsx';
+import EventLinkControls, { EventModeBadge } from './EventLinkControls.jsx';
+
+export default function CalendarDashboard() {
+  const [events, setEvents] = useState([]);
+  const [timezone, setTimezone] = useState('UTC');
+  const [loading, setLoading] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [feedback, setFeedback] = useState({ type: '', text: '' });
+
+  const [editingEvent, setEditingEvent] = useState(null);
+  const [formSaving, setFormSaving] = useState(false);
+
+  const fetchEvents = async () => {
+    try {
+      setLoading(true);
+      const res = await apiClient.get('/calendar');
+      setEvents(res.data?.data?.events || []);
+      setTimezone(res.data?.data?.timezone || 'UTC');
+    } catch {
+      setFeedback({ type: 'error', text: 'Failed to load calendar events.' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => fetchEvents(), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const handleSaveEvent = async (eventForm) => {
+    try {
+      setFormSaving(true);
+      const payload = { ...eventForm, startDate: new Date(eventForm.startDate).toISOString(), endDate: new Date(eventForm.endDate).toISOString() };
+      if (editingEvent) await apiClient.put(`/calendar/${editingEvent._id}`, payload);
+      else await apiClient.post('/calendar', payload);
+      setFeedback({ type: 'success', text: 'Calendar event created successfully!' });
+      setIsModalOpen(false);
+      setEditingEvent(null);
+      fetchEvents();
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to save event.' });
+    } finally {
+      setFormSaving(false);
+    }
+  };
+
+  const handleDeleteEvent = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this event?')) return;
+    try {
+      await apiClient.delete(`/calendar/${id}`);
+      setFeedback({ type: 'success', text: 'Event deleted successfully.' });
+      fetchEvents();
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to delete event.' });
+    }
+  };
+
+  return (
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-24">
+      {/* Header */}
+      <div className="flex justify-between items-center pb-4 border-b border-[#EBEBEB]">
+        <div>
+          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
+            WORKSPACE // COMPANY CALENDAR & HOLIDAYS
+          </span>
+          <h1 className="text-2xl font-serif font-bold text-[#171717] mt-0.5">
+            Schedules & Events
+          </h1>
+          <p className="text-xs text-[#4D4D4D] mt-0.5">
+            Timezone: <span className="font-mono font-bold text-[#0070F3]">{timezone}</span>
+          </p>
+        </div>
+
+        <button
+          onClick={() => { setEditingEvent(null); setIsModalOpen(true); }}
+          className="px-4 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
+        >
+          + Add Event / Holiday
+        </button>
+      </div>
+
+      {feedback.text && (
+        <div className={`p-3 rounded text-xs font-mono border ${
+          feedback.type === 'success' ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]' : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
+        }`}>
+          {feedback.text}
+        </div>
+      )}
+
+      {/* Events List Grid */}
+      <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-2xs space-y-4">
+        <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+          UPCOMING EVENTS & HOLIDAYS ({events.length})
+        </h3>
+
+        {loading ? (
+          <div className="py-12 text-center text-xs font-mono text-[#4D4D4D]">
+            Loading calendar events...
+          </div>
+        ) : events.length === 0 ? (
+          <div className="py-12 text-center text-xs font-mono text-[#4D4D4D]">
+            No calendar events scheduled.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {events.map((ev) => (
+              <div key={ev._id} onClick={() => { setEditingEvent(ev); setIsModalOpen(true); }} className="p-4 rounded-lg border border-[#EBEBEB] bg-[#FAFAFA] space-y-2 flex flex-col justify-between cursor-pointer">
+                <div>
+                  <div className="flex justify-between items-start">
+                    <span className="font-bold text-sm text-[#171717]">{ev.title}</span>
+                    <div className="flex items-center gap-1"><span className="text-[9px] font-mono px-2 py-0.5 rounded bg-[#D3E5FF] text-[#0070F3] border border-[#EBEBEB] font-bold">{ev.type}</span><EventModeBadge event={ev} /></div>
+                  </div>
+                  {ev.description && (
+                    <p className="text-xs text-[#4D4D4D] mt-1">{ev.description}</p>
+                  )}
+                  <div className="text-[10px] font-mono text-[#4D4D4D] mt-3 space-y-0.5">
+                    <div><b>From:</b> {new Date(ev.startDate).toLocaleString()}</div>
+                    <div><b>To:</b> {new Date(ev.endDate).toLocaleString()}</div>
+                  </div>
+                </div>
+                <EventLinkControls event={ev} />
+
+                <div className="pt-3 border-t border-[#EBEBEB]/60 flex justify-end">
+                  <button
+                    onClick={(event) => { event.stopPropagation(); handleDeleteEvent(ev._id); }}
+                    className="text-xs font-mono text-[#EE0000] hover:underline cursor-pointer"
+                  >
+                    Delete Event
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <EventFormModal isOpen={isModalOpen} event={editingEvent} loading={formSaving} onClose={() => { setIsModalOpen(false); setEditingEvent(null); }} onSubmit={handleSaveEvent} />
+    </div>
+  );
+}

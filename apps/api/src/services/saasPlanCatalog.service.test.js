@@ -1,0 +1,136 @@
+import { jest } from '@jest/globals';
+import { PLAN_CONFIG } from '../constants/modules.js';
+
+const systemConfig = {
+  setSetting: jest.fn(),
+};
+
+const PlatformSetting = {
+  findOne: jest.fn(),
+};
+
+PlatformSetting.findOne.mockReturnValue({
+  lean: jest.fn().mockResolvedValue(null),
+});
+
+jest.unstable_mockModule('../src/services/systemConfig.service.js', () => ({ systemConfig }));
+jest.unstable_mockModule('../src/models/platformSetting.model.js', () => ({ PlatformSetting }));
+
+const {
+  getSaasPlanCatalog,
+  matchesCanonicalPlanEntitlements,
+  saveSaasPlan,
+} = await import('./saasPlanCatalog.service.js');
+
+describe('SaaS plan catalog', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    PlatformSetting.findOne.mockReturnValue({
+      lean: jest.fn().mockResolvedValue(null),
+    });
+  });
+
+  it('returns the three canonical defaults as detached configuration', async () => {
+    const catalog = await getSaasPlanCatalog();
+    catalog.STARTER.enabledModules.push('PAYROLL');
+
+    expect(Object.keys(catalog)).toEqual(['STARTER', 'BUSINESS_PRO', 'ENTERPRISE']);
+    expect(PLAN_CONFIG.STARTER.enabledModules).not.toContain('PAYROLL');
+  });
+
+  it('reads the persisted catalog so updated defaults are returned immediately', async () => {
+    PlatformSetting.findOne.mockReturnValue({
+      lean: jest.fn().mockResolvedValue({
+        value: {
+          ...PLAN_CONFIG,
+          BUSINESS_PRO: {
+            maxEmployees: 210,
+            monthlyPricePkr: 42000,
+            enabledModules: ['CORE_HR', 'PAYROLL'],
+          },
+        },
+      }),
+    });
+
+    const catalog = await getSaasPlanCatalog();
+
+    expect(catalog.BUSINESS_PRO).toEqual({
+      maxEmployees: 210,
+      monthlyPricePkr: 42000,
+      enabledModules: ['CORE_HR', 'PAYROLL'],
+    });
+  });
+
+  it('migrates persisted legacy default tiers to the current seat and price values', async () => {
+    PlatformSetting.findOne.mockReturnValue({
+      lean: jest.fn().mockResolvedValue({
+        value: {
+          STARTER: { maxEmployees: 25, monthlyPricePkr: 12000, enabledModules: [...PLAN_CONFIG.STARTER.enabledModules] },
+          BUSINESS_PRO: { maxEmployees: 150, monthlyPricePkr: 35000, enabledModules: [...PLAN_CONFIG.BUSINESS_PRO.enabledModules] },
+          ENTERPRISE: { maxEmployees: 1000, monthlyPricePkr: 85000, enabledModules: [...PLAN_CONFIG.ENTERPRISE.enabledModules] },
+        },
+      }),
+    });
+
+    const catalog = await getSaasPlanCatalog();
+
+    expect(catalog.STARTER.maxEmployees).toBe(25);
+    expect(catalog.STARTER.monthlyPricePkr).toBe(6000);
+    expect(catalog.BUSINESS_PRO.maxEmployees).toBe(50);
+    expect(catalog.BUSINESS_PRO.monthlyPricePkr).toBe(10000);
+    expect(catalog.ENTERPRISE.maxEmployees).toBe(200);
+    expect(catalog.ENTERPRISE.monthlyPricePkr).toBe(50000);
+  });
+
+  it('migrates the previous public catalog prices but keeps custom edits', async () => {
+    PlatformSetting.findOne.mockReturnValue({
+      lean: jest.fn().mockResolvedValue({
+        value: {
+          STARTER: { maxEmployees: 25, monthlyPricePkr: 7000, enabledModules: [...PLAN_CONFIG.STARTER.enabledModules] },
+          BUSINESS_PRO: { maxEmployees: 50, monthlyPricePkr: 15000, enabledModules: [...PLAN_CONFIG.BUSINESS_PRO.enabledModules] },
+          ENTERPRISE: { maxEmployees: 200, monthlyPricePkr: 60000, enabledModules: [...PLAN_CONFIG.ENTERPRISE.enabledModules] },
+        },
+      }),
+    });
+
+    const catalog = await getSaasPlanCatalog();
+
+    expect(catalog.STARTER.monthlyPricePkr).toBe(6000);
+    expect(catalog.BUSINESS_PRO.monthlyPricePkr).toBe(10000);
+    expect(catalog.ENTERPRISE.monthlyPricePkr).toBe(50000);
+  });
+
+  it('distinguishes a tenant-specific seat override from the canonical plan', () => {
+    const starter = {
+      maxEmployees: 25,
+      monthlyPricePkr: 7000,
+      enabledModules: ['CORE_HR', 'ATTENDANCE', 'LEAVES', 'EVENTS'],
+    };
+
+    expect(matchesCanonicalPlanEntitlements(starter, starter)).toBe(true);
+    expect(matchesCanonicalPlanEntitlements({
+      ...starter,
+      maxEmployees: 10,
+    }, starter)).toBe(false);
+  });
+
+  it('persists edited tier limits, prices, and module sets in the shared catalog', async () => {
+    const catalog = await saveSaasPlan('BUSINESS_PRO', {
+      maxEmployees: 210,
+      monthlyPricePkr: 42000,
+      enabledModules: ['CORE_HR', 'PAYROLL', 'PAYROLL'],
+    });
+
+    expect(catalog.BUSINESS_PRO).toEqual({
+      maxEmployees: 210,
+      monthlyPricePkr: 42000,
+      enabledModules: ['CORE_HR', 'PAYROLL'],
+    });
+    expect(systemConfig.setSetting).toHaveBeenCalledWith(
+      'saasPlanCatalog',
+      catalog,
+      'Editable defaults for the three canonical SaaS subscription plans.',
+      false
+    );
+  });
+});

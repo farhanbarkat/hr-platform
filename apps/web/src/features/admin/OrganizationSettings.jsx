@@ -1,0 +1,1780 @@
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { apiClient } from '../../lib/apiClient.js';
+import WorksiteMapPicker from './WorksiteMapPicker.jsx';
+
+export default function OrganizationSettings() {
+  const [activeTab, setActiveTab] = useState('templates'); // 'templates' | 'tax' | 'hours' | 'announcements' | 'location'
+  const [loading, setLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [actionStatus, setActionStatus] = useState('');
+  const [actionError, setActionError] = useState('');
+
+  // -------------------------------------------------------------
+  // TAB 1: WORD-STYLE DOCUMENT EDITOR STATE
+  // -------------------------------------------------------------
+  const [templates, setTemplates] = useState([]);
+  const [selectedType, setSelectedType] = useState('offerLetter');
+  const [activeTemplate, setActiveTemplate] = useState(null);
+  const [templateTitle, setTemplateTitle] = useState('');
+  
+  // Word Canvas Ref
+  const editorRef = useRef(null);
+
+  // -------------------------------------------------------------
+  // TAB 2: TAX SLABS STATE
+  // -------------------------------------------------------------
+  const [slabs, setSlabs] = useState([]);
+  const [countryCode] = useState('PK');
+  const [taxYear, setTaxYear] = useState('2024-2025');
+  const [sampleSalary, setSampleSalary] = useState(250000);
+  const [simulationResult, setSimulationResult] = useState(null);
+  const [simulating, setSimulating] = useState(false);
+
+  // -------------------------------------------------------------
+  // TAB 3: OPERATING PARAMETERS
+  // -------------------------------------------------------------
+  const [operatingParams, setOperatingParams] = useState({
+    workingHoursStart: '09:00',
+    workingHoursEnd: '18:00',
+    gracePeriodMinutes: 15,
+    annualQuota: 14,
+    casualQuota: 10,
+    sickQuota: 8,
+    currency: 'PKR',
+    timezone: 'Asia/Karachi',
+    allowUnpaidNegativeBalance: true,
+    salaryCalculationBasis: 'CALENDAR_DAYS',
+    weeklyOffDays: [0],
+    holidays: [],
+    unpaidLeaveFineType: 'PER_DAY_SALARY',
+    unpaidLeaveFixedFine: 0,
+    requireStaffTwoFactor: false,
+  });
+  const [originalTimezone, setOriginalTimezone] = useState('Asia/Karachi');
+
+  // -------------------------------------------------------------
+  // TAB 4: ANNOUNCEMENTS
+  // -------------------------------------------------------------
+  const [announcements, setAnnouncements] = useState([]);
+  const [departments, setDepartments] = useState([]);
+  const [announcementForm, setAnnouncementForm] = useState({
+    title: '',
+    targetAudience: 'all',
+    targetDepartmentId: '',
+    body: '',
+  });
+
+  const [worksiteSettings, setWorksiteSettings] = useState({
+    address: '',
+    latitude: 31.5204,
+    longitude: 74.3587,
+    allowedRadiusMeters: 150,
+    redisQueuePrefix: 'hr-platform:attendance',
+  });
+
+  // 1. Load Letter Templates
+  const loadTemplates = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await apiClient.get('/letter-templates');
+      if (!res?.data) throw new Error('Access denied or data unavailable');
+      const list = res.data?.data?.templates || res.data?.data || [];
+      setTemplates(Array.isArray(list) ? list : []);
+
+      const current = (Array.isArray(list) ? list : []).find((t) => t.templateType === selectedType) || list[0];
+      if (current) {
+        setActiveTemplate(current);
+        setSelectedType(current.templateType);
+        setTemplateTitle(current.title || '');
+        if (editorRef.current) {
+          editorRef.current.innerHTML = current.bodyContent || '';
+        }
+      }
+    } catch (err) {
+      console.error('Failed to load letter templates:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedType]);
+
+  // Sync editor content whenever active template changes
+  useEffect(() => {
+    if (editorRef.current && activeTemplate) {
+      editorRef.current.innerHTML = activeTemplate.bodyContent || '';
+    }
+  }, [activeTemplate]);
+
+  // 2. Load Tax Slabs
+  const loadTaxSlabs = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await apiClient.get(`/tax-slabs?country=${countryCode}&all=false`);
+      if (!res?.data) {
+        throw new Error('Access denied or data unavailable');
+      }
+      if (!res?.data) throw new Error('Access denied or data unavailable');
+      const payload = res.data?.data;
+      if (payload?.slabs && payload.slabs.length > 0) {
+        const activeSlabDoc = payload.slabs[0];
+        setTaxYear(activeSlabDoc.taxYear || '2024-2025');
+        const sorted = (activeSlabDoc.slabs || []).map((s) => ({
+          minIncome: s.minIncome || 0,
+          maxIncome: s.maxIncome !== undefined && s.maxIncome !== null ? s.maxIncome : '',
+          baseTax: s.baseTax || s.fixedTax || 0,
+          rate: s.rate !== undefined ? s.rate : 0,
+        }));
+        setSlabs(sorted);
+      } else {
+        setSlabs([]);
+      }
+    } catch (err) {
+      console.error('Failed to load tax slabs:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [countryCode]);
+
+  // 3. Load Operating Parameters
+  const loadOperatingParams = useCallback(async () => {
+    try {
+      const res = await apiClient.get('/companies/me');
+      const company = res.data?.data || res.data || {};
+      const settings = company.settings || {};
+      const attendance = settings.attendance || {};
+      const workingHours = settings.workingHours || {};
+      const leaveDefaults = settings.leavePolicyDefaults || {};
+      const timezone = company.defaultTimezone || 'Asia/Karachi';
+
+      setOperatingParams((prev) => ({
+        ...prev,
+        workingHoursStart: workingHours.start || attendance.shiftStart || prev.workingHoursStart,
+        workingHoursEnd: workingHours.end || attendance.shiftEnd || prev.workingHoursEnd,
+        gracePeriodMinutes: settings.gracePeriodMinutes ?? attendance.gracePeriodMinutes ?? prev.gracePeriodMinutes,
+        annualQuota: leaveDefaults.annualQuota ?? prev.annualQuota,
+        casualQuota: leaveDefaults.casualQuota ?? prev.casualQuota,
+        sickQuota: leaveDefaults.sickQuota ?? prev.sickQuota,
+        salaryCalculationBasis: settings.salaryCalculationBasis || prev.salaryCalculationBasis,
+        weeklyOffDays: settings.weeklyOffDays || prev.weeklyOffDays,
+        holidays: (settings.holidays || []).map((date) => String(date).slice(0, 10)),
+        unpaidLeaveFineType: settings.unpaidLeaveFineType || prev.unpaidLeaveFineType,
+        unpaidLeaveFixedFine: settings.unpaidLeaveFixedFine ?? prev.unpaidLeaveFixedFine,
+        requireStaffTwoFactor: Boolean(settings.requireStaffTwoFactor),
+        currency: company.currency || prev.currency,
+        timezone,
+      }));
+      setOriginalTimezone(timezone);
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Failed to load company settings.');
+    }
+  }, []);
+
+  // 4. Load Announcements
+  const loadAnnouncements = useCallback(async () => {
+    try {
+      setLoading(true);
+      const [annRes, deptRes] = await Promise.allSettled([
+        apiClient.get('/announcements'),
+        apiClient.get('/departments'),
+      ]);
+
+      if (annRes.status === 'fulfilled') {
+        const list = annRes.value.data?.data || [];
+        setAnnouncements(Array.isArray(list) ? list : []);
+      }
+
+      if (deptRes.status === 'fulfilled') {
+        const depts = deptRes.value.data?.data || [];
+        setDepartments(Array.isArray(depts) ? depts : []);
+      }
+    } catch (err) {
+      console.error('Failed to load announcements feed:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadWorksiteSettings = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await apiClient.get('/companies/me');
+      if (!res?.data?.data) {
+        throw new Error('Access denied or data unavailable');
+      }
+      const company = res.data.data;
+      setWorksiteSettings({
+        address: company.worksiteLocation?.address || '',
+        latitude: company.worksiteLocation?.latitude ?? 31.5204,
+        longitude: company.worksiteLocation?.longitude ?? 74.3587,
+        allowedRadiusMeters: company.allowedRadiusMeters ?? 150,
+        redisQueuePrefix: company.settings?.attendance?.redisQueuePrefix || 'hr-platform:attendance',
+      });
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Failed to load worksite settings.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setActionError('');
+    setActionStatus('');
+    if (activeTab === 'templates') loadTemplates();
+    if (activeTab === 'tax') loadTaxSlabs();
+    if (activeTab === 'hours') loadOperatingParams();
+    if (activeTab === 'announcements') loadAnnouncements();
+    if (activeTab === 'location') loadWorksiteSettings();
+  }, [activeTab, loadTemplates, loadTaxSlabs, loadOperatingParams, loadAnnouncements, loadWorksiteSettings]);
+
+  // -------------------------------------------------------------
+  // WORD-STYLE RICH TEXT COMMAND DISPATCHER
+  // -------------------------------------------------------------
+  const executeCommand = (command, value = null) => {
+    if (!editorRef.current) return;
+    editorRef.current.focus();
+    document.execCommand(command, false, value);
+  };
+
+  const handleInsertVariable = (tag) => {
+    if (!editorRef.current) return;
+    editorRef.current.focus();
+    const tagHtml = `<span contenteditable="false" style="background-color: #D3E5FF; color: #0070F3; border: 1px solid #EBEBEB; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 12px; font-weight: 600; display: inline-block; margin: 0 2px;">{{${tag}}}</span>&nbsp;`;
+    document.execCommand('insertHTML', false, tagHtml);
+  };
+
+  const handleInsertTable = () => {
+    const tableHtml = `
+      <table style="width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px;">
+        <thead>
+          <tr style="background-color: #FAFAFA; border-bottom: 2px solid #EBEBEB;">
+            <th style="border: 1px solid #EBEBEB; padding: 8px; text-align: left;">Item / Description</th>
+            <th style="border: 1px solid #EBEBEB; padding: 8px; text-align: right;">Details / Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="border: 1px solid #EBEBEB; padding: 8px;">Base Compensation</td>
+            <td style="border: 1px solid #EBEBEB; padding: 8px; text-align: right;">{{basicSalary}}</td>
+          </tr>
+          <tr>
+            <td style="border: 1px solid #EBEBEB; padding: 8px;">Effective Appointment</td>
+            <td style="border: 1px solid #EBEBEB; padding: 8px; text-align: right;">{{effectiveDate}}</td>
+          </tr>
+        </tbody>
+      </table><p><br></p>
+    `;
+    executeCommand('insertHTML', tableHtml);
+  };
+
+  const handleSelectTemplateType = (typeKey) => {
+    setSelectedType(typeKey);
+    const found = templates.find((t) => t.templateType === typeKey);
+    if (found) {
+      setActiveTemplate(found);
+      setTemplateTitle(found.title || '');
+      if (editorRef.current) {
+        editorRef.current.innerHTML = found.bodyContent || '';
+      }
+    }
+  };
+
+  const handleSaveTemplate = async () => {
+    try {
+      setActionLoading(true);
+      const finalHtml = editorRef.current ? editorRef.current.innerHTML : '';
+      
+      await apiClient.put(`/letter-templates/${selectedType}`, {
+        title: templateTitle || activeTemplate?.title || selectedType,
+        bodyContent: finalHtml,
+      });
+      setActionStatus('Template document saved successfully.');
+      loadTemplates();
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Failed to save template.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleResetTemplate = async () => {
+    if (!window.confirm(`Reset ${selectedType} back to system default layout?`)) return;
+    try {
+      setActionLoading(true);
+      const res = await apiClient.delete(`/letter-templates/${selectedType}`);
+      if (!res?.data) throw new Error('Access denied or data unavailable');
+      const def = res.data?.data;
+      if (def && editorRef.current) {
+        editorRef.current.innerHTML = def.bodyContent || '';
+        setTemplateTitle(def.title || '');
+      }
+      setActionStatus('Template reset to system default.');
+      loadTemplates();
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Failed to reset template.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handlePreviewPdf = async () => {
+    try {
+      setActionLoading(true);
+      const res = await apiClient.post(`/letter-templates/${selectedType}/preview`, {
+        sampleData: {
+          employeeName: 'Farhan Akhtar',
+          designation: 'Senior Logistics Specialist',
+          companyName: 'Apex Logistics Ltd.',
+          effectiveDate: 'September 1, 2026',
+          basicSalary: 'PKR 125,000',
+          lastWorkingDate: 'September 30, 2026',
+        },
+      });
+      if (!res?.data) throw new Error('Access denied or data unavailable');
+      const fileUrl = res.data?.data?.fileUrl || res.data?.data?.url;
+      if (fileUrl) window.open(fileUrl, '_blank');
+      else alert('PDF compiled. Review download stream.');
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to preview PDF.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Tax Slabs Handlers
+  const handleSyncTaxTables = async () => {
+    try {
+      setActionLoading(true);
+      const res = await apiClient.post('/tax-slabs/apply-preset', { country: countryCode, force: true });
+      if (!res?.data) throw new Error('Access denied or data unavailable');
+      setActionStatus(res.data?.message || 'Tax tables synchronized from official FBR presets.');
+      await loadTaxSlabs();
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Failed to sync tax tables.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleSaveSlabs = async () => {
+    try {
+      setActionLoading(true);
+      await apiClient.post('/tax-slabs', {
+        country: countryCode.toUpperCase(),
+        taxYear: taxYear,
+        frequency: 'ANNUAL',
+        slabs: slabs.map((s) => ({
+          minIncome: Number(s.minIncome),
+          maxIncome: s.maxIncome !== '' ? Number(s.maxIncome) : null,
+          baseTax: Number(s.baseTax || 0),
+          rate: Number(s.rate || 0),
+        })),
+        isActive: true,
+      });
+      setActionStatus('Tax brackets and rates successfully stored in database.');
+      loadTaxSlabs();
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Failed to save tax slabs.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleRunSimulation = async () => {
+    try {
+      setSimulating(true);
+      const res = await apiClient.post('/tax-slabs/simulate', {
+        monthlyGross: Number(sampleSalary),
+        country: countryCode,
+        taxYear: taxYear,
+      });
+      if (!res?.data) throw new Error('Access denied or data unavailable');
+      setSimulationResult(res.data?.data || null);
+    } catch (err) {
+      alert(err.response?.data?.message || 'Simulation test failed.');
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  // Operating Hours Handler
+  const handleSaveOperatingParameters = async () => {
+    try {
+      setActionLoading(true);
+      setActionStatus('');
+      setActionError('');
+      const [startHour, startMinute] = operatingParams.workingHoursStart.split(':').map(Number);
+      const [endHour, endMinute] = operatingParams.workingHoursEnd.split(':').map(Number);
+      let standardShiftMinutes = (endHour * 60 + endMinute) - (startHour * 60 + startMinute);
+      if (standardShiftMinutes <= 0) standardShiftMinutes += 24 * 60;
+
+      await apiClient.put('/companies/settings', {
+        currency: operatingParams.currency,
+        defaultTimezone: operatingParams.timezone,
+        settings: {
+          workingHours: {
+            start: operatingParams.workingHoursStart,
+            end: operatingParams.workingHoursEnd,
+          },
+          gracePeriodMinutes: Number(operatingParams.gracePeriodMinutes),
+          attendance: {
+            shiftStart: operatingParams.workingHoursStart,
+            shiftEnd: operatingParams.workingHoursEnd,
+            gracePeriodMinutes: Number(operatingParams.gracePeriodMinutes),
+            standardShiftMinutes,
+          },
+          leavePolicyDefaults: {
+            annualQuota: Number(operatingParams.annualQuota),
+            casualQuota: Number(operatingParams.casualQuota),
+            sickQuota: Number(operatingParams.sickQuota),
+          },
+          salaryCalculationBasis: operatingParams.salaryCalculationBasis,
+          weeklyOffDays: operatingParams.weeklyOffDays,
+          holidays: operatingParams.holidays,
+          unpaidLeaveFineType: operatingParams.unpaidLeaveFineType,
+          unpaidLeaveFixedFine: Number(operatingParams.unpaidLeaveFixedFine),
+          requireStaffTwoFactor: Boolean(operatingParams.requireStaffTwoFactor),
+        },
+      });
+      setOriginalTimezone(operatingParams.timezone);
+      setActionStatus('Operating parameters and attendance thresholds successfully updated.');
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Failed to update operating parameters.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleSaveWorksiteSettings = async (event) => {
+    event?.preventDefault();
+    try {
+      setActionLoading(true);
+      setActionError('');
+      setActionStatus('');
+      await apiClient.put('/companies/settings', {
+        worksiteLocation: {
+          address: worksiteSettings.address.trim(),
+          latitude: Number(worksiteSettings.latitude),
+          longitude: Number(worksiteSettings.longitude),
+        },
+        allowedRadiusMeters: Number(worksiteSettings.allowedRadiusMeters),
+        settings: {
+          attendance: {
+            redisQueuePrefix: worksiteSettings.redisQueuePrefix.trim(),
+          },
+        },
+      });
+      setActionStatus('Worksite geofence and attendance queue settings updated successfully.');
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Failed to update worksite settings.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Announcements Handlers
+  const handlePublishAnnouncement = async (e) => {
+    e.preventDefault();
+    if (!announcementForm.title.trim() || !announcementForm.body.trim()) {
+      setActionError('Announcement Title and Message Body are required.');
+      return;
+    }
+
+    try {
+      setActionLoading(true);
+      setActionError('');
+      setActionStatus('');
+
+      await apiClient.post('/announcements', {
+        title: announcementForm.title.trim(),
+        body: announcementForm.body.trim(),
+        targetAudience: announcementForm.targetAudience,
+        targetDepartmentId: announcementForm.targetAudience === 'department' ? announcementForm.targetDepartmentId : undefined,
+        priority: 'urgent',
+      });
+
+      setAnnouncementForm({
+        title: '',
+        targetAudience: 'all',
+        targetDepartmentId: '',
+        body: '',
+      });
+      setActionStatus('Announcement published and notification dispatched.');
+      loadAnnouncements();
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Failed to publish announcement.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleArchiveAnnouncement = async (id) => {
+    try {
+      setActionLoading(true);
+      await apiClient.patch(`/announcements/${id}/archive`);
+      loadAnnouncements();
+    } catch {
+      try {
+        await apiClient.delete(`/announcements/${id}`);
+        loadAnnouncements();
+      } catch (archiveErr) {
+        alert(archiveErr.response?.data?.message || 'Failed to archive announcement.');
+      }
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const categoryMenu = [
+    { key: 'offerLetter', label: 'Offer Letter', status: 'ACTIVE' },
+    { key: 'promotionLetter', label: 'Promotion Letter', status: 'Custom' },
+    { key: 'resignationAcceptance', label: 'Resignation Acceptance', status: 'Default' },
+    { key: 'relievingLetter', label: 'Relieving Letter', status: 'ACTIVE' },
+    { key: 'experienceLetter', label: 'Experience Letter', status: 'Default' },
+    { key: 'warningLetter', label: 'Warning Letter', status: 'Custom' },
+  ];
+
+  const allowedTags = activeTemplate?.allowedPlaceholders || [
+    'employeeName',
+    'designation',
+    'newDesignation',
+    'effectiveDate',
+    'companyName',
+    'lastWorkingDate',
+    'basicSalary',
+  ];
+
+  return (
+    <div className="space-y-4 max-w-[1440px] mx-auto select-none font-sans text-[#171717] pb-20">
+      
+      {/* Top Banner Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-4 px-6 rounded-lg border border-[#EBEBEB] shadow-xs">
+        <div>
+          <span className="text-[10px] font-mono text-[#0070F3] tracking-wider uppercase font-semibold">
+            ORGANIZATION ARCHITECTURE // TENANT POLICY & DOCUMENTS
+          </span>
+          <h1 className="text-lg font-bold text-[#171717] mt-0.5">
+            Organization Policies & Document Configuration
+          </h1>
+          <p className="text-[11px] text-[#4D4D4D]">
+            Design word-processed dynamic PDF letterheads, statutory tax slabs, working hours, and broadcast updates.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 font-mono text-xs">
+          <a
+            href="/onboarding"
+            className="px-3 py-1.5 rounded border border-[#0070F3] text-[#0070F3] font-bold hover:bg-[#F0F7FF]"
+            title="Edit company identity, schedule, departments, designations, salary types and pay components"
+          >
+            Edit setup basics
+          </a>
+          <button
+            onClick={() => {
+              if (activeTab === 'templates') loadTemplates();
+              if (activeTab === 'tax') loadTaxSlabs();
+              if (activeTab === 'hours') loadOperatingParams();
+              if (activeTab === 'announcements') loadAnnouncements();
+              if (activeTab === 'location') loadWorksiteSettings();
+            }}
+            className="px-3.5 py-1.5 bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-[#4D4D4D] flex items-center gap-1.5 cursor-pointer transition-all"
+          >
+            <span>↺</span>
+            <span>Discard Changes</span>
+          </button>
+          <button
+            onClick={() => {
+              if (activeTab === 'templates') handleSaveTemplate();
+              if (activeTab === 'tax') handleSaveSlabs();
+              if (activeTab === 'hours') handleSaveOperatingParameters();
+              if (activeTab === 'location') handleSaveWorksiteSettings();
+            }}
+            disabled={actionLoading}
+            className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+          >
+            <span>💾</span>
+            <span>Save All Policies</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Global Status Alerts */}
+      {actionError && (
+        <div className="p-3 bg-[#F7D4D6] border border-[#F7D4D6] text-[#EE0000] rounded font-mono text-xs">
+          ⚠️ {actionError}
+        </div>
+      )}
+      {actionStatus && (
+        <div className="p-3 bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] rounded font-mono text-xs">
+          ✓ {actionStatus}
+        </div>
+      )}
+
+      {/* Main Tabs Navigation */}
+      <div className="flex items-center gap-6 border-b border-[#EBEBEB] px-1 text-xs font-mono">
+        <button
+          onClick={() => setActiveTab('templates')}
+          className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
+            activeTab === 'templates'
+              ? 'border-b-2 border-[#0070F3] text-[#171717] font-bold'
+              : 'text-[#4D4D4D] hover:text-[#171717]'
+          }`}
+        >
+          <span>📄</span>
+          <span>Microsoft Word-Style Letter Designer</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('tax')}
+          className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
+            activeTab === 'tax'
+              ? 'border-b-2 border-[#0070F3] text-[#171717] font-bold'
+              : 'text-[#4D4D4D] hover:text-[#171717]'
+          }`}
+        >
+          <span>⚖️</span>
+          <span>Income Tax Slabs & Presets</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('hours')}
+          className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
+            activeTab === 'hours'
+              ? 'border-b-2 border-[#0070F3] text-[#171717] font-bold'
+              : 'text-[#4D4D4D] hover:text-[#171717]'
+          }`}
+        >
+          <span>⏱️</span>
+          <span>Working Hours & Grace Periods</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('announcements')}
+          className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
+            activeTab === 'announcements'
+              ? 'border-b-2 border-[#0070F3] text-[#171717] font-bold'
+              : 'text-[#4D4D4D] hover:text-[#171717]'
+          }`}
+        >
+          <span>📢</span>
+          <span>Broadcast Announcements Feed</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('location')}
+          className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
+            activeTab === 'location'
+              ? 'border-b-2 border-[#0070F3] text-[#171717] font-bold'
+              : 'text-[#4D4D4D] hover:text-[#171717]'
+          }`}
+        >
+          <span>⌖</span>
+          <span>Worksite &amp; Geofence Location</span>
+        </button>
+      </div>
+
+      {activeTab === 'location' && (
+        <form onSubmit={handleSaveWorksiteSettings} className="bg-white rounded-lg border border-[#EBEBEB] p-6 space-y-6 shadow-xs">
+          <div className="space-y-1 border-b border-[#F5F5F5] pb-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#171717]">
+              <span className="w-5 h-5 rounded-full bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] flex items-center justify-center text-xs">
+                ⌖
+              </span>
+              <h2>Worksite &amp; Geofence Location</h2>
+            </div>
+            <p className="text-[11px] text-[#4D4D4D]">
+              Configure the office coordinates used for GPS attendance validation and the queue namespace used by attendance workers.
+            </p>
+          </div>
+
+          {loading ? (
+            <div className="py-10 text-center text-[#4D4D4D] font-mono text-xs">
+              Loading company worksite settings...
+            </div>
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <label htmlFor="worksite-address" className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
+                  OFFICE BUILDING / LOCATION NAME
+                </label>
+                <input
+                  id="worksite-address"
+                  type="text"
+                  required
+                  value={worksiteSettings.address}
+                  onChange={(e) => setWorksiteSettings({ ...worksiteSettings, address: e.target.value })}
+                  placeholder="Main Office HQ, 12th Floor, Lahore"
+                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs text-[#171717] outline-none focus:border-[#0070F3]"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <span className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">OFFICE MAP LOCATION</span>
+                    <p className="text-[10.5px] text-[#4D4D4D]">The marker and boundary update as you choose a location or radius.</p>
+                  </div>
+                  <span className="text-[10px] font-mono text-[#0070F3] whitespace-nowrap">OpenStreetMap</span>
+                </div>
+                <WorksiteMapPicker
+                  latitude={worksiteSettings.latitude}
+                  longitude={worksiteSettings.longitude}
+                  radius={worksiteSettings.allowedRadiusMeters}
+                  onChange={([latitude, longitude]) => setWorksiteSettings({ ...worksiteSettings, latitude, longitude })}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="space-y-1.5">
+                  <label htmlFor="worksite-latitude" className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
+                    SELECTED LATITUDE
+                  </label>
+                  <input
+                    id="worksite-latitude"
+                    type="text"
+                    readOnly
+                    value={Number(worksiteSettings.latitude).toFixed(6)}
+                    className="w-full bg-[#F5F5F5] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#4D4D4D] outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="worksite-longitude" className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
+                    SELECTED LONGITUDE
+                  </label>
+                  <input
+                    id="worksite-longitude"
+                    type="text"
+                    readOnly
+                    value={Number(worksiteSettings.longitude).toFixed(6)}
+                    className="w-full bg-[#F5F5F5] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#4D4D4D] outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="allowed-radius" className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
+                    ALLOWED GEOFENCE RADIUS
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      id="allowed-radius"
+                      type="number"
+                      required
+                      min="1"
+                      max="100000"
+                      value={worksiteSettings.allowedRadiusMeters}
+                      onChange={(e) => setWorksiteSettings({ ...worksiteSettings, allowedRadiusMeters: e.target.value })}
+                      className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
+                    />
+                    <span className="text-xs font-mono text-[#4D4D4D] whitespace-nowrap">Meters</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="redis-queue-prefix" className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
+                  ATTENDANCE REDIS / QUEUE IDENTIFIER
+                </label>
+                <input
+                  id="redis-queue-prefix"
+                  type="text"
+                  required
+                  maxLength="100"
+                  pattern="[a-zA-Z0-9:_-]+"
+                  value={worksiteSettings.redisQueuePrefix}
+                  onChange={(e) => setWorksiteSettings({ ...worksiteSettings, redisQueuePrefix: e.target.value })}
+                  placeholder="hr-platform:attendance"
+                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
+                />
+                <p className="text-[10.5px] text-[#4D4D4D]">Use letters, numbers, colon, underscore, or hyphen only.</p>
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <button
+                  type="submit"
+                  disabled={actionLoading}
+                  className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded font-mono font-semibold text-xs flex items-center gap-2 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+                >
+                  <span>💾</span>
+                  <span>{actionLoading ? 'Saving...' : 'Save Worksite Settings'}</span>
+                </button>
+              </div>
+            </>
+          )}
+        </form>
+      )}
+
+      {/* ============================================================= */}
+      {/* TAB 1: MICROSOFT WORD-STYLE LETTER TEMPLATES DESIGNER         */}
+      {/* ============================================================= */}
+      {activeTab === 'templates' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          
+          {/* Left Categories Menu */}
+          <div className="lg:col-span-3 bg-white rounded-lg border border-[#EBEBEB] p-4 space-y-4 shadow-xs">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold px-1">
+              DOCUMENT CATEGORIES
+            </div>
+            <div className="space-y-1">
+              {categoryMenu.map((item) => {
+                const isSelected = selectedType === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    onClick={() => handleSelectTemplateType(item.key)}
+                    className={`w-full text-left p-2.5 px-3 rounded flex items-center justify-between transition-all cursor-pointer text-xs ${
+                      isSelected ? 'bg-[#171717] text-white font-medium shadow-xs' : 'hover:bg-[#FAFAFA] text-[#171717]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span>📄</span>
+                      <span className="truncate">{item.label}</span>
+                    </div>
+                    <span
+                      className={`text-[8.5px] font-mono px-1.5 py-0.2 rounded uppercase border ${
+                        isSelected
+                          ? 'bg-[#0070F3] text-white border-[#0070F3]'
+                          : item.status === 'ACTIVE'
+                          ? 'bg-[#D3E5FF] text-[#0070F3] border-[#D3E5FF]'
+                          : 'bg-[#FAFAFA] text-[#4D4D4D] border-[#EBEBEB]'
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Variable Tags List */}
+            <div className="pt-2 border-t border-[#EBEBEB] space-y-2">
+              <span className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D] block">
+                INSERT MERGE VARIABLES
+              </span>
+              <p className="text-[10.5px] text-[#4D4D4D] leading-tight">
+                Click any tag to inject dynamic employee data directly into your document canvas:
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {allowedTags.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => handleInsertVariable(tag)}
+                    className="px-2 py-1 bg-[#D3E5FF] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-[#0070F3] font-mono text-[10px] font-semibold cursor-pointer transition-all active:scale-95"
+                  >
+                    +{tag}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Right Word Document Studio */}
+          <div className="lg:col-span-9 bg-[#F5F5F5] p-4 md:p-6 rounded-lg border border-[#EBEBEB] shadow-inner space-y-3">
+            
+            {/* Microsoft Word Top Ribbon Controls */}
+            <div className="bg-white border border-[#EBEBEB] rounded-lg p-2.5 shadow-xs space-y-2">
+              
+              {/* Top Row: Font Family, Size, Style & Alignment */}
+              <div className="flex flex-wrap items-center gap-1.5 text-xs select-none">
+                
+                {/* Font Selector */}
+                <select
+                  onChange={(e) => executeCommand('fontName', e.target.value)}
+                  className="px-2 py-1 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer outline-none font-sans"
+                >
+                  <option value="Calibri">Calibri (Body)</option>
+                  <option value="Arial">Arial</option>
+                  <option value="Times New Roman">Times New Roman</option>
+                  <option value="Georgia">Georgia</option>
+                  <option value="Courier New">Courier New (Mono)</option>
+                </select>
+
+                {/* Font Size */}
+                <select
+                  onChange={(e) => executeCommand('fontSize', e.target.value)}
+                  className="px-2 py-1 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer outline-none"
+                >
+                  <option value="3">11 pt (Normal)</option>
+                  <option value="2">9 pt (Small)</option>
+                  <option value="4">14 pt (Subheading)</option>
+                  <option value="5">18 pt (Heading)</option>
+                  <option value="6">24 pt (Title)</option>
+                </select>
+
+                <span className="w-px h-5 bg-[#EBEBEB] mx-1"></span>
+
+                {/* Bold, Italic, Underline, Strikethrough */}
+                <button
+                  type="button"
+                  title="Bold"
+                  onClick={() => executeCommand('bold')}
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded font-bold text-sm text-[#171717] cursor-pointer"
+                >
+                  B
+                </button>
+                <button
+                  type="button"
+                  title="Italic"
+                  onClick={() => executeCommand('italic')}
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded italic font-serif text-sm text-[#171717] cursor-pointer"
+                >
+                  I
+                </button>
+                <button
+                  type="button"
+                  title="Underline"
+                  onClick={() => executeCommand('underline')}
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded underline text-sm text-[#171717] cursor-pointer"
+                >
+                  U
+                </button>
+                <button
+                  type="button"
+                  title="Strikethrough"
+                  onClick={() => executeCommand('strikeThrough')}
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded line-through text-sm text-[#171717] cursor-pointer"
+                >
+                  S
+                </button>
+
+                <span className="w-px h-5 bg-[#EBEBEB] mx-1"></span>
+
+                {/* Alignment */}
+                <button
+                  type="button"
+                  title="Align Left"
+                  onClick={() => executeCommand('justifyLeft')}
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
+                >
+                  ⫷
+                </button>
+                <button
+                  type="button"
+                  title="Align Center"
+                  onClick={() => executeCommand('justifyCenter')}
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
+                >
+                  ≡
+                </button>
+                <button
+                  type="button"
+                  title="Align Right"
+                  onClick={() => executeCommand('justifyRight')}
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
+                >
+                  ⫸
+                </button>
+                <button
+                  type="button"
+                  title="Justify"
+                  onClick={() => executeCommand('justifyFull')}
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
+                >
+                  ☰
+                </button>
+
+                <span className="w-px h-5 bg-[#EBEBEB] mx-1"></span>
+
+                {/* Lists & Indent */}
+                <button
+                  type="button"
+                  title="Bulleted List"
+                  onClick={() => executeCommand('insertUnorderedList')}
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
+                >
+                  •≡
+                </button>
+                <button
+                  type="button"
+                  title="Numbered List"
+                  onClick={() => executeCommand('insertOrderedList')}
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
+                >
+                  1≡
+                </button>
+                <button
+                  type="button"
+                  title="Indent"
+                  onClick={() => executeCommand('indent')}
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
+                >
+                  ⇥
+                </button>
+                <button
+                  type="button"
+                  title="Outdent"
+                  onClick={() => executeCommand('outdent')}
+                  className="w-7 h-7 flex items-center justify-center bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs text-[#171717] cursor-pointer"
+                >
+                  ⇤
+                </button>
+
+                <span className="w-px h-5 bg-[#EBEBEB] mx-1"></span>
+
+                {/* Colors: Text & Highlight */}
+                <div className="flex items-center gap-1" title="Font Color">
+                  <span className="text-[10px] font-bold text-[#171717]">A</span>
+                  <input
+                    type="color"
+                    defaultValue="#171717"
+                    onChange={(e) => executeCommand('foreColor', e.target.value)}
+                    className="w-6 h-6 border-0 bg-transparent cursor-pointer"
+                  />
+                </div>
+
+                <div className="flex items-center gap-1" title="Highlight Marker">
+                  <span className="text-[10px] font-bold text-[#0070F3]">🖌</span>
+                  <input
+                    type="color"
+                    defaultValue="#FFEFCF"
+                    onChange={(e) => executeCommand('hiliteColor', e.target.value)}
+                    className="w-6 h-6 border-0 bg-transparent cursor-pointer"
+                  />
+                </div>
+
+                <span className="w-px h-5 bg-[#EBEBEB] mx-1"></span>
+
+                {/* Insert Components */}
+                <button
+                  type="button"
+                  onClick={handleInsertTable}
+                  className="px-2 py-1 bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-[10.5px] font-medium text-[#171717] cursor-pointer flex items-center gap-1"
+                >
+                  <span>▦</span>
+                  <span>Table</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => executeCommand('insertHorizontalRule')}
+                  className="px-2 py-1 bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-[10.5px] font-medium text-[#171717] cursor-pointer"
+                >
+                  ― Line
+                </button>
+              </div>
+
+            </div>
+
+            {/* Simulated Microsoft Word A4 Page Sheet */}
+            <div className="max-w-[850px] mx-auto bg-white min-h-[650px] rounded shadow-md border border-[#EBEBEB] p-8 md:p-12 transition-all">
+              
+              {/* Formal Letterhead Top Header */}
+              <div className="border-b-2 border-[#171717] pb-3 mb-6 flex justify-between items-end">
+                <div>
+                  <h2 className="text-xl font-serif font-bold text-[#171717] tracking-tight">
+                    {activeTemplate?.title || selectedType.toUpperCase()}
+                  </h2>
+                  <span className="text-[10px] font-mono text-[#4D4D4D] uppercase tracking-wider">
+                    Official Corporate Correspondence Enclave
+                  </span>
+                </div>
+                <div className="text-right text-[10px] font-mono text-[#4D4D4D]">
+                  <div>Date: {new Date().toLocaleDateString()}</div>
+                  <div className="text-[#0070F3] font-semibold">Ref: CL-DOC-{selectedType.toUpperCase().slice(0, 4)}</div>
+                </div>
+              </div>
+
+              {/* The Actual Word Canvas */}
+              <div
+                ref={editorRef}
+                contentEditable
+                suppressContentEditableWarning
+                className="outline-none min-h-[450px] text-sm text-[#171717] font-sans leading-relaxed select-text space-y-3"
+                style={{ wordBreak: 'break-word' }}
+              />
+
+              {/* Formal Letterhead Bottom Footer */}
+              <div className="border-t border-[#EBEBEB] pt-4 mt-8 flex justify-between items-center text-[10px] font-mono text-[#4D4D4D]">
+                <span>Generated via Cloudlogic Enterprise Platform</span>
+                <span>Page 1 of 1</span>
+              </div>
+            </div>
+
+            {/* Bottom Actions Bar */}
+            <div className="flex items-center justify-between pt-2">
+              <button
+                onClick={handleResetTemplate}
+                disabled={actionLoading}
+                className="text-xs font-mono text-[#4D4D4D] hover:text-[#EE0000] cursor-pointer"
+              >
+                ↺ Reset to System Default Layout
+              </button>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handlePreviewPdf}
+                  disabled={actionLoading}
+                  className="px-4 py-2 bg-white hover:bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono font-medium text-[#171717] flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+                >
+                  <span>👁</span>
+                  <span>Preview Rendered PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveTemplate}
+                  disabled={actionLoading}
+                  className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+                >
+                  <span>💾</span>
+                  <span>Save Document</span>
+                </button>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* TAB 2: INCOME TAX SLABS & PRESETS                             */}
+      {/* ============================================================= */}
+      {activeTab === 'tax' && (
+        <div className="space-y-4">
+          <div className="bg-[#171717] rounded-lg border border-[#171717] p-5 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+            <div className="flex items-start gap-4">
+              <div className="w-10 h-10 rounded bg-[#F5A623]/20 border border-[#F5A623]/40 flex items-center justify-center text-[#F5A623] text-lg shrink-0">
+                ⚑
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-mono tracking-widest text-[#888888] uppercase font-bold">
+                    ACTIVE TAX JURISDICTION
+                  </span>
+                  <span className="px-1.5 py-0.2 bg-[#F5A623]/25 text-[#0070F3] border border-[#F5A623]/40 text-[9px] font-mono rounded-[2px] uppercase">
+                    AUTO-INITIALIZED
+                  </span>
+                </div>
+                <h2 className="text-sm md:text-base font-bold text-white tracking-wide">
+                  Pakistan FBR Salary Tax Slabs (Fiscal Year {taxYear})
+                </h2>
+                <p className="text-[11px] text-[#888888] max-w-2xl leading-relaxed">
+                  Brackets apply progressive slab methodology automatically during monthly payroll executions.
+                </p>
+              </div>
+            </div>
+
+            <button
+              disabled={actionLoading}
+              onClick={handleSyncTaxTables}
+              className="px-4 py-2 bg-[#171717] hover:bg-[#171717] border border-[#171717] text-white rounded text-xs font-mono font-medium flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50"
+            >
+              <span>↺</span>
+              <span>{actionLoading ? 'Syncing...' : 'Sync Tax Tables'}</span>
+            </button>
+          </div>
+
+          <div className="bg-white rounded-lg border border-[#EBEBEB] p-5 space-y-4 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-[#F5F5F5]">
+              <div className="flex items-center gap-2">
+                <span className="text-[#0070F3] text-base">▤</span>
+                <h3 className="text-sm font-bold text-[#171717]">Progressive Tax Brackets & Rates</h3>
+              </div>
+              <div className="flex items-center gap-2 font-mono text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const last = slabs[slabs.length - 1];
+                    const newMin = last && last.maxIncome ? Number(last.maxIncome) + 1 : 0;
+                    setSlabs([...slabs, { minIncome: newMin, maxIncome: '', baseTax: 0, rate: 0 }]);
+                  }}
+                  className="px-3.5 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
+                >
+                  <span>+</span>
+                  <span>Add Bracket</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={handleSaveSlabs}
+                  className="px-4 py-1.5 bg-[#171717] hover:bg-[#171717] text-white rounded font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+                >
+                  <span>💾</span>
+                  <span>Save Slabs</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse font-mono text-xs">
+                <thead>
+                  <tr className="text-[10px] text-[#4D4D4D] border-b border-[#F5F5F5] pb-2">
+                    <th className="py-2 px-3 font-semibold">Bracket Tier</th>
+                    <th className="py-2 px-3 font-semibold">Minimum Annual Income</th>
+                    <th className="py-2 px-3 font-semibold">Maximum Annual Income</th>
+                    <th className="py-2 px-3 font-semibold">Fixed Base Tax</th>
+                    <th className="py-2 px-3 font-semibold">Progressive Rate</th>
+                    <th className="py-2 px-3 text-right font-semibold">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F5F5F5]">
+                  {loading ? (
+                    <tr>
+                      <td colSpan="6" className="py-10 text-center text-[#4D4D4D] font-mono text-xs">
+                        Loading verified tax slabs from database...
+                      </td>
+                    </tr>
+                  ) : slabs.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" className="py-10 text-center text-[#4D4D4D] font-mono text-xs">
+                        No active tax slabs configured. Click "Sync Tax Tables" above to auto-seed standard FBR rates.
+                      </td>
+                    </tr>
+                  ) : (
+                    slabs.map((slab, index) => (
+                      <tr key={index} className="hover:bg-[#FAFAFA]/60 transition-colors">
+                        <td className="py-3 px-3 font-serif font-bold text-[#0070F3] whitespace-nowrap">
+                          Slab {index + 1}
+                        </td>
+                        <td className="py-3 px-3">
+                          <input
+                            type="number"
+                            value={slab.minIncome}
+                            onChange={(e) => {
+                              const updated = [...slabs];
+                              updated[index].minIncome = Number(e.target.value);
+                              setSlabs(updated);
+                            }}
+                            className="w-36 bg-[#FAFAFA] border border-[#EBEBEB] rounded px-2.5 py-1 text-xs text-[#171717] outline-none focus:border-[#0070F3]"
+                          />
+                        </td>
+                        <td className="py-3 px-3">
+                          <input
+                            type="number"
+                            placeholder="Unlimited"
+                            value={slab.maxIncome}
+                            onChange={(e) => {
+                              const updated = [...slabs];
+                              updated[index].maxIncome = e.target.value === '' ? '' : Number(e.target.value);
+                              setSlabs(updated);
+                            }}
+                            className="w-36 bg-[#FAFAFA] border border-[#EBEBEB] rounded px-2.5 py-1 text-xs text-[#171717] outline-none focus:border-[#0070F3]"
+                          />
+                        </td>
+                        <td className="py-3 px-3">
+                          <input
+                            type="number"
+                            value={slab.baseTax}
+                            onChange={(e) => {
+                              const updated = [...slabs];
+                              updated[index].baseTax = Number(e.target.value);
+                              setSlabs(updated);
+                            }}
+                            className="w-32 bg-[#FAFAFA] border border-[#EBEBEB] rounded px-2.5 py-1 text-xs text-[#171717] outline-none focus:border-[#0070F3]"
+                          />
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              step="0.1"
+                              value={slab.rate}
+                              onChange={(e) => {
+                                const updated = [...slabs];
+                                updated[index].rate = Number(e.target.value);
+                                setSlabs(updated);
+                              }}
+                              className="w-20 bg-[#FAFAFA] border border-[#EBEBEB] rounded px-2.5 py-1 text-xs text-[#171717] outline-none focus:border-[#0070F3]"
+                            />
+                            <span className="text-[#4D4D4D] font-semibold">%</span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (slabs.length <= 1) return;
+                              setSlabs(slabs.filter((_, i) => i !== index));
+                            }}
+                            className="text-[#888888] hover:text-[#EE0000] transition-colors p-1 cursor-pointer text-sm"
+                          >
+                            🗑
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg border border-[#EBEBEB] p-5 space-y-3.5 shadow-xs">
+            <div className="flex items-center gap-2">
+              <span className="text-[#0070F3] text-base font-bold">Σ</span>
+              <h3 className="text-sm font-bold text-[#171717]">Progressive Tax Test Calculator Simulator</h3>
+            </div>
+            <p className="text-[11px] text-[#4D4D4D]">
+              Enter sample monthly salary to compute exact monthly tax withholding against active brackets above.
+            </p>
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pt-1">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-6">
+                <div className="space-y-1">
+                  <span className="text-[9.5px] font-mono uppercase text-[#4D4D4D] font-bold block">
+                    SAMPLE GROSS MONTHLY SALARY (PKR)
+                  </span>
+                  <input
+                    type="number"
+                    value={sampleSalary}
+                    onChange={(e) => setSampleSalary(e.target.value)}
+                    className="w-48 bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-1.5 font-mono text-xs text-[#171717] outline-none focus:border-[#0070F3]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[9.5px] font-mono uppercase text-[#4D4D4D] font-bold block">
+                    CALCULATED MONTHLY TAX WITHHOLDING
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-lg font-serif font-bold text-[#0070F3]">
+                      PKR {simulationResult ? Number(simulationResult.monthlyTax || simulationResult.taxAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '31,250.00'}
+                    </span>
+                    <span className="px-2 py-0.5 bg-[#D3E5FF] border border-[#D3E5FF] rounded text-[10px] font-mono text-[#0070F3] font-semibold">
+                      {simulationResult ? `${simulationResult.effectiveRate || '12.5'}% Effective` : '12.5% Effective'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={simulating}
+                onClick={handleRunSimulation}
+                className="px-4 py-2 bg-[#FAFAFA] hover:bg-[#F5F5F5] border border-[#EBEBEB] rounded text-xs font-mono font-medium text-[#171717] flex items-center gap-2 cursor-pointer transition-all shadow-2xs self-start md:self-auto disabled:opacity-50"
+              >
+                <span>▶</span>
+                <span>{simulating ? 'Computing...' : 'Run Verification Test'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* TAB 3: WORKING HOURS & GRACE PERIODS                         */}
+      {/* ============================================================= */}
+      {activeTab === 'hours' && (
+        <div className="bg-white rounded-lg border border-[#EBEBEB] p-6 space-y-6 shadow-xs">
+          <div className="space-y-1 border-b border-[#F5F5F5] pb-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#171717]">
+              <span className="w-5 h-5 rounded-full bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] flex items-center justify-center text-xs">
+                ⏱
+              </span>
+              <h2>Operating Parameters & Attendance Thresholds</h2>
+            </div>
+            <p className="text-[11px] text-[#4D4D4D]">
+              Define core organizational working hours, attendance grace periods, and financial defaults.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
+                STANDARD WORKING HOURS
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-[10px] text-[#4D4D4D]">
+                  Start
+                  <input
+                    type="time"
+                    value={operatingParams.workingHoursStart}
+                    onChange={(e) => setOperatingParams({ ...operatingParams, workingHoursStart: e.target.value })}
+                    className="mt-1 w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
+                  />
+                </label>
+                <label className="text-[10px] text-[#4D4D4D]">
+                  End
+                  <input
+                    type="time"
+                    value={operatingParams.workingHoursEnd}
+                    onChange={(e) => setOperatingParams({ ...operatingParams, workingHoursEnd: e.target.value })}
+                    className="mt-1 w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-3 border border-[#EBEBEB] rounded-lg p-4 bg-[#FAFAFA]">
+                <div>
+                  <h3 className="text-xs font-bold text-[#171717]">Salary calculation & settlement</h3>
+                  <p className="text-[11px] text-[#4D4D4D]">Choose the monthly denominator used for prorated pay and unpaid days.</p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold">
+                    CALCULATION BASIS
+                    <select
+                      value={operatingParams.salaryCalculationBasis}
+                      onChange={(e) => setOperatingParams({ ...operatingParams, salaryCalculationBasis: e.target.value })}
+                      className="mt-1 w-full bg-white border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717]"
+                    >
+                      <option value="CALENDAR_DAYS">Calendar Days (28/29/30/31)</option>
+                      <option value="WORKING_DAYS">Working Days (exclude offs/holidays)</option>
+                    </select>
+                  </label>
+                  <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold">
+                    UNPAID DAY-OFF FINE
+                    <select
+                      value={operatingParams.unpaidLeaveFineType}
+                      onChange={(e) => setOperatingParams({ ...operatingParams, unpaidLeaveFineType: e.target.value })}
+                      className="mt-1 w-full bg-white border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717]"
+                    >
+                      <option value="PER_DAY_SALARY">Per-day salary</option>
+                      <option value="FIXED_AMOUNT">Fixed amount</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  {[['Sunday', 0], ['Monday', 1], ['Tuesday', 2], ['Wednesday', 3], ['Thursday', 4], ['Friday', 5], ['Saturday', 6]].map(([label, day]) => (
+                    <label key={day} className="text-[10px] text-[#4D4D4D] flex items-center gap-1">
+                      <input
+                        type="checkbox"
+                        checked={operatingParams.weeklyOffDays.includes(day)}
+                        onChange={(e) => setOperatingParams({
+                          ...operatingParams,
+                          weeklyOffDays: e.target.checked
+                            ? [...operatingParams.weeklyOffDays, day].sort()
+                            : operatingParams.weeklyOffDays.filter((value) => value !== day),
+                        })}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                {operatingParams.unpaidLeaveFineType === 'FIXED_AMOUNT' && (
+                  <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block max-w-xs">
+                    FIXED FINE PER DAY
+                    <input
+                      type="number"
+                      min="0"
+                      value={operatingParams.unpaidLeaveFixedFine}
+                      onChange={(e) => setOperatingParams({ ...operatingParams, unpaidLeaveFixedFine: Number(e.target.value) })}
+                      className="mt-1 w-full bg-white border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717]"
+                    />
+                  </label>
+                )}
+                <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
+                  COMPANY HOLIDAYS (YYYY-MM-DD, COMMA SEPARATED)
+                  <input
+                    type="text"
+                    value={operatingParams.holidays.join(', ')}
+                    onChange={(e) => setOperatingParams({
+                      ...operatingParams,
+                      holidays: e.target.value.split(',').map((value) => value.trim()).filter(Boolean),
+                    })}
+                    className="mt-1 w-full bg-white border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717]"
+                    placeholder="2026-12-25, 2026-12-31"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
+                GLOBAL CHECK-IN GRACE PERIOD
+              </label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="number"
+                  value={operatingParams.gracePeriodMinutes}
+                  onChange={(e) => setOperatingParams({ ...operatingParams, gracePeriodMinutes: Number(e.target.value) })}
+                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
+                />
+                <span className="text-xs font-mono text-[#4D4D4D] whitespace-nowrap">Minutes</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">DEFAULT COMPANY CURRENCY</label>
+              <select
+                value={operatingParams.currency}
+                onChange={(e) => setOperatingParams({ ...operatingParams, currency: e.target.value })}
+                className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
+              >
+                <option value="PKR">PKR - Pakistani Rupee</option>
+                <option value="USD">USD - US Dollar</option>
+                <option value="AED">AED - UAE Dirham</option>
+                <option value="SAR">SAR - Saudi Riyal</option>
+                <option value="GBP">GBP - Pound Sterling</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">DEFAULT COMPANY TIMEZONE</label>
+              <select
+                value={operatingParams.timezone}
+                onChange={(e) => setOperatingParams({ ...operatingParams, timezone: e.target.value })}
+                className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
+              >
+                <option value="Asia/Karachi">Asia/Karachi (UTC+05:00)</option>
+                <option value="Asia/Dubai">Asia/Dubai (UTC+04:00)</option>
+                <option value="Asia/Riyadh">Asia/Riyadh (UTC+03:00)</option>
+                <option value="Europe/London">Europe/London</option>
+                <option value="America/New_York">America/New_York</option>
+                <option value="UTC">UTC</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">STAFF TWO-FACTOR AUTH</label>
+              <label className="flex items-start gap-3 rounded border border-[#EBEBEB] bg-[#FAFAFA] px-3 py-3 text-xs text-[#171717]">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={Boolean(operatingParams.requireStaffTwoFactor)}
+                  onChange={(e) =>
+                    setOperatingParams({ ...operatingParams, requireStaffTwoFactor: e.target.checked })
+                  }
+                />
+                <span>
+                  Require 2FA for Employee / Manager / Helpdesk. Company Admin and HR always require 2FA
+                  (demo companies are exempt server-side).
+                </span>
+              </label>
+            </div>
+          </div>
+
+          {operatingParams.timezone !== originalTimezone && (
+            <div className="border border-[#D3E5FF] bg-[#FFEFCF] text-[#0070F3] rounded p-3 text-xs">
+              <strong>Timezone change warning:</strong> This affects attendance dates and calculations going forward. Existing attendance records will not be recalculated.
+            </div>
+          )}
+
+          <div className="space-y-3">
+            <div>
+              <h3 className="text-xs font-bold text-[#171717]">Leave policy defaults</h3>
+              <p className="text-[11px] text-[#4D4D4D]">These defaults apply when new employee leave balances are created.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                ['annualQuota', 'Annual leave days'],
+                ['casualQuota', 'Casual leave days'],
+                ['sickQuota', 'Sick leave days'],
+              ].map(([field, label]) => (
+                <label key={field} className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold">
+                  {label}
+                  <input
+                    type="number"
+                    min="0"
+                    value={operatingParams[field]}
+                    onChange={(e) => setOperatingParams({ ...operatingParams, [field]: Number(e.target.value) })}
+                    className="mt-1 w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="p-4 bg-[#FAFAFA] border border-[#EBEBEB] rounded-lg flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded bg-white border border-[#EBEBEB] flex items-center justify-center text-sm text-[#0070F3]">
+                📅
+              </div>
+              <div>
+                <div className="text-xs font-bold text-[#171717]">
+                  Unpaid Leave Negative Balance Override
+                </div>
+                <p className="text-[11px] text-[#4D4D4D]">
+                  Allow HR managers to approve emergency unpaid leave requests even past zero balance limits.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setOperatingParams({
+                ...operatingParams,
+                allowUnpaidNegativeBalance: !operatingParams.allowUnpaidNegativeBalance
+              })}
+              className={`w-11 h-6 rounded-full transition-colors cursor-pointer relative p-0.5 ${
+                operatingParams.allowUnpaidNegativeBalance ? 'bg-[#0070F3]' : 'bg-[#EBEBEB]'
+              }`}
+            >
+              <div
+                className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                  operatingParams.allowUnpaidNegativeBalance ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <button
+              type="button"
+              disabled={actionLoading}
+              onClick={handleSaveOperatingParameters}
+              className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded font-mono font-semibold text-xs flex items-center gap-2 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+            >
+              <span>💾</span>
+              <span>Save Operating Parameters</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* TAB 4: BROADCAST ANNOUNCEMENTS FEED                           */}
+      {/* ============================================================= */}
+      {activeTab === 'announcements' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:col-span-6 bg-white rounded-lg border border-[#EBEBEB] p-5 space-y-4 shadow-xs">
+            <div className="flex items-center gap-2 border-b border-[#F5F5F5] pb-3">
+              <span className="text-[#0070F3] text-base">📢</span>
+              <h2 className="text-xs font-bold text-[#171717]">Post New Broadcast Announcement</h2>
+            </div>
+
+            <form onSubmit={handlePublishAnnouncement} className="space-y-4 text-xs font-mono">
+              <div className="space-y-1">
+                <label className="text-[10px] uppercase text-[#4D4D4D] font-bold block">
+                  ANNOUNCEMENT TITLE
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Q4 Town Hall & Strategic Roadmap Update"
+                  value={announcementForm.title}
+                  onChange={(e) => setAnnouncementForm({ ...announcementForm, title: e.target.value })}
+                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 outline-none text-[#171717] focus:border-[#0070F3]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] uppercase text-[#4D4D4D] font-bold block">
+                  TARGET AUDIENCE SCOPE
+                </label>
+                <select
+                  value={announcementForm.targetAudience}
+                  onChange={(e) => setAnnouncementForm({ ...announcementForm, targetAudience: e.target.value })}
+                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 outline-none text-[#171717] cursor-pointer"
+                >
+                  <option value="all">All Company (Global Tenant Scope)</option>
+                  <option value="department">Specific Department</option>
+                </select>
+              </div>
+
+              {announcementForm.targetAudience === 'department' && (
+                <div className="space-y-1">
+                  <label className="text-[10px] uppercase text-[#4D4D4D] font-bold block">
+                    SELECT DEPARTMENT
+                  </label>
+                  <select
+                    value={announcementForm.targetDepartmentId}
+                    onChange={(e) => setAnnouncementForm({ ...announcementForm, targetDepartmentId: e.target.value })}
+                    className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 outline-none text-[#171717] cursor-pointer"
+                  >
+                    <option value="">Select target department...</option>
+                    {departments.map((d) => (
+                      <option key={d._id} value={d._id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <label className="text-[10px] uppercase text-[#4D4D4D] font-bold block">
+                  ANNOUNCEMENT MESSAGE BODY
+                </label>
+                <textarea
+                  rows="6"
+                  required
+                  placeholder="Enter broadcast message details here..."
+                  value={announcementForm.body}
+                  onChange={(e) => setAnnouncementForm({ ...announcementForm, body: e.target.value })}
+                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded p-3 outline-none text-[#171717] focus:border-[#0070F3] resize-y"
+                />
+              </div>
+
+              <div className="p-3 bg-[#FAFAFA] border border-[#F5F5F5] rounded flex items-start gap-2 text-[10.5px] text-[#4D4D4D]">
+                <span className="text-[#0070F3] mt-0.5">ⓘ</span>
+                <span>
+                  Dispatches in-app notification bell and high-priority SendGrid email digest instantly.
+                </span>
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="submit"
+                  disabled={actionLoading}
+                  className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded font-mono font-semibold text-xs flex items-center gap-2 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+                >
+                  <span>▶</span>
+                  <span>Publish Broadcast Now</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div className="lg:col-span-6 space-y-3">
+            <div className="flex items-center justify-between px-1">
+              <h2 className="text-xs font-bold text-[#171717] font-mono">Active Broadcast Feed</h2>
+              <span className="text-[10.5px] font-mono text-[#4D4D4D]">
+                {announcements.length} Active Broadcasts
+              </span>
+            </div>
+
+            <div className="space-y-3 font-mono text-xs">
+              {loading ? (
+                <div className="bg-white p-8 rounded-lg border border-[#EBEBEB] text-center text-[#4D4D4D]">
+                  Loading announcements...
+                </div>
+              ) : announcements.length === 0 ? (
+                <div className="bg-white p-8 rounded-lg border border-[#EBEBEB] text-center text-[#4D4D4D]">
+                  No active broadcast announcements. Post an update using the form on the left.
+                </div>
+              ) : (
+                announcements.map((item) => {
+                  const authorName = item.publishedBy?.firstName
+                    ? `${item.publishedBy.firstName} ${item.publishedBy.lastName || ''}`
+                    : item.publishedBy?.email || 'Super Admin';
+
+                  const scopeTag = item.targetAudience === 'all'
+                    ? 'ALL COMPANY'
+                    : item.targetDepartmentId?.name
+                    ? `${item.targetDepartmentId.name.toUpperCase()} DEPARTMENT`
+                    : 'DEPARTMENT SCOPE';
+
+                  const formattedDate = item.createdAt
+                    ? new Date(item.createdAt).toISOString().replace('T', ' ').slice(0, 16) + ' PKT'
+                    : '2026-09-09 14:30 PKT';
+
+                  return (
+                    <div
+                      key={item._id}
+                      className="bg-white p-5 rounded-lg border border-[#EBEBEB] shadow-xs space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="px-2 py-0.5 bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] rounded text-[9.5px] font-bold">
+                          {scopeTag}
+                        </span>
+                        <span className="text-[10px] text-[#4D4D4D]">{formattedDate}</span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <h3 className="font-bold text-sm text-[#171717] leading-snug">
+                          {item.title}
+                        </h3>
+                        <p className="text-[11px] text-[#4D4D4D] leading-relaxed">
+                          {item.body}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-[#F5F5F5] text-[10px] text-[#4D4D4D]">
+                        <span>Author: {authorName}</span>
+                        <button
+                          onClick={() => handleArchiveAnnouncement(item._id)}
+                          className="hover:text-[#EE0000] flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <span>🗄</span>
+                          <span>Archive</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

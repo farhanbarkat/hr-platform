@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Local environment files
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Build and local caches
+.expo/
+dist/
+build/
+coverage/
+*.log
+
+# Local tool configuration
+.aider*
+.continue/
+test-nemotron.mjs
+
+# Generated or private files
+apps/api/public/uploads/
+apps/api/public/temp/
+apps/api/Public/temp/
+public/letters/
