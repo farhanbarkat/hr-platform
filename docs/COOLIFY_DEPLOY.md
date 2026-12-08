@@ -72,7 +72,9 @@ Names-only template: `apps/api/.env.example`.
 |------|---------|
 | `VITE_API_URL` | `https://api.opsdeck.pk/api/v1` |
 
-In Coolify, set this as a **build argument / build-time environment variable** (Vite embeds `VITE_*` at build). After changing it, **rebuild** the web image.
+In Coolify, set this as a **Dockerfile build argument** named `VITE_API_URL` (and/or build-time env). The web Dockerfile declares `ARG VITE_API_URL` + `ENV VITE_API_URL`, then fails the build if the value is missing or not present in the compiled JS. Vite embeds `VITE_*` at build time — after changing it, **rebuild** the web image.
+
+Install is scoped to `web` + `@repo/ui` only (not `apps/api` / Expo mobile).
 
 - Local build command: `npm run build` (or `npm run build:prod`) inside `apps/web`
 - Output folder: `apps/web/dist`
