@@ -76,6 +76,16 @@ export default function SubscriptionBilling() {
         </span>
       </div>
 
+      {(data.trialExpired || data.trialExpiredNotice) && (
+        <div className="rounded-lg border border-[#F7D4D6] bg-[#F7D4D6] p-4 text-xs text-[#EE0000]" role="alert">
+          <strong>Trial ended</strong>
+          <p className="mt-1">
+            {data.trialExpiredNotice
+              || 'Your free trial has ended. The workspace is paused until a paid plan is activated.'}
+          </p>
+        </div>
+      )}
+
       {pendingRequest && (
         <div className="rounded-lg border border-[#D3E5FF] bg-[#D3E5FF] p-4 text-xs text-[#0070F3]">
           <strong>Upgrade Request Pending Super Admin Approval</strong>

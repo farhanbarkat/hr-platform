@@ -1,6 +1,7 @@
 import { ApiError } from '../utils/ApiError.js';
 import { systemConfig } from '../services/systemConfig.service.js';
 import { Company } from '../models/company.model.js';
+import { expireCompanyTrialIfNeeded } from '../services/trialExpiry.service.js';
 
 export const requireModule = (moduleKey) => {
   return async (req, res, next) => {
@@ -10,10 +11,11 @@ export const requireModule = (moduleKey) => {
       const company = req.company?.subscriptionStatus
         ? req.company
         : await Company.findById(req.user.companyId).select(
-            'subscriptionStatus enabledModules subscriptionPlan'
+            'subscriptionStatus enabledModules subscriptionPlan trialEndsAt'
           );
 
       if (!company) throw new ApiError(404, 'Company subscription record not found.');
+      await expireCompanyTrialIfNeeded(company);
       if (company.subscriptionStatus === 'SUSPENDED') {
         throw new ApiError(403, 'Company subscription is suspended. Please contact billing support.');
       }

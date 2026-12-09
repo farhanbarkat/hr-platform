@@ -103,17 +103,66 @@ const formatPermissionLabel = (permission) => permission
   .replace(/_/g, ' ')
   .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-const normalizePermissionGroups = (modules) => {
-  if (!modules || Array.isArray(modules)) return PERMISSION_CATALOG;
+const describePermission = (key) => {
+  const hints = {
+    'attendance.read': 'View company attendance logs and daily summaries.',
+    'attendance.view_team': 'See attendance for people you supervise.',
+    'attendance.check_in': 'Record your own check-in from the app.',
+    'attendance.check_out': 'Record your own check-out from the app.',
+    'attendance.update': 'Correct or override punch records.',
+    'leave.read': 'Browse leave requests across the organization.',
+    'leave.view_team': 'See leave requests from direct reports.',
+    'leave.approve_manager': 'First-line approval on team leave requests.',
+    'leave.approve_hr': 'Final HR approval and balance deduction.',
+    'leave.apply': 'Submit leave on behalf of another employee.',
+    'payroll.read': 'Open payroll runs and compensation summaries.',
+    'payroll.create': 'Start a new monthly payroll run.',
+    'payroll.run': 'Calculate salaries for a payroll period.',
+    'payroll.approve': 'Lock a payroll run for disbursement.',
+    'payroll.view_payslips': 'Open employee payslips and salary slips.',
+    'employee.read': 'Search and open workforce profiles.',
+    'employee.create': 'Hire staff and send login invites.',
+    'employee.update': 'Edit job details, reporting lines and access.',
+    'employee.delete': 'Deactivate or remove employee records.',
+    'company.read': 'View org structure, shifts and policies.',
+    'company.configure': 'Change company setup, shifts and policies.',
+    'department.read': 'View department list and assignments.',
+    'document.upload': 'Upload files to employee document folders.',
+    'document.read': 'View stored HR documents.',
+  };
+  if (hints[key]) return hints[key];
+  const [resource, action] = String(key).split('.');
+  const actionText = (action || 'access').replace(/_/g, ' ');
+  const resourceText = (resource || 'workspace').replace(/_/g, ' ');
+  return `${actionText.charAt(0).toUpperCase()}${actionText.slice(1)} for ${resourceText}.`;
+};
 
-  return Object.entries(modules).map(([moduleKey, permissions]) => ({
-    key: moduleKey,
-    category: MODULE_LABELS[moduleKey] || moduleKey.replace(/_/g, ' '),
-    permissions: Object.values(permissions || {}).map((permission) => ({
-      key: permission,
-      label: formatPermissionLabel(permission),
-    })),
-  })).filter((group) => group.permissions.length > 0);
+const enrichPermission = (perm) => ({
+  ...perm,
+  description: perm.description || describePermission(perm.key),
+});
+
+const enrichPermissionGroups = (groups) =>
+  groups.map((group) => ({
+    ...group,
+    permissions: group.permissions.map(enrichPermission),
+  }));
+
+const PERMISSION_CATALOG_ENRICHED = enrichPermissionGroups(PERMISSION_CATALOG);
+
+const normalizePermissionGroups = (modules) => {
+  if (!modules || Array.isArray(modules)) return PERMISSION_CATALOG_ENRICHED;
+
+  return enrichPermissionGroups(
+    Object.entries(modules).map(([moduleKey, permissions]) => ({
+      key: moduleKey,
+      category: MODULE_LABELS[moduleKey] || moduleKey.replace(/_/g, ' '),
+      permissions: Object.values(permissions || {}).map((permission) => ({
+        key: permission,
+        label: formatPermissionLabel(permission),
+      })),
+    })).filter((group) => group.permissions.length > 0)
+  );
 };
 
 export default function RoleCapabilityManager() {
@@ -126,7 +175,7 @@ export default function RoleCapabilityManager() {
   const [employees, setEmployees] = useState([]);
   const [customRoles, setCustomRoles] = useState([]);
   const [starterTemplates, setStarterTemplates] = useState([]);
-  const [permissionGroups, setPermissionGroups] = useState(PERMISSION_CATALOG);
+  const [permissionGroups, setPermissionGroups] = useState(PERMISSION_CATALOG_ENRICHED);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -785,7 +834,12 @@ export default function RoleCapabilityManager() {
                                         </span>
                                       ) : null}
                                     </div>
-                                    <span className="block text-[9.5px] font-mono text-[#4D4D4D] mt-0.5">
+                                    {perm.description ? (
+                                      <span className="block text-[10px] text-[#4D4D4D] mt-0.5 leading-snug">
+                                        {perm.description}
+                                      </span>
+                                    ) : null}
+                                    <span className="block text-[9.5px] font-mono text-[#888888] mt-0.5">
                                       {perm.key}
                                     </span>
                                   </div>
@@ -1025,7 +1079,10 @@ export default function RoleCapabilityManager() {
                             />
                             <div className="truncate">
                               <span className="block font-bold text-[11px] text-[#171717]">{perm.label}</span>
-                              <span className="block font-mono text-[9px] text-[#4D4D4D]">{perm.key}</span>
+                              {perm.description ? (
+                                <span className="block text-[10px] text-[#4D4D4D] leading-snug">{perm.description}</span>
+                              ) : null}
+                              <span className="block font-mono text-[9px] text-[#888888]">{perm.key}</span>
                             </div>
                           </label>
                         ))}

@@ -27,6 +27,7 @@ import {
   matchesCanonicalPlanEntitlements,
   saveSaasPlan,
 } from '../services/saasPlanCatalog.service.js';
+import { expireCompanyTrialIfNeeded } from '../services/trialExpiry.service.js';
 
 const planLabelFor = (planKey) =>
   planKey === 'BUSINESS_PRO' ? 'Business Pro' : planKey === 'CUSTOM' ? 'Custom' : planKey;
@@ -66,15 +67,22 @@ export const updateSaasPlan = asyncHandler(async (req, res) => {
 
   const currentCatalog = await getSaasPlanCatalog();
   const currentPlan = currentCatalog[planKey];
-  const { maxEmployees, monthlyPricePkr, enabledModules } = req.body;
+  const { maxEmployees, monthlyPricePkr, pricePerEmployeePkr, enabledModules } = req.body;
 
   const seatLimit = maxEmployees === undefined ? currentPlan.maxEmployees : Number(maxEmployees);
   if (!Number.isInteger(seatLimit) || seatLimit < 1 || seatLimit > 10000) {
     throw new ApiError(400, 'Max seats must be an integer between 1 and 10,000.');
   }
 
+  const perEmployeeRate = pricePerEmployeePkr === undefined
+    ? currentPlan.pricePerEmployeePkr
+    : Number(pricePerEmployeePkr);
+  if (pricePerEmployeePkr !== undefined && (!Number.isFinite(perEmployeeRate) || perEmployeeRate < 0)) {
+    throw new ApiError(400, 'Per-employee price must be a non-negative number.');
+  }
+
   const monthlyRate = monthlyPricePkr === undefined
-    ? currentPlan.monthlyPricePkr
+    ? (Number.isFinite(perEmployeeRate) ? perEmployeeRate * seatLimit : currentPlan.monthlyPricePkr)
     : Number(monthlyPricePkr);
   if (!Number.isFinite(monthlyRate) || monthlyRate < 0) {
     throw new ApiError(400, 'Monthly price must be a non-negative number.');
@@ -95,6 +103,7 @@ export const updateSaasPlan = asyncHandler(async (req, res) => {
   const updatedCatalog = await saveSaasPlan(planKey, {
     maxEmployees: seatLimit,
     monthlyPricePkr: monthlyRate,
+    pricePerEmployeePkr: Number.isFinite(perEmployeeRate) ? perEmployeeRate : undefined,
     enabledModules: modules,
   });
 
@@ -220,6 +229,7 @@ export const createCompany = asyncHandler(async (req, res) => {
     role: 'COMPANY_ADMIN',
     companyId: company._id,
     isEmailVerified: true,
+    mustChangePassword: true,
   });
 
   const welcomeEmail = await sendEmail({
@@ -256,6 +266,7 @@ export const createCompany = asyncHandler(async (req, res) => {
  */
 export const listCompanies = asyncHandler(async (req, res) => {
   const companies = await Company.aggregate([
+    { $match: { slug: { $ne: 'system-root' } } },
     {
       $lookup: {
         from: 'employees',
@@ -299,7 +310,9 @@ export const listCompanies = asyncHandler(async (req, res) => {
     const persisted = await Company.findById(company._id);
     if (persisted) {
       Company.normalizeSaasEntitlements(persisted);
+      await expireCompanyTrialIfNeeded(persisted);
       if (persisted.isModified()) await persisted.save();
+      company.subscriptionStatus = persisted.subscriptionStatus;
     }
   }
 

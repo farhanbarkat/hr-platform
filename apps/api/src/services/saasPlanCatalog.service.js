@@ -8,14 +8,17 @@ const PREVIOUS_PLAN_DEFAULTS = Object.freeze({
   STARTER: [
     { maxEmployees: 25, monthlyPricePkr: 12000 },
     { maxEmployees: 25, monthlyPricePkr: 7000 },
+    { maxEmployees: 25, monthlyPricePkr: 6000 },
   ],
   BUSINESS_PRO: [
     { maxEmployees: 150, monthlyPricePkr: 35000 },
     { maxEmployees: 50, monthlyPricePkr: 15000 },
+    { maxEmployees: 50, monthlyPricePkr: 10000 },
   ],
   ENTERPRISE: [
     { maxEmployees: 1000, monthlyPricePkr: 85000 },
     { maxEmployees: 200, monthlyPricePkr: 60000 },
+    { maxEmployees: 200, monthlyPricePkr: 50000 },
   ],
 });
 
@@ -54,6 +57,9 @@ export const getSaasPlanCatalog = async () => {
         monthlyPricePkr: isPreviousDefault
           ? PLAN_CONFIG[key].monthlyPricePkr
           : savedPlan.monthlyPricePkr ?? PLAN_CONFIG[key].monthlyPricePkr,
+        pricePerEmployeePkr: isPreviousDefault
+          ? PLAN_CONFIG[key].pricePerEmployeePkr
+          : savedPlan.pricePerEmployeePkr ?? PLAN_CONFIG[key].pricePerEmployeePkr,
         enabledModules: Array.isArray(savedPlan.enabledModules)
           ? [...new Set(savedPlan.enabledModules.filter((module) => MODULE_KEYS.includes(module)))]
           : [...PLAN_CONFIG[key].enabledModules],
@@ -73,6 +79,7 @@ export const saveSaasPlan = async (planKey, planConfig) => {
     [planKey]: {
       maxEmployees: planConfig.maxEmployees,
       monthlyPricePkr: planConfig.monthlyPricePkr,
+      pricePerEmployeePkr: planConfig.pricePerEmployeePkr ?? PLAN_CONFIG[planKey].pricePerEmployeePkr,
       enabledModules: [...new Set(planConfig.enabledModules.filter((module) => MODULE_KEYS.includes(module)))],
     },
   };

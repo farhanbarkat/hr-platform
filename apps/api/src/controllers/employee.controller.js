@@ -721,6 +721,32 @@ export const updateEmployee = asyncHandler(async (req, res) => {
   }
 
   const updates = {};
+  if (Object.prototype.hasOwnProperty.call(req.body, 'email')) {
+    const normalizedEmail = String(req.body.email || '').trim().toLowerCase();
+    if (!normalizedEmail) {
+      throw new ApiError(400, 'Email is required.', [{ field: 'email', message: 'Email is required.' }]);
+    }
+    const account = employee.userId
+      ? await User.findOne({ _id: employee.userId, companyId }).select('status email')
+      : null;
+    if (!account || account.status !== 'invited') {
+      throw new ApiError(400, 'Email can only be changed while the invite is still pending.');
+    }
+    if (normalizedEmail !== String(account.email || '').toLowerCase()) {
+      const [emailTakenUser, emailTakenEmployee] = await Promise.all([
+        User.exists({ email: normalizedEmail }),
+        Employee.exists({ companyId, email: normalizedEmail, _id: { $ne: employee._id } }),
+      ]);
+      if (emailTakenUser || emailTakenEmployee) {
+        throw new ApiError(409, 'Another account already uses this email.', [
+          { field: 'email', message: 'Another account already uses this email.' },
+        ]);
+      }
+      account.email = normalizedEmail;
+      await account.save();
+      updates.email = normalizedEmail;
+    }
+  }
   for (const field of EMPLOYEE_UPDATABLE_FIELDS) {
     if (Object.prototype.hasOwnProperty.call(req.body, field)) updates[field] = req.body[field];
   }

@@ -40,8 +40,8 @@ export default function TenantManagement() {
   const [formData, setFormData] = useState({
     legalName: '',
     slug: '',
-    baseCurrency: 'USD',
-    defaultTimezone: 'America/New_York',
+    baseCurrency: 'PKR',
+    defaultTimezone: 'Asia/Karachi',
     adminFirstName: '',
     adminLastName: '',
     adminEmail: '',
@@ -163,8 +163,8 @@ export default function TenantManagement() {
       setFormData({
         legalName: '',
         slug: '',
-        baseCurrency: 'USD',
-        defaultTimezone: 'America/New_York',
+        baseCurrency: 'PKR',
+        defaultTimezone: 'Asia/Karachi',
         adminFirstName: '',
         adminLastName: '',
         adminEmail: '',
@@ -273,6 +273,7 @@ export default function TenantManagement() {
 
   // Filter list
   const filteredTenants = tenants.filter((t) => {
+    if (t.slug === 'system-root') return false;
     const matchesSearch =
       (t.name || '').toLowerCase().includes(search.toLowerCase()) ||
       (t.slug || '').toLowerCase().includes(search.toLowerCase()) ||
@@ -497,7 +498,7 @@ export default function TenantManagement() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Tech Nova Corp"
+                    placeholder="e.g. Al-Noor Traders (Pvt) Ltd"
                     value={formData.legalName}
                     onChange={handleNameChange}
                     className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs text-[#171717] outline-none focus:border-[#0070F3]"
@@ -516,6 +517,7 @@ export default function TenantManagement() {
                     <input
                       type="text"
                       required
+                      placeholder="al-noor-traders"
                       value={formData.slug}
                       onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
                       className="w-full pl-8 pr-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded font-mono text-xs text-[#4D4D4D] outline-none focus:border-[#0070F3]"
@@ -569,7 +571,7 @@ export default function TenantManagement() {
                   <input
                     type="text"
                     required
-                    placeholder="Jane"
+                    placeholder="e.g. Ahmed"
                     value={formData.adminFirstName}
                     onChange={(e) => setFormData({ ...formData, adminFirstName: e.target.value })}
                     className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs text-[#171717] outline-none focus:border-[#0070F3]"
@@ -583,7 +585,7 @@ export default function TenantManagement() {
                   <input
                     type="text"
                     required
-                    placeholder="Doe"
+                    placeholder="e.g. Khan"
                     value={formData.adminLastName}
                     onChange={(e) => setFormData({ ...formData, adminLastName: e.target.value })}
                     className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs text-[#171717] outline-none focus:border-[#0070F3]"
@@ -598,7 +600,7 @@ export default function TenantManagement() {
                 <input
                   type="email"
                   required
-                  placeholder="admin@technova.com"
+                  placeholder="e.g. admin@alnoor.pk"
                   value={formData.adminEmail}
                   onChange={(e) => setFormData({ ...formData, adminEmail: e.target.value })}
                   className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
@@ -614,12 +616,16 @@ export default function TenantManagement() {
                   onChange={(e) => setFormData({ ...formData, subscriptionTier: e.target.value })}
                   className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono text-[#171717] outline-none cursor-pointer"
                 >
-                  {Object.entries(planCatalog).map(([plan, config]) => (
-                    <option key={plan} value={plan}>
-                      {plan === 'BUSINESS_PRO' ? 'Business Pro' : plan} ({config.maxEmployees.toLocaleString()} seats · PKR {config.monthlyPricePkr.toLocaleString()}/month)
-                    </option>
-                  ))}
-                  <option value="CUSTOM">Custom (PKR {CUSTOM_PRICE_PER_EMPLOYEE_PKR} / employee / month)</option>
+                  {Object.entries(planCatalog).map(([plan, config]) => {
+                    const perEmployee = config.pricePerEmployeePkr
+                      || Math.round(Number(config.monthlyPricePkr || 0) / Math.max(1, Number(config.maxEmployees || 1)));
+                    return (
+                      <option key={plan} value={plan}>
+                        {plan === 'BUSINESS_PRO' ? 'Business Pro' : plan} · {config.maxEmployees.toLocaleString()} seats · PKR {Number(perEmployee).toLocaleString()}/employee
+                      </option>
+                    );
+                  })}
+                  <option value="CUSTOM">Custom Quote (100+ · PKR {CUSTOM_PRICE_PER_EMPLOYEE_PKR}/employee estimate)</option>
                 </select>
                 {provisioningDiscount && (
                   <p className="text-[10px] text-emerald-700">

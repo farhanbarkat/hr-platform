@@ -65,9 +65,16 @@ export default function PlatformTelemetry() {
           companiesList = payload.docs;
         }
 
+        companiesList = companiesList.filter((c) => c.slug !== 'system-root');
+
         const activeCount = companiesList.filter(
           (c) => (c.isActive ?? c.status === 'ACTIVE')
         ).length;
+
+        const totalHeadcount = companiesList.reduce(
+          (sum, c) => sum + Number(c.employeeCount ?? c.headcount ?? 0),
+          0
+        );
 
         // Real audit log entries based on actual companies
         const dynamicLogs = companiesList.slice(0, 5).map((comp, idx) => ({
@@ -83,8 +90,8 @@ export default function PlatformTelemetry() {
 
         setMetrics((prev) => ({
           ...prev,
-          totalActiveTenants: activeCount || companiesList.length,
-          totalHeadcount: companiesList.length * 45 || 3842, // Headcount aggregation
+          totalActiveTenants: activeCount,
+          totalHeadcount,
           auditLogs: dynamicLogs.length > 0 ? dynamicLogs : prev.auditLogs,
         }));
       } catch (err) {
