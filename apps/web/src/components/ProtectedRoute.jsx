@@ -76,6 +76,14 @@ export const ProtectedRoute = ({
   const role = String(user.role || '').toUpperCase();
   const isImpersonating = !!sessionStorage.getItem('impersonation_active');
   if (
+    user.mustChangePassword &&
+    !isImpersonating &&
+    location.pathname !== '/change-password'
+  ) {
+    return <Navigate to="/change-password" replace />;
+  }
+
+  if (
     ['COMPANY_ADMIN', 'ADMIN'].includes(role) &&
     !isImpersonating &&
     user.company?.onboardingCompleted === false &&

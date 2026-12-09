@@ -15,6 +15,7 @@ import { User } from '../models/user.model.js';
 import { assertSeatsAvailable, provisionTeamMember } from '../services/teamMember.service.js';
 import { SubscriptionRequest } from '../models/subscriptionRequest.model.js';
 import { getSaasPlanCatalog } from '../services/saasPlanCatalog.service.js';
+import { expireCompanyTrialIfNeeded } from '../services/trialExpiry.service.js';
 
 export const getCompanySubscription = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
@@ -23,6 +24,7 @@ export const getCompanySubscription = asyncHandler(async (req, res) => {
   );
   if (!company) throw new ApiError(404, 'Company not found.');
   Company.normalizeSaasEntitlements(company);
+  const { expired: trialExpired } = await expireCompanyTrialIfNeeded(company);
   if (company.isModified()) await company.save();
 
   const activeEmployees = await Employee.countDocuments({
@@ -47,6 +49,10 @@ export const getCompanySubscription = asyncHandler(async (req, res) => {
       activeEmployees,
       maxEmployees: company.maxEmployees,
       trialDaysRemaining,
+      trialExpired,
+      trialExpiredNotice: trialExpired
+        ? 'Your free trial has ended. The workspace is paused until Super Admin activates a paid plan.'
+        : null,
       planPresets,
       planConfig,
       moduleKeys: MODULE_KEYS,

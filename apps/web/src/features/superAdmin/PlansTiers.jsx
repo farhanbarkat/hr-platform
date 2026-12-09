@@ -3,6 +3,8 @@ import { apiClient } from '../../lib/apiClient.js';
 import {
   CUSTOM_PRICE_PER_EMPLOYEE_PKR,
   getPlanDiscount,
+  getPlanPricePerEmployee,
+  MODULE_CATALOG,
   MODULE_KEYS,
   PLAN_CONFIG,
 } from '../../constants/modules.js';
@@ -11,8 +13,12 @@ const PLAN_LABELS = {
   STARTER: 'Starter',
   BUSINESS_PRO: 'Business Pro',
   ENTERPRISE: 'Enterprise',
-  CUSTOM: 'Custom',
+  CUSTOM: 'Custom (100+)',
 };
+
+const MODULE_META = Object.fromEntries(MODULE_CATALOG.map((module) => [module.key, module]));
+
+const PLAN_ORDER = ['STARTER', 'BUSINESS_PRO', 'ENTERPRISE'];
 
 const getPayload = (response) => response.data?.data || response.data;
 
@@ -50,7 +56,8 @@ export default function PlansTiers() {
 
     if (companiesResult.status === 'fulfilled') {
       const payload = getPayload(companiesResult.value);
-      const companies = Array.isArray(payload) ? payload : payload.companies || payload.docs || [];
+      const companies = (Array.isArray(payload) ? payload : payload.companies || payload.docs || [])
+        .filter((company) => company.slug !== 'system-root');
       setTenantAssignments(companies.map((company) => {
         const subscriptionPlan = company.subscriptionPlan === 'GROWTH'
           ? 'BUSINESS_PRO'
@@ -183,10 +190,13 @@ export default function PlansTiers() {
   const openPlanEditor = (planKey) => {
     setFormError('');
     setEditingPlan(planKey);
+    const current = planCatalog[planKey];
+    const pricePerEmployee = getPlanPricePerEmployee(current);
     setPlanForm({
-      maxEmployees: planCatalog[planKey].maxEmployees,
-      monthlyPricePkr: planCatalog[planKey].monthlyPricePkr,
-      enabledModules: [...planCatalog[planKey].enabledModules],
+      maxEmployees: current.maxEmployees,
+      pricePerEmployeePkr: pricePerEmployee,
+      monthlyPricePkr: Number(pricePerEmployee) * Number(current.maxEmployees),
+      enabledModules: [...current.enabledModules],
     });
   };
 
@@ -195,9 +205,13 @@ export default function PlansTiers() {
     setFormError('');
     setActionLoading(true);
     try {
+      const seats = Number(planForm.maxEmployees);
+      const perEmployee = Number(planForm.pricePerEmployeePkr);
+      const monthly = seats * perEmployee;
       const response = await apiClient.patch(`/super-admin/saas-plans/${editingPlan}`, {
-        maxEmployees: Number(planForm.maxEmployees),
-        monthlyPricePkr: Number(planForm.monthlyPricePkr),
+        maxEmployees: seats,
+        pricePerEmployeePkr: perEmployee,
+        monthlyPricePkr: monthly,
         enabledModules: planForm.enabledModules,
       });
       const payload = getPayload(response);
@@ -239,9 +253,10 @@ export default function PlansTiers() {
           <span className="h-2 w-2 rounded-full bg-[#0070F3]" />
           <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#0070F3]">Global Entitlements</span>
         </div>
-        <h1 className="mt-0.5 text-[26px] font-serif font-bold tracking-tight">Subscription Plans</h1>
+        <h1 className="mt-0.5 text-[26px] font-serif font-bold tracking-tight">Plans & Tiers</h1>
         <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-[#4D4D4D]">
-          Edit the three canonical plans. Company-specific seat or module overrides are managed per tenant below.
+          Same plans as the public landing page — per-employee PKR pricing, seat limits, discounts, and included modules.
+          Assign these to tenants below.
         </p>
       </header>
 
@@ -294,33 +309,89 @@ export default function PlansTiers() {
         </section>
       )}
 
-      <section className="grid gap-3 md:grid-cols-3" aria-label="Editable canonical SaaS plans">
-        {Object.entries(planCatalog).map(([planKey, config]) => {
+      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4" aria-label="Landing-matched SaaS plans">
+        {PLAN_ORDER.map((planKey) => {
+          const config = planCatalog[planKey] || PLAN_CONFIG[planKey];
           const discount = getPlanDiscount(config);
+          const pricePerEmployee = getPlanPricePerEmployee(config);
+          const modules = (config.enabledModules || [])
+            .map((key) => MODULE_META[key])
+            .filter(Boolean);
           return (
-            <article key={planKey} className="rounded-lg border border-[#EBEBEB] bg-white p-4">
+            <article
+              key={planKey}
+              className={`rounded-lg border p-4 ${planKey === 'BUSINESS_PRO' ? 'border-[#171717] bg-[#171717] text-white' : 'border-[#EBEBEB] bg-white text-[#171717]'}`}
+            >
               <div className="flex items-start justify-between gap-2">
-                <h2 className="text-sm font-bold">{PLAN_LABELS[planKey]}</h2>
+                <div>
+                  <span className={`text-[9px] font-mono uppercase tracking-widest ${planKey === 'BUSINESS_PRO' ? 'text-[#A1A1A1]' : 'text-[#4D4D4D]'}`}>
+                    {planKey === 'BUSINESS_PRO' ? 'Most popular' : 'Landing plan'}
+                  </span>
+                  <h2 className="text-base font-bold">{PLAN_LABELS[planKey]}</h2>
+                </div>
                 <button
                   type="button"
                   onClick={() => openPlanEditor(planKey)}
-                  className="rounded border border-[#EBEBEB] px-2 py-1 text-[10px] font-bold text-[#0070F3]"
+                  className={`rounded border px-2 py-1 text-[10px] font-bold ${planKey === 'BUSINESS_PRO' ? 'border-white/30 text-white' : 'border-[#EBEBEB] text-[#0070F3]'}`}
                 >
                   Edit Plan
                 </button>
               </div>
-              <p className="mt-1 text-xs text-[#4D4D4D]">
-                {config.maxEmployees.toLocaleString()} seats · PKR {config.monthlyPricePkr.toLocaleString()} / month after discount
-              </p>
-              {discount && (
-                <p className="mt-1 text-[10px] text-emerald-700">
-                  PKR {discount.seatValue.toLocaleString()} seat value · save PKR {discount.discountAmount.toLocaleString()}
-                </p>
-              )}
-              <p className="mt-2 text-[10px] text-[#4D4D4D]">{config.enabledModules.join(' · ')}</p>
+
+              <div className="mt-3">
+                <div className="flex flex-wrap items-baseline gap-1.5">
+                  <span className={`text-sm ${planKey === 'BUSINESS_PRO' ? 'text-[#C4C4C4]' : 'text-[#4D4D4D]'}`}>PKR</span>
+                  <strong className="text-3xl font-semibold tracking-tight">{Number(pricePerEmployee || 0).toLocaleString()}</strong>
+                  <small className={`text-xs ${planKey === 'BUSINESS_PRO' ? 'text-[#C4C4C4]' : 'text-[#4D4D4D]'}`}>/ employee / month</small>
+                </div>
+                {discount && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-mono font-bold ${planKey === 'BUSINESS_PRO' ? 'bg-white/15 text-white' : 'bg-[#D3E5FF] text-[#0070F3]'}`}>
+                      ↓ {discount.percentOff}% OFF
+                    </span>
+                    <span className={`text-[10px] ${planKey === 'BUSINESS_PRO' ? 'text-[#C4C4C4]' : 'text-[#4D4D4D]'}`}>
+                      Save PKR {discount.perEmployeeSave.toLocaleString()} / employee · PKR {discount.discountAmount.toLocaleString()} / month
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className={`mt-3 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold ${planKey === 'BUSINESS_PRO' ? 'border-white/20 bg-white/10' : 'border-[#EBEBEB] bg-[#F5F9FF]'}`}>
+                {Number(config.maxEmployees || 0).toLocaleString()} Employee Seats
+              </div>
+
+              <div className={`my-3 h-px ${planKey === 'BUSINESS_PRO' ? 'bg-white/15' : 'bg-[#EBEBEB]'}`} />
+              <span className={`text-[9px] font-mono font-bold uppercase tracking-widest ${planKey === 'BUSINESS_PRO' ? 'text-[#A1A1A1]' : 'text-[#4D4D4D]'}`}>
+                Included in this plan
+              </span>
+              <ul className="mt-2 space-y-2">
+                {modules.map((module) => (
+                  <li key={module.key} className="text-[11px]">
+                    <div className="font-semibold">{module.name}</div>
+                    <div className={planKey === 'BUSINESS_PRO' ? 'text-[#A1A1A1]' : 'text-[#4D4D4D]'}>{module.blurb}</div>
+                  </li>
+                ))}
+              </ul>
             </article>
           );
         })}
+
+        <article className="rounded-lg border border-dashed border-[#EBEBEB] bg-[#FAFAFA] p-4">
+          <span className="text-[9px] font-mono uppercase tracking-widest text-[#4D4D4D]">Landing plan</span>
+          <h2 className="text-base font-bold">Custom Quote</h2>
+          <p className="mt-1 text-xs text-[#4D4D4D]">For companies with 100+ employees. Assign as Custom and set seats/modules per tenant.</p>
+          <div className="mt-3">
+            <strong className="text-2xl font-semibold">Custom Quote</strong>
+            <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#EBEBEB] bg-white px-3 py-1.5 text-xs font-bold">
+              100+ Employees
+            </div>
+          </div>
+          <div className="my-3 h-px bg-[#EBEBEB]" />
+          <span className="text-[9px] font-mono font-bold uppercase tracking-widest text-[#4D4D4D]">All modules available</span>
+          <p className="mt-2 text-[11px] text-[#4D4D4D]">
+            PKR {CUSTOM_PRICE_PER_EMPLOYEE_PKR.toLocaleString()} list / employee as a starting estimate. Final quote is set when you assign the tenant.
+          </p>
+        </article>
       </section>
 
       <section className="space-y-4 rounded-lg border border-[#EBEBEB] bg-white p-6 shadow-xs">
@@ -379,7 +450,10 @@ export default function PlansTiers() {
                     </div>
                   </td>
                   <td className="px-4 py-3.5">
-                    <div className="font-mono font-bold text-[#171717]">PKR {tenant.monthlyPricePkr.toLocaleString()}</div>
+                    <div className="font-mono font-bold text-[#171717]">PKR {tenant.monthlyPricePkr.toLocaleString()}/mo</div>
+                    <div className="text-[10px] text-[#4D4D4D]">
+                      ~PKR {Math.round(Number(tenant.monthlyPricePkr || 0) / Math.max(1, Number(tenant.seatLimit || 1))).toLocaleString()} / employee
+                    </div>
                     <div className="text-[10px] text-[#4D4D4D]">Renews: {tenant.renewalDate || 'Not set'}</div>
                   </td>
                   <td className="px-3 py-3.5 text-right">
@@ -416,12 +490,16 @@ export default function PlansTiers() {
                   onChange={(event) => selectPreset(event.target.value)}
                   className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
                 >
-                  {Object.entries(planCatalog).map(([planKey, config]) => (
-                    <option key={planKey} value={planKey}>
-                      {PLAN_LABELS[planKey]} ({config.maxEmployees.toLocaleString()} seats)
-                    </option>
-                  ))}
-                  <option value="CUSTOM">Custom</option>
+                  {PLAN_ORDER.map((planKey) => {
+                    const config = planCatalog[planKey] || PLAN_CONFIG[planKey];
+                    const perEmployee = getPlanPricePerEmployee(config);
+                    return (
+                      <option key={planKey} value={planKey}>
+                        {PLAN_LABELS[planKey]} · {config.maxEmployees.toLocaleString()} seats · PKR {Number(perEmployee || 0).toLocaleString()}/employee
+                      </option>
+                    );
+                  })}
+                  <option value="CUSTOM">Custom Quote (100+ employees)</option>
                 </select>
               </label>
 
@@ -461,8 +539,8 @@ export default function PlansTiers() {
                   />
                   <span className="mt-1 block font-normal normal-case">
                     {drawerForm.subscriptionPlan === 'CUSTOM'
-                      ? `PKR ${CUSTOM_PRICE_PER_EMPLOYEE_PKR} × ${drawerForm.maxEmployees.toLocaleString()} seats`
-                      : 'Set canonical rates in plan settings.'}
+                      ? `PKR ${CUSTOM_PRICE_PER_EMPLOYEE_PKR} × ${drawerForm.maxEmployees.toLocaleString()} seats (starting estimate)`
+                      : `Matches landing: PKR ${getPlanPricePerEmployee(planCatalog[drawerForm.subscriptionPlan] || PLAN_CONFIG[drawerForm.subscriptionPlan] || {}) || 0}/employee`}
                   </span>
                 </label>
                 <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">
@@ -480,8 +558,11 @@ export default function PlansTiers() {
                 <span className="text-[10px] font-mono font-bold text-[#4D4D4D]">MODULE ENTITLEMENTS</span>
                 <div className="mt-2 grid grid-cols-1 gap-2">
                   {MODULE_KEYS.map((module) => (
-                    <label key={module} className="flex items-center justify-between rounded border border-[#EBEBEB] p-2.5 text-xs">
-                      <span className="font-mono font-bold">{module}</span>
+                    <label key={module} className="flex items-start justify-between gap-3 rounded border border-[#EBEBEB] p-2.5 text-xs">
+                      <span>
+                        <span className="block font-bold">{MODULE_META[module]?.name || module}</span>
+                        <span className="mt-0.5 block text-[10px] text-[#4D4D4D]">{MODULE_META[module]?.blurb || module}</span>
+                      </span>
                       <input
                         type="checkbox"
                         checked={drawerForm.enabledModules.includes(module)}
@@ -493,7 +574,7 @@ export default function PlansTiers() {
                             ? [...new Set([...current.enabledModules, module])]
                             : current.enabledModules.filter((item) => item !== module),
                         }))}
-                        className="accent-[#0070F3]"
+                        className="mt-0.5 accent-[#0070F3]"
                       />
                     </label>
                   ))}
@@ -535,38 +616,65 @@ export default function PlansTiers() {
                     min="1"
                     max="10000"
                     value={planForm.maxEmployees}
-                    onChange={(event) => setPlanForm((current) => ({ ...current, maxEmployees: event.target.value }))}
+                    onChange={(event) => setPlanForm((current) => {
+                      const maxEmployees = event.target.value;
+                      const pricePerEmployeePkr = Number(current.pricePerEmployeePkr) || 0;
+                      return {
+                        ...current,
+                        maxEmployees,
+                        monthlyPricePkr: Number(maxEmployees) * pricePerEmployeePkr,
+                      };
+                    })}
                     className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
                   />
                 </label>
                 <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">
-                  MONTHLY PRICE AFTER DISCOUNT (PKR)
+                  PRICE / EMPLOYEE / MONTH (PKR)
                   <input
                     type="number"
                     min="0"
-                    value={planForm.monthlyPricePkr}
-                    onChange={(event) => setPlanForm((current) => ({ ...current, monthlyPricePkr: event.target.value }))}
+                    value={planForm.pricePerEmployeePkr}
+                    onChange={(event) => setPlanForm((current) => {
+                      const pricePerEmployeePkr = event.target.value;
+                      const seats = Number(current.maxEmployees) || 0;
+                      return {
+                        ...current,
+                        pricePerEmployeePkr,
+                        monthlyPricePkr: seats * Number(pricePerEmployeePkr || 0),
+                      };
+                    })}
                     className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
                   />
                 </label>
               </div>
               {(() => {
+                const seats = Number(planForm.maxEmployees) || 0;
+                const perEmployee = Number(planForm.pricePerEmployeePkr) || 0;
                 const discount = getPlanDiscount({
-                  maxEmployees: planForm.maxEmployees,
-                  monthlyPricePkr: planForm.monthlyPricePkr,
+                  maxEmployees: seats,
+                  pricePerEmployeePkr: perEmployee,
+                  monthlyPricePkr: seats * perEmployee,
                 });
-                return discount ? (
-                  <p className="rounded border border-emerald-200 bg-emerald-50 p-2 text-[10px] text-emerald-800">
-                    Seat value: PKR {discount.seatValue.toLocaleString()} · Discount: PKR {discount.discountAmount.toLocaleString()}
-                  </p>
-                ) : null;
+                return (
+                  <div className="space-y-2 rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3 text-[10px] text-[#4D4D4D]">
+                    <p>Package total: <strong className="text-[#171717]">PKR {(seats * perEmployee).toLocaleString()}/month</strong> ({seats} × {perEmployee})</p>
+                    {discount ? (
+                      <p className="text-emerald-800">
+                        ↓ {discount.percentOff}% OFF · Save PKR {discount.perEmployeeSave.toLocaleString()}/employee · PKR {discount.discountAmount.toLocaleString()}/month
+                      </p>
+                    ) : null}
+                  </div>
+                );
               })()}
               <div>
-                <span className="text-[10px] font-mono font-bold text-[#4D4D4D]">DEFAULT MODULES</span>
+                <span className="text-[10px] font-mono font-bold text-[#4D4D4D]">DEFAULT MODULES (SAME AS LANDING)</span>
                 <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {MODULE_KEYS.map((module) => (
-                    <label key={module} className="flex items-center justify-between rounded border border-[#EBEBEB] p-2.5 text-xs">
-                      <span className="font-mono">{module}</span>
+                    <label key={module} className="flex items-start justify-between gap-2 rounded border border-[#EBEBEB] p-2.5 text-xs">
+                      <span>
+                        <span className="block font-bold">{MODULE_META[module]?.name || module}</span>
+                        <span className="mt-0.5 block text-[10px] text-[#4D4D4D]">{MODULE_META[module]?.blurb || ''}</span>
+                      </span>
                       <input
                         type="checkbox"
                         checked={planForm.enabledModules.includes(module)}
@@ -576,7 +684,7 @@ export default function PlansTiers() {
                             ? [...new Set([...current.enabledModules, module])]
                             : current.enabledModules.filter((item) => item !== module),
                         }))}
-                        className="accent-[#0070F3]"
+                        className="mt-0.5 accent-[#0070F3]"
                       />
                     </label>
                   ))}

@@ -53,6 +53,7 @@ import FeatureGate from './components/FeatureGate.jsx';
 import RegisterCompanyPage from './features/auth/RegisterCompanyPage.jsx';
 import OnboardingWizard from './features/onboarding/OnboardingWizard.jsx';
 import CompleteProfile from './features/onboarding/CompleteProfile.jsx';
+import ChangePassword from './features/auth/ChangePassword.jsx';
 
 // Public Route Guard
 function PublicOnlyRoute({ children }) {
@@ -186,6 +187,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <CompleteProfile />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/change-password"
+        element={
+          <ProtectedRoute>
+            <ChangePassword />
           </ProtectedRoute>
         }
       />

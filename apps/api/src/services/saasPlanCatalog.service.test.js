@@ -36,6 +36,8 @@ describe('SaaS plan catalog', () => {
 
     expect(Object.keys(catalog)).toEqual(['STARTER', 'BUSINESS_PRO', 'ENTERPRISE']);
     expect(PLAN_CONFIG.STARTER.enabledModules).not.toContain('PAYROLL');
+    expect(catalog.STARTER.pricePerEmployeePkr).toBe(250);
+    expect(catalog.ENTERPRISE.maxEmployees).toBe(100);
   });
 
   it('reads the persisted catalog so updated defaults are returned immediately', async () => {
@@ -46,6 +48,7 @@ describe('SaaS plan catalog', () => {
           BUSINESS_PRO: {
             maxEmployees: 210,
             monthlyPricePkr: 42000,
+            pricePerEmployeePkr: 200,
             enabledModules: ['CORE_HR', 'PAYROLL'],
           },
         },
@@ -57,6 +60,7 @@ describe('SaaS plan catalog', () => {
     expect(catalog.BUSINESS_PRO).toEqual({
       maxEmployees: 210,
       monthlyPricePkr: 42000,
+      pricePerEmployeePkr: 200,
       enabledModules: ['CORE_HR', 'PAYROLL'],
     });
   });
@@ -75,11 +79,12 @@ describe('SaaS plan catalog', () => {
     const catalog = await getSaasPlanCatalog();
 
     expect(catalog.STARTER.maxEmployees).toBe(25);
-    expect(catalog.STARTER.monthlyPricePkr).toBe(6000);
+    expect(catalog.STARTER.monthlyPricePkr).toBe(6250);
+    expect(catalog.STARTER.pricePerEmployeePkr).toBe(250);
     expect(catalog.BUSINESS_PRO.maxEmployees).toBe(50);
-    expect(catalog.BUSINESS_PRO.monthlyPricePkr).toBe(10000);
-    expect(catalog.ENTERPRISE.maxEmployees).toBe(200);
-    expect(catalog.ENTERPRISE.monthlyPricePkr).toBe(50000);
+    expect(catalog.BUSINESS_PRO.monthlyPricePkr).toBe(10500);
+    expect(catalog.ENTERPRISE.maxEmployees).toBe(100);
+    expect(catalog.ENTERPRISE.monthlyPricePkr).toBe(18000);
   });
 
   it('migrates the previous public catalog prices but keeps custom edits', async () => {
@@ -95,15 +100,16 @@ describe('SaaS plan catalog', () => {
 
     const catalog = await getSaasPlanCatalog();
 
-    expect(catalog.STARTER.monthlyPricePkr).toBe(6000);
-    expect(catalog.BUSINESS_PRO.monthlyPricePkr).toBe(10000);
-    expect(catalog.ENTERPRISE.monthlyPricePkr).toBe(50000);
+    expect(catalog.STARTER.monthlyPricePkr).toBe(6250);
+    expect(catalog.BUSINESS_PRO.monthlyPricePkr).toBe(10500);
+    expect(catalog.ENTERPRISE.monthlyPricePkr).toBe(18000);
+    expect(catalog.ENTERPRISE.maxEmployees).toBe(100);
   });
 
   it('distinguishes a tenant-specific seat override from the canonical plan', () => {
     const starter = {
       maxEmployees: 25,
-      monthlyPricePkr: 7000,
+      monthlyPricePkr: 6250,
       enabledModules: ['CORE_HR', 'ATTENDANCE', 'LEAVES', 'EVENTS'],
     };
 
@@ -124,6 +130,7 @@ describe('SaaS plan catalog', () => {
     expect(catalog.BUSINESS_PRO).toEqual({
       maxEmployees: 210,
       monthlyPricePkr: 42000,
+      pricePerEmployeePkr: PLAN_CONFIG.BUSINESS_PRO.pricePerEmployeePkr,
       enabledModules: ['CORE_HR', 'PAYROLL'],
     });
     expect(systemConfig.setSetting).toHaveBeenCalledWith(

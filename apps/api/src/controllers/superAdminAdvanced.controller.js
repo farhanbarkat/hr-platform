@@ -335,13 +335,47 @@ export const getPlatformSettings = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, settings, 'Platform settings retrieved.'));
 });
 
+const applyRegionalPresetsToAllCompanies = async (presets) => {
+  if (!presets || typeof presets !== 'object') return { matched: 0, modified: 0 };
+
+  const currency = String(presets.currency || '').trim().toUpperCase();
+  const timezoneRaw = String(presets.timezone || '').trim();
+  const timezone = timezoneRaw.split('(')[0].trim(); // "Asia/Karachi (UTC+05:00...)" → "Asia/Karachi"
+
+  const $set = {};
+  if (currency) {
+    $set.currency = currency;
+    $set['settings.currency'] = currency;
+  }
+  if (timezone) {
+    $set.defaultTimezone = timezone;
+    $set.timezone = timezone;
+    $set['settings.timezone'] = timezone;
+  }
+  if (!Object.keys($set).length) return { matched: 0, modified: 0 };
+
+  const result = await Company.updateMany(
+    { slug: { $ne: 'system-root' } },
+    { $set }
+  );
+  return {
+    matched: result.matchedCount ?? result.n ?? 0,
+    modified: result.modifiedCount ?? result.nModified ?? 0,
+  };
+};
+
 export const updatePlatformSetting = asyncHandler(async (req, res) => {
   // Case 1: Bulk Settings update (from "DEPLOY UPDATES" button)
   if (Array.isArray(req.body.settings)) {
     await systemConfig.setBulkSettings(req.body.settings);
+    const regional = req.body.settings.find((item) => item?.key === 'regionalPresets');
+    let regionalApply = null;
+    if (regional?.value) {
+      regionalApply = await applyRegionalPresetsToAllCompanies(regional.value);
+    }
     return res
       .status(200)
-      .json(new ApiResponse(200, null, 'Platform configuration deployed across cluster.'));
+      .json(new ApiResponse(200, { regionalApply }, 'Platform configuration deployed across cluster.'));
   }
 
   // Case 2: Single Setting update
@@ -351,5 +385,9 @@ export const updatePlatformSetting = asyncHandler(async (req, res) => {
   }
 
   const doc = await systemConfig.setSetting(key, value, description, isPublic);
-  return res.status(200).json(new ApiResponse(200, doc, 'Setting synced successfully.'));
+  let regionalApply = null;
+  if (key === 'regionalPresets') {
+    regionalApply = await applyRegionalPresetsToAllCompanies(value);
+  }
+  return res.status(200).json(new ApiResponse(200, { setting: doc, regionalApply }, 'Setting synced successfully.'));
 });

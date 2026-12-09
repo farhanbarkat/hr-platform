@@ -64,6 +64,9 @@ describe('Company SaaS entitlement normalization', () => {
     ['STARTER', 25, 7000],
     ['BUSINESS_PRO', 50, 15000],
     ['ENTERPRISE', 200, 60000],
+    ['STARTER', 25, 6000],
+    ['BUSINESS_PRO', 50, 10000],
+    ['ENTERPRISE', 200, 50000],
   ])('updates previous public default %s pricing', (plan, oldSeats, oldPrice) => {
     const company = {
       subscriptionPlan: plan,

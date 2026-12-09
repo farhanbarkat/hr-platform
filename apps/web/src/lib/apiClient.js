@@ -42,6 +42,10 @@ apiClient.interceptors.request.use(
       config.headers['x-tenant-id'] = companyId;
     }
 
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+      delete config.headers['Content-Type'];
+    }
+
     return config;
   },
   (error) => Promise.reject(error)

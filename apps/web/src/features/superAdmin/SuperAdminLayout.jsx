@@ -105,7 +105,7 @@ export default function SuperAdminLayout() {
     user?.fullName ||
     (user?.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : null) ||
     user?.name ||
-    'System Root';
+    'Super Admin';
 
   const userInitials =
     user?.firstName && user?.lastName
