@@ -10,6 +10,7 @@ import { CustomRole } from '../models/customRole.model.js';
 import { ShiftTemplate } from '../models/shiftTemplate.model.js';
 import { LeaveType } from '../models/leaveType.model.js';
 import { getSaasPlanCatalog } from '../services/saasPlanCatalog.service.js';
+import { systemConfig } from '../services/systemConfig.service.js';
 import { rbacService } from '../services/rbac.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
@@ -35,6 +36,7 @@ import { deleteUploadedFile, uploadCertificateFile } from '../services/storage.s
 import { buildAuthSessionPayload } from '../utils/authSessionResponse.js';
 import { getCompanyLogoExtension } from '../utils/companyLogo.js';
 import { evaluateTwoFactorRequirement } from '../services/twoFactorPolicy.service.js';
+import { expireCompanyTrialIfNeeded } from '../services/trialExpiry.service.js';
 import { AuditLog } from '../models/auditLog.model.js';
 
 const cookieOptions = {
@@ -59,9 +61,13 @@ const hydrateCompanySession = async (companyId) => {
   );
   if (!company) return null;
   Company.normalizeSaasEntitlements(company);
+  await expireCompanyTrialIfNeeded(company);
   if (company.isModified()) await company.save();
   const session = company.toObject();
   session.isSetupComplete = !!company.onboardingCompleted;
+  session.trialExpired = String(session.subscriptionStatus || '').toUpperCase() === 'SUSPENDED'
+    && !!session.trialEndsAt
+    && new Date(session.trialEndsAt).getTime() <= Date.now();
   return session;
 };
 
@@ -165,6 +171,13 @@ export const registerCompany = asyncHandler(async (req, res) => {
     throw new ApiError(409, 'A user account with this email already exists.');
   }
 
+  const systemStates = await systemConfig.getSetting('systemStates', {});
+  if (systemStates.selfServiceRegistration === false) {
+    throw new ApiError(403, 'Self-service company registration is currently disabled.');
+  }
+  const defaultTrialDays = Number(systemStates.defaultTrialDays);
+  const trialDays = Number.isFinite(defaultTrialDays) && defaultTrialDays > 0 ? defaultTrialDays : 14;
+
   const canonicalPlan = plan === 'GROWTH' ? 'BUSINESS_PRO' : plan;
   const planCatalog = await getSaasPlanCatalog();
   const selectedPlanConfig = planCatalog[canonicalPlan];
@@ -204,7 +217,7 @@ export const registerCompany = asyncHandler(async (req, res) => {
         plan: canonicalPlan === 'BUSINESS_PRO' ? 'Business Pro' : canonicalPlan,
         tier: canonicalPlan === 'BUSINESS_PRO' ? 'Business Pro' : canonicalPlan,
         subscriptionStatus: 'TRIAL',
-        trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+        trialEndsAt: new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000),
         maxEmployees: selectedPlanConfig.maxEmployees,
         maxSeats: selectedPlanConfig.maxEmployees,
         monthlyPricePkr: selectedPlanConfig.monthlyPricePkr,
@@ -540,6 +553,7 @@ export const changePassword = asyncHandler(async (req, res) => {
   }
 
   user.password = newPassword;
+  user.mustChangePassword = false;
   user.refreshTokens = [];
   user.failedLoginAttempts = 0;
   user.lockUntil = null;
@@ -551,7 +565,7 @@ export const changePassword = asyncHandler(async (req, res) => {
   });
 
   return res.status(200).json(
-    new ApiResponse(200, {}, 'Password changed successfully. Please sign in again on other devices.')
+    new ApiResponse(200, { mustChangePassword: false }, 'Password changed successfully. Please sign in again on other devices.')
   );
 });
 

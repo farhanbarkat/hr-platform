@@ -19,9 +19,9 @@ export default function SystemSettings() {
   });
 
   const [entitlementSummary, setEntitlementSummary] = useState({
-    starter: { count: 142, modules: 3 },
-    business: { count: 489, modules: 7 },
-    enterprise: { count: 84, modules: 8 },
+    starter: { count: 0, modules: 0 },
+    business: { count: 0, modules: 0 },
+    enterprise: { count: 0, modules: 0 },
   });
 
   // 2. Tab 2: Tier Feature Matrix (8 Core Modules as in Image 2)
@@ -30,14 +30,14 @@ export default function SystemSettings() {
   const [newFlagForm, setNewFlagForm] = useState({ id: '', name: '', starter: false, pro: true, enterprise: true });
 
   const [matrixFeatures, setMatrixFeatures] = useState([
-    { id: 'mod_attendance_gps', name: 'GPS Geofenced Check-In', starter: true, pro: true, enterprise: true },
-    { id: 'mod_leave_complex', name: 'Multi-Stage Leave Approvals', starter: false, pro: true, enterprise: true },
-    { id: 'mod_sched_swap', name: 'Shift Swap Scheduling', starter: false, pro: true, enterprise: true },
-    { id: 'mod_payroll_loans', name: 'Employee Salary Loans', starter: false, pro: false, enterprise: true },
-    { id: 'mod_docs_letterhead', name: 'Custom Letterhead & PDF Signer', starter: false, pro: true, enterprise: true },
-    { id: 'mod_finance_multicurrency', name: 'Multi-Currency Subledger', starter: false, pro: false, enterprise: true },
-    { id: 'mod_tax_fbr_pk', name: 'Automated FBR Tax Engine', starter: true, pro: true, enterprise: true },
-    { id: 'mod_integration_api', name: 'REST API & Webhook Outlets', starter: false, pro: true, enterprise: true },
+    { id: 'mod_attendance_gps', name: 'GPS Geofenced Check-In', description: 'Require GPS at punch-in within defined work-site boundaries.', starter: true, pro: true, enterprise: true },
+    { id: 'mod_leave_complex', name: 'Multi-Stage Leave Approvals', description: 'Route leave through manager and HR approval steps.', starter: false, pro: true, enterprise: true },
+    { id: 'mod_sched_swap', name: 'Shift Swap Scheduling', description: 'Let staff request and approve shift swaps.', starter: false, pro: true, enterprise: true },
+    { id: 'mod_payroll_loans', name: 'Employee Salary Loans', description: 'Offer salary advance and loan deductions in payroll.', starter: false, pro: false, enterprise: true },
+    { id: 'mod_docs_letterhead', name: 'Custom Letterhead & PDF Signer', description: 'Generate HR letters on branded letterhead.', starter: false, pro: true, enterprise: true },
+    { id: 'mod_finance_multicurrency', name: 'Multi-Currency Subledger', description: 'Track expenses and payroll in multiple currencies.', starter: false, pro: false, enterprise: true },
+    { id: 'mod_tax_fbr_pk', name: 'Automated FBR Tax Engine', description: 'Apply Pakistan income tax slabs on payroll.', starter: true, pro: true, enterprise: true },
+    { id: 'mod_integration_api', name: 'REST API & Webhook Outlets', description: 'Integrate external systems via API and webhooks.', starter: false, pro: true, enterprise: true },
   ]);
 
   // 3. Tab 3: Regional Presets, Tax Regimes & Thresholds (Image 3)
@@ -61,6 +61,7 @@ export default function SystemSettings() {
         apiClient.get('/super-admin/companies?limit=250'),
       ]);
 
+      let loadedMatrix = null;
       if (settingsRes.status === 'fulfilled') {
         const raw = settingsRes.value.data?.data ?? settingsRes.value.data ?? [];
         if (Array.isArray(raw)) {
@@ -71,6 +72,7 @@ export default function SystemSettings() {
 
           if (map.systemStates) setSystemStates(map.systemStates);
           if (Array.isArray(map.matrixFeatures) && map.matrixFeatures.length > 0) {
+            loadedMatrix = map.matrixFeatures;
             setMatrixFeatures(map.matrixFeatures);
           }
           if (map.regionalPresets) setRegionalPresets(map.regionalPresets);
@@ -82,21 +84,25 @@ export default function SystemSettings() {
         const cData = companiesRes.value.data?.data || companiesRes.value.data || [];
         const compList = Array.isArray(cData) ? cData : cData.companies || cData.docs || [];
 
+        const tenantList = compList.filter((c) => c.slug !== 'system-root');
         let stCount = 0;
         let busCount = 0;
         let entCount = 0;
 
-        compList.forEach((c) => {
+        tenantList.forEach((c) => {
           const tier = String(c.subscriptionPlan || c.plan || c.tier || '').toUpperCase();
           if (tier.includes('STARTER')) stCount++;
           else if (tier.includes('ENTERPRISE')) entCount++;
           else busCount++;
         });
 
+        const matrix = loadedMatrix || matrixFeatures;
+        const countTierModules = (tierKey) => matrix.filter((item) => item[tierKey]).length;
+
         setEntitlementSummary({
-          starter: { count: stCount || 142, modules: 3 },
-          business: { count: busCount || 489, modules: 7 },
-          enterprise: { count: entCount || 84, modules: 8 },
+          starter: { count: stCount, modules: countTierModules('starter') },
+          business: { count: busCount, modules: countTierModules('pro') },
+          enterprise: { count: entCount, modules: countTierModules('enterprise') },
         });
       }
     } catch (err) {
@@ -151,22 +157,14 @@ export default function SystemSettings() {
         { key: 'regionalPresets', value: regionalPresets, description: 'Tax, Timezone & Thresholds' },
       ];
 
-      // Try bulk update endpoint first
-      try {
-        await apiClient.post('/super-admin/advanced/settings/bulk', { settings: itemsToUpdate });
-      } catch (err) {
-        // Fallback to individual sequential calls if bulk is not configured
-        for (const item of itemsToUpdate) {
-          await apiClient.patch('/super-admin/advanced/settings', item).catch(() =>
-            apiClient.put('/super-admin/advanced/settings', item).catch(() =>
-              apiClient.post('/super-admin/advanced/settings', item)
-            )
-          );
-        }
-      }
+      const saveRes = await apiClient.post('/super-admin/advanced/settings', { settings: itemsToUpdate });
+      const regionalApply = saveRes.data?.data?.regionalApply;
+      const regionalNote = regionalApply
+        ? ` Regional presets applied to ${regionalApply.modified || 0} companies.`
+        : '';
 
       setHasUnsavedChanges(false);
-      setSaveNotice('Global configuration updates deployed and synced across tenant nodes.');
+      setSaveNotice(`Settings saved.${regionalNote}`);
       setTimeout(() => setSaveNotice(''), 4000);
     } catch (err) {
       console.error('Save failed:', err);
@@ -483,29 +481,26 @@ export default function SystemSettings() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div className="p-3.5 rounded border border-[#EBEBEB] bg-[#FAFAFA] space-y-1">
                   <span className="text-[10px] font-mono text-[#4D4D4D] uppercase block">TAX ENGINE</span>
-                  <div className="font-bold text-xs text-[#171717] flex items-center gap-1">
-                    <span>🏛️</span>
-                    <span>Pakistan FBR (Active)</span>
+                  <div className="font-bold text-xs text-[#171717]">
+                    {regionalPresets.taxRegime}
                   </div>
-                  <span className="text-[10px] text-[#4D4D4D] block">Finance Act 2024-25</span>
+                  <span className="text-[10px] text-[#4D4D4D] block">Default regime for new tenant payroll.</span>
                 </div>
 
                 <div className="p-3.5 rounded border border-[#EBEBEB] bg-[#FAFAFA] space-y-1">
                   <span className="text-[10px] font-mono text-[#4D4D4D] uppercase block">DEFAULT CURRENCY</span>
-                  <div className="font-bold text-xs text-[#171717] flex items-center gap-1">
-                    <span>💵</span>
-                    <span>PKR (Pakistani Rupee)</span>
+                  <div className="font-bold text-xs text-[#171717]">
+                    {regionalPresets.currency}
                   </div>
-                  <span className="text-[10px] text-[#4D4D4D] block">Fx Sync: Realtime</span>
+                  <span className="text-[10px] text-[#4D4D4D] block">Applied when a company has no currency set.</span>
                 </div>
 
                 <div className="p-3.5 rounded border border-[#EBEBEB] bg-[#FAFAFA] space-y-1">
                   <span className="text-[10px] font-mono text-[#4D4D4D] uppercase block">SYSTEM TIMEZONE</span>
-                  <div className="font-bold text-xs text-[#171717] flex items-center gap-1">
-                    <span>⏰</span>
-                    <span>Asia/Karachi (UTC+5)</span>
+                  <div className="font-bold text-xs text-[#171717]">
+                    {regionalPresets.timezone}
                   </div>
-                  <span className="text-[10px] text-[#4D4D4D] block">NTP Drift: &lt;1.2ms</span>
+                  <span className="text-[10px] text-[#4D4D4D] block">Platform-wide dates and audit timestamps.</span>
                 </div>
               </div>
             </div>
@@ -527,14 +522,9 @@ export default function SystemSettings() {
                   v2.1.0-matrix-def
                 </span>
               </div>
-              <div className="flex items-center gap-3 text-[11px] font-mono text-[#4D4D4D] mt-1">
-                <span className="flex items-center gap-1 text-[#0070F3]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#0070F3] animate-pulse" />
-                  <span>Connected to Config Service (api/v1/system/tiers)</span>
-                </span>
-                <span>•</span>
-                <span>Live Sync Engaged</span>
-              </div>
+              <p className="text-[11px] text-[#4D4D4D] mt-1">
+                Toggle which product capabilities each subscription tier includes. Saved settings apply to new entitlement checks.
+              </p>
             </div>
 
             <div className="flex items-center gap-3">
@@ -605,7 +595,10 @@ export default function SystemSettings() {
                     {/* Feature Title & ID */}
                     <td className="py-3.5 px-5">
                       <div className="font-bold text-[#171717]">{item.name}</div>
-                      <div className="text-[10px] font-mono text-[#4D4D4D] mt-0.5">{item.id}</div>
+                      {item.description ? (
+                        <p className="text-[11px] text-[#4D4D4D] mt-0.5 leading-snug">{item.description}</p>
+                      ) : null}
+                      <div className="text-[10px] font-mono text-[#888888] mt-0.5">{item.id}</div>
                     </td>
 
                     {/* Starter Toggle */}

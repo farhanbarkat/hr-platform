@@ -313,6 +313,7 @@ export default function EditPersonWizard({
             <HireStepIdentity
               ref={identityRef}
               mode="edit"
+              allowEmailEdit={employee?.userId?.status === 'invited'}
               value={form}
               onChange={setForm}
               disabled={submitting}

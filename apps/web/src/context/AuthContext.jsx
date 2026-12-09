@@ -11,6 +11,10 @@ export const AuthContext = createContext(null);
 export const resolveHomeRoute = (user) => {
   if (!user) return '/login';
 
+  if (user.mustChangePassword) {
+    return '/change-password';
+  }
+
   const role = String(user.role || '').trim().toUpperCase();
 
   // 1. Root Platform Super Admin

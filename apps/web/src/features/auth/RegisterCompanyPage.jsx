@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../lib/apiClient.js';
-import { getPlanDiscount, PLAN_CONFIG } from '../../constants/modules.js';
+import { getPlanDiscount, getPlanPricePerEmployee, LIST_PRICE_PER_EMPLOYEE_PKR, PLAN_CONFIG } from '../../constants/modules.js';
 import { tokenStorage } from '../../lib/tokenStorage.js';
 
 const plans = [
@@ -184,13 +184,14 @@ export default function RegisterCompanyPage() {
                     <h2 className="text-lg font-bold">{plan.name}</h2>
                     <p className="mt-1 text-xs font-bold text-emerald-700">14-day free trial</p>
                     <p className="mt-1 text-xs text-[#4D4D4D]">{config.maxEmployees.toLocaleString()} employee seats</p>
-                    <p className="mt-3 text-sm font-bold">Then PKR {config.monthlyPricePkr.toLocaleString()} / month after discount</p>
                     {discount && (
-                      <p className="mt-1 text-[10px] text-[#4D4D4D]">
-                        <del>PKR {discount.seatValue.toLocaleString()}</del> · Save PKR {discount.discountAmount.toLocaleString()}
+                      <p className="mt-2 text-[10px] text-[#4D4D4D]">
+                        <del>PKR {LIST_PRICE_PER_EMPLOYEE_PKR.toLocaleString()}</del> list / employee
                       </p>
                     )}
-                    <p className="mt-4 text-[10px] font-mono text-[#4D4D4D]">{config.enabledModules.join(', ')}</p>
+                    <p className="mt-1 text-sm font-bold">
+                      Then PKR {getPlanPricePerEmployee(config)?.toLocaleString()} / employee / month
+                    </p>
                   </button>
                 );
               })}

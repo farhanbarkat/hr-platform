@@ -8,14 +8,17 @@ const normalizeCompanyEntitlements = (company) => {
     STARTER: [
       { maxEmployees: 25, monthlyPricePkr: 12000 },
       { maxEmployees: 25, monthlyPricePkr: 7000 },
+      { maxEmployees: 25, monthlyPricePkr: 6000 },
     ],
     BUSINESS_PRO: [
       { maxEmployees: 150, monthlyPricePkr: 35000 },
       { maxEmployees: 50, monthlyPricePkr: 15000 },
+      { maxEmployees: 50, monthlyPricePkr: 10000 },
     ],
     ENTERPRISE: [
       { maxEmployees: 1000, monthlyPricePkr: 85000 },
       { maxEmployees: 200, monthlyPricePkr: 60000 },
+      { maxEmployees: 200, monthlyPricePkr: 50000 },
     ],
   };
   const legacyPlan = `${company.plan || ''} ${company.tier || ''}`.trim().toUpperCase();

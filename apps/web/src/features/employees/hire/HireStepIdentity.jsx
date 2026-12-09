@@ -3,11 +3,12 @@ import { apiClient } from '../../../lib/apiClient.js';
 import { isValidPkCnic, normalizePkCnic } from './cnicUtils.js';
 
 const HireStepIdentity = forwardRef(function HireStepIdentity(
-  { value, onChange, disabled = false, mode = 'hire' },
+  { value, onChange, disabled = false, mode = 'hire', allowEmailEdit = false },
   ref
 ) {
   const [localError, setLocalError] = useState('');
   const isEdit = mode === 'edit';
+  const emailLocked = isEdit && !allowEmailEdit;
 
   const setField = (field, next) => onChange({ ...value, [field]: next });
 
@@ -91,7 +92,7 @@ const HireStepIdentity = forwardRef(function HireStepIdentity(
           <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Work email *</span>
           <input
             type="email"
-            disabled={disabled || isEdit}
+            disabled={disabled || emailLocked}
             value={value.email}
             onChange={(e) => setField('email', e.target.value)}
             className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3] disabled:bg-[#F5F5F5]"
@@ -141,7 +142,11 @@ const HireStepIdentity = forwardRef(function HireStepIdentity(
         />
       </label>
       {isEdit ? (
-        <p className="text-[10px] text-[#4D4D4D]">Email, CNIC, joining date and employee code are locked after hire.</p>
+        <p className="text-[10px] text-[#4D4D4D]">
+          {allowEmailEdit
+            ? 'Email can be updated while the invite is still pending. CNIC, joining date and employee code stay locked.'
+            : 'Email, CNIC, joining date and employee code are locked after hire.'}
+        </p>
       ) : null}
     </div>
   );
