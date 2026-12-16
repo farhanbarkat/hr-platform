@@ -7,22 +7,49 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
+/**
+ * S3-compatible client (AWS S3, Cloudflare R2, MinIO, LocalStack).
+ * Keep Coolify var names as AWS_* — for R2 set AWS_ENDPOINT to the R2 S3 API URL
+ * and use R2 Access Key ID / Secret (not a Cloudflare account API token).
+ */
+const endpoint = (process.env.AWS_ENDPOINT || '').trim() || undefined;
+const region = process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || (endpoint ? 'auto' : 'us-east-1');
+
+export const hasS3Credentials = Boolean(
+  process.env.AWS_ACCESS_KEY_ID?.trim()
+  && process.env.AWS_SECRET_ACCESS_KEY?.trim()
+);
+
+export const BUCKET_NAME = (
+  process.env.AWS_S3_BUCKET_NAME
+  || process.env.AWS_S3_BUCKET
+  || 'hr-platform-documents'
+).trim();
+
 export const s3Client = new S3Client({
-  region: process.env.AWS_REGION || 'us-east-1',
+  region,
   credentials: {
     accessKeyId: process.env.AWS_ACCESS_KEY_ID || 'mock_key',
     secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || 'mock_secret',
   },
-  ...(process.env.AWS_ENDPOINT && {
-    endpoint: process.env.AWS_ENDPOINT, // LocalStack / MinIO support
+  ...(endpoint ? {
+    endpoint,
+    // Required for R2 / path-style S3-compatible APIs
     forcePathStyle: true,
-  }),
+  } : {}),
 });
 
-const BUCKET_NAME = process.env.AWS_S3_BUCKET_NAME || 'hr-platform-documents';
+/** Public-ish object URL for storage metadata (presigned GET is preferred for private buckets). */
+export const buildObjectUrl = (key) => {
+  if (endpoint) {
+    const base = endpoint.replace(/\/$/, '');
+    return `${base}/${BUCKET_NAME}/${key}`;
+  }
+  return `https://${BUCKET_NAME}.s3.${region}.amazonaws.com/${key}`;
+};
 
 /**
- * Generate Pre-signed PUT URL for direct client-to-S3 uploads (Default: 15 mins)
+ * Generate Pre-signed PUT URL for direct client-to-S3/R2 uploads (Default: 15 mins)
  */
 export const generatePresignedUploadUrl = async (s3Key, contentType, expiresIn = 900) => {
   const command = new PutObjectCommand({
@@ -31,7 +58,7 @@ export const generatePresignedUploadUrl = async (s3Key, contentType, expiresIn =
     ContentType: contentType,
   });
 
-  return await getSignedUrl(s3Client, command, { expiresIn });
+  return getSignedUrl(s3Client, command, { expiresIn });
 };
 
 /**
@@ -50,11 +77,21 @@ export const generatePresignedDownloadUrl = async (s3Key, expiresIn = 3600, file
   }
 
   const command = new GetObjectCommand(commandInput);
-  return await getSignedUrl(s3Client, command, { expiresIn });
+  return getSignedUrl(s3Client, command, { expiresIn });
+};
+
+export const putObjectBuffer = async (s3Key, buffer, contentType = 'application/octet-stream') => {
+  await s3Client.send(new PutObjectCommand({
+    Bucket: BUCKET_NAME,
+    Key: s3Key,
+    Body: buffer,
+    ContentType: contentType,
+  }));
+  return { s3Key, s3Url: buildObjectUrl(s3Key) };
 };
 
 /**
- * Delete object from S3 bucket
+ * Delete object from bucket
  */
 export const deleteS3Object = async (s3Key) => {
   try {
@@ -70,7 +107,7 @@ export const deleteS3Object = async (s3Key) => {
 };
 
 /**
- * Check if object exists in S3
+ * Check if object exists
  */
 export const checkS3ObjectExists = async (s3Key) => {
   try {
