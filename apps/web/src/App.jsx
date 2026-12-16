@@ -17,6 +17,16 @@ const OpsDeckLandingPage = lazy(() => import('./pages/OpsDeckLandingPage.jsx'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage.jsx'));
 const DeleteAccountPage = lazy(() => import('./pages/DeleteAccountPage.jsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
+const MarketingLayout = lazy(() => import('./pages/marketing/MarketingLayout.jsx'));
+const PricingPage = lazy(() => import('./pages/marketing/PricingPage.jsx'));
+const FeaturePayrollPage = lazy(() => import('./pages/marketing/FeaturePayrollPage.jsx'));
+const FeatureAttendancePage = lazy(() => import('./pages/marketing/FeatureAttendancePage.jsx'));
+const FeatureLeavePage = lazy(() => import('./pages/marketing/FeatureLeavePage.jsx'));
+const FeatureMobileAppPage = lazy(() => import('./pages/marketing/FeatureMobileAppPage.jsx'));
+const AboutPage = lazy(() => import('./pages/marketing/AboutPage.jsx'));
+const ContactPage = lazy(() => import('./pages/marketing/ContactPage.jsx'));
+const BlogIndexPage = lazy(() => import('./pages/marketing/BlogIndexPage.jsx'));
+const BlogPostPage = lazy(() => import('./pages/marketing/BlogPostPage.jsx'));
 
 const SuperAdminLayout = lazy(() => import('./features/superAdmin/SuperAdminLayout.jsx'));
 const PlatformTelemetry = lazy(() => import('./features/superAdmin/PlatformTelemetry.jsx'));
@@ -219,8 +229,19 @@ export default function App() {
         <Route path="/forgot-password" element={<Lazy><PasswordRecoveryScreen mode="request" /></Lazy>} />
         <Route path="/reset-password" element={<Lazy><PasswordRecoveryScreen mode="reset" /></Lazy>} />
 
-        <Route path="/privacy" element={<Lazy><PrivacyPolicyPage /></Lazy>} />
-        <Route path="/delete-account" element={<Lazy><DeleteAccountPage /></Lazy>} />
+        <Route element={<Lazy><MarketingLayout /></Lazy>}>
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
+          <Route path="/delete-account" element={<DeleteAccountPage />} />
+          <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/features/payroll" element={<FeaturePayrollPage />} />
+          <Route path="/features/attendance" element={<FeatureAttendancePage />} />
+          <Route path="/features/leave" element={<FeatureLeavePage />} />
+          <Route path="/features/mobile-app" element={<FeatureMobileAppPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/blog" element={<BlogIndexPage />} />
+          <Route path="/blog/:slug" element={<BlogPostPage />} />
+        </Route>
 
         <Route path="/dev/components" element={<Lazy><ComponentShowcase /></Lazy>} />
 

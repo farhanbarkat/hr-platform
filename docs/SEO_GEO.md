@@ -17,9 +17,12 @@
 - Crawler copy lives **outside** `#root`; `main.jsx` hides it after boot (no hydration mismatch)
 - nginx prefers `$uri/index.html` before HTTP 404
 
-## Later
+## PR C
 
-- **C:** `/pricing`, `/features/*`, `/about`, `/contact`, `/blog` + JSON-LD/FAQ (no fake ratings)
+- Marketing routes: `/pricing`, `/features/*`, `/about`, `/contact`, `/blog`
+- JSON-LD Organization / SoftwareApplication / FAQ / Breadcrumb (no fake ratings/reviews)
+- AggregateOffer PKR prices match live plan catalog (180–300)
+- GEO answer blurb + FAQ blocks on feature pages
 
 ## Search Console / Bing
 

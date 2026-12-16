@@ -1,10 +1,9 @@
 /**
  * Coolify/Docker-safe post-build (no Puppeteer/Chromium):
- * 1) Refresh sitemap.xml from PUBLIC_SEO_ROUTES
+ * 1) Refresh sitemap.xml from public + blog URLs
  * 2) Emit static HTML shells under dist/<route>/index.html for crawlers
  *
- * Uses createRoot on the client (main.jsx clears #root) — no hydrate mismatch.
- * Does not execute React or call any API.
+ * No React execution, no network. Crawler copy lives outside #root.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,8 +16,15 @@ const distDir = path.join(webRoot, 'dist');
 const { SITE_ORIGIN, DEFAULT_OG_IMAGE } = await import(
   pathToFileURL(path.join(webRoot, 'src/seo/siteConfig.js')).href
 );
-const { PUBLIC_SEO_ROUTES, PRERENDER_PATHS, getSeoForPath } = await import(
+const { PUBLIC_SEO_ROUTES, BLOG_POSTS, PRERENDER_PATHS, getSeoForPath } = await import(
   pathToFileURL(path.join(webRoot, 'src/seo/publicRoutes.js')).href
+);
+const {
+  organizationJsonLd,
+  softwareApplicationJsonLd,
+  breadcrumbJsonLd,
+} = await import(
+  pathToFileURL(path.join(webRoot, 'src/seo/structuredData.js')).href
 );
 
 if (!fs.existsSync(distDir)) {
@@ -38,10 +44,13 @@ function escapeHtml(value) {
 }
 
 function writeSitemap() {
-  const urls = PUBLIC_SEO_ROUTES.map((route) => ({
-    loc: route.path,
-    lastmod: today,
-  }));
+  const urls = [
+    ...PUBLIC_SEO_ROUTES.map((route) => ({ loc: route.path, lastmod: today })),
+    ...BLOG_POSTS.map((post) => ({
+      loc: `/blog/${post.slug}`,
+      lastmod: post.date || today,
+    })),
+  ];
 
   const body = urls.map(({ loc, lastmod }) => {
     const href = loc === '/' ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}${loc}`;
@@ -51,6 +60,23 @@ function writeSitemap() {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
   fs.writeFileSync(path.join(distDir, 'sitemap.xml'), xml);
   console.log(`[seo-postbuild] sitemap.xml (${urls.length} urls)`);
+}
+
+function jsonLdForPath(meta) {
+  const blocks = [organizationJsonLd(), softwareApplicationJsonLd()];
+  if (meta.path && meta.path !== '/') {
+    const crumbs = [{ name: 'Home', path: '/' }];
+    if (meta.path.startsWith('/blog/')) {
+      crumbs.push({ name: 'Blog', path: '/blog' });
+      crumbs.push({ name: meta.h1 || meta.title, path: meta.path });
+    } else {
+      crumbs.push({ name: meta.h1 || meta.title, path: meta.path });
+    }
+    blocks.push(breadcrumbJsonLd(crumbs));
+  }
+  return blocks
+    .map((item) => `<script type="application/ld+json">${JSON.stringify(item)}</script>`)
+    .join('\n');
 }
 
 function injectHead(html, meta) {
@@ -73,6 +99,7 @@ function injectHead(html, meta) {
     <meta name="twitter:title" content="${escapeHtml(meta.title)}" />
     <meta name="twitter:description" content="${escapeHtml(meta.description)}" />
     <meta name="twitter:image" content="${DEFAULT_OG_IMAGE}" />
+    ${jsonLdForPath(meta)}
   `;
 
   let next = html
@@ -82,7 +109,8 @@ function injectHead(html, meta) {
     .replace(/<meta\s+name="twitter:[^"]+"[^>]*>/gi, '')
     .replace(/<meta\s+property="og:[^"]+"[^>]*>/gi, '')
     .replace(/<link\s+rel="canonical"[^>]*>/gi, '')
-    .replace(/<link\s+rel="icon"[^>]*>/gi, '');
+    .replace(/<link\s+rel="icon"[^>]*>/gi, '')
+    .replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, '');
 
   if (next.includes('</head>')) {
     return next.replace('</head>', `${tags}</head>`);
@@ -91,7 +119,6 @@ function injectHead(html, meta) {
 }
 
 function prerenderBody(meta) {
-  // Crawler-visible copy lives outside #root so createRoot never hydrates it.
   return `
   <div id="root"></div>
   <main data-opsdeck-prerender="true" style="font-family:system-ui,sans-serif;max-width:48rem;margin:2rem auto;padding:0 1rem;color:#16233B">
@@ -103,9 +130,12 @@ function prerenderBody(meta) {
     </p>
     <nav style="margin-top:1.5rem;display:flex;flex-wrap:wrap;gap:0.75rem;font-size:0.9rem">
       <a href="/">Home</a>
-      <a href="/privacy">Privacy</a>
-      <a href="/delete-account">Delete account</a>
-      <a href="/login">Log in</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/features/payroll">Payroll</a>
+      <a href="/features/attendance">Attendance</a>
+      <a href="/about">About</a>
+      <a href="/contact">Contact</a>
+      <a href="/blog">Blog</a>
     </nav>
   </main>`;
 }
