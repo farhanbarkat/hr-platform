@@ -51,6 +51,18 @@ Usually required:
   - `AWS_REGION` — `auto` for R2
   - `AWS_S3_BUCKET_NAME` — your R2 bucket name (also set `AWS_S3_BUCKET` to the same value if both exist)
   - `AWS_ENDPOINT` — `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`
+  - **R2 bucket CORS** (required for browser document upload). Without this, UI shows “File upload failed before verification” even for Company Admin:
+    ```json
+    [
+      {
+        "AllowedOrigins": ["https://opsdeck.devstags.com", "http://localhost:5173"],
+        "AllowedMethods": ["GET", "PUT", "HEAD"],
+        "AllowedHeaders": ["*"],
+        "ExposeHeaders": ["ETag"],
+        "MaxAgeSeconds": 3600
+      }
+    ]
+    ```
 
 Do **not** set `CONFIRM_SUPERADMIN_SEED` / `CONFIRM_SUPERADMIN_PASSWORD_RESET` in steady production.
 
