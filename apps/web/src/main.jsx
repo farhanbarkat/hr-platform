@@ -1,11 +1,21 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
-import { BrowserRouter } from 'react-router-dom'; // <-- Agar yahan hai
 import { AuthProvider } from './context/AuthContext.jsx';
 import './index.css';
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+const rootEl = document.getElementById('root');
+// Prerender shells keep crawler copy outside #root; clear any leftover children
+// so createRoot never attempts hydration (no mismatch warnings).
+if (rootEl) rootEl.replaceChildren();
+
+// Hide static prerender sibling once the SPA boots (crawlers that skip JS still see it).
+document.querySelectorAll('[data-opsdeck-prerender="true"]').forEach((node) => {
+  node.setAttribute('hidden', '');
+});
+
+ReactDOM.createRoot(rootEl).render(
   <React.StrictMode>
     <BrowserRouter>
       <AuthProvider>

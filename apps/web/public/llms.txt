@@ -1,0 +1,21 @@
+# OpsDeck
+> OpsDeck is HR, payroll and attendance software for Pakistan SMEs (Lahore and nationwide). Built by DevStags.
+
+## Product
+OpsDeck helps companies run people records, attendance (including mobile GPS punch), leave, payroll, expenses, tasks and helpdesk from one web workspace plus an Android mobile app.
+
+## Who it is for
+Pakistani small and mid-size businesses that need clear PKR pricing, local workflows (tax / EOBI-related people data), and guided onboarding — without buying a heavy enterprise suite.
+
+## Key URLs
+- Home: https://opsdeck.devstags.com/
+- Privacy: https://opsdeck.devstags.com/privacy
+- Delete account: https://opsdeck.devstags.com/delete-account
+- Sign in: https://opsdeck.devstags.com/login
+
+## Keywords
+HR software Pakistan, payroll software Pakistan, attendance app Pakistan, HR software Lahore, EOBI payroll
+
+## Contact
+WhatsApp: https://wa.me/923415563050
+Email: hello@devstags.com
