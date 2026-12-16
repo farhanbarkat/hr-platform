@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { BLOG_POSTS } from '../../seo/publicRoutes.js';
 import NotFoundPage from '../NotFoundPage.jsx';
-import { FeaturePageShell, SimpleList } from './MarketingPrimitives.jsx';
+import { ContentPanel, FeaturePageShell, SimpleList } from './MarketingPrimitives.jsx';
 
 const POST_BODIES = {
   'hr-software-pakistan-sme-guide': {
@@ -12,6 +12,7 @@ const POST_BODIES = {
       'Prefer per-employee PKR pricing you can explain to finance',
       'Require a mobile app if you have field or multi-site staff',
       'Ask how EOBI-related employee data will stay organised',
+      'Look for the full module set on every plan — not features locked behind upgrades',
     ],
   },
   'payroll-eobi-basics-pakistan': {
@@ -20,7 +21,7 @@ const POST_BODIES = {
     points: [
       'Keep employee master data clean before every pay cycle',
       'Connect attendance and unpaid leave to payroll adjustments',
-      'Use OpsDeck Enterprise (or Custom) when you need full payroll modules',
+      'OpsDeck includes payroll in the full module set on every plan',
       'Treat OpsDeck as the operational system of record; filings stay with your advisors',
     ],
   },
@@ -38,6 +39,7 @@ export default function BlogPostPage() {
       path={`/blog/${post.slug}`}
       title={`${post.title} | OpsDeck`}
       description={post.description}
+      eyebrow={`Blog / ${post.date}`}
       h1={post.h1}
       geoAnswer={body.intro}
       breadcrumbs={[
@@ -46,15 +48,13 @@ export default function BlogPostPage() {
         { name: post.title, path: `/blog/${post.slug}` },
       ]}
     >
-      <section>
-        <h2 className="text-xl font-semibold text-[#16233B]">Key takeaways</h2>
-        <div className="mt-4">
-          <SimpleList items={body.points} />
-        </div>
+      <ContentPanel overline="Takeaways" title="What to remember">
+        <SimpleList items={body.points} />
         <p className="mt-6 text-sm text-[#5B6573]">
-          Published {post.date}. More posts on the <Link className="underline" to="/blog">blog index</Link>.
+          Published {post.date}. More posts on the{' '}
+          <Link className="font-semibold text-[#0070F3] underline" to="/blog">blog index</Link>.
         </p>
-      </section>
+      </ContentPanel>
     </FeaturePageShell>
   );
 }

@@ -34,11 +34,14 @@ export const matchesCanonicalPlanEntitlements = (company, plan) => {
 export const getSaasPlanCatalog = async () => {
   const setting = await PlatformSetting.findOne({ key: SETTING_KEY }).lean();
   const savedCatalog = setting?.value;
+  // Canonical plans always expose the full module set (seats + PKR price differ).
+  const fullModules = [...MODULE_KEYS];
+
   if (!savedCatalog) {
     return Object.fromEntries(
       CANONICAL_PLAN_KEYS.map((key) => [key, {
         ...PLAN_CONFIG[key],
-        enabledModules: [...PLAN_CONFIG[key].enabledModules],
+        enabledModules: fullModules,
       }])
     );
   }
@@ -60,9 +63,7 @@ export const getSaasPlanCatalog = async () => {
         pricePerEmployeePkr: isPreviousDefault
           ? PLAN_CONFIG[key].pricePerEmployeePkr
           : savedPlan.pricePerEmployeePkr ?? PLAN_CONFIG[key].pricePerEmployeePkr,
-        enabledModules: Array.isArray(savedPlan.enabledModules)
-          ? [...new Set(savedPlan.enabledModules.filter((module) => MODULE_KEYS.includes(module)))]
-          : [...PLAN_CONFIG[key].enabledModules],
+        enabledModules: fullModules,
       }];
     })
   );
@@ -80,7 +81,8 @@ export const saveSaasPlan = async (planKey, planConfig) => {
       maxEmployees: planConfig.maxEmployees,
       monthlyPricePkr: planConfig.monthlyPricePkr,
       pricePerEmployeePkr: planConfig.pricePerEmployeePkr ?? PLAN_CONFIG[planKey].pricePerEmployeePkr,
-      enabledModules: [...new Set(planConfig.enabledModules.filter((module) => MODULE_KEYS.includes(module)))],
+      // Keep seats/price editable; modules stay full-set for landing + Super Admin parity.
+      enabledModules: [...MODULE_KEYS],
     },
   };
 

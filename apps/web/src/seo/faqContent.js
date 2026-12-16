@@ -22,7 +22,7 @@ export const HOME_FAQS = [
   {
     question: 'How does pricing work?',
     answer:
-      'Plans are priced per employee per month in PKR (Starter, Business Pro, Enterprise), with a Custom Quote for 100+ employees. See the pricing page for current rates.',
+      'Plans are priced per employee per month in PKR (Starter, Business Pro, Enterprise), with a Custom Quote for 100+ employees. Every plan includes the same full module set — only seats and the per-employee rate change. See the pricing page for current rates.',
   },
 ];
 
@@ -40,7 +40,7 @@ export const PAYROLL_FAQS = [
   {
     question: 'Is OpsDeck payroll available on every plan?',
     answer:
-      'Payroll is included on Enterprise (and can be discussed for Custom Quote). Smaller plans focus on core HR, attendance and leave — upgrade when you need full pay workflows.',
+      'Yes. Payroll is part of the full module set on Starter, Business Pro, Enterprise and Custom Quote. Plans differ by employee seats and per-employee PKR price, not by locking payroll behind a higher tier.',
   },
 ];
 
