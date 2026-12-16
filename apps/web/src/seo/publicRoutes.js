@@ -30,3 +30,6 @@ export const getSeoForPath = (pathname) => {
   const clean = (pathname || '/').split('?')[0].replace(/\/$/, '') || '/';
   return PUBLIC_SEO_ROUTES.find((route) => route.path === clean) || null;
 };
+
+/** Paths written as static HTML by scripts/seo-postbuild.mjs (no network). */
+export const PRERENDER_PATHS = PUBLIC_SEO_ROUTES.map((route) => route.path);

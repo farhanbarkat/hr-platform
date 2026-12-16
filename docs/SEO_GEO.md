@@ -10,9 +10,15 @@
 - Real HTTP 404 via `public/404.html` + nginx `error_page` / `=404`
 - App prefixes keep SPA fallback + `X-Robots-Tag: noindex, nofollow`
 
-## Later PRs
+## PR B
 
-- **B:** route lazy-loading + non-browser prerender (Docker-safe) + nginx static HTML prefer
+- `React.lazy` route splitting + `manualChunks`
+- `scripts/seo-postbuild.mjs` — **no Puppeteer**; writes sitemap + crawler HTML shells at build time (no network)
+- Crawler copy lives **outside** `#root`; `main.jsx` hides it after boot (no hydration mismatch)
+- nginx prefers `$uri/index.html` before HTTP 404
+
+## Later
+
 - **C:** `/pricing`, `/features/*`, `/about`, `/contact`, `/blog` + JSON-LD/FAQ (no fake ratings)
 
 ## Search Console / Bing
