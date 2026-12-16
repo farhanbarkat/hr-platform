@@ -32,9 +32,10 @@ export const MODULE_CATALOG = Object.freeze([
   { key: 'REPORTS', name: 'Reports', blurb: 'Operational summaries across attendance, people, and pay.' },
 ]);
 
+/** Every paid tier includes the full module set — plans differ by seats + PKR price only. */
 export const PLAN_PRESETS = Object.freeze({
-  STARTER: ['CORE_HR', 'ATTENDANCE', 'LEAVES', 'EVENTS'],
-  BUSINESS_PRO: ['CORE_HR', 'ATTENDANCE', 'LEAVES', 'EVENTS', 'SHIFTS_ROSTER', 'TASKS', 'HELPDESK', 'EXPENSES'],
+  STARTER: [...MODULE_KEYS],
+  BUSINESS_PRO: [...MODULE_KEYS],
   ENTERPRISE: [...MODULE_KEYS],
 });
 

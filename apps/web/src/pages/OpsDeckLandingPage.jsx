@@ -551,7 +551,7 @@ export default function OpsDeckLandingPage() {
             <span className="ops-section-number">04 / STRAIGHTFORWARD PLANS</span>
             <h2>Clear plans.<br /><em>Clear savings.</em></h2>
           </div>
-          <p>Pay per employee in PKR. Bigger plans unlock more modules — and a bigger discount per seat.</p>
+          <p>Pay per employee in PKR. Every plan includes the full module set — seats and per-employee price change as you grow.</p>
         </div>
         {catalogError && <p className="ops-catalog-notice" role="status">{catalogError}</p>}
 
@@ -636,9 +636,9 @@ export default function OpsDeckLandingPage() {
 
       <section id="modules" className="ops-section ops-modules">
         <div className="ops-section-intro">
-          <span className="ops-section-number">05 / MODULES INCLUDED ACROSS PLANS</span>
+          <span className="ops-section-number">05 / MODULES INCLUDED ON EVERY PLAN</span>
           <h2>Every capability,<br /><em>explained simply.</em></h2>
-          <p>Here is what each module does. On the plan cards above, you can see exactly which ones come with Starter, Business Pro, Enterprise, or a custom quote.</p>
+          <p>Here is what each module does. Starter, Business Pro, Enterprise and Custom Quote all include the same full module set — you choose seats and pricing.</p>
         </div>
         <div className="ops-modules-grid">
           {MODULE_CATALOG.map((module) => (
@@ -647,9 +647,10 @@ export default function OpsDeckLandingPage() {
               <h3>{module.name}</h3>
               <p>{module.blurb}</p>
               <ul className="ops-module-plan-tags">
-                {PLAN_CONFIG.STARTER.enabledModules.includes(module.key) && <li>Starter</li>}
-                {PLAN_CONFIG.BUSINESS_PRO.enabledModules.includes(module.key) && <li>Business Pro</li>}
-                {PLAN_CONFIG.ENTERPRISE.enabledModules.includes(module.key) && <li>Enterprise</li>}
+                <li>Starter</li>
+                <li>Business Pro</li>
+                <li>Enterprise</li>
+                <li>Custom</li>
               </ul>
             </article>
           ))}
