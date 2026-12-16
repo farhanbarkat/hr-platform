@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../lib/apiClient.js';
+import SeoHead from '../components/seo/SeoHead.jsx';
 
 /**
  * Public Play Store / store listing page — opens without login.
@@ -57,6 +58,7 @@ export default function DeleteAccountPage() {
 
   return (
     <main className="mx-auto min-h-screen max-w-xl bg-[#F6F5F1] px-5 py-10 text-[#0E1826]">
+      <SeoHead path="/delete-account" />
       <p className="text-sm font-semibold tracking-[0.14em] text-[#5B6573]">OPSDECK</p>
       <h1 className="mt-3 text-3xl font-bold tracking-tight">Delete account</h1>
       <p className="mt-3 text-[15px] leading-7 text-[#2A3340]">

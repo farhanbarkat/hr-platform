@@ -9,14 +9,29 @@ export default defineConfig({
     react(),
   ],
   // Production output consumed by apps/web/Dockerfile (nginx) and Coolify static/nginx builds.
+  // `npm run build` also runs scripts/seo-postbuild.mjs (sitemap + prerendered public HTML).
   build: {
     outDir: 'dist',
     emptyOutDir: true,
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('leaflet') || id.includes('react-leaflet')) return 'maps';
+          if (id.includes('recharts') || id.includes('d3-')) return 'charts';
+          if (id.includes('socket.io')) return 'realtime';
+          if (id.includes('lucide-react')) return 'icons';
+          if (id.includes('axios')) return 'http';
+          if (id.includes('react-router')) return 'router';
+          if (id.includes('react-dom') || id.includes('/react/')) return 'react-vendor';
+          return 'vendor';
+        },
+      },
+    },
+    chunkSizeWarningLimit: 900,
   },
   resolve: {
-    // Monorepo has more than one copy of React installed; force a single copy
-    // so libraries like recharts/react-redux share the app's React instance.
     dedupe: ['react', 'react-dom', 'react-redux', 'use-sync-external-store'],
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

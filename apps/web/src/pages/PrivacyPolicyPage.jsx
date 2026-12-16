@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom';
+import SeoHead from '../components/seo/SeoHead.jsx';
 
 export default function PrivacyPolicyPage() {
   return (
     <main className="mx-auto min-h-screen max-w-3xl bg-[#F6F5F1] px-5 py-10 text-[#0E1826]">
+      <SeoHead path="/privacy" />
       <p className="text-sm font-semibold tracking-[0.14em] text-[#5B6573]">OPSDECK</p>
       <h1 className="mt-3 text-3xl font-bold tracking-tight">Privacy Policy</h1>
       <p className="mt-3 text-sm text-[#5B6573]">Last updated: 6 April 2026</p>

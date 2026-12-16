@@ -26,6 +26,7 @@ import {
   MODULE_CATALOG,
   PLAN_CONFIG,
 } from '../constants/modules.js';
+import SeoHead from '../components/seo/SeoHead.jsx';
 import './OpsDeckPremium.css';
 
 const PLAN_CARDS = [
@@ -379,6 +380,7 @@ export default function OpsDeckLandingPage() {
 
   return (
     <main className="ops-landing">
+      <SeoHead path="/" />
       <a className="ops-skip-link" href="#main-content">Skip to content</a>
       <div className="ops-stage" id="top">
         <header className="ops-header">
