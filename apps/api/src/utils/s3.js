@@ -32,6 +32,10 @@ export const s3Client = new S3Client({
     accessKeyId: process.env.AWS_ACCESS_KEY_ID || 'mock_key',
     secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || 'mock_secret',
   },
+  // AWS SDK >= 3.729 signs empty-body CRC32 into PutObject presigned URLs by default.
+  // Browser uploads then fail on R2 (net::ERR_FAILED / checksum mismatch). Only checksum when required.
+  requestChecksumCalculation: 'WHEN_REQUIRED',
+  responseChecksumValidation: 'WHEN_REQUIRED',
   ...(endpoint ? {
     endpoint,
     // Required for R2 / path-style S3-compatible APIs
