@@ -26,7 +26,16 @@ import {
   MODULE_CATALOG,
   PLAN_CONFIG,
 } from '../constants/modules.js';
+import { Link } from 'react-router-dom';
 import SeoHead from '../components/seo/SeoHead.jsx';
+import JsonLd from '../components/seo/JsonLd.jsx';
+import {
+  faqPageJsonLd,
+  organizationJsonLd,
+  softwareApplicationJsonLd,
+} from '../seo/structuredData.js';
+import { HOME_FAQS } from '../seo/faqContent.js';
+import { FaqSection } from './marketing/MarketingPrimitives.jsx';
 import './OpsDeckPremium.css';
 
 const PLAN_CARDS = [
@@ -381,6 +390,7 @@ export default function OpsDeckLandingPage() {
   return (
     <main className="ops-landing">
       <SeoHead path="/" />
+      <JsonLd data={[organizationJsonLd(), softwareApplicationJsonLd(), faqPageJsonLd(HOME_FAQS)]} />
       <a className="ops-skip-link" href="#main-content">Skip to content</a>
       <div className="ops-stage" id="top">
         <header className="ops-header">
@@ -393,9 +403,10 @@ export default function OpsDeckLandingPage() {
             aria-label="Main navigation"
           >
             <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)}>How it works</a>
-            <a href="#capabilities" onClick={() => setMobileMenuOpen(false)}>Platform</a>
-            <a href="#plans" onClick={() => setMobileMenuOpen(false)}>Plans</a>
-            <a href="#modules" onClick={() => setMobileMenuOpen(false)}>Modules</a>
+            <Link to="/features/attendance" onClick={() => setMobileMenuOpen(false)}>Attendance</Link>
+            <Link to="/pricing" onClick={() => setMobileMenuOpen(false)}>Pricing</Link>
+            <Link to="/blog" onClick={() => setMobileMenuOpen(false)}>Blog</Link>
+            <Link to="/contact" onClick={() => setMobileMenuOpen(false)}>Contact</Link>
           </nav>
           <div className="ops-header-actions">
             <a className="ops-signin" href="/login">Log in</a>
@@ -645,6 +656,8 @@ export default function OpsDeckLandingPage() {
         </div>
       </section>
 
+      <FaqSection faqs={HOME_FAQS} title="Frequently asked questions" />
+
       <section className="ops-final-cta">
         <span className="ops-section-number">YOUR NEXT STEP / A CONVERSATION</span>
         <h2>See if OpsDeck fits<br /><em>the way your team works.</em></h2>
@@ -661,13 +674,18 @@ export default function OpsDeckLandingPage() {
 
       <footer className="ops-footer">
         <a className="ops-brand" href="#top" aria-label="OpsDeck home">
-          <img src="/opsdeck-logo-transparent.png" alt="OpsDeck" className="ops-brand-logo" />
+          <picture>
+            <source srcSet="/opsdeck-logo-transparent.webp" type="image/webp" />
+            <img src="/opsdeck-logo-transparent.png" alt="OpsDeck" className="ops-brand-logo" width={140} height={36} decoding="async" loading="lazy" />
+          </picture>
         </a>
         <span>PEOPLE, PAYROLL & OPERATIONS / WEB + MOBILE</span>
         <div>
-          <a href="/login">Sign in</a>
-          <a href="/privacy">Privacy</a>
-          <a href="/delete-account">Delete account</a>
+          <Link to="/login">Sign in</Link>
+          <Link to="/pricing">Pricing</Link>
+          <Link to="/about">About</Link>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/delete-account">Delete account</Link>
           <a href={whatsappHref('Hi OpsDeck, I have a question about the platform.')} target="_blank" rel="noreferrer">WhatsApp: 0341 556 3050</a>
         </div>
       </footer>
