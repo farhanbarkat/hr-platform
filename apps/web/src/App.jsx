@@ -1,63 +1,62 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { TopBar } from '@repo/ui';
 import { useAuth, resolveHomeRoute } from './context/AuthContext.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import ImpersonationBanner from './components/ImpersonationBanner.jsx';
 import NotificationCenter from './components/NotificationCenter.jsx';
+import RouteFallback from './components/RouteFallback.jsx';
 import AppRouteSeo from './components/seo/AppRouteSeo.jsx';
 import { PERMISSIONS } from './config/permissions.js';
 
-import LoginScreen from './features/auth/LoginScreen.jsx';
-import AcceptInvite from './features/auth/AcceptInvite.jsx';
-import PasswordRecoveryScreen from './features/auth/PasswordRecoveryScreen.jsx';
-import ComponentShowcase from './pages/ComponentShowcase.jsx';
-import OpsDeckLandingPage from './pages/OpsDeckLandingPage.jsx';
-import PrivacyPolicyPage from './pages/PrivacyPolicyPage.jsx';
-import DeleteAccountPage from './pages/DeleteAccountPage.jsx';
-import NotFoundPage from './pages/NotFoundPage.jsx';
+const LoginScreen = lazy(() => import('./features/auth/LoginScreen.jsx'));
+const AcceptInvite = lazy(() => import('./features/auth/AcceptInvite.jsx'));
+const PasswordRecoveryScreen = lazy(() => import('./features/auth/PasswordRecoveryScreen.jsx'));
+const ComponentShowcase = lazy(() => import('./pages/ComponentShowcase.jsx'));
+const OpsDeckLandingPage = lazy(() => import('./pages/OpsDeckLandingPage.jsx'));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage.jsx'));
+const DeleteAccountPage = lazy(() => import('./pages/DeleteAccountPage.jsx'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
-// Super Admin Layout & Views
-import SuperAdminLayout from './features/superAdmin/SuperAdminLayout.jsx';
-import PlatformTelemetry from './features/superAdmin/PlatformTelemetry.jsx';
-import TenantManagement from './features/superAdmin/TenantManagement.jsx';
-import PlansTiers from './features/superAdmin/PlansTiers.jsx';
-import BillingInvoices from './features/superAdmin/BillingInvoices.jsx';
-import AuditLogs from './features/superAdmin/AuditLogs.jsx';
-import SupportDesk from './features/superAdmin/SupportDesk.jsx';
-import SystemSettings from './features/superAdmin/SystemSettings.jsx';
+const SuperAdminLayout = lazy(() => import('./features/superAdmin/SuperAdminLayout.jsx'));
+const PlatformTelemetry = lazy(() => import('./features/superAdmin/PlatformTelemetry.jsx'));
+const TenantManagement = lazy(() => import('./features/superAdmin/TenantManagement.jsx'));
+const PlansTiers = lazy(() => import('./features/superAdmin/PlansTiers.jsx'));
+const BillingInvoices = lazy(() => import('./features/superAdmin/BillingInvoices.jsx'));
+const AuditLogs = lazy(() => import('./features/superAdmin/AuditLogs.jsx'));
+const SupportDesk = lazy(() => import('./features/superAdmin/SupportDesk.jsx'));
+const SystemSettings = lazy(() => import('./features/superAdmin/SystemSettings.jsx'));
 
-// Company Admin Layout & Views
-import AppSidebar from './components/AppSidebar.jsx';
-import ExecutiveOverview from './features/admin/ExecutiveOverview.jsx';
-import WorkforceDirectory from './features/admin/WorkforceDirectory.jsx';
-import DepartmentsShifts from './features/admin/DepartmentsShifts.jsx';
-import LeaveOperations from './features/admin/LeaveOperations.jsx';
-import AttendanceTracking from './features/admin/TimeAttendance.jsx';
-import PayrollCompensation from './features/admin/PayrollCompensation.jsx';
-import SalaryConfigurationDesk from './features/admin/SalaryConfigurationDesk.jsx';
-import PromotionWorkflowDesk from './features/admin/PromotionWorkflowDesk.jsx';
-import OrganizationSettings from './features/admin/OrganizationSettings.jsx';
-import RoleCapabilityManager from './features/admin/RoleCapabilityManager.jsx';
-import EmployeeDashboard from './features/ess/EmployeeDashboard.jsx';
-import ShiftInchargeDashboard from './features/shifts/ShiftInchargeDashboard.jsx';
-import DirectChatDesk from './features/communication/DirectChatDesk.jsx';
-import CalendarDashboard from './features/calendar/CalendarDashboardV2.jsx';
-import OffboardingManagementDesk from './features/offboarding/OffboardingManagementDesk.jsx';
-import CompanyHelpdeskDesk from './features/helpdesk/CompanyHelpdeskDesk.jsx'; // ✅ Company Helpdesk imported
-import { FinanceOperationsDesk } from './features/financeDashboard/index.js';
-import { LoanManagementDesk } from './features/loans/index.js';
-import { TaskWorkspaceDesk } from './features/tasks/index.js';
-import { TaxWorkspaceDesk } from './features/tax/index.js';
-import { TeamHubDesk } from './features/teams/index.js';
-import MonthlyTelemetryReport from './features/admin/MonthlyTelemetryReport.jsx';
-import SubscriptionBilling from './features/admin/SubscriptionBilling.jsx';
-import FeatureGate from './components/FeatureGate.jsx';
-import RegisterCompanyPage from './features/auth/RegisterCompanyPage.jsx';
-import OnboardingWizard from './features/onboarding/OnboardingWizard.jsx';
-import CompleteProfile from './features/onboarding/CompleteProfile.jsx';
-import ChangePassword from './features/auth/ChangePassword.jsx';
+const AppSidebar = lazy(() => import('./components/AppSidebar.jsx'));
+const ExecutiveOverview = lazy(() => import('./features/admin/ExecutiveOverview.jsx'));
+const WorkforceDirectory = lazy(() => import('./features/admin/WorkforceDirectory.jsx'));
+const DepartmentsShifts = lazy(() => import('./features/admin/DepartmentsShifts.jsx'));
+const LeaveOperations = lazy(() => import('./features/admin/LeaveOperations.jsx'));
+const AttendanceTracking = lazy(() => import('./features/admin/TimeAttendance.jsx'));
+const PayrollCompensation = lazy(() => import('./features/admin/PayrollCompensation.jsx'));
+const SalaryConfigurationDesk = lazy(() => import('./features/admin/SalaryConfigurationDesk.jsx'));
+const PromotionWorkflowDesk = lazy(() => import('./features/admin/PromotionWorkflowDesk.jsx'));
+const OrganizationSettings = lazy(() => import('./features/admin/OrganizationSettings.jsx'));
+const RoleCapabilityManager = lazy(() => import('./features/admin/RoleCapabilityManager.jsx'));
+const EmployeeDashboard = lazy(() => import('./features/ess/EmployeeDashboard.jsx'));
+const ShiftInchargeDashboard = lazy(() => import('./features/shifts/ShiftInchargeDashboard.jsx'));
+const DirectChatDesk = lazy(() => import('./features/communication/DirectChatDesk.jsx'));
+const CalendarDashboard = lazy(() => import('./features/calendar/CalendarDashboardV2.jsx'));
+const OffboardingManagementDesk = lazy(() => import('./features/offboarding/OffboardingManagementDesk.jsx'));
+const CompanyHelpdeskDesk = lazy(() => import('./features/helpdesk/CompanyHelpdeskDesk.jsx'));
+const FinanceOperationsDesk = lazy(() => import('./features/financeDashboard/index.js').then((m) => ({ default: m.FinanceOperationsDesk })));
+const LoanManagementDesk = lazy(() => import('./features/loans/index.js').then((m) => ({ default: m.LoanManagementDesk })));
+const TaskWorkspaceDesk = lazy(() => import('./features/tasks/index.js').then((m) => ({ default: m.TaskWorkspaceDesk })));
+const TaxWorkspaceDesk = lazy(() => import('./features/tax/index.js').then((m) => ({ default: m.TaxWorkspaceDesk })));
+const TeamHubDesk = lazy(() => import('./features/teams/index.js').then((m) => ({ default: m.TeamHubDesk })));
+const MonthlyTelemetryReport = lazy(() => import('./features/admin/MonthlyTelemetryReport.jsx'));
+const SubscriptionBilling = lazy(() => import('./features/admin/SubscriptionBilling.jsx'));
+const FeatureGate = lazy(() => import('./components/FeatureGate.jsx'));
+const RegisterCompanyPage = lazy(() => import('./features/auth/RegisterCompanyPage.jsx'));
+const OnboardingWizard = lazy(() => import('./features/onboarding/OnboardingWizard.jsx'));
+const CompleteProfile = lazy(() => import('./features/onboarding/CompleteProfile.jsx'));
+const ChangePassword = lazy(() => import('./features/auth/ChangePassword.jsx'));
 
-// Public Route Guard
 function PublicOnlyRoute({ children }) {
   const {
     user,
@@ -83,11 +82,12 @@ function PublicOnlyRoute({ children }) {
   return children;
 }
 
-// Company Admin Shell Layout
 function CompanyAdminShell() {
   return (
     <div className="flex min-h-screen flex-col bg-[#FAFAFA] md:flex-row">
-      <AppSidebar />
+      <Suspense fallback={<RouteFallback />}>
+        <AppSidebar />
+      </Suspense>
       <div className="flex-1 flex flex-col min-w-0">
         <ImpersonationBanner />
         <TopBar
@@ -96,7 +96,9 @@ function CompanyAdminShell() {
           actions={<NotificationCenter />}
         />
         <main className="flex-1 overflow-y-auto p-6 lg:p-8">
-          <Outlet />
+          <Suspense fallback={<RouteFallback />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>
@@ -106,7 +108,9 @@ function CompanyAdminShell() {
 function EmployeeShell() {
   return (
     <div className="flex min-h-screen flex-col bg-[#FAFAFA] md:flex-row">
-      <AppSidebar />
+      <Suspense fallback={<RouteFallback />}>
+        <AppSidebar />
+      </Suspense>
       <div className="flex-1 flex flex-col min-w-0">
         <ImpersonationBanner />
         <TopBar
@@ -115,7 +119,9 @@ function EmployeeShell() {
           actions={<NotificationCenter />}
         />
         <main className="flex-1 overflow-y-auto p-6 lg:p-8">
-          <EmployeeDashboard />
+          <Suspense fallback={<RouteFallback />}>
+            <EmployeeDashboard />
+          </Suspense>
         </main>
       </div>
     </div>
@@ -125,7 +131,9 @@ function EmployeeShell() {
 function HelpdeskShell() {
   return (
     <div className="flex min-h-screen flex-col bg-[#FAFAFA] md:flex-row">
-      <AppSidebar />
+      <Suspense fallback={<RouteFallback />}>
+        <AppSidebar />
+      </Suspense>
       <div className="flex-1 flex flex-col min-w-0">
         <ImpersonationBanner />
         <TopBar
@@ -134,11 +142,17 @@ function HelpdeskShell() {
           actions={<NotificationCenter />}
         />
         <main className="flex-1 overflow-y-auto p-6 lg:p-8">
-          <Outlet />
+          <Suspense fallback={<RouteFallback />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>
   );
+}
+
+function Lazy({ children }) {
+  return <Suspense fallback={<RouteFallback />}>{children}</Suspense>;
 }
 
 export default function App() {
@@ -161,437 +175,375 @@ export default function App() {
     <>
       <AppRouteSeo />
       <Routes>
-      {/* 1. Public Authentication Route */}
-      <Route
-        path="/login"
-        element={
-          <PublicOnlyRoute>
-            <LoginScreen />
-          </PublicOnlyRoute>
-        }
-      />
-      <Route
-        path="/signup"
-        element={
-          <PublicOnlyRoute>
-            <RegisterCompanyPage />
-          </PublicOnlyRoute>
-        }
-      />
-      <Route
-        path="/onboarding"
-        element={
-          <ProtectedRoute allowedRoles={['COMPANY_ADMIN', 'ADMIN']}>
-            <OnboardingWizard />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/complete-profile"
-        element={
-          <ProtectedRoute>
-            <CompleteProfile />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/change-password"
-        element={
-          <ProtectedRoute>
-            <ChangePassword />
-          </ProtectedRoute>
-        }
-      />
-      <Route path="/accept-invite" element={<AcceptInvite />} />
-      <Route path="/forgot-password" element={<PasswordRecoveryScreen mode="request" />} />
-      <Route path="/reset-password" element={<PasswordRecoveryScreen mode="reset" />} />
-      <Route path="/privacy" element={<PrivacyPolicyPage />} />
-      <Route path="/delete-account" element={<DeleteAccountPage />} />
-
-      <Route path="/dev/components" element={<ComponentShowcase />} />
-
-      {/* ESS Dashboard */}
-      <Route
-        path="/employee/dashboard"
-        element={
-          <ProtectedRoute>
-            <EmployeeShell />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/helpdesk"
-        element={
-          <ProtectedRoute allowedRoles={['HELPDESK', 'COMPANY_ADMIN', 'HR']}>
-            <HelpdeskShell />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<CompanyHelpdeskDesk />} />
-        <Route path="calendar" element={<CalendarDashboard />} />
-      </Route>
-
-      {/* 2. Super Admin Protected Routes */}
-      <Route
-        path="/super-admin"
-        element={
-          <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
-            <SuperAdminLayout />
-          </ProtectedRoute>
-        }
-      >
         <Route
-          index
-          element={<Navigate to="/super-admin/telemetry" replace />}
-        />
-        <Route path="telemetry" element={<PlatformTelemetry />} />
-        <Route path="tenants" element={<TenantManagement />} />
-        <Route path="plans" element={<PlansTiers />} />
-        <Route path="billing" element={<BillingInvoices />} />
-        <Route path="audit" element={<AuditLogs />} />
-        <Route path="support" element={<SupportDesk />} />
-        <Route path="settings" element={<SystemSettings />} />
-      </Route>
-
-      {/* 3. Company Admin Protected Routes (Dynamic SaaS Capability Gates) */}
-      <Route
-        path="/company-admin"
-        element={
-          <ProtectedRoute
-            checkAccess={(authUser, hasAnyPerm) => {
-              const role = String(authUser.role || '').toUpperCase();
-              if (role === 'HELPDESK') return false;
-              if (
-                [
-                  'COMPANY_ADMIN',
-                  'ADMIN',
-                  'SUPER_ADMIN',
-                  'HR',
-                  'MANAGER',
-                ].includes(role) ||
-                authUser.isCompanyOwner
-              ) {
-                return true;
-              }
-              return hasAnyPerm([
-                'employee.read',
-                'employee.create',
-                'employee.update',
-                'leave.read',
-                'leave.view_team',
-                'leave.approve_hr',
-                'leave.approve_manager',
-                'attendance.read',
-                'attendance.view_team',
-                'payroll.read',
-                'payroll.run',
-                'company.configure',
-                'finance.view_dashboard',
-                'settings.read',
-                'task.read',
-                'tasks.read',
-                'tasks.create',
-                'tasks.update_status',
-                'loan.read',
-              ]);
-            }}
-          >
-            <CompanyAdminShell />
-          </ProtectedRoute>
-        }
-      >
-        {/* Default Overview Landing */}
-        <Route
-          index
-          element={<Navigate to="/company-admin/overview" replace />}
+          path="/login"
+          element={(
+            <PublicOnlyRoute>
+              <Lazy><LoginScreen /></Lazy>
+            </PublicOnlyRoute>
+          )}
         />
         <Route
-          path="overview"
-          element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.EMPLOYEE.READ}>
-              <ExecutiveOverview />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Workforce Directory */}
-        <Route
-          path="employees"
-          element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.EMPLOYEE.READ}>
-              <WorkforceDirectory />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Team & Squad Operations */}
-        <Route
-          path="teams"
-          element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.EMPLOYEE.READ}>
-              <TeamHubDesk />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Roles & Delegation */}
-        <Route
-          path="roles-capabilities"
-          element={
-            <ProtectedRoute
-              allowedRoles={['COMPANY_ADMIN', 'SUPER_ADMIN']}
-              requiredPermissions={[PERMISSIONS.COMPANY.CONFIGURE]}
-            >
-              <RoleCapabilityManager />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Departments & Shifts */}
-        <Route
-          path="departments"
-          element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.DEPARTMENT.READ}>
-              <FeatureGate moduleKey="SHIFTS_ROSTER" title="Shift & Roster Management"><DepartmentsShifts /></FeatureGate>
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Shift Incharge Live Floor Monitoring */}
-        <Route
-          path="shift-incharge"
-          element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.ATTENDANCE.VIEW_TEAM}>
-              <ShiftInchargeDashboard />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Attendance Tracking */}
-        <Route
-          path="attendance"
-          element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.ATTENDANCE.READ}>
-              <FeatureGate moduleKey="ATTENDANCE" title="Daily Attendance & Geofencing"><AttendanceTracking /></FeatureGate>
-            </ProtectedRoute>
-          }
+          path="/signup"
+          element={(
+            <PublicOnlyRoute>
+              <Lazy><RegisterCompanyPage /></Lazy>
+            </PublicOnlyRoute>
+          )}
         />
         <Route
-          path="monthly-reports"
-          element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.ATTENDANCE.READ}>
-              <FeatureGate moduleKey="REPORTS" title="Reports & Employee Analytics"><MonthlyTelemetryReport /></FeatureGate>
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Task & Operations Workspace */}
-        <Route
-          path="tasks"
-          element={
-            <ProtectedRoute>
-              <FeatureGate moduleKey="TASKS" title="Task & Workspace"><TaskWorkspaceDesk /></FeatureGate>
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Direct Chat Desk Integration */}
-        <Route
-          path="communication"
-          element={
-            <ProtectedRoute>
-              <DirectChatDesk />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Calendar & Events Dashboard Route */}
-        <Route
-          path="calendar"
-          element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.CALENDAR.READ}>
-              <FeatureGate moduleKey="EVENTS" title="Company Events & Calendar"><CalendarDashboard /></FeatureGate>
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Offboarding & Exit Operations Route */}
-        <Route
-          path="offboarding"
-          element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.EMPLOYEE.UPDATE}>
-              <OffboardingManagementDesk />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* ✅ Company Helpdesk & Triage Route */}
-        <Route
-          path="helpdesk"
-          element={
-            <ProtectedRoute requiredPermission="helpdesk.read">
-              <FeatureGate moduleKey="HELPDESK" title="Employee Helpdesk"><CompanyHelpdeskDesk /></FeatureGate>
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Leave Operations */}
-        <Route
-          path="leaves"
-          element={
-            <ProtectedRoute
-              requiredPermissions={[
-                PERMISSIONS.LEAVE.VIEW_TEAM,
-                PERMISSIONS.LEAVE.READ,
-              ]}
-            >
-              <FeatureGate moduleKey="LEAVES" title="Leave Management & Approvals"><LeaveOperations /></FeatureGate>
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Payroll & Compensation */}
-        <Route
-          path="payroll"
-          element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.PAYROLL.READ}>
-              <FeatureGate moduleKey="PAYROLL" title="Automated Payroll & Salary Holds"><PayrollCompensation /></FeatureGate>
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="salary-structures"
-          element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.PAYROLL.READ}>
-              <SalaryConfigurationDesk />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="promotions"
-          element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.EMPLOYEE.READ}>
-              <PromotionWorkflowDesk />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="finance-overview"
-          element={<Navigate to="/company-admin/finance" replace />}
-        />
-
-        {/* Employee expense claims and reimbursements */}
-        <Route
-          path="finance"
-          element={
-            <ProtectedRoute
-              requiredPermission={PERMISSIONS.FINANCE.VIEW_DASHBOARD}
-            >
-              <FeatureGate moduleKey="EXPENSES" title="Expense Claims & Settlements"><FinanceOperationsDesk /></FeatureGate>
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Statutory Income Tax & Presets */}
-        <Route
-          path="tax"
-          element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.PAYROLL.READ}>
-              <TaxWorkspaceDesk />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Loan & Advances Management Desk */}
-        <Route
-          path="loans"
-          element={
-            <ProtectedRoute
-              requiredPermissions={[
-                PERMISSIONS.FINANCE.VIEW_DASHBOARD,
-                PERMISSIONS.FINANCE.VIEW_OWN,
-              ]}
-            >
-              <FeatureGate moduleKey="LOANS_ADVANCES" title="Loans & Salary Advances"><LoanManagementDesk /></FeatureGate>
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Organization Settings */}
-        <Route
-          path="subscription"
-          element={
+          path="/onboarding"
+          element={(
             <ProtectedRoute allowedRoles={['COMPANY_ADMIN', 'ADMIN']}>
-              <SubscriptionBilling />
+              <Lazy><OnboardingWizard /></Lazy>
             </ProtectedRoute>
-          }
+          )}
         />
         <Route
-          path="settings"
-          element={
-            <ProtectedRoute
-              allowedRoles={['COMPANY_ADMIN', 'ADMIN']}
-              requiredPermission={PERMISSIONS.COMPANY.UPDATE}
-            >
-              <OrganizationSettings />
+          path="/complete-profile"
+          element={(
+            <ProtectedRoute>
+              <Lazy><CompleteProfile /></Lazy>
             </ProtectedRoute>
-          }
+          )}
         />
-      </Route>
+        <Route
+          path="/change-password"
+          element={(
+            <ProtectedRoute>
+              <Lazy><ChangePassword /></Lazy>
+            </ProtectedRoute>
+          )}
+        />
+        <Route path="/accept-invite" element={<Lazy><AcceptInvite /></Lazy>} />
+        <Route path="/forgot-password" element={<Lazy><PasswordRecoveryScreen mode="request" /></Lazy>} />
+        <Route path="/reset-password" element={<Lazy><PasswordRecoveryScreen mode="reset" /></Lazy>} />
 
-      {/* 4. Global Alias for Shift Incharge Dashboard */}
-      <Route
-        path="/shift-incharge/dashboard"
-        element={
-          <ProtectedRoute>
-            <CompanyAdminShell />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<ShiftInchargeDashboard />} />
-      </Route>
+        <Route path="/privacy" element={<Lazy><PrivacyPolicyPage /></Lazy>} />
+        <Route path="/delete-account" element={<Lazy><DeleteAccountPage /></Lazy>} />
 
-      {/* 5. Backward Compatibility Aliases for '/admin/*' */}
-      <Route
-        path="/admin/*"
-        element={
-          <Navigate
-            to={
-              user ? (getHome ? getHome() : resolveHomeRoute(user)) : '/login'
-            }
-            replace
+        <Route path="/dev/components" element={<Lazy><ComponentShowcase /></Lazy>} />
+
+        <Route
+          path="/employee/dashboard"
+          element={(
+            <ProtectedRoute>
+              <EmployeeShell />
+            </ProtectedRoute>
+          )}
+        />
+
+        <Route
+          path="/helpdesk"
+          element={(
+            <ProtectedRoute allowedRoles={['HELPDESK', 'COMPANY_ADMIN', 'HR']}>
+              <HelpdeskShell />
+            </ProtectedRoute>
+          )}
+        >
+          <Route index element={<CompanyHelpdeskDesk />} />
+          <Route path="calendar" element={<CalendarDashboard />} />
+        </Route>
+
+        <Route
+          path="/super-admin"
+          element={(
+            <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
+              <Lazy><SuperAdminLayout /></Lazy>
+            </ProtectedRoute>
+          )}
+        >
+          <Route index element={<Navigate to="/super-admin/telemetry" replace />} />
+          <Route path="telemetry" element={<PlatformTelemetry />} />
+          <Route path="tenants" element={<TenantManagement />} />
+          <Route path="plans" element={<PlansTiers />} />
+          <Route path="billing" element={<BillingInvoices />} />
+          <Route path="audit" element={<AuditLogs />} />
+          <Route path="support" element={<SupportDesk />} />
+          <Route path="settings" element={<SystemSettings />} />
+        </Route>
+
+        <Route
+          path="/company-admin"
+          element={(
+            <ProtectedRoute
+              checkAccess={(authUser, hasAnyPerm) => {
+                const role = String(authUser.role || '').toUpperCase();
+                if (role === 'HELPDESK') return false;
+                if (
+                  ['COMPANY_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'HR', 'MANAGER'].includes(role)
+                  || authUser.isCompanyOwner
+                ) {
+                  return true;
+                }
+                return hasAnyPerm([
+                  'employee.read',
+                  'employee.create',
+                  'employee.update',
+                  'leave.read',
+                  'leave.view_team',
+                  'leave.approve_hr',
+                  'leave.approve_manager',
+                  'attendance.read',
+                  'attendance.view_team',
+                  'payroll.read',
+                  'payroll.run',
+                  'company.configure',
+                  'finance.view_dashboard',
+                  'settings.read',
+                  'task.read',
+                  'tasks.read',
+                  'tasks.create',
+                  'tasks.update_status',
+                  'loan.read',
+                ]);
+              }}
+            >
+              <CompanyAdminShell />
+            </ProtectedRoute>
+          )}
+        >
+          <Route index element={<Navigate to="/company-admin/overview" replace />} />
+          <Route
+            path="overview"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.EMPLOYEE.READ}>
+                <ExecutiveOverview />
+              </ProtectedRoute>
+            )}
           />
-        }
-      />
+          <Route
+            path="employees"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.EMPLOYEE.READ}>
+                <WorkforceDirectory />
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="teams"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.EMPLOYEE.READ}>
+                <TeamHubDesk />
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="roles-capabilities"
+            element={(
+              <ProtectedRoute
+                allowedRoles={['COMPANY_ADMIN', 'SUPER_ADMIN']}
+                requiredPermissions={[PERMISSIONS.COMPANY.CONFIGURE]}
+              >
+                <RoleCapabilityManager />
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="departments"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.DEPARTMENT.READ}>
+                <FeatureGate moduleKey="SHIFTS_ROSTER" title="Shift & Roster Management">
+                  <DepartmentsShifts />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="shift-incharge"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.ATTENDANCE.VIEW_TEAM}>
+                <ShiftInchargeDashboard />
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="attendance"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.ATTENDANCE.READ}>
+                <FeatureGate moduleKey="ATTENDANCE" title="Daily Attendance & Geofencing">
+                  <AttendanceTracking />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="monthly-reports"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.ATTENDANCE.READ}>
+                <FeatureGate moduleKey="REPORTS" title="Reports & Employee Analytics">
+                  <MonthlyTelemetryReport />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="tasks"
+            element={(
+              <ProtectedRoute>
+                <FeatureGate moduleKey="TASKS" title="Task & Workspace">
+                  <TaskWorkspaceDesk />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route path="communication" element={<ProtectedRoute><DirectChatDesk /></ProtectedRoute>} />
+          <Route
+            path="calendar"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.CALENDAR.READ}>
+                <FeatureGate moduleKey="EVENTS" title="Company Events & Calendar">
+                  <CalendarDashboard />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="offboarding"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.EMPLOYEE.UPDATE}>
+                <OffboardingManagementDesk />
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="helpdesk"
+            element={(
+              <ProtectedRoute requiredPermission="helpdesk.read">
+                <FeatureGate moduleKey="HELPDESK" title="Employee Helpdesk">
+                  <CompanyHelpdeskDesk />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="leaves"
+            element={(
+              <ProtectedRoute requiredPermissions={[PERMISSIONS.LEAVE.VIEW_TEAM, PERMISSIONS.LEAVE.READ]}>
+                <FeatureGate moduleKey="LEAVES" title="Leave Management & Approvals">
+                  <LeaveOperations />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="payroll"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.PAYROLL.READ}>
+                <FeatureGate moduleKey="PAYROLL" title="Automated Payroll & Salary Holds">
+                  <PayrollCompensation />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="salary-structures"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.PAYROLL.READ}>
+                <SalaryConfigurationDesk />
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="promotions"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.EMPLOYEE.READ}>
+                <PromotionWorkflowDesk />
+              </ProtectedRoute>
+            )}
+          />
+          <Route path="finance-overview" element={<Navigate to="/company-admin/finance" replace />} />
+          <Route
+            path="finance"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.FINANCE.VIEW_DASHBOARD}>
+                <FeatureGate moduleKey="EXPENSES" title="Expense Claims & Settlements">
+                  <FinanceOperationsDesk />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="tax"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.PAYROLL.READ}>
+                <TaxWorkspaceDesk />
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="loans"
+            element={(
+              <ProtectedRoute
+                requiredPermissions={[PERMISSIONS.FINANCE.VIEW_DASHBOARD, PERMISSIONS.FINANCE.VIEW_OWN]}
+              >
+                <FeatureGate moduleKey="LOANS_ADVANCES" title="Loans & Salary Advances">
+                  <LoanManagementDesk />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="subscription"
+            element={(
+              <ProtectedRoute allowedRoles={['COMPANY_ADMIN', 'ADMIN']}>
+                <SubscriptionBilling />
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="settings"
+            element={(
+              <ProtectedRoute
+                allowedRoles={['COMPANY_ADMIN', 'ADMIN']}
+                requiredPermission={PERMISSIONS.COMPANY.UPDATE}
+              >
+                <OrganizationSettings />
+              </ProtectedRoute>
+            )}
+          />
+        </Route>
 
-      {/* 6. Root Entry Point */}
-      <Route
-        path="/"
-        element={
-          isAuthenticated && user ? (
+        <Route
+          path="/shift-incharge/dashboard"
+          element={(
+            <ProtectedRoute>
+              <CompanyAdminShell />
+            </ProtectedRoute>
+          )}
+        >
+          <Route index element={<ShiftInchargeDashboard />} />
+        </Route>
+
+        <Route
+          path="/admin/*"
+          element={(
             <Navigate
-              to={getHome ? getHome() : resolveHomeRoute(user)}
+              to={user ? (getHome ? getHome() : resolveHomeRoute(user)) : '/login'}
               replace
             />
-          ) : (
-            <OpsDeckLandingPage />
-          )
-        }
-      />
+          )}
+        />
 
-      {/* 7. Catch-All — unknown client routes (nginx also returns HTTP 404 for cold loads) */}
-      <Route
-        path="*"
-        element={
-          user
-            ? <Navigate to={getHome ? getHome() : resolveHomeRoute(user)} replace />
-            : <NotFoundPage />
-        }
-      />
+        <Route
+          path="/"
+          element={
+            isAuthenticated && user ? (
+              <Navigate to={getHome ? getHome() : resolveHomeRoute(user)} replace />
+            ) : (
+              <Lazy><OpsDeckLandingPage /></Lazy>
+            )
+          }
+        />
+
+        <Route
+          path="*"
+          element={
+            user
+              ? <Navigate to={getHome ? getHome() : resolveHomeRoute(user)} replace />
+              : <Lazy><NotFoundPage /></Lazy>
+          }
+        />
       </Routes>
     </>
   );
