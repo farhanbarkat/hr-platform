@@ -4,6 +4,7 @@ import { useAuth, resolveHomeRoute } from './context/AuthContext.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import ImpersonationBanner from './components/ImpersonationBanner.jsx';
 import NotificationCenter from './components/NotificationCenter.jsx';
+import AppRouteSeo from './components/seo/AppRouteSeo.jsx';
 import { PERMISSIONS } from './config/permissions.js';
 
 import LoginScreen from './features/auth/LoginScreen.jsx';
@@ -13,6 +14,7 @@ import ComponentShowcase from './pages/ComponentShowcase.jsx';
 import OpsDeckLandingPage from './pages/OpsDeckLandingPage.jsx';
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage.jsx';
 import DeleteAccountPage from './pages/DeleteAccountPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
 
 // Super Admin Layout & Views
 import SuperAdminLayout from './features/superAdmin/SuperAdminLayout.jsx';
@@ -156,7 +158,9 @@ export default function App() {
   }
 
   return (
-    <Routes>
+    <>
+      <AppRouteSeo />
+      <Routes>
       {/* 1. Public Authentication Route */}
       <Route
         path="/login"
@@ -579,18 +583,16 @@ export default function App() {
         }
       />
 
-      {/* 7. Catch-All Route */}
+      {/* 7. Catch-All — unknown client routes (nginx also returns HTTP 404 for cold loads) */}
       <Route
         path="*"
         element={
-          <Navigate
-            to={
-              user ? (getHome ? getHome() : resolveHomeRoute(user)) : '/login'
-            }
-            replace
-          />
+          user
+            ? <Navigate to={getHome ? getHome() : resolveHomeRoute(user)} replace />
+            : <NotFoundPage />
         }
       />
-    </Routes>
+      </Routes>
+    </>
   );
 }

@@ -1,0 +1,28 @@
+# OpsDeck — https://opsdeck.devstags.com
+# Do not Disallow app UI paths (/login, /company-admin, …).
+# Those stay crawlable so Google can see noindex meta / X-Robots-Tag.
+User-agent: *
+Allow: /
+Disallow: /api
+
+User-agent: GPTBot
+Allow: /
+Disallow: /api
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /api
+
+Sitemap: https://opsdeck.devstags.com/sitemap.xml
