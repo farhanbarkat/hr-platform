@@ -1,26 +1,13 @@
 import PDFDocument from 'pdfkit';
-import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Payslip } from '../models/payslip.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import fs from 'fs';
 import path from 'path';
-
-const hasValidAwsConfig =
-  Boolean(process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY) &&
-  process.env.AWS_ACCESS_KEY_ID.trim() !== '' &&
-  process.env.AWS_SECRET_ACCESS_KEY.trim() !== '';
-
-let s3Client = null;
-if (hasValidAwsConfig) {
-  s3Client = new S3Client({
-    region: process.env.AWS_REGION || 'us-east-1',
-    credentials: {
-      accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-      secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
-    },
-  });
-}
+import {
+  generatePresignedDownloadUrl,
+  hasS3Credentials,
+  putObjectBuffer,
+} from '../utils/s3.js';
 
 export class PayslipPdfService {
   static async buildPayslipPdfBuffer(payslip, employee, company) {
@@ -114,19 +101,11 @@ export class PayslipPdfService {
     );
 
     const s3Key = `payslips/${payslip.companyId?._id || payslip.companyId}/${payslip._id}.pdf`;
-    const bucketName = process.env.AWS_S3_BUCKET || 'hrms-payslips-bucket';
 
     let pdfUrl = '';
-    if (hasValidAwsConfig && s3Client) {
-      await s3Client.send(
-        new PutObjectCommand({
-          Bucket: bucketName,
-          Key: s3Key,
-          Body: pdfBuffer,
-          ContentType: 'application/pdf',
-        })
-      );
-      pdfUrl = `https://${bucketName}.s3.amazonaws.com/${s3Key}`;
+    if (hasS3Credentials) {
+      const uploaded = await putObjectBuffer(s3Key, pdfBuffer, 'application/pdf');
+      pdfUrl = uploaded.s3Url;
     } else {
       // Local fallback storage for development environment
       const uploadsDir = path.resolve('public', 'temp', 'payslips');
@@ -168,19 +147,14 @@ export class PayslipPdfService {
       throw new ApiError(403, 'Forbidden: You can only download your own payslip.');
     }
 
-    if (!hasValidAwsConfig || !s3Client) {
+    if (!hasS3Credentials || !payslip.pdfS3Key) {
       return {
         downloadUrl: payslip.pdfUrl || `http://localhost:5000/temp/payslips/${payslipId}.pdf`,
         s3Key: payslip.pdfS3Key,
       };
     }
 
-    const command = new GetObjectCommand({
-      Bucket: process.env.AWS_S3_BUCKET || 'hrms-payslips-bucket',
-      Key: payslip.pdfS3Key,
-    });
-
-    const presignedUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
+    const presignedUrl = await generatePresignedDownloadUrl(payslip.pdfS3Key, 300, `payslip-${payslipId}.pdf`);
     return { downloadUrl: presignedUrl, s3Key: payslip.pdfS3Key };
   }
 }

@@ -41,10 +41,18 @@ export default function EmployeeDocumentsPanel({ employee, onClose }) {
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) setUploadProgress(Math.round((event.loaded / event.total) * 100));
     };
-    request.onload = () => (request.status >= 200 && request.status < 300
-      ? resolve()
-      : reject(new Error('File upload failed before verification.')));
-    request.onerror = () => reject(new Error('File upload failed before verification.'));
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) {
+        resolve();
+        return;
+      }
+      reject(new Error(
+        `Storage upload failed (HTTP ${request.status}). Check Cloudflare R2 CORS for ${window.location.origin} and Coolify AWS_ENDPOINT / R2 keys — this is not an admin verification step.`
+      ));
+    };
+    request.onerror = () => reject(new Error(
+      `Storage upload blocked (network/CORS). In R2 bucket CORS allow origin ${window.location.origin}, methods PUT/GET/HEAD, and header Content-Type.`
+    ));
     request.send(selectedFile);
   });
 

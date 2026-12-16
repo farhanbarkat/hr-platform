@@ -45,7 +45,24 @@ Usually required:
 
 - `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` (if Redis is a Coolify service, use the internal hostname Coolify shows)
 - `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `EMAIL_FROM`
-- `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_REGION` / `AWS_S3_BUCKET_NAME`
+- Object storage (AWS S3 **or** Cloudflare R2 — keep `AWS_*` names):
+  - `AWS_ACCESS_KEY_ID` — R2 Access Key ID (from **R2 → Manage R2 API Tokens**, not `cfat_` account tokens)
+  - `AWS_SECRET_ACCESS_KEY` — R2 Secret Access Key
+  - `AWS_REGION` — `auto` for R2
+  - `AWS_S3_BUCKET_NAME` — your R2 bucket name (also set `AWS_S3_BUCKET` to the same value if both exist)
+  - `AWS_ENDPOINT` — `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`
+  - **R2 bucket CORS** (required for browser document upload). Without this, UI shows “File upload failed before verification” even for Company Admin:
+    ```json
+    [
+      {
+        "AllowedOrigins": ["https://opsdeck.devstags.com", "http://localhost:5173"],
+        "AllowedMethods": ["GET", "PUT", "HEAD"],
+        "AllowedHeaders": ["*"],
+        "ExposeHeaders": ["ETag"],
+        "MaxAgeSeconds": 3600
+      }
+    ]
+    ```
 
 Do **not** set `CONFIRM_SUPERADMIN_SEED` / `CONFIRM_SUPERADMIN_PASSWORD_RESET` in steady production.
 
