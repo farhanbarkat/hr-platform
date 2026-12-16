@@ -212,7 +212,7 @@ export default function PlansTiers() {
         maxEmployees: seats,
         pricePerEmployeePkr: perEmployee,
         monthlyPricePkr: monthly,
-        enabledModules: planForm.enabledModules,
+        enabledModules: [...MODULE_KEYS],
       });
       const payload = getPayload(response);
       setPlanCatalog(payload.plans);
@@ -255,8 +255,8 @@ export default function PlansTiers() {
         </div>
         <h1 className="mt-0.5 text-[26px] font-serif font-bold tracking-tight">Plans & Tiers</h1>
         <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-[#4D4D4D]">
-          Same plans as the public landing page — per-employee PKR pricing, seat limits, discounts, and included modules.
-          Assign these to tenants below.
+          Same plans as the public landing page — full module set on every tier, with seats and per-employee PKR price as the only differences.
+          Assign these to tenants below (Custom Quote for 100+).
         </p>
       </header>
 
@@ -667,28 +667,18 @@ export default function PlansTiers() {
                 );
               })()}
               <div>
-                <span className="text-[10px] font-mono font-bold text-[#4D4D4D]">DEFAULT MODULES (SAME AS LANDING)</span>
-                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <span className="text-[10px] font-mono font-bold text-[#4D4D4D]">MODULES (SAME AS LANDING)</span>
+                <p className="mt-1 text-[10px] text-[#4D4D4D]">
+                  Every canonical plan includes the full module set. Edit seats and per-employee PKR only — product features stay identical across Starter / Business Pro / Enterprise.
+                </p>
+                <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {MODULE_KEYS.map((module) => (
-                    <label key={module} className="flex items-start justify-between gap-2 rounded border border-[#EBEBEB] p-2.5 text-xs">
-                      <span>
-                        <span className="block font-bold">{MODULE_META[module]?.name || module}</span>
-                        <span className="mt-0.5 block text-[10px] text-[#4D4D4D]">{MODULE_META[module]?.blurb || ''}</span>
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={planForm.enabledModules.includes(module)}
-                        onChange={(event) => setPlanForm((current) => ({
-                          ...current,
-                          enabledModules: event.target.checked
-                            ? [...new Set([...current.enabledModules, module])]
-                            : current.enabledModules.filter((item) => item !== module),
-                        }))}
-                        className="mt-0.5 accent-[#0070F3]"
-                      />
-                    </label>
+                    <li key={module} className="rounded border border-[#EBEBEB] bg-[#FAFAFA] p-2.5 text-xs">
+                      <span className="block font-bold">{MODULE_META[module]?.name || module}</span>
+                      <span className="mt-0.5 block text-[10px] text-[#4D4D4D]">{MODULE_META[module]?.blurb || ''}</span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
               {formError && <div className="rounded border border-red-200 bg-red-50 p-2 text-xs text-red-700">{formError}</div>}
               <div className="flex justify-end gap-2 border-t border-[#EBEBEB] pt-4">
