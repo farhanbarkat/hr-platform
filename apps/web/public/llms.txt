@@ -9,9 +9,15 @@ Pakistani small and mid-size businesses that need clear PKR pricing, local workf
 
 ## Key URLs
 - Home: https://opsdeck.devstags.com/
+- Pricing: https://opsdeck.devstags.com/pricing
+- Payroll: https://opsdeck.devstags.com/features/payroll
+- Attendance: https://opsdeck.devstags.com/features/attendance
+- Leave: https://opsdeck.devstags.com/features/leave
+- Mobile app: https://opsdeck.devstags.com/features/mobile-app
+- About: https://opsdeck.devstags.com/about
+- Contact: https://opsdeck.devstags.com/contact
+- Blog: https://opsdeck.devstags.com/blog
 - Privacy: https://opsdeck.devstags.com/privacy
-- Delete account: https://opsdeck.devstags.com/delete-account
-- Sign in: https://opsdeck.devstags.com/login
 
 ## Keywords
 HR software Pakistan, payroll software Pakistan, attendance app Pakistan, HR software Lahore, EOBI payroll

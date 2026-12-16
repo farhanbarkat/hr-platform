@@ -20,11 +20,11 @@ export default function NotFoundPage() {
           <Link to="/" className="rounded-full bg-[#16233B] px-4 py-2.5 text-sm font-medium text-white">
             Go home
           </Link>
-          <Link to="/privacy" className="rounded-full border border-black/15 px-4 py-2.5 text-sm font-medium">
-            Privacy
+          <Link to="/pricing" className="rounded-full border border-black/15 px-4 py-2.5 text-sm font-medium">
+            Pricing
           </Link>
-          <Link to="/login" className="rounded-full border border-black/15 px-4 py-2.5 text-sm font-medium">
-            Log in
+          <Link to="/contact" className="rounded-full border border-black/15 px-4 py-2.5 text-sm font-medium">
+            Contact
           </Link>
         </div>
       </main>
