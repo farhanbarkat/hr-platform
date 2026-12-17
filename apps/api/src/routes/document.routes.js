@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getUploadUrl,
+  uploadDocument,
   confirmUpload,
   getDownloadUrl,
   getEmployeeDocuments,
@@ -11,16 +12,25 @@ import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
 import { requirePermission } from '../middlewares/rbac.middleware.js';
 import { PERMISSIONS } from '../config/permissions.js';
 import { enforceReadOnlyImpersonation } from '../middlewares/readOnly.middleware.js';
+import { uploadEmployeeDocument } from '../middlewares/upload.middleware.js';
 
 const router = Router();
 
 router.use(verifyJWT, tenantMiddleware);
 router.use(enforceReadOnlyImpersonation);
 
-// Pre-signed Upload URL (Admin/HR or self-employee)
+// Preferred browser path: multipart via API (no R2 CORS)
+router.post(
+  '/upload',
+  requirePermission(PERMISSIONS.DOCUMENT.UPLOAD),
+  uploadEmployeeDocument.single('file'),
+  uploadDocument
+);
+
+// Legacy: Pre-signed Upload URL (Admin/HR or self-employee)
 router.post('/upload-url', requirePermission(PERMISSIONS.DOCUMENT.UPLOAD), getUploadUrl);
 
-// Confirm Upload & Trigger Scan
+// Confirm Upload & Trigger Scan (legacy direct-to-storage flow)
 router.post('/', requirePermission(PERMISSIONS.DOCUMENT.UPLOAD), confirmUpload);
 
 // Pre-signed Download URL (Admin/HR or self-employee)

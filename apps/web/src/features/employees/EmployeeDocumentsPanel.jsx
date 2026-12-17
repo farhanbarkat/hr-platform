@@ -34,29 +34,6 @@ export default function EmployeeDocumentsPanel({ employee, onClose }) {
     return () => clearTimeout(timeout);
   }, [employee._id]);
 
-  const uploadToS3 = (uploadUrl, selectedFile, contentType) => new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    request.open('PUT', uploadUrl);
-    // Must match Content-Type signed into the presigned URL (R2 rejects host-only + unsigned Content-Type).
-    request.setRequestHeader('Content-Type', contentType || selectedFile.type || 'application/octet-stream');
-    request.upload.onprogress = (event) => {
-      if (event.lengthComputable) setUploadProgress(Math.round((event.loaded / event.total) * 100));
-    };
-    request.onload = () => {
-      if (request.status >= 200 && request.status < 300) {
-        resolve();
-        return;
-      }
-      reject(new Error(
-        `Storage upload failed (HTTP ${request.status}). Check R2 CORS for ${window.location.origin} (PUT + Content-Type) and Coolify AWS_ENDPOINT / R2 keys.`
-      ));
-    };
-    request.onerror = () => reject(new Error(
-      `Storage upload blocked (network/CORS). In R2 bucket CORS allow origin ${window.location.origin}, methods PUT/GET/HEAD, and header Content-Type.`
-    ));
-    request.send(selectedFile);
-  });
-
   const selectFile = (selectedFile) => {
     if (!selectedFile) return;
     setFile(selectedFile);
@@ -80,28 +57,18 @@ export default function EmployeeDocumentsPanel({ employee, onClose }) {
       setUploading(true);
       setError('');
       setUploadProgress(0);
-      setUploadStage('Preparing secure upload...');
-      const mimeType = file.type || 'application/octet-stream';
-      const uploadResponse = await apiClient.post('/documents/upload-url', {
-        employeeId: employee._id,
-        fileName: file.name,
-        fileType: mimeType,
-        documentType,
-      });
-      const upload = uploadResponse.data?.data;
-      if (!upload?.uploadUrl || !upload?.s3Key) throw new Error('Upload URL was not returned.');
+      setUploadStage('Uploading via secure API...');
+      const form = new FormData();
+      form.append('file', file);
+      form.append('employeeId', employee._id);
+      form.append('documentType', documentType);
+      if (expiryDate) form.append('expiryDate', expiryDate);
 
-      setUploadStage('Uploading directly to secure storage...');
-      await uploadToS3(upload.uploadUrl, file, mimeType);
-
-      setUploadStage('Security scan in progress...');
-      const confirmationResponse = await apiClient.post('/documents', {
-        employeeId: employee._id,
-        documentType,
-        fileName: file.name,
-        mimeType,
-        s3Key: upload.s3Key,
-        expiryDate: expiryDate || null,
+      const confirmationResponse = await apiClient.post('/documents/upload', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (event) => {
+          if (event.total) setUploadProgress(Math.round((event.loaded / event.total) * 100));
+        },
       });
       const confirmedDocument = confirmationResponse.data?.data;
       if (confirmedDocument?.status === 'QUARANTINED') {
