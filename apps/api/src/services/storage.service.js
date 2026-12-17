@@ -19,11 +19,18 @@ export const uploadCertificateFile = async (buffer, key, contentType = 'applicat
     try {
       return await putObjectBuffer(key, buffer, contentType);
     } catch (s3Error) {
-      console.warn('⚠️ Object storage upload failed, falling back to local file storage:', s3Error.message);
+      console.warn(
+        '[storage] R2/S3 upload failed — saving under API public/uploads (not visible in R2 console):',
+        s3Error.message
+      );
     }
+  } else {
+    console.warn(
+      '[storage] AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_S3_BUCKET_NAME missing — using local public/uploads'
+    );
   }
 
-  // Local storage in public/uploads
+  // Local storage in public/uploads (API container disk — logos often land here when R2 is misconfigured)
   const publicDir = path.resolve(process.cwd(), 'public/uploads', path.dirname(key));
   fs.mkdirSync(publicDir, { recursive: true });
 
