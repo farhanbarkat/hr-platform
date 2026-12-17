@@ -44,3 +44,14 @@ export const uploadCompanyLogo = multer({
     files: 1,
   },
 });
+
+/** Employee documents / receipts — uploaded via API (avoids browser→R2 CORS). */
+export const uploadEmployeeDocument = multer({
+  storage,
+  limits: {
+    fileSize: 15 * 1024 * 1024,
+    fieldSize: 32 * 1024,
+    fields: 20,
+    files: 1,
+  },
+});

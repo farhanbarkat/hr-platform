@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { Document } from '../models/document.model.js';
 import { Employee } from '../models/employee.model.js';
@@ -6,10 +8,28 @@ import {
   generatePresignedDownloadUrl,
   checkS3ObjectExists,
 } from '../utils/s3.js';
+import { uploadCertificateFile, deleteUploadedFile } from '../services/storage.service.js';
 import { scanUploadedFile } from '../services/scanner.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+
+const assertCanUploadForEmployee = async (req, companyId, employeeId) => {
+  const employee = await Employee.findOne({ _id: employeeId, companyId });
+  if (!employee) {
+    throw new ApiError(404, 'Employee not found in your company.');
+  }
+
+  if (req.user.role === 'EMPLOYEE') {
+    const isSelf = employee.userId?.toString() === req.user._id.toString()
+      || employee.email.toLowerCase() === req.user.email.toLowerCase();
+    if (!isSelf) {
+      throw new ApiError(403, 'Employees can only upload documents for their own profile.');
+    }
+  }
+
+  return employee;
+};
 
 /**
  * @desc    Generate Pre-signed Upload URL
@@ -23,20 +43,7 @@ export const getUploadUrl = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'employeeId, fileName, fileType, and documentType are required.');
   }
 
-  // Verify employee exists in current company
-  const employee = await Employee.findOne({ _id: employeeId, companyId });
-  if (!employee) {
-    throw new ApiError(404, 'Employee not found in your company.');
-  }
-
-  // RBAC: If standard EMPLOYEE, ensure they only upload for themselves
-  if (req.user.role === 'EMPLOYEE') {
-    const isSelf = employee.userId?.toString() === req.user._id.toString() ||
-                   employee.email.toLowerCase() === req.user.email.toLowerCase();
-    if (!isSelf) {
-      throw new ApiError(403, 'Employees can only upload documents for their own profile.');
-    }
-  }
+  await assertCanUploadForEmployee(req, companyId, employeeId);
 
   const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
   const uniquePrefix = uuidv4();
@@ -54,6 +61,67 @@ export const getUploadUrl = asyncHandler(async (req, res) => {
       },
       'Pre-signed upload URL generated successfully.'
     )
+  );
+});
+
+/**
+ * @desc    Upload document via API (multipart) — preferred for browser clients (no R2 CORS).
+ * @route   POST /api/v1/documents/upload
+ */
+export const uploadDocument = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  const { employeeId, documentType, expiryDate } = req.body || {};
+
+  if (!employeeId || !documentType) {
+    throw new ApiError(400, 'employeeId and documentType are required.');
+  }
+  if (!req.file?.buffer) {
+    throw new ApiError(400, 'Choose a document file to upload.');
+  }
+
+  await assertCanUploadForEmployee(req, companyId, employeeId);
+
+  const fileName = req.file.originalname || 'document';
+  const mimeType = req.file.mimetype || 'application/octet-stream';
+  const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const s3Key = `companies/${companyId}/employees/${employeeId}/documents/${uuidv4()}-${sanitizedFileName}`;
+
+  const uploaded = await uploadCertificateFile(req.file.buffer, s3Key, mimeType);
+  const scanResult = await scanUploadedFile(uploaded.s3Key, fileName);
+  const status = scanResult.isClean ? 'AVAILABLE' : 'QUARANTINED';
+
+  let document;
+  try {
+    document = await Document.create({
+      companyId,
+      employeeId,
+      documentType,
+      fileName,
+      fileSize: req.file.size || req.file.buffer.length || 0,
+      mimeType,
+      s3Key: uploaded.s3Key,
+      uploadedBy: req.user._id,
+      status,
+      scanResult,
+      expiryDate: expiryDate || null,
+    });
+  } catch (error) {
+    await deleteUploadedFile(uploaded).catch(() => {});
+    throw error;
+  }
+
+  if (status === 'QUARANTINED') {
+    return res.status(422).json(
+      new ApiResponse(
+        422,
+        document,
+        'File failed the security/malware scan and has been quarantined.'
+      )
+    );
+  }
+
+  return res.status(201).json(
+    new ApiResponse(201, document, 'Document uploaded and verified.')
   );
 });
 
@@ -153,6 +221,22 @@ export const getDownloadUrl = asyncHandler(async (req, res) => {
     }
   }
 
+  // Local disk fallback (same as company logos when R2 put fails) is served by express.static('public').
+  const localFilePath = path.resolve(process.cwd(), 'public/uploads', document.s3Key);
+  if (fs.existsSync(localFilePath)) {
+    const downloadUrl = new URL(
+      `/uploads/${document.s3Key.replace(/\\/g, '/')}`,
+      `${req.protocol}://${req.get('host')}`
+    ).toString();
+    return res.status(200).json(
+      new ApiResponse(
+        200,
+        { downloadUrl, expiresIn: null, fileName: document.fileName, storage: 'local' },
+        'Local download URL generated successfully.'
+      )
+    );
+  }
+
   const downloadUrl = await generatePresignedDownloadUrl(document.s3Key, 300, document.fileName);
 
   return res.status(200).json(
@@ -162,6 +246,7 @@ export const getDownloadUrl = asyncHandler(async (req, res) => {
         downloadUrl,
         expiresIn: 300,
         fileName: document.fileName,
+        storage: 'object',
       },
       'Pre-signed download URL generated successfully.'
     )

@@ -51,7 +51,8 @@ Usually required:
   - `AWS_REGION` — `auto` for R2 (API forces `auto` when `AWS_ENDPOINT` is an R2 URL)
   - `AWS_S3_BUCKET_NAME` — your R2 bucket name (also set `AWS_S3_BUCKET` to the same value if both exist)
   - `AWS_ENDPOINT` — `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`
-  - **R2 bucket CORS** (required for browser document upload). Without this, UI shows storage/CORS upload errors even for Company Admin. `AllowedHeaders` must allow `Content-Type` (or `*`):
+  - Document uploads now go **API → R2** (multipart `/documents/upload`), so browser CORS is not required for HR docs. Company logos use the same server path (`companies/<slug>/branding/...`). If R2 keys/endpoint are wrong, files fall back to the API container disk at `public/uploads/` and **will not appear in the R2 dashboard**.
+  - **R2 bucket CORS** (only needed for legacy browser→R2 presigned PUTs / downloads in some flows). `AllowedHeaders` must allow `Content-Type` (or `*`):
     ```json
     [
       {

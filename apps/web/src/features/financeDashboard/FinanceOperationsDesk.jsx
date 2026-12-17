@@ -85,25 +85,12 @@ export default function FinanceOperationsDesk() {
       let receiptDocumentId = null;
       if (receiptFile) {
         const employeeId = user?.employeeId || user?.employee?._id;
-        const uploadResponse = await apiClient.post('/documents/upload-url', {
-          employeeId,
-          fileName: receiptFile.name,
-          fileType: receiptFile.type || 'application/octet-stream',
-          documentType: 'RECEIPT',
-        });
-        const upload = uploadResponse.data?.data;
-        if (!upload?.uploadUrl || !upload?.s3Key) throw new Error('Receipt upload URL was not returned.');
-        await fetch(upload.uploadUrl, {
-          method: 'PUT',
-          headers: { 'Content-Type': receiptFile.type || 'application/octet-stream' },
-          body: receiptFile,
-        });
-        const confirmed = await apiClient.post('/documents', {
-          employeeId,
-          documentType: 'RECEIPT',
-          fileName: receiptFile.name,
-          mimeType: receiptFile.type || 'application/octet-stream',
-          s3Key: upload.s3Key,
+        const form = new FormData();
+        form.append('file', receiptFile);
+        form.append('employeeId', employeeId);
+        form.append('documentType', 'OTHER');
+        const confirmed = await apiClient.post('/documents/upload', form, {
+          headers: { 'Content-Type': 'multipart/form-data' },
         });
         receiptDocumentId = confirmed.data?.data?._id;
       }
