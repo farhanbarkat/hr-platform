@@ -48,10 +48,10 @@ Usually required:
 - Object storage (AWS S3 **or** Cloudflare R2 — keep `AWS_*` names):
   - `AWS_ACCESS_KEY_ID` — R2 Access Key ID (from **R2 → Manage R2 API Tokens**, not `cfat_` account tokens)
   - `AWS_SECRET_ACCESS_KEY` — R2 Secret Access Key
-  - `AWS_REGION` — `auto` for R2
+  - `AWS_REGION` — `auto` for R2 (API forces `auto` when `AWS_ENDPOINT` is an R2 URL)
   - `AWS_S3_BUCKET_NAME` — your R2 bucket name (also set `AWS_S3_BUCKET` to the same value if both exist)
   - `AWS_ENDPOINT` — `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`
-  - **R2 bucket CORS** (required for browser document upload). Without this, UI shows “File upload failed before verification” even for Company Admin:
+  - **R2 bucket CORS** (required for browser document upload). Without this, UI shows storage/CORS upload errors even for Company Admin. `AllowedHeaders` must allow `Content-Type` (or `*`):
     ```json
     [
       {
