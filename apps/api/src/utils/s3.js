@@ -13,7 +13,11 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
  * and use R2 Access Key ID / Secret (not a Cloudflare account API token).
  */
 const endpoint = (process.env.AWS_ENDPOINT || '').trim() || undefined;
-const region = process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || (endpoint ? 'auto' : 'us-east-1');
+const isR2 = Boolean(endpoint && /r2\.cloudflarestorage\.com/i.test(endpoint));
+// R2 signing expects credential scope region `auto` even if Coolify still has AWS_REGION=us-east-1.
+const region = isR2
+  ? 'auto'
+  : (process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || (endpoint ? 'auto' : 'us-east-1'));
 
 export const hasS3Credentials = Boolean(
   process.env.AWS_ACCESS_KEY_ID?.trim()
@@ -53,16 +57,24 @@ export const buildObjectUrl = (key) => {
 };
 
 /**
- * Generate Pre-signed PUT URL for direct client-to-S3/R2 uploads (Default: 15 mins)
+ * Generate Pre-signed PUT URL for direct client-to-S3/R2 uploads (Default: 15 mins).
+ * Browser clients must send the same Content-Type header used here.
+ * Without signableHeaders, AWS SDK only signs `host` and R2 returns 400 when the
+ * browser still sends Content-Type (common XHR/fetch File upload behavior).
  */
 export const generatePresignedUploadUrl = async (s3Key, contentType, expiresIn = 900) => {
+  const normalizedType = (contentType || 'application/octet-stream').trim() || 'application/octet-stream';
   const command = new PutObjectCommand({
     Bucket: BUCKET_NAME,
     Key: s3Key,
-    ContentType: contentType,
+    ContentType: normalizedType,
   });
 
-  return getSignedUrl(s3Client, command, { expiresIn });
+  return getSignedUrl(s3Client, command, {
+    expiresIn,
+    signableHeaders: new Set(['content-type']),
+    unhoistableHeaders: new Set(['content-type']),
+  });
 };
 
 /**

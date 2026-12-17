@@ -34,10 +34,11 @@ export default function EmployeeDocumentsPanel({ employee, onClose }) {
     return () => clearTimeout(timeout);
   }, [employee._id]);
 
-  const uploadToS3 = (uploadUrl, selectedFile) => new Promise((resolve, reject) => {
+  const uploadToS3 = (uploadUrl, selectedFile, contentType) => new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open('PUT', uploadUrl);
-    request.setRequestHeader('Content-Type', selectedFile.type || 'application/octet-stream');
+    // Must match Content-Type signed into the presigned URL (R2 rejects host-only + unsigned Content-Type).
+    request.setRequestHeader('Content-Type', contentType || selectedFile.type || 'application/octet-stream');
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) setUploadProgress(Math.round((event.loaded / event.total) * 100));
     };
@@ -47,7 +48,7 @@ export default function EmployeeDocumentsPanel({ employee, onClose }) {
         return;
       }
       reject(new Error(
-        `Storage upload failed (HTTP ${request.status}). Check Cloudflare R2 CORS for ${window.location.origin} and Coolify AWS_ENDPOINT / R2 keys — this is not an admin verification step.`
+        `Storage upload failed (HTTP ${request.status}). Check R2 CORS for ${window.location.origin} (PUT + Content-Type) and Coolify AWS_ENDPOINT / R2 keys.`
       ));
     };
     request.onerror = () => reject(new Error(
@@ -80,24 +81,25 @@ export default function EmployeeDocumentsPanel({ employee, onClose }) {
       setError('');
       setUploadProgress(0);
       setUploadStage('Preparing secure upload...');
+      const mimeType = file.type || 'application/octet-stream';
       const uploadResponse = await apiClient.post('/documents/upload-url', {
         employeeId: employee._id,
         fileName: file.name,
-        fileType: file.type || 'application/octet-stream',
+        fileType: mimeType,
         documentType,
       });
       const upload = uploadResponse.data?.data;
       if (!upload?.uploadUrl || !upload?.s3Key) throw new Error('Upload URL was not returned.');
 
       setUploadStage('Uploading directly to secure storage...');
-      await uploadToS3(upload.uploadUrl, file);
+      await uploadToS3(upload.uploadUrl, file, mimeType);
 
       setUploadStage('Security scan in progress...');
       const confirmationResponse = await apiClient.post('/documents', {
         employeeId: employee._id,
         documentType,
         fileName: file.name,
-        mimeType: file.type || 'application/octet-stream',
+        mimeType,
         s3Key: upload.s3Key,
         expiryDate: expiryDate || null,
       });
