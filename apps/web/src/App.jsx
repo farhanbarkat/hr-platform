@@ -54,6 +54,7 @@ const DirectChatDesk = lazy(() => import('./features/communication/DirectChatDes
 const CalendarDashboard = lazy(() => import('./features/calendar/CalendarDashboardV2.jsx'));
 const OffboardingManagementDesk = lazy(() => import('./features/offboarding/OffboardingManagementDesk.jsx'));
 const CompanyHelpdeskDesk = lazy(() => import('./features/helpdesk/CompanyHelpdeskDesk.jsx'));
+const MyHelpdeskDesk = lazy(() => import('./features/helpdesk/MyHelpdeskDesk.jsx'));
 const FinanceOperationsDesk = lazy(() => import('./features/financeDashboard/index.js').then((m) => ({ default: m.FinanceOperationsDesk })));
 const LoanManagementDesk = lazy(() => import('./features/loans/index.js').then((m) => ({ default: m.LoanManagementDesk })));
 const TaskWorkspaceDesk = lazy(() => import('./features/tasks/index.js').then((m) => ({ default: m.TaskWorkspaceDesk })));
@@ -130,7 +131,7 @@ function EmployeeShell() {
         />
         <main className="flex-1 overflow-y-auto p-6 lg:p-8">
           <Suspense fallback={<RouteFallback />}>
-            <EmployeeDashboard />
+            <Outlet />
           </Suspense>
         </main>
       </div>
@@ -246,13 +247,23 @@ export default function App() {
         <Route path="/dev/components" element={<Lazy><ComponentShowcase /></Lazy>} />
 
         <Route
-          path="/employee/dashboard"
+          path="/employee"
           element={(
             <ProtectedRoute>
               <EmployeeShell />
             </ProtectedRoute>
           )}
-        />
+        >
+          <Route path="dashboard" element={<EmployeeDashboard />} />
+          <Route
+            path="helpdesk"
+            element={(
+              <FeatureGate moduleKey="HELPDESK" title="My Helpdesk">
+                <MyHelpdeskDesk />
+              </FeatureGate>
+            )}
+          />
+        </Route>
 
         <Route
           path="/helpdesk"
@@ -263,6 +274,14 @@ export default function App() {
           )}
         >
           <Route index element={<CompanyHelpdeskDesk />} />
+          <Route
+            path="my-tickets"
+            element={(
+              <FeatureGate moduleKey="HELPDESK" title="My Helpdesk">
+                <MyHelpdeskDesk />
+              </FeatureGate>
+            )}
+          />
           <Route path="calendar" element={<CalendarDashboard />} />
         </Route>
 
@@ -433,6 +452,16 @@ export default function App() {
               <ProtectedRoute requiredPermission="helpdesk.read">
                 <FeatureGate moduleKey="HELPDESK" title="Employee Helpdesk">
                   <CompanyHelpdeskDesk />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="my-helpdesk"
+            element={(
+              <ProtectedRoute>
+                <FeatureGate moduleKey="HELPDESK" title="My Helpdesk">
+                  <MyHelpdeskDesk />
                 </FeatureGate>
               </ProtectedRoute>
             )}

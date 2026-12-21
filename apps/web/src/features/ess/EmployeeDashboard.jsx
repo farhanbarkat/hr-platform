@@ -257,6 +257,12 @@ export default function EmployeeDashboard() {
             <span className="text-[#4D4D4D]">EMP ID:</span> <span className="font-bold text-[#171717]">{profile?.employeeCode || profile?.employeeId}</span>
           </div>
           <button
+            onClick={() => navigate('/employee/helpdesk')}
+            className="px-3 py-1.5 bg-[#0070F3] text-white font-bold rounded cursor-pointer"
+          >
+            Raise a ticket
+          </button>
+          <button
             onClick={() => navigate('/company-admin/overview')}
             className="px-3 py-1.5 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-[#0070F3] font-bold rounded cursor-pointer transition-colors"
           >

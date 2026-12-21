@@ -31,6 +31,17 @@ export const raiseTicket = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Title, description, and category are required to create a ticket.');
   }
 
+  const validCategories = ['PAYROLL', 'ATTENDANCE', 'LEAVE', 'BENEFITS', 'GENERAL_HR', 'IT_SUPPORT'];
+  const validPriorities = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
+  const normalizedCategory = String(category).trim().toUpperCase();
+  const normalizedPriority = String(priority || 'MEDIUM').trim().toUpperCase();
+  if (!validCategories.includes(normalizedCategory)) {
+    throw new ApiError(400, 'Choose a valid ticket category.');
+  }
+  if (!validPriorities.includes(normalizedPriority)) {
+    throw new ApiError(400, 'Choose a valid ticket priority.');
+  }
+
   const validRecordTypes = ['PAYSLIP', 'ATTENDANCE', 'LEAVE_REQUEST', 'LOAN', 'NONE'];
   if (attachedRecord?.recordType && !validRecordTypes.includes(attachedRecord.recordType)) {
     throw new ApiError(400, 'Invalid attached record type.');
@@ -39,10 +50,10 @@ export const raiseTicket = asyncHandler(async (req, res) => {
   const ticket = await HelpdeskTicket.create({
     companyId,
     ticketNumber: generateTicketNumber(),
-    title,
-    description,
-    category,
-    priority: priority || 'MEDIUM',
+    title: String(title).trim(),
+    description: String(description).trim(),
+    category: normalizedCategory,
+    priority: normalizedPriority,
     raisedBy,
     attachedRecord: attachedRecord || { recordType: 'NONE' },
   });
