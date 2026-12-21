@@ -10,6 +10,7 @@ const statusStyles = {
   ON_LEAVE: 'bg-[#D8CCF1] text-[#7928CA]',
   WEEKLY_OFF: 'bg-[#F5F5F5] text-[#4D4D4D]',
   HOLIDAY: 'bg-[#F5F5F5] text-[#4D4D4D]',
+  UPCOMING: 'bg-[#F5F5F5] text-[#4D4D4D]',
 };
 
 const unwrap = (response) => response?.data?.data || response?.data || {};
@@ -95,7 +96,7 @@ export default function MonthlyTelemetryReport() {
       <div>
         <div className="text-[10px] uppercase tracking-widest font-mono text-[#4D4D4D]">REPORTING DESK // WORKFORCE TELEMETRY</div>
         <h1 className="text-2xl font-serif font-bold mt-1">Monthly Reports</h1>
-        <p className="text-xs text-[#4D4D4D] mt-1">Attendance, performance, leave and financial activity in one view.</p>
+        <p className="text-xs text-[#4D4D4D] mt-1">Attendance starts from each person's joining date. Days before joining, and days that have not happened yet, are left out.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <select value={month} onChange={(event) => setMonth(Number(event.target.value))} className="border border-[#EBEBEB] bg-white rounded px-3 py-2 text-xs">
@@ -145,7 +146,7 @@ function SpecificView({ report, onBack }) {
   const { kpis, employee, dailyTimeline = [], leaves = [], tasks = [], financials = {} } = report;
   return <div className="space-y-5">
     <button onClick={onBack} className="text-xs font-bold text-[#0070F3] hover:underline">← Back to All Employees</button>
-    <div><h2 className="text-xl font-serif font-bold">{employee.name}</h2><p className="text-xs text-[#4D4D4D]">{employee.employeeId} · {employee.department} · {employee.designation}</p></div>
+    <div><h2 className="text-xl font-serif font-bold">{employee.name}</h2><p className="text-xs text-[#4D4D4D]">{employee.employeeId} · {employee.department} · {employee.designation}{employee.dateOfJoining ? ` · Joined ${String(employee.dateOfJoining).slice(0, 10)}` : ''}</p></div>
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       <KpiCard label="Attendance Rate" value={`${Math.round(((kpis.presentDays + kpis.halfDays * 0.5) / Math.max(kpis.scheduledWorkingDays, 1)) * 100)}%`} /><KpiCard label="Total Worked Hours" value={hours(kpis.totalWorkedHours)} /><KpiCard label="Late Arrivals (Mins)" value={kpis.totalLateMinutes} /><KpiCard label="Tasks Completed" value={kpis.tasksCompleted} />
     </div>

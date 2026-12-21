@@ -28,6 +28,7 @@ import {
   getEmploymentEditMeta,
   canEditEmployeePay,
 } from '../services/employmentPatch.service.js';
+import { excludeCompanyOwners } from '../utils/workforceScope.js';
 import {
   applyOrRequestBankDetails,
   reviewBankChangeRequest,
@@ -480,6 +481,9 @@ export const getEmployees = asyncHandler(async (req, res) => {
     });
   }
   if (profileStatus === 'incomplete') query.$and.push({ isProfileComplete: false });
+  if (String(req.query.includeOwners || '') !== 'true') {
+    await excludeCompanyOwners(query, companyId);
+  }
   if (query.$and.length === 0) delete query.$and;
 
   const employees = await Employee.find(query)

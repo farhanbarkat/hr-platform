@@ -20,12 +20,22 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
   const grossPay = firstAmount(slip.grossPay, earnings.grossPay, earnings.totalEarnings) ||
     basicSalary + allowances + overtimePay + expenseReimbursement;
 
-  const attendanceDeduction = firstAmount(deductions.lateDeductions, deductions.attendanceDeduction, slip.attendanceDeduction);
+  const lateDeduction = firstAmount(deductions.lateDeductions, deductions.attendanceDeduction, slip.attendanceDeduction);
+  const absenceDeduction = parseAmount(deductions.absenceDeductions);
   const unpaidLeaveDeduction = firstAmount(deductions.unpaidLeaveDeductions, deductions.unpaidLeaveDeduction, slip.unpaidLeavesDeduction);
   const loanEmi = firstAmount(deductions.loanEmiPlaceholder, deductions.loanEmi);
   const tax = firstAmount(deductions.taxPlaceholder, deductions.tax);
   const totalDeductions = firstAmount(slip.totalDeductions, deductions.totalDeductions) ||
-    attendanceDeduction + unpaidLeaveDeduction + loanEmi + tax;
+    lateDeduction + absenceDeduction + unpaidLeaveDeduction + loanEmi + tax;
+  const employedDays = slip.payableDays ?? 0;
+  const monthDays = slip.totalBasisDays || 0;
+  const presentDays = slip.attendanceSummary?.presentDays ?? 0;
+  const absentDays = slip.attendanceSummary?.absentDays ?? 0;
+  const unpaidLeaveDays = slip.attendanceSummary?.unpaidLeaveDays ?? 0;
+  const monthlyGross = basicSalary + allowances;
+  const employedPay = Math.max(0, grossPay - overtimePay - expenseReimbursement);
+  const leaveStep = (slip.trace || []).find((step) => step.step === 'leaveAndAbsence');
+  const needsRecalc = String(slip.status || '').toUpperCase() === 'CALCULATED' && leaveStep && leaveStep.presentDays === undefined;
 
   const hasNetPay = slip.netPay !== undefined && slip.netPay !== null;
   const netPay = hasNetPay ? parseAmount(slip.netPay) : Math.max(0, grossPay - totalDeductions);
@@ -72,10 +82,10 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
         <div className="px-6 py-4 border-b border-[#EBEBEB] flex justify-between items-center bg-[#FAFAFA]">
           <div>
             <span className="text-[9px] font-mono uppercase tracking-widest text-[#4D4D4D] font-bold">
-              PAYROLL LEDGER AUDIT // COMPENSATION BREAKDOWN
+              SALARY SLIP
             </span>
             <h2 className="text-base font-serif font-bold text-[#171717]">
-              Salary Voucher: {emp ? `${emp.firstName || ''} ${emp.lastName || ''}`.trim() : (slip.employeeName || 'Staff Member')}
+              {emp ? `${emp.firstName || ''} ${emp.lastName || ''}`.trim() : (slip.employeeName || 'Employee')}
             </h2>
           </div>
           <button
@@ -116,20 +126,35 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
               </span>
             </div>
             <div>
-              <span className="text-[9px] font-mono text-[#4D4D4D] uppercase block">SETTLED DAYS</span>
+              <span className="text-[9px] font-mono text-[#4D4D4D] uppercase block">DAYS EMPLOYED</span>
               <span className="font-mono font-bold text-[#171717]">
-                {slip.payableDays ?? slip.attendanceSummary?.workedDays ?? slip.workedDays ?? 30} / {slip.totalBasisDays || 30} Days
+                {employedDays} / {monthDays || '--'} days
               </span>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-[10px] font-mono uppercase">
-            <span className="rounded-full bg-[#D3E5FF] px-2.5 py-1 font-bold text-[#0761D1]">
-              {calculationBasis === 'WORKING_DAYS' ? 'WORKING DAYS' : 'CALENDAR DAYS'}
-            </span>
-            <span className="text-[#4D4D4D]">
-              PER-DAY RATE: <strong className="text-[#171717]">{formatAmount(slip.perDayRate)} PKR</strong>
-            </span>
+          <div className="rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3 text-xs text-[#4D4D4D] space-y-1">
+            <p>
+              Monthly pay is <b className="text-[#171717]">{formatAmount(basicSalary)}</b> basic
+              {allowances > 0 ? <> plus <b className="text-[#171717]">{formatAmount(allowances)}</b> allowances</> : <> and no allowances</>}.
+              That is <b className="text-[#171717]">{formatAmount(monthlyGross)}</b> for a full month.
+            </p>
+            <p>
+              This person was employed for <b className="text-[#171717]">{employedDays}</b> of <b className="text-[#171717]">{monthDays}</b> {calculationBasis === 'WORKING_DAYS' ? 'working' : 'calendar'} days.
+              One day is worth <b className="text-[#171717]">{formatAmount(slip.perDayRate)}</b>.
+              Pay for employed days is <b className="text-[#171717]">{formatAmount(employedPay)}</b>.
+            </p>
+            <p>
+              Present {presentDays} · Absent {absentDays} · Unpaid leave {unpaidLeaveDays}.
+              {absentDays > 0 && absenceDeduction > 0
+                ? ` ${employedDays} employed days, ${presentDays} present, ${absentDays} absent working days, so pay was reduced. Weekly offs stay paid.`
+                : absentDays > 0
+                  ? ' Absent days are shown here. Recalculate payroll if those days should reduce pay.'
+                  : ' No absent working days were deducted.'}
+            </p>
+            {needsRecalc && (
+              <p className="text-[#B45309]">This slip was calculated before absent days were deducted. Recalculate this month to refresh it.</p>
+            )}
           </div>
 
           {/* Earnings vs Deductions */}
@@ -137,21 +162,23 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
             {/* Earnings */}
             <div className="border border-[#EBEBEB] rounded-lg p-3.5 space-y-2.5">
               <div className="text-[10px] font-mono uppercase text-[#0070F3] font-bold pb-1 border-b border-[#EBEBEB] flex justify-between">
-                <span>EARNINGS COMPONENT</span>
+                <span>PAY</span>
                 <span>AMOUNT (PKR)</span>
               </div>
 
               <div className="flex justify-between font-mono text-xs">
-                <span className="text-[#4D4D4D]">Basic Salary</span>
+                <span className="text-[#4D4D4D]">Monthly basic salary</span>
                 <span className="font-semibold text-[#171717]">{formatAmount(basicSalary)}</span>
               </div>
 
-              {allowances > 0 && (
-                <div className="flex justify-between font-mono text-xs">
-                  <span className="text-[#4D4D4D]">Allowances</span>
-                  <span className="font-semibold text-[#171717]">{formatAmount(allowances)}</span>
-                </div>
-              )}
+              <div className="flex justify-between font-mono text-xs">
+                <span className="text-[#4D4D4D]">Allowances</span>
+                <span className="font-semibold text-[#171717]">{allowances > 0 ? formatAmount(allowances) : 'None'}</span>
+              </div>
+              <div className="flex justify-between font-mono text-xs">
+                <span className="text-[#4D4D4D]">Pay for employed days</span>
+                <span className="font-semibold text-[#171717]">{formatAmount(employedPay)}</span>
+              </div>
 
               {overtimePay > 0 && (
                 <div className="flex justify-between font-mono text-xs">
@@ -168,7 +195,7 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
               )}
 
               <div className="pt-2 border-t border-[#F5F5F5] flex justify-between font-mono font-bold text-[#0070F3]">
-                <span>Gross Earnings</span>
+                <span>Pay before deductions</span>
                 <span>{formatAmount(grossPay)}</span>
               </div>
             </div>
@@ -176,18 +203,23 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
             {/* Deductions */}
             <div className="border border-[#EBEBEB] rounded-lg p-3.5 space-y-2.5">
               <div className="text-[10px] font-mono uppercase text-[#EE0000] font-bold pb-1 border-b border-[#EBEBEB] flex justify-between">
-                <span>DEDUCTIONS COMPONENT</span>
+                <span>DEDUCTIONS</span>
                 <span>AMOUNT (PKR)</span>
               </div>
 
               <div className="flex justify-between font-mono text-xs">
-                <span className="text-[#4D4D4D]">Absents / Late Deductions</span>
-                <span className="font-semibold text-[#EE0000]">-{formatAmount(attendanceDeduction)}</span>
+                <span className="text-[#4D4D4D]">Absent days</span>
+                <span className="font-semibold text-[#EE0000]">-{formatAmount(absenceDeduction)}</span>
               </div>
 
               <div className="flex justify-between font-mono text-xs">
-                <span className="text-[#4D4D4D]">Unpaid Leave Fine</span>
+                <span className="text-[#4D4D4D]">Unpaid leave</span>
                 <span className="font-semibold text-[#EE0000]">-{formatAmount(unpaidLeaveDeduction)}</span>
+              </div>
+
+              <div className="flex justify-between font-mono text-xs">
+                <span className="text-[#4D4D4D]">Late arrival</span>
+                <span className="font-semibold text-[#EE0000]">-{formatAmount(lateDeduction)}</span>
               </div>
 
               {loanEmi > 0 && (
@@ -215,10 +247,10 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
           <div className="bg-[#D3E5FF] border border-[#EBEBEB] rounded-lg p-4 flex justify-between items-center">
             <div>
               <span className="text-[10px] font-mono text-[#0070F3] uppercase tracking-wider block font-bold">
-                NET DISBURSEMENT PAYABLE
+                NET PAY
               </span>
               <span className="text-xs text-[#4D4D4D]">
-                Automated compensation breakdown for this payroll cycle.
+                Amount payable after absent days, unpaid leave, and other deductions.
               </span>
             </div>
             <div className="text-2xl font-mono font-bold text-[#0070F3]">

@@ -91,20 +91,21 @@ test('deducts approved unpaid leave but exempts approved paid leave from absence
       { date: '2024-01-09', status: 'ABSENT' },
       { date: '2024-01-10', status: 'ABSENT' },
     ],
-    periodStart: '2024-01-01',
-    periodEnd: '2024-01-31',
-    companyConfig: { settings: { deductAbsentDays: true } },
+    periodStart: '2024-01-08',
+    periodEnd: '2024-01-10',
+    asOfDate: '2024-01-31',
+    companyConfig: { settings: { deductAbsentDays: true, weeklyOffDays: [0] } },
   });
 
-  expect(result).toEqual({
-    approvedUnpaidLeaveDays: 0.5,
-    unexcusedAbsentDays: 1,
-    totalDeductionDays: 1.5,
-    unpaidDaysByDate: [
-      { date: '2024-01-08', units: 0.5, reason: 'UNPAID_LEAVE' },
-      { date: '2024-01-10', units: 1, reason: 'UNEXCUSED_ABSENCE' },
-    ],
-  });
+  expect(result.approvedUnpaidLeaveDays).toBe(0.5);
+  expect(result.unexcusedAbsentDays).toBe(1);
+  expect(result.presentDays).toBe(0.5);
+  expect(result.absentDays).toBe(1);
+  expect(result.totalDeductionDays).toBe(1.5);
+  expect(result.unpaidDaysByDate).toEqual([
+    { date: '2024-01-08', units: 0.5, reason: 'UNPAID_LEAVE' },
+    { date: '2024-01-10', units: 1, reason: 'UNEXCUSED_ABSENCE' },
+  ]);
 });
 
 test('prorates a half-month of approved unpaid leave from monthly salary', () => {
@@ -133,14 +134,12 @@ test('deducts approved unpaid leave even when general absence deductions are dis
     companyConfig: { settings: { deductAbsentDays: false } },
   });
 
-  expect(result).toEqual({
-    approvedUnpaidLeaveDays: 0.5,
-    unexcusedAbsentDays: 0,
-    totalDeductionDays: 0.5,
-    unpaidDaysByDate: [
-      { date: '2024-01-08', units: 0.5, reason: 'UNPAID_LEAVE' },
-    ],
-  });
+  expect(result.approvedUnpaidLeaveDays).toBe(0.5);
+  expect(result.unexcusedAbsentDays).toBe(0);
+  expect(result.totalDeductionDays).toBe(0.5);
+  expect(result.unpaidDaysByDate).toEqual([
+    { date: '2024-01-08', units: 0.5, reason: 'UNPAID_LEAVE' },
+  ]);
 });
 
 test('counts unpaid leave using the configured working-day basis and month overlap', () => {
@@ -158,12 +157,67 @@ test('counts unpaid leave using the configured working-day basis and month overl
         salaryCalculationBasis: 'WORKING_DAYS',
         weeklyOffDays: [0, 6],
         holidays: ['2024-02-01T00:00:00.000Z'],
+        deductAbsentDays: false,
       },
     },
   });
 
   expect(result.approvedUnpaidLeaveDays).toBe(1);
   expect(result.totalDeductionDays).toBe(1);
+});
+
+test('counts a working day with no punch as absent and ignores weekly offs and future days', () => {
+  const result = calculatePayrollUnpaidDays({
+    attendanceRecords: [{ date: '2026-12-14', status: 'PRESENT' }],
+    periodStart: '2026-12-14',
+    periodEnd: '2026-12-20',
+    asOfDate: '2026-12-18',
+    companyConfig: { settings: { deductAbsentDays: true, weeklyOffDays: [0] } },
+  });
+
+  // 14 present, 15-18 absent, 19-20 are after as-of, 20 is also Sunday.
+  expect(result.presentDays).toBe(1);
+  expect(result.unexcusedAbsentDays).toBe(4);
+  expect(result.unpaidDaysByDate.map((day) => day.date)).toEqual([
+    '2026-12-15',
+    '2026-12-16',
+    '2026-12-17',
+    '2026-12-18',
+  ]);
+});
+
+test('a full month with no punches does not pay the full monthly salary', () => {
+  const unpaid = calculatePayrollUnpaidDays({
+    periodStart: '2026-12-01',
+    periodEnd: '2026-12-31',
+    asOfDate: '2026-12-31',
+    companyConfig: { settings: { deductAbsentDays: true, weeklyOffDays: [0], salaryCalculationBasis: 'CALENDAR_DAYS' } },
+  });
+  const pay = calculateEmployeeMonthlyPay({
+    employee: { dateOfJoining: '2026-12-01', salaryStructure: { basicSalary: 20000, allowances: 12000 } },
+    companyConfig: { settings: { salaryCalculationBasis: 'CALENDAR_DAYS', weeklyOffDays: [0] } },
+    year: 2026,
+    month: 12,
+    unpaidDays: unpaid.totalDeductionDays,
+  });
+
+  expect(unpaid.presentDays).toBe(0);
+  expect(unpaid.unexcusedAbsentDays).toBe(27); // 31 days minus 4 Sundays
+  expect(pay.earnedGrossPay).toBe(32000);
+  expect(pay.netPay).toBeLessThan(32000);
+  expect(pay.netPay).toBe(4129.03); // 4 paid Sundays * (32000 / 31)
+});
+
+test('does not deduct absences when the company turned absence deduction off', () => {
+  const result = calculatePayrollUnpaidDays({
+    periodStart: '2026-12-14',
+    periodEnd: '2026-12-15',
+    asOfDate: '2026-12-21',
+    companyConfig: { settings: { deductAbsentDays: false, weeklyOffDays: [0] } },
+  });
+  expect(result.absentDays).toBe(2);
+  expect(result.unexcusedAbsentDays).toBe(0);
+  expect(result.absenceDeductionEnabled).toBe(false);
 });
 
 test('marks negative take-home pay for review before clamping it to zero', () => {
@@ -239,11 +293,26 @@ describe('mid-month proration', () => {
     const r = calculatePayrollUnpaidDays({
       attendanceRecords: [
         { date: '2026-12-02', status: 'ABSENT' }, // before joining
+        { date: '2026-12-15', status: 'PRESENT' },
+        { date: '2026-12-16', status: 'PRESENT' },
+        { date: '2026-12-17', status: 'PRESENT' },
+        { date: '2026-12-18', status: 'PRESENT' },
+        { date: '2026-12-19', status: 'PRESENT' },
         { date: '2026-12-21', status: 'ABSENT' }, // after joining
+        { date: '2026-12-22', status: 'PRESENT' },
+        { date: '2026-12-23', status: 'PRESENT' },
+        { date: '2026-12-24', status: 'PRESENT' },
+        { date: '2026-12-25', status: 'PRESENT' },
+        { date: '2026-12-26', status: 'PRESENT' },
+        { date: '2026-12-28', status: 'PRESENT' },
+        { date: '2026-12-29', status: 'PRESENT' },
+        { date: '2026-12-30', status: 'PRESENT' },
+        { date: '2026-12-31', status: 'PRESENT' },
       ],
       periodStart: '2026-12-15',
       periodEnd: '2026-12-31',
-      companyConfig: { settings: { deductAbsentDays: true } },
+      asOfDate: '2026-12-31',
+      companyConfig: { settings: { deductAbsentDays: true, weeklyOffDays: [0] } },
     });
     expect(r.unexcusedAbsentDays).toBe(1);
   });
@@ -277,9 +346,9 @@ describe('resolveEffectiveSalary', () => {
     expect(resolveEffectiveSalary({ employee: { basicSalary: 30000 }, company }).source).toBe('EMPLOYEE_RECORD');
   });
 
-  test('falls back to the company default with default allowance percentages', () => {
+  test('falls back to the company default basic pay without adding allowances', () => {
     expect(resolveEffectiveSalary({ employee: { basicSalary: 0 }, company }))
-      .toEqual({ source: 'COMPANY_DEFAULT', basicSalary: 40000, allowances: 22000 });
+      .toEqual({ source: 'COMPANY_DEFAULT', basicSalary: 40000, allowances: 0 });
   });
 
   test('returns null when nothing is configured', () => {

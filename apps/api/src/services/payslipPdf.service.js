@@ -66,7 +66,11 @@ export class PayslipPdfService {
       printRow('Allowances', payslip.earnings?.allowances);
       printRow('Overtime Pay', payslip.earnings?.overtimePay);
       printRow('Gross Earnings', payslip.earnings?.grossPay);
+      printRow('Days employed', payslip.payableDays);
+      printRow('Days present', payslip.attendanceSummary?.presentDays);
+      printRow('Days absent', payslip.attendanceSummary?.absentDays);
       printRow('Late Deductions', payslip.deductions?.lateDeductions);
+      printRow('Absent day deductions', payslip.deductions?.absenceDeductions);
       printRow('Unpaid Leave Deductions', payslip.deductions?.unpaidLeaveDeductions);
       printRow('Tax Deductions', payslip.deductions?.taxPlaceholder);
       printRow('Total Deductions', payslip.deductions?.totalDeductions);

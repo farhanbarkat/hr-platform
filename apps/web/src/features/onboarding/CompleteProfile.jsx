@@ -35,7 +35,8 @@ export default function CompleteProfile() {
     };
   }, []);
 
-  if (user && user.profileComplete !== false) {
+  const role = String(user?.role || '').toUpperCase();
+  if (user && (user.profileComplete !== false || ['COMPANY_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role))) {
     return <Navigate to={resolveHomeRoute(user)} replace />;
   }
 
