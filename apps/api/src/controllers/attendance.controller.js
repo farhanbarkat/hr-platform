@@ -17,6 +17,7 @@ import { validateGeofence } from '../utils/geo.helper.js';
 import { PERMISSIONS } from '../config/permissions.js';
 import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { isRemoteAttendanceCurrentlyAllowed } from './employee.controller.js';
+import { calendarDateKey } from '../utils/attendanceReportWindow.js';
 
 const resolvePunchLocation = ({ employee, company, lat, lng, requireGps }) => {
   const remoteAllowed = isRemoteAttendanceCurrentlyAllowed(employee);
@@ -314,7 +315,7 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
       ...(req.user?.email ? [{ email: String(req.user.email).toLowerCase() }] : []),
     ],
   })
-    .select('_id firstName lastName employeeId shiftId weeklyOffDaysOverride')
+    .select('_id firstName lastName employeeId shiftId weeklyOffDaysOverride dateOfJoining joiningDate lastWorkingDate')
     .lean();
 
   if (!employee) {
@@ -397,6 +398,11 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
     const isFuture = year > nowLocal.year
       || (year === nowLocal.year && month > nowLocal.month)
       || (year === nowLocal.year && month === nowLocal.month && day > nowLocal.day);
+
+    const joinKey = calendarDateKey(employee.dateOfJoining || employee.joiningDate);
+    const exitKey = calendarDateKey(employee.lastWorkingDate);
+    if (joinKey && date < joinKey) continue;
+    if (exitKey && date > exitKey) continue;
 
     let status;
     if (record) status = normalizeAttendanceStatus(record.status);

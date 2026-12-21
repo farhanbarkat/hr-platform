@@ -25,7 +25,7 @@ export default function SalaryConfigurationDesk() {
     currency: 'PKR',
     salaryTypeId: '',
     notes: '',
-    allowances: [emptyAllowance()],
+    allowances: [],
   });
   const [typeForm, setTypeForm] = useState({
     name: '',
@@ -135,7 +135,7 @@ export default function SalaryConfigurationDesk() {
       const response = await apiClient.post('/salary-structures', payload);
 
       setFeedback({ ok: true, text: 'New salary revision created successfully.' });
-      setStructureForm((current) => ({ ...current, allowances: [emptyAllowance()], notes: '', basicPay: '' }));
+      setStructureForm((current) => ({ ...current, allowances: [], notes: '', basicPay: '' }));
       await loadHistory(selectedEmployeeId);
     } catch (error) {
       console.error('Salary Revision Error:', error.response || error);
@@ -181,13 +181,13 @@ export default function SalaryConfigurationDesk() {
     <div className="mx-auto max-w-[1400px] space-y-6 pb-12 font-sans text-[#171717]">
       <div className="flex flex-col justify-between gap-4 border-b border-[#EBEBEB] pb-4 sm:flex-row sm:items-center">
         <div>
-          <span className="text-[10px] font-mono font-semibold uppercase tracking-widest text-[#4D4D4D]">PAYROLL GOVERNANCE // COMPENSATION CONFIGURATION</span>
-          <h1 className="mt-1 text-2xl font-serif font-bold">Salary Structures & Salary Types</h1>
-          <p className="mt-1 text-xs text-[#4D4D4D]">Create immutable salary revisions and configure company-specific calculation strategies.</p>
+          <span className="text-[10px] font-mono font-semibold uppercase tracking-widest text-[#4D4D4D]">PAY</span>
+          <h1 className="mt-1 text-2xl font-serif font-bold">Employee salaries</h1>
+          <p className="mt-1 text-xs text-[#4D4D4D]">Set basic pay for each person. Add allowances only if that person actually receives them. Gross pay is basic plus allowances. Net pay is what they take home after tax and deductions, and payroll calculates that.</p>
         </div>
         <div className="flex rounded border border-[#EBEBEB] bg-white p-1">
-          <button type="button" onClick={() => setActiveTab('STRUCTURES')} className={`rounded px-3 py-1.5 text-[10px] font-mono font-bold ${activeTab === 'STRUCTURES' ? 'bg-[#0070F3] text-white' : 'text-[#4D4D4D]'}`}>EMPLOYEE STRUCTURES</button>
-          <button type="button" onClick={() => setActiveTab('TYPES')} className={`rounded px-3 py-1.5 text-[10px] font-mono font-bold ${activeTab === 'TYPES' ? 'bg-[#0070F3] text-white' : 'text-[#4D4D4D]'}`}>SALARY TYPES</button>
+          <button type="button" onClick={() => setActiveTab('STRUCTURES')} className={`rounded px-3 py-1.5 text-[10px] font-mono font-bold ${activeTab === 'STRUCTURES' ? 'bg-[#0070F3] text-white' : 'text-[#4D4D4D]'}`}>Employee pay</button>
+          <button type="button" onClick={() => setActiveTab('TYPES')} className={`rounded px-3 py-1.5 text-[10px] font-mono font-bold ${activeTab === 'TYPES' ? 'bg-[#0070F3] text-white' : 'text-[#4D4D4D]'}`}>Pay methods</button>
         </div>
       </div>
 
@@ -196,33 +196,33 @@ export default function SalaryConfigurationDesk() {
       {activeTab === 'STRUCTURES' && (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[360px_1fr]">
           <section className="rounded-lg border border-[#EBEBEB] bg-white p-5 shadow-2xs">
-            <h2 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">Employee salary profile</h2>
+            <h2 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">Choose employee</h2>
             <select value={selectedEmployeeId} onChange={(event) => setSelectedEmployeeId(event.target.value)} disabled={loading} className="mt-2 w-full rounded border border-[#EBEBEB] bg-white px-3 py-2 text-xs">
               <option value="">Select employee...</option>
               {employees.map((employee) => <option key={employee._id} value={employee._id}>{employee.firstName} {employee.lastName} - {employee.employeeId || employee.email}</option>)}
             </select>
             {selectedEmployee && <div className="mt-4 rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3 text-xs"><p className="font-bold">{selectedEmployee.firstName} {selectedEmployee.lastName}</p><p className="text-[#4D4D4D]">{selectedEmployee.designation || 'Employee'}</p><p className="text-[#4D4D4D]">{selectedEmployee.department?.name || selectedEmployee.departmentId?.name || 'Department not assigned'}</p></div>}
-            <p className="mt-4 text-[11px] leading-relaxed text-[#4D4D4D]">Salary revisions are append-only. To change pay, create a new effective date; existing history cannot be edited here.</p>
+            <p className="mt-4 text-[11px] leading-relaxed text-[#4D4D4D]">To change pay, save a new amount with the date it starts. Older salary records stay in history.</p>
           </section>
 
           <section className="rounded-lg border border-[#EBEBEB] bg-white p-5 shadow-2xs">
-            <h2 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">Create salary revision</h2>
+            <h2 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">Set this employee's pay</h2>
             <form onSubmit={saveStructure} className="mt-4 space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Effective from<input required type="date" value={structureForm.effectiveFrom} onChange={(event) => setStructureForm({ ...structureForm, effectiveFrom: event.target.value })} className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs font-sans text-[#171717]" /></label>
-                <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Basic pay<input required min="0" step="0.01" type="number" value={structureForm.basicPay} onChange={(event) => setStructureForm({ ...structureForm, basicPay: event.target.value })} className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs font-mono text-[#171717]" /></label>
+                <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Starts from<input required type="date" value={structureForm.effectiveFrom} onChange={(event) => setStructureForm({ ...structureForm, effectiveFrom: event.target.value })} className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs font-sans text-[#171717]" /></label>
+                <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Basic salary<input required min="0" step="0.01" type="number" value={structureForm.basicPay} onChange={(event) => setStructureForm({ ...structureForm, basicPay: event.target.value })} className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs font-mono text-[#171717]" /><span className="mt-1 block font-sans text-[10px] font-normal normal-case text-[#4D4D4D]">Monthly amount before extras.</span></label>
                 <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Currency<input value={structureForm.currency} onChange={(event) => setStructureForm({ ...structureForm, currency: event.target.value.toUpperCase() })} className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs font-mono text-[#171717]" /></label>
               </div>
-              <label className="block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Salary type<select value={structureForm.salaryTypeId} onChange={(event) => setStructureForm({ ...structureForm, salaryTypeId: event.target.value })} className="mt-1 w-full rounded border border-[#EBEBEB] bg-white px-3 py-2 text-xs font-sans text-[#171717]"><option value="">Fixed / legacy structure</option>{salaryTypes.map((salaryType) => <option key={salaryType._id} value={salaryType._id}>{salaryType.name} ({salaryType.type})</option>)}</select></label>
-              {selectedType && <div className="rounded border border-[#D3E5FF] bg-[#D3E5FF] p-3 text-xs text-[#0070F3]">Assigned calculation: <b>{selectedType.type}</b>. Variable inputs are entered per pay period in payroll; this structure only assigns the strategy.</div>}
-              <div><div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Allowances</span><button type="button" onClick={() => setStructureForm((current) => ({ ...current, allowances: [...current.allowances, emptyAllowance()] }))} className="text-[10px] font-mono font-bold text-[#0070F3]">+ ADD ALLOWANCE</button></div><div className="space-y-2">{structureForm.allowances.map((allowance, index) => <div key={index} className="grid grid-cols-[1fr_140px_auto] gap-2"><input value={allowance.name} placeholder="Allowance name" onChange={(event) => updateAllowance(index, 'name', event.target.value)} className="rounded border border-[#EBEBEB] px-3 py-2 text-xs" /><input value={allowance.amount} min="0" step="0.01" type="number" placeholder="Amount" onChange={(event) => updateAllowance(index, 'amount', event.target.value)} className="rounded border border-[#EBEBEB] px-3 py-2 text-xs font-mono" /><button type="button" disabled={structureForm.allowances.length === 1} onClick={() => setStructureForm((current) => ({ ...current, allowances: current.allowances.filter((_, allowanceIndex) => allowanceIndex !== index) }))} className="rounded border border-[#EBEBEB] px-2 text-xs text-[#EE0000] disabled:opacity-40">X</button></div>)}</div></div>
+              <label className="block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">How pay is calculated<select value={structureForm.salaryTypeId} onChange={(event) => setStructureForm({ ...structureForm, salaryTypeId: event.target.value })} className="mt-1 w-full rounded border border-[#EBEBEB] bg-white px-3 py-2 text-xs font-sans text-[#171717]"><option value="">Fixed monthly salary</option>{salaryTypes.map((salaryType) => <option key={salaryType._id} value={salaryType._id}>{salaryType.name} ({salaryType.type})</option>)}</select></label>
+              {selectedType && <div className="rounded border border-[#D3E5FF] bg-[#D3E5FF] p-3 text-xs text-[#0070F3]">This person will be paid using <b>{selectedType.name}</b>.</div>}
+              <div><div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Allowances (optional)</span><button type="button" onClick={() => setStructureForm((current) => ({ ...current, allowances: [...current.allowances, emptyAllowance()] }))} className="text-[10px] font-mono font-bold text-[#0070F3]">+ Add allowance</button></div><p className="mb-2 text-[11px] text-[#4D4D4D]">Leave empty if this employee gets no extras. Gross = basic salary + allowances.</p>{structureForm.allowances.length === 0 ? <p className="text-[11px] text-[#4D4D4D]">No allowances.</p> : <div className="space-y-2">{structureForm.allowances.map((allowance, index) => <div key={index} className="grid grid-cols-[1fr_140px_auto] gap-2"><input value={allowance.name} placeholder="Allowance name" onChange={(event) => updateAllowance(index, 'name', event.target.value)} className="rounded border border-[#EBEBEB] px-3 py-2 text-xs" /><input value={allowance.amount} min="0" step="0.01" type="number" placeholder="Amount" onChange={(event) => updateAllowance(index, 'amount', event.target.value)} className="rounded border border-[#EBEBEB] px-3 py-2 text-xs font-mono" /><button type="button" onClick={() => setStructureForm((current) => ({ ...current, allowances: current.allowances.filter((_, allowanceIndex) => allowanceIndex !== index) }))} className="rounded border border-[#EBEBEB] px-2 text-xs text-[#EE0000]">Remove</button></div>)}</div>}</div>
               <label className="block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Notes<textarea value={structureForm.notes} onChange={(event) => setStructureForm({ ...structureForm, notes: event.target.value })} rows="2" className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs font-sans" /></label>
-              <div className="flex justify-end"><button type="submit" disabled={saving} className="rounded bg-[#0070F3] px-4 py-2 text-xs font-mono font-bold text-white disabled:opacity-50">{saving ? 'CREATING REVISION...' : 'CREATE REVISION'}</button></div>
+              <div className="flex justify-end"><button type="submit" disabled={saving} className="rounded bg-[#0070F3] px-4 py-2 text-xs font-mono font-bold text-white disabled:opacity-50">{saving ? 'Saving...' : 'Save salary'}</button></div>
             </form>
           </section>
 
           <section className="xl:col-span-2 rounded-lg border border-[#EBEBEB] bg-white shadow-2xs">
-            <div className="border-b border-[#EBEBEB] bg-[#FAFAFA] px-5 py-3"><h2 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">Salary revision history</h2></div>
+            <div className="border-b border-[#EBEBEB] bg-[#FAFAFA] px-5 py-3"><h2 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">Salary history</h2></div>
             <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead className="bg-[#FAFAFA] text-[10px] font-mono uppercase text-[#4D4D4D]"><tr><th className="px-4 py-3">Effective from</th><th className="px-4 py-3 text-right">Basic pay</th><th className="px-4 py-3">Allowances</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Notes</th></tr></thead><tbody className="divide-y divide-[#F5F5F5]">{historyLoading ? <tr><td colSpan="5" className="p-6 text-center text-[#4D4D4D]">Loading history...</td></tr> : history.length === 0 ? <tr><td colSpan="5" className="p-6 text-center text-[#4D4D4D]">No salary revisions found.</td></tr> : history.map((revision) => <tr key={revision._id}><td className="px-4 py-3 font-mono">{new Date(revision.effectiveFrom).toLocaleDateString()}</td><td className="px-4 py-3 text-right font-mono">{revision.basicPayDecimal || revision.basicPay?.$numberDecimal || revision.basicPay || '-'}</td><td className="px-4 py-3">{(revision.allowances || []).map((allowance) => `${allowance.name}: ${allowance.amountDecimal || allowance.amount?.$numberDecimal || allowance.amount}`).join(', ') || 'None'}</td><td className="px-4 py-3">{revision.salaryTypeId?.name || 'Fixed / legacy'}</td><td className="px-4 py-3 text-[#4D4D4D]">{revision.notes || '-'}</td></tr>)}</tbody></table></div>
           </section>
         </div>

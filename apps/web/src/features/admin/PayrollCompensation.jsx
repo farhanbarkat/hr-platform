@@ -363,13 +363,13 @@ export default function PayrollCompensation() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EBEBEB] gap-4">
         <div>
           <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
-            HR OPERATIONS // MONTHLY PAYROLL
+            PAYROLL
           </span>
           <h1 className="text-2xl font-serif font-bold tracking-tight text-[#171717] mt-0.5">
-            Payroll & Compensation Desk
+            Monthly payroll
           </h1>
           <p className="text-xs text-[#4D4D4D] mt-0.5">
-            Run payroll for all active employees, review every payslip, then approve and lock the month.
+            1. Choose the month. 2. Check salary, joining date, bank and shift. 3. Calculate. 4. Open each slip, then approve.
           </p>
         </div>
 
@@ -411,10 +411,10 @@ export default function PayrollCompensation() {
                   {executing
                     ? 'PROCESSING ALL EMPLOYEES...'
                     : activeRun?.status === 'CALCULATED'
-                      ? '↻ RE-CALCULATE ALL'
+                      ? 'Recalculate this month'
                       : activeRun?.status === 'FAILED'
-                        ? '↻ RETRY ALL EMPLOYEE PAYROLL'
-                        : '⚡ RUN ALL EMPLOYEE PAYROLL'}
+                        ? 'Try calculation again'
+                        : 'Calculate payroll'}
                 </button>
               )}
 
@@ -425,7 +425,7 @@ export default function PayrollCompensation() {
                   title={!canApproveRun ? 'Every employee must have a successfully calculated payslip before approval.' : 'Approve and lock this payroll run'}
                   className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0070F3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
                 >
-                  ✓ APPROVE & LOCK
+                  Approve and lock
                 </button>
               )}
 
@@ -448,17 +448,17 @@ export default function PayrollCompensation() {
         <div className="rounded-lg border border-[#EBEBEB] bg-white p-4 shadow-2xs">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#171717]">
-              Readiness checklist — {monthNames[selectedMonth - 1]} {selectedYear}
+              Before you calculate — {monthNames[selectedMonth - 1]} {selectedYear}
             </h2>
             <span className={`text-[10px] font-mono font-bold uppercase ${readiness.ready ? 'text-[#0070F3]' : 'text-[#EE0000]'}`}>
-              {readiness.ready ? 'Ready to calculate' : 'Blocked'}
+              {readiness.ready ? 'Ready to calculate' : 'Fix the items below first'}
             </span>
           </div>
           <ul className="mt-3 space-y-2">
             {[...readinessBlocking, ...readinessWarnings].map((item) => (
               <li key={item.key} className="text-xs text-[#4D4D4D]">
                 <span className={`font-mono font-bold mr-2 ${item.status === 'blocking' ? 'text-[#EE0000]' : 'text-[#B45309]'}`}>
-                  {item.status === 'blocking' ? 'BLOCK' : 'WARN'}
+                  {item.status === 'blocking' ? 'Must fix' : 'Check'}
                 </span>
                 {item.label}
                 {Array.isArray(item.missing) && item.missing.length > 0 && (
@@ -512,9 +512,9 @@ export default function PayrollCompensation() {
       {/* 2. Top Stats Ribbon */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">CYCLE STATUS</span>
+          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">STATUS</span>
           <div className="text-xl font-bold font-mono text-[#171717] mt-1">
-            {activeRun ? activeRun.status : 'NOT STARTED'}
+            {activeRun ? activeRun.status : 'Not started'}
           </div>
           <div className="text-[10px] text-[#4D4D4D] mt-0.5">
             {activeRun?.lockedAt ? `Locked on ${new Date(activeRun.lockedAt).toLocaleDateString()}` : 'Awaiting calculation/approval'}
@@ -522,11 +522,11 @@ export default function PayrollCompensation() {
         </div>
 
         <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">TOTAL GROSS</span>
+          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">PAY BEFORE DEDUCTIONS</span>
           <div className="text-xl font-bold font-mono text-[#0070F3] mt-1">
             {formatAmount(totalGross)} <span className="text-xs font-normal text-[#4D4D4D]">PKR</span>
           </div>
-          <div className="text-[10px] text-[#4D4D4D] mt-0.5">Base compensation sum</div>
+          <div className="text-[10px] text-[#4D4D4D] mt-0.5">Employed-day pay for everyone</div>
         </div>
 
         <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
@@ -534,11 +534,11 @@ export default function PayrollCompensation() {
           <div className="text-xl font-bold font-mono text-[#EE0000] mt-1">
             {formatAmount(totalDeductions)} <span className="text-xs font-normal text-[#4D4D4D]">PKR</span>
           </div>
-          <div className="text-[10px] text-[#EE0000] mt-0.5">Absents, leaves & loans</div>
+          <div className="text-[10px] text-[#EE0000] mt-0.5">Absent days, unpaid leave, late, loans</div>
         </div>
 
         <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">NET OUTFLOW</span>
+          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">NET PAY</span>
           <div className="text-xl font-bold font-mono text-[#0070F3] mt-1">
             {formatAmount(totalNet)} <span className="text-xs font-normal text-[#4D4D4D]">PKR</span>
           </div>
@@ -672,7 +672,7 @@ export default function PayrollCompensation() {
           className="w-full max-w-sm px-3 py-1.5 border border-[#EBEBEB] rounded text-xs focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/40 font-sans"
         />
         <span className="text-xs font-mono text-[#4D4D4D]">
-          Generated Slips: <b className="text-[#171717]">{filteredPayslips.length}</b>
+          Salary slips: <b className="text-[#171717]">{filteredPayslips.length}</b>
         </span>
       </div>
 
@@ -683,9 +683,9 @@ export default function PayrollCompensation() {
             <thead>
               <tr className="border-b border-[#EBEBEB] bg-[#FAFAFA] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">
                 <th className="py-3 px-4">Employee</th>
-                <th className="py-3 px-4">Gross Pay</th>
-                <th className="py-3 px-4">Total Deductions</th>
-                <th className="py-3 px-4">Net Payable</th>
+                <th className="py-3 px-4">Pay before deductions</th>
+                <th className="py-3 px-4">Deductions</th>
+                <th className="py-3 px-4">Net pay</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
@@ -694,7 +694,7 @@ export default function PayrollCompensation() {
               {loading ? (
                 <tr>
                   <td colSpan={6} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
-                    Synchronizing payroll run & payslips...
+                    Loading payroll...
                   </td>
                 </tr>
               ) : filteredPayslips.length === 0 ? (
@@ -704,7 +704,7 @@ export default function PayrollCompensation() {
                       No payslips found for {monthNames[selectedMonth - 1]} {selectedYear}.
                     </div>
                     <p className="text-[11px] text-[#888888] mt-1 max-w-md mx-auto">
-                      Run payroll to calculate every active employee for this month. Review the payslips before approval.
+                      Calculate payroll to see every employee salary for this month. Open each slip before approval.
                     </p>
                   </td>
                 </tr>
@@ -760,7 +760,7 @@ export default function PayrollCompensation() {
                           onClick={() => setInspectSlip(slip)}
                           className="px-2.5 py-1 bg-white hover:bg-[#FAFAFA] border border-[#EBEBEB] text-[#171717] text-[10px] font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
                         >
-                          🔍 INSPECT
+                          View slip
                         </button>
 
                         <button

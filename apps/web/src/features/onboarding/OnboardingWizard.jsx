@@ -23,11 +23,6 @@ const SALARY_TYPE_PRESETS = [
   { name: 'Monthly Fixed', type: 'FIXED', unitLabel: '', ratePerUnit: 0 },
   { name: 'Hourly', type: 'PER_UNIT', unitLabel: 'hour', ratePerUnit: 500 },
 ];
-const ALLOWANCE_PRESETS = [
-  { name: 'House Rent Allowance', percentOfBasic: 45, isTaxable: true },
-  { name: 'Medical Allowance', percentOfBasic: 10, isTaxable: false },
-  { name: 'Transport Allowance', percentOfBasic: 5, isTaxable: true },
-];
 const ROLE_OPTIONS = [
   { value: 'HR', label: 'HR' },
   { value: 'MANAGER', label: 'Manager' },
@@ -119,11 +114,11 @@ export default function OnboardingWizard() {
       salaryTypes: data.payroll.salaryTypes.length
         ? data.payroll.salaryTypes.map(({ name, type, unitLabel, ratePerUnit }) => ({ name, type, unitLabel, ratePerUnit }))
         : [SALARY_TYPE_PRESETS[0]],
-      allowances: data.payroll.allowances.length ? data.payroll.allowances : ALLOWANCE_PRESETS,
+      allowances: data.payroll.allowances.length ? data.payroll.allowances : [],
       defaultSalaryTypeName:
         data.payroll.salaryTypes.find((t) => String(t._id) === String(data.payroll.defaultSalaryTypeId))?.name ||
         data.payroll.salaryTypes[0]?.name || 'Monthly Fixed',
-      deductAbsentDays: data.payroll.deductAbsentDays,
+      deductAbsentDays: data.payroll.deductAbsentDays !== false,
       defaultBasicPay: data.payroll.defaultBasicPay ? String(data.payroll.defaultBasicPay) : '',
       loadTaxSlabs: !data.payroll.taxSlabsLoaded,
       taxSlabsLoaded: data.payroll.taxSlabsLoaded,
@@ -471,7 +466,7 @@ export default function OnboardingWizard() {
                     className={input(!!errors.defaultBasicPay)}
                   />
                   <span className="mt-1 block text-[11px] font-normal text-[#666666]">
-                    Monthly basic pay used for anyone who has no salary structure yet. Allowances below are added on top. Leave empty to require a salary for every employee.
+                    Monthly basic pay used only when someone has no salary yet. Allowances are never added automatically. Leave empty to require a salary for every employee.
                   </span>
                 </label>
                 <FieldError message={errors.defaultBasicPay} />
@@ -480,7 +475,7 @@ export default function OnboardingWizard() {
               <section className="space-y-3">
                 <div>
                   <h2 className="text-sm font-bold">Pay components</h2>
-                  <p className="text-xs text-[#4D4D4D]">Allowances added on top of basic pay, as a % of basic. Applied automatically when you set someone's salary.</p>
+                  <p className="text-xs text-[#4D4D4D]">Optional extras such as house rent or fuel. Leave this empty if your company does not pay allowances. Nothing here is added to an employee unless you enter it on their salary.</p>
                 </div>
                 {payroll.allowances.map((a, i) => (
                   <div key={i} className="grid items-center gap-2 sm:grid-cols-[1.6fr_120px_120px_28px]">
@@ -504,7 +499,7 @@ export default function OnboardingWizard() {
                 <h2 className="text-sm font-bold">Deductions</h2>
                 <label className="flex items-start gap-2 text-sm">
                   <input type="checkbox" className="mt-1" checked={payroll.deductAbsentDays} onChange={(e) => setPayroll({ ...payroll, deductAbsentDays: e.target.checked })} />
-                  <span>Deduct pay for unapproved absent days</span>
+                  <span>Cut one day of pay when someone is absent without approved leave. A working day with no punch counts as absent.</span>
                 </label>
                 {payroll.taxSlabsLoaded ? (
                   <p className="text-sm text-green-800">✓ Income-tax slabs are loaded. Tax is deducted automatically each payroll run.</p>

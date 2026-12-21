@@ -102,7 +102,9 @@ async function loadSetupState(companyId) {
       allowances: company.payrollDefaults?.allowances || [],
       defaultSalaryTypeId: company.payrollDefaults?.defaultSalaryTypeId || null,
       defaultBasicPay: Number(company.payrollDefaults?.defaultBasicPay || 0),
-      deductAbsentDays: !!company.settings?.deductAbsentDays,
+      deductAbsentDays: company.settings?.absenceDeductionReviewed
+        ? !!company.settings?.deductAbsentDays
+        : true,
       taxSlabsLoaded: taxSlabs > 0,
     },
     team: team
@@ -408,6 +410,7 @@ export const savePayrollStep = asyncHandler(async (req, res) => {
     defaultBasicPay: Number.isFinite(fallbackBasic) ? Math.round(fallbackBasic) : 0,
   };
   company.settings.deductAbsentDays = !!deductAbsentDays;
+  company.settings.absenceDeductionReviewed = true;
   company.onboardingSteps.payrollConfigured = true;
   advanceStep(company, 3);
   await company.save();

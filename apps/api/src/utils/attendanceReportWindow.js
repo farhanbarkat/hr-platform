@@ -1,0 +1,40 @@
+export function calendarDateKey(value) {
+  if (!value) return null;
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+}
+
+export function todayDateKey(now = new Date()) {
+  return calendarDateKey(now);
+}
+
+/**
+ * Decide whether a calendar day belongs on an attendance report, and what
+ * status to show. Days before joining, after exit, and still in the future
+ * are omitted so a new hire is not marked absent for the whole month.
+ */
+export function resolveReportDay({
+  date,
+  joiningDate,
+  lastWorkingDate,
+  todayKey,
+  recordStatus,
+  isWeeklyOff,
+  hasLeave,
+}) {
+  const joinKey = calendarDateKey(joiningDate);
+  const exitKey = calendarDateKey(lastWorkingDate);
+  if (joinKey && date < joinKey) return { include: false, status: 'NOT_JOINED' };
+  if (exitKey && date > exitKey) return { include: false, status: 'LEFT' };
+  if (todayKey && date > todayKey) return { include: false, status: 'UPCOMING' };
+
+  if (recordStatus) {
+    const status = recordStatus === 'MISSING_CHECKOUT' ? 'ABSENT' : recordStatus;
+    return { include: true, status };
+  }
+  if (isWeeklyOff) return { include: true, status: 'WEEKLY_OFF' };
+  if (hasLeave) return { include: true, status: 'ON_LEAVE' };
+  return { include: true, status: 'ABSENT' };
+}

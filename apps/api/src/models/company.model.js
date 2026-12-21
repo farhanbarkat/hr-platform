@@ -318,6 +318,12 @@ const companySchema = new mongoose.Schema(
 
       deductAbsentDays: {
         type: Boolean,
+        default: true,
+      },
+      // Existing companies were created with absence deduction off by default.
+      // Until HR saves this choice, payroll treats missing punches as unpaid absences.
+      absenceDeductionReviewed: {
+        type: Boolean,
         default: false,
       },
 

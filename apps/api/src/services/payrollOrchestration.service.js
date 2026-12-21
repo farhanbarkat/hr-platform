@@ -10,6 +10,7 @@ import { Loan } from '../models/loan.model.js';
 import { LoanRepayment } from '../models/loanRepayment.model.js';
 import { ExpenseClaim } from '../models/expenseClaim.model.js';
 import { LeaveRequest } from '../models/leaveRequest.model.js';
+import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { getCompanyReadiness } from './companyReadiness.service.js';
 import { roundMoney, toDecimal128, toMoneyNumber } from '../utils/money.js';
 import {
@@ -79,6 +80,18 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
   }
 
   const company = await Company.findById(companyId);
+  if (!company) throw new ApiError(404, 'Company not found.');
+  const absenceDeductionEnabled = company?.settings?.absenceDeductionReviewed
+    ? company.settings.deductAbsentDays !== false
+    : true;
+  const payrollCompany = {
+    ...company.toObject(),
+    settings: {
+      ...(company.settings?.toObject?.() || company.settings || {}),
+      deductAbsentDays: absenceDeductionEnabled,
+    },
+  };
+  const asOfDate = new Date();
   const { startDate, endDate, year, month } = run.period;
   const readiness = await getCompanyReadiness(companyId, endDate);
   if (!readiness.ready) {
@@ -144,7 +157,7 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
     const structures = structuresByEmployee.get(String(emp._id)) || [];
     const structure = structures.length ? structures[structures.length - 1] : null;
     // Structure -> employee record -> company default (payrollDefaults.defaultBasicPay)
-    const salary = resolveEffectiveSalary({ structure, employee: emp, company });
+    const salary = resolveEffectiveSalary({ structure, employee: emp, company: payrollCompany });
 
     const skipReason = payrollSkipReason({ employee: emp, salary, year, month });
     if (skipReason) {
@@ -247,39 +260,41 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
     let lateMinutesTotal = 0;
     let earlyLeaveMinutesTotal = 0;
     let overtimeMinutesTotal = 0;
-    let presentDaysCount = 0;
-    let absentDaysCount = 0;
 
     const windowStartStr = emp.payrollWindow.activeStart.toISOString().slice(0, 10);
     const windowEndStr = emp.payrollWindow.activeEnd.toISOString().slice(0, 10);
     for (const record of attendanceRecords) {
       const recordDay = String(record.date).slice(0, 10);
       if (recordDay < windowStartStr || recordDay > windowEndStr) continue;
-      if (record.status === 'PRESENT' || record.status === 'LATE') {
-        presentDaysCount += 1;
+      if (record.status === 'PRESENT' || record.status === 'LATE' || record.status === 'HALF_DAY') {
         lateMinutesTotal += record.lateMinutes || 0;
         earlyLeaveMinutesTotal += record.earlyLeaveMinutes || 0;
         overtimeMinutesTotal += record.overtimeMinutes || 0;
-      } else if (record.status === 'HALF_DAY') {
-        presentDaysCount += 0.5;
-        absentDaysCount += 0.5;
-        lateMinutesTotal += record.lateMinutes || 0;
-        earlyLeaveMinutesTotal += record.earlyLeaveMinutes || 0;
-      } else if (record.status === 'ABSENT') {
-        absentDaysCount += 1;
       }
     }
 
     // Only days inside the employee's own window (joining -> last working day)
     // can be deducted; days outside it are already unpaid by proration.
     const { activeStart, activeEnd } = emp.payrollWindow;
+    const dayOffDates = [];
+    for (let day = new Date(activeStart); day <= activeEnd; day = new Date(day.getTime() + 86400000)) {
+      const dateKey = day.toISOString().slice(0, 10);
+      const schedule = await resolveEmployeeScheduleForDate(emp._id, dateKey, companyId);
+      const companyOff = (payrollCompany.settings?.weeklyOffDays || [0]).includes(day.getUTCDay());
+      const unassignedOff = schedule?.shiftName === 'Unassigned' && companyOff;
+      if (schedule?.isDayOff || unassignedOff) dayOffDates.push(dateKey);
+    }
     const payrollDeductionDays = calculatePayrollUnpaidDays({
       leaveRequests,
       attendanceRecords,
       periodStart: activeStart,
       periodEnd: activeEnd,
-      companyConfig: company,
+      companyConfig: payrollCompany,
+      dayOffDates,
+      asOfDate,
     });
+    const presentDaysCount = payrollDeductionDays.presentDays;
+    const absentDaysCount = payrollDeductionDays.absentDays;
 
     const activeLoan = await Loan.findOne({
       companyId,
@@ -291,7 +306,7 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
     const configuredEmi = activeLoan ? toMoneyNumber(activeLoan.monthlyEmi, `${item.empName} loan EMI`) : 0;
     const calculation = calculateEmployeeMonthlyPayWithSalaryHistory({
       employee: emp,
-      companyConfig: company,
+      companyConfig: payrollCompany,
       year,
       month,
       unpaidDays: payrollDeductionDays.totalDeductionDays,
@@ -313,7 +328,19 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
     const earlyLeaveDeduction = roundMoney(earlyLeaveMinutesTotal * perMinuteRate);
     const totalLateAndEarlyDeductions = roundMoney(lateDeduction + earlyLeaveDeduction);
 
-    const unpaidLeaveDeduction = calculation.unpaidLeaveDeduction;
+    const reasonByDate = new Map(
+      (payrollDeductionDays.unpaidDaysByDate || []).map((entry) => [entry.date, entry.reason])
+    );
+    let absenceDeduction = 0;
+    let unpaidLeaveOnlyDeduction = 0;
+    for (const line of calculation.unpaidLeaveLines || []) {
+      if (reasonByDate.get(line.date) === 'UNEXCUSED_ABSENCE') absenceDeduction = roundMoney(absenceDeduction + line.amount);
+      else unpaidLeaveOnlyDeduction = roundMoney(unpaidLeaveOnlyDeduction + line.amount);
+    }
+    if (!(calculation.unpaidLeaveLines || []).length) {
+      unpaidLeaveOnlyDeduction = calculation.unpaidLeaveDeduction;
+    }
+    const unpaidLeaveDeduction = roundMoney(absenceDeduction + unpaidLeaveOnlyDeduction);
     const overtimePay = roundMoney(overtimeMinutesTotal * perMinuteRate * overtimeMultiplier);
 
     const taxPlaceholder = 0.0;
@@ -367,6 +394,11 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
         formula: '(basic + allowances) / totalBasisDays * (unpaidLeaveDays + unexcusedAbsentDays)',
         approvedUnpaidLeaveDays: payrollDeductionDays.approvedUnpaidLeaveDays,
         unexcusedAbsentDays: payrollDeductionDays.unexcusedAbsentDays,
+        presentDays: presentDaysCount,
+        absentDays: absentDaysCount,
+        absenceDeductionEnabled,
+        absenceDeduction,
+        unpaidLeaveDeduction: unpaidLeaveOnlyDeduction,
         result: unpaidLeaveDeduction,
       },
       { step: 'expenseReimbursement', claims: reimbursedClaimIds, result: totalExpenseReimbursement },
@@ -407,7 +439,8 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
             reimbursedClaimIds,
             deductions: {
               lateDeductions: toDecimal128(totalLateAndEarlyDeductions),
-              unpaidLeaveDeductions: toDecimal128(unpaidLeaveDeduction),
+              absenceDeductions: toDecimal128(absenceDeduction),
+              unpaidLeaveDeductions: toDecimal128(unpaidLeaveOnlyDeduction),
               taxPlaceholder: toDecimal128(taxPlaceholder),
               loanEmiPlaceholder: toDecimal128(loanEmiPlaceholder),
               totalDeductions: toDecimal128(totalDeductions),
@@ -419,7 +452,8 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
               lateMinutes: lateMinutesTotal,
               earlyLeaveMinutes: earlyLeaveMinutesTotal,
               overtimeMinutes: overtimeMinutesTotal,
-              unpaidLeaveDays: payrollDeductionDays.totalDeductionDays,
+              unpaidLeaveDays: payrollDeductionDays.approvedUnpaidLeaveDays,
+              absenceDeductionEnabled,
             },
             status: needsReview ? 'NEEDS_REVIEW' : 'CALCULATED',
             reviewReason: needsReview ? 'Deductions exceed gross pay.' : null,

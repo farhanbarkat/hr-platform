@@ -312,11 +312,11 @@ export default function WorkforceDirectory() {
             Workforce Directory
           </h1>
           <p className="text-xs text-[#4D4D4D] mt-0.5">
-            Active Staff Count:{' '}
+            Employees, HR and managers.{' '}
             <span className="font-mono font-bold text-[#0070F3]">
               {employees.length}
             </span>{' '}
-            records
+            people. Company owners stay out of this list.
           </p>
         </div>
 

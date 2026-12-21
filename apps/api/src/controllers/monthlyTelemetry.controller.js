@@ -10,6 +10,8 @@ import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { excludeCompanyOwners } from '../utils/workforceScope.js';
+import { resolveReportDay, todayDateKey } from '../utils/attendanceReportWindow.js';
 
 const activeStatuses = ['ACTIVE', 'PROBATION', 'ON_LEAVE'];
 const toNumber = (value) => (value == null ? 0 : Number(value.toString()));
@@ -41,6 +43,7 @@ const formatEmployee = (employee) => ({
   departmentId: employee.departmentId?._id || employee.departmentId || null,
   department: employee.departmentId?.name || 'Unassigned',
   designation: employee.designation,
+  dateOfJoining: employee.dateOfJoining || employee.joiningDate || null,
 });
 
 const getEmployeeData = async ({ employee, companyId, bounds }) => {
@@ -84,6 +87,7 @@ const getEmployeeData = async ({ employee, companyId, bounds }) => {
   const dailyTimeline = [];
   let scheduledWorkingDays = 0;
   let weeklyOffDays = 0;
+  const todayKey = todayDateKey();
   for (let day = 1; day <= bounds.lastDay; day += 1) {
     const date = `${bounds.startDate.slice(0, 7)}-${String(day).padStart(2, '0')}`;
     const schedule = await resolveEmployeeScheduleForDate(employeeId, date, companyId);
@@ -94,10 +98,19 @@ const getEmployeeData = async ({ employee, companyId, bounds }) => {
       item.status === 'APPROVED'
     );
     const isWeeklyOff = Boolean(schedule?.isDayOff);
-    if (isWeeklyOff) weeklyOffDays += 1;
+    const resolved = resolveReportDay({
+      date,
+      joiningDate: employee.dateOfJoining || employee.joiningDate,
+      lastWorkingDate: employee.lastWorkingDate,
+      todayKey,
+      recordStatus: record?.status || null,
+      isWeeklyOff,
+      hasLeave: Boolean(leave),
+    });
+    if (!resolved.include) continue;
+    const status = resolved.status;
+    if (status === 'WEEKLY_OFF') weeklyOffDays += 1;
     else scheduledWorkingDays += 1;
-    let status = record?.status || (isWeeklyOff ? 'WEEKLY_OFF' : leave ? 'ON_LEAVE' : 'ABSENT');
-    if (status === 'MISSING_CHECKOUT') status = 'ABSENT';
     dailyTimeline.push({
       date,
       day: new Date(`${date}T00:00:00.000Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
@@ -179,6 +192,7 @@ export const getMonthlyTelemetry = asyncHandler(async (req, res) => {
     employeeFilter._id = req.query.employeeId;
   }
 
+  await excludeCompanyOwners(employeeFilter, companyId);
   const employees = await Employee.find(employeeFilter)
     .populate('departmentId', 'name')
     .sort({ firstName: 1, lastName: 1 })
