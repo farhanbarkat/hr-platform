@@ -153,7 +153,22 @@ export default function AppSidebar() {
   };
 
   const checkAnyAccess = (permissions) => permissions.some(checkAccess);
-  const isHelpdesk = String(user?.role || '').toUpperCase() === 'HELPDESK';
+  const role = String(user?.role || '').toUpperCase();
+  const isHelpdesk = role === 'HELPDESK';
+  const usesCompanyWorkspace = ['COMPANY_ADMIN', 'ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN'].includes(role)
+    || checkAnyAccess([
+      'employee.read',
+      'leave.read',
+      'attendance.read',
+      'payroll.read',
+      'company.configure',
+      'settings.read',
+    ]);
+  const myHelpdeskPath = isHelpdesk
+    ? '/helpdesk/my-tickets'
+    : usesCompanyWorkspace
+      ? '/company-admin/my-helpdesk'
+      : '/employee/helpdesk';
 
   const [resolvedCompanyName, setResolvedCompanyName] = useState(() => {
     return user?.companyName || user?.company?.name || 'Cloudlogic';
@@ -188,6 +203,13 @@ export default function AppSidebar() {
       path: '/employee/dashboard',
       Icon: Icons.Overview,
       isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.VIEW_OWN),
+    },
+    {
+      label: 'My Helpdesk',
+      path: myHelpdeskPath,
+      Icon: Icons.Chat,
+      moduleKey: 'HELPDESK',
+      isAccessible: true,
     },
     {
       label: 'Workforce Directory',
@@ -339,6 +361,7 @@ export default function AppSidebar() {
 
   const helpdeskNav = [
     { label: 'Help Desk Queue', path: '/helpdesk', Icon: Icons.Chat, isAccessible: true },
+    { label: 'My Helpdesk', path: '/helpdesk/my-tickets', Icon: Icons.Chat, moduleKey: 'HELPDESK', isAccessible: true },
     { label: 'My Attendance & Leaves', path: '/employee/dashboard', Icon: Icons.Attendance, isAccessible: true },
     { label: 'My Payslips', path: '/employee/dashboard', Icon: Icons.Payroll, isAccessible: true },
     { label: 'Company Events', path: '/helpdesk/calendar', Icon: Icons.Calendar, isAccessible: true },
