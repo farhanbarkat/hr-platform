@@ -22,12 +22,16 @@ const asUtcDay = (value) => {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 };
 
+const PRESENT_STATUSES = new Set(['PRESENT', 'LATE']);
+
 export function calculatePayrollUnpaidDays({
   leaveRequests = [],
   attendanceRecords = [],
   periodStart,
   periodEnd,
   companyConfig,
+  dayOffDates = null,
+  asOfDate = new Date(),
 }) {
   const settings = companyConfig?.settings || companyConfig || {};
   const calculationBasis = settings.salaryCalculationBasis || 'CALENDAR_DAYS';
@@ -39,15 +43,24 @@ export function calculatePayrollUnpaidDays({
     return date;
   });
   const holidays = new Set(holidayDays.map(dateKey));
+  const offDates = dayOffDates ? new Set([...dayOffDates].map((value) => String(value).slice(0, 10))) : null;
   const start = asUtcDay(periodStart);
   const end = asUtcDay(periodEnd);
+  const today = asUtcDay(asOfDate);
 
   if (!start || !end || start > end) {
     throw new Error('A valid payroll period is required to calculate leave deductions.');
   }
 
+  const isDayOff = (date) => {
+    const key = dateKey(date);
+    if (holidays.has(key)) return true;
+    if (offDates) return offDates.has(key);
+    return weeklyOffDays.includes(date.getUTCDay());
+  };
+  const isWorkingDayForAbsence = (date) => !isDayOff(date);
   const isPayableDay = (date) =>
-    calculationBasis !== 'WORKING_DAYS' || isWorkingDay(date, weeklyOffDays, holidays);
+    calculationBasis !== 'WORKING_DAYS' || isWorkingDayForAbsence(date);
   const leaveDaysByDate = new Map();
 
   for (const request of leaveRequests) {
@@ -88,34 +101,50 @@ export function calculatePayrollUnpaidDays({
     if (leaveDay.unpaid > 0) unpaidDaysByDate.push({ date: key, units: leaveDay.unpaid, reason: 'UNPAID_LEAVE' });
   }
 
-  let unexcusedAbsentDays = 0;
-  if (settings.deductAbsentDays) {
-    const absentDaysByDate = new Map();
-    for (const record of attendanceRecords) {
-      const date = asUtcDay(record.date);
-      if (!date) throw new Error(`Attendance record ${record._id || ''} has an invalid date.`);
-      if (date < start || date > end || !isPayableDay(date)) continue;
-      const absentUnits = record.status === 'ABSENT' ? 1 : record.status === 'HALF_DAY' ? 0.5 : 0;
-      if (absentUnits > 0) {
-        const key = dateKey(date);
-        absentDaysByDate.set(key, Math.max(absentDaysByDate.get(key) || 0, absentUnits));
-      }
-    }
+  const attendanceByDate = new Map();
+  for (const record of attendanceRecords) {
+    const date = asUtcDay(record.date);
+    if (!date) throw new Error(`Attendance record ${record._id || ''} has an invalid date.`);
+    attendanceByDate.set(dateKey(date), record);
+  }
 
-    for (const [key, absentUnits] of absentDaysByDate) {
-      const leaveDay = leaveDaysByDate.get(key) || { paid: 0, unpaid: 0 };
-      const excusedUnits = Math.min(1, leaveDay.paid + leaveDay.unpaid);
-      const unexcused = Math.max(0, absentUnits - excusedUnits);
-      unexcusedAbsentDays += unexcused;
-      if (unexcused > 0) unpaidDaysByDate.push({ date: key, units: unexcused, reason: 'UNEXCUSED_ABSENCE' });
-    }
+  let presentDays = 0;
+  let absentDays = 0;
+  let unexcusedAbsentDays = 0;
+  const deductAbsentDays = settings.deductAbsentDays !== false;
+
+  for (let day = new Date(start); day <= end; day = new Date(day.getTime() + 86400000)) {
+    const key = dateKey(day);
+    if (today && day > today) continue;
+    if (!isWorkingDayForAbsence(day)) continue;
+
+    const record = attendanceByDate.get(key);
+    const status = record?.status === 'MISSING_CHECKOUT' ? 'ABSENT' : record?.status;
+    if (PRESENT_STATUSES.has(status)) presentDays += 1;
+    else if (status === 'HALF_DAY') presentDays += 0.5;
+
+    let absentUnits = 0;
+    if (!record || status === 'ABSENT') absentUnits = 1;
+    else if (status === 'HALF_DAY') absentUnits = 0.5;
+    if (absentUnits <= 0) continue;
+
+    const leaveDay = leaveDaysByDate.get(key) || { paid: 0, unpaid: 0 };
+    const excusedUnits = Math.min(1, leaveDay.paid + leaveDay.unpaid);
+    const unexcused = Math.max(0, absentUnits - excusedUnits);
+    absentDays += unexcused;
+    if (!deductAbsentDays || unexcused <= 0) continue;
+    unexcusedAbsentDays += unexcused;
+    unpaidDaysByDate.push({ date: key, units: unexcused, reason: 'UNEXCUSED_ABSENCE' });
   }
 
   return {
     approvedUnpaidLeaveDays,
     unexcusedAbsentDays,
+    presentDays,
+    absentDays,
     totalDeductionDays: approvedUnpaidLeaveDays + unexcusedAbsentDays,
     unpaidDaysByDate,
+    absenceDeductionEnabled: deductAbsentDays,
   };
 }
 
@@ -253,7 +282,7 @@ const moneyOf = (value) => {
  * Which salary payroll should use for an employee, in priority order:
  *   1. their latest effective SalaryStructure
  *   2. basic salary stored on the Employee record
- *   3. the company default (payrollDefaults.defaultBasicPay + default allowance %s)
+ *   3. the company default basic pay, with no automatic allowances
  * Returns null when none is configured (payroll readiness then blocks).
  */
 export function resolveEffectiveSalary({ structure, employee, company }) {
@@ -275,11 +304,7 @@ export function resolveEffectiveSalary({ structure, employee, company }) {
   const defaults = company?.payrollDefaults || {};
   const defaultBasic = moneyOf(defaults.defaultBasicPay);
   if (defaultBasic > 0) {
-    const allowances = (defaults.allowances || []).reduce(
-      (sum, a) => sum + Math.round((defaultBasic * Math.max(0, Number(a?.percentOfBasic) || 0)) / 100),
-      0
-    );
-    return { source: 'COMPANY_DEFAULT', basicSalary: defaultBasic, allowances: roundMoney(allowances) };
+    return { source: 'COMPANY_DEFAULT', basicSalary: defaultBasic, allowances: 0 };
   }
 
   return null;

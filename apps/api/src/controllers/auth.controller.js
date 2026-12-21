@@ -24,6 +24,7 @@ import {
   TOKEN_TYPES,
 } from '../utils/token.util.js';
 import { acceptInvite, getInviteDetails } from '../services/invite.service.js';
+import { ensureEmployeeForUser } from '../services/teamMember.service.js';
 import { sendEmail } from '../utils/sendEmail.js';
 import {
   frontendUrl,
@@ -76,7 +77,19 @@ const hydrateCompanySession = async (companyId) => {
  * profile (invited staff, or staff backfilled with a placeholder record).
  */
 const resolveProfileStatus = async (user) => {
-  if (!user?.companyId || !['HR', 'MANAGER', 'HELPDESK', 'EMPLOYEE'].includes(user.role)) {
+  if (!user?.companyId) {
+    return { profileComplete: true, employeeId: user?.employeeId || null };
+  }
+  const role = String(user.role || '').toUpperCase();
+  if (['COMPANY_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
+    try {
+      await ensureEmployeeForUser(user);
+    } catch {
+      // Login should still succeed if the owner profile cannot be linked.
+    }
+    return { profileComplete: true, employeeId: user?.employeeId || null };
+  }
+  if (!['HR', 'MANAGER', 'HELPDESK', 'EMPLOYEE'].includes(role)) {
     return { profileComplete: true, employeeId: user?.employeeId || null };
   }
   const employee = await Employee.findOne({

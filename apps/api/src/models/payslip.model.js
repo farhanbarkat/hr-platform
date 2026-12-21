@@ -98,6 +98,10 @@ const payslipSchema = new mongoose.Schema(
         type: mongoose.Schema.Types.Decimal128,
         default: mongoose.Types.Decimal128.fromString('0.00'),
       },
+      absenceDeductions: {
+        type: mongoose.Schema.Types.Decimal128,
+        default: mongoose.Types.Decimal128.fromString('0.00'),
+      },
       taxPlaceholder: {
         type: mongoose.Schema.Types.Decimal128,
         default: mongoose.Types.Decimal128.fromString('0.00'),
@@ -131,6 +135,7 @@ const payslipSchema = new mongoose.Schema(
       lateMinutes: { type: Number, default: 0 },
       overtimeMinutes: { type: Number, default: 0 },
       unpaidLeaveDays: { type: Number, default: 0 },
+      absenceDeductionEnabled: { type: Boolean, default: true },
     },
     status: {
       type: String,

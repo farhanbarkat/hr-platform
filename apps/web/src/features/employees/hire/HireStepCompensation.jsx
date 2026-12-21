@@ -113,6 +113,57 @@ const HireStepCompensation = forwardRef(function HireStepCompensation(
             </label>
           ) : null}
 
+          <div className="rounded border border-[#EBEBEB] p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Allowances (optional)</span>
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => setField('allowances', [...(value.allowances || []), { name: '', amount: '', isTaxable: true }])}
+                className="text-[10px] font-mono font-bold text-[#0070F3]"
+              >
+                + Add allowance
+              </button>
+            </div>
+            <p className="mb-2 text-[10px] text-[#4D4D4D]">
+              Leave this empty if this person gets only basic salary. Nothing is added automatically.
+            </p>
+            {(value.allowances || []).length === 0 ? (
+              <p className="text-[11px] text-[#4D4D4D]">No allowances for this employee.</p>
+            ) : (
+              <div className="space-y-2">
+                {(value.allowances || []).map((allowance, index) => (
+                  <div key={index} className="grid grid-cols-[1fr_110px_auto] gap-2">
+                    <input
+                      disabled={disabled}
+                      value={allowance.name}
+                      placeholder="e.g. Fuel"
+                      onChange={(e) => setField('allowances', value.allowances.map((item, i) => (i === index ? { ...item, name: e.target.value } : item)))}
+                      className="rounded border border-[#EBEBEB] px-3 py-1.5"
+                    />
+                    <input
+                      disabled={disabled}
+                      type="number"
+                      min="0"
+                      value={allowance.amount}
+                      placeholder="Amount"
+                      onChange={(e) => setField('allowances', value.allowances.map((item, i) => (i === index ? { ...item, amount: e.target.value } : item)))}
+                      className="rounded border border-[#EBEBEB] px-3 py-1.5 font-mono"
+                    />
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => setField('allowances', value.allowances.filter((_, i) => i !== index))}
+                      className="rounded border border-[#EBEBEB] px-2 text-[#EE0000]"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <label className="block">
             <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Salary type</span>
             <select

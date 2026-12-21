@@ -148,6 +148,14 @@ export async function getCompanyReadiness(companyId, periodEnd = new Date()) {
       missing: missingBankDetails,
     },
     {
+      key: 'absenceDeduction',
+      label: settings.absenceDeductionReviewed && settings.deductAbsentDays === false
+        ? 'Absence deduction is turned off. Absent days will not reduce pay.'
+        : 'Absent working days reduce pay',
+      status: settings.absenceDeductionReviewed && settings.deductAbsentDays === false ? 'warning' : 'ok',
+      missing: [],
+    },
+    {
       key: 'pendingBankChanges',
       label: pendingBankChanges.length
         ? `${pendingBankChanges.length} bank change request(s) pending HR approval`

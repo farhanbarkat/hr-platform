@@ -95,6 +95,7 @@ export const ProtectedRoute = ({
   // Staff must complete their employee profile before using the workspace.
   if (
     ['HR', 'MANAGER', 'HELPDESK', 'EMPLOYEE'].includes(role) &&
+    !['COMPANY_ADMIN', 'ADMIN'].includes(role) &&
     !isImpersonating &&
     user.profileComplete === false &&
     location.pathname !== '/complete-profile'

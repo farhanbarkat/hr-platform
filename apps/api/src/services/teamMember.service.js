@@ -81,6 +81,18 @@ export function allowancesFromDefaults(company, basicPay) {
     }));
 }
 
+/** Only the allowances HR actually entered for this person. Empty means none. */
+export function resolveHireAllowances(allowances) {
+  if (!Array.isArray(allowances)) return [];
+  return allowances
+    .filter((a) => a?.name && Number(a.amount) > 0)
+    .map((a) => ({
+      name: String(a.name).trim(),
+      amount: Math.round(Number(a.amount)),
+      isTaxable: a.isTaxable !== false,
+    }));
+}
+
 /**
  * Create the first salary structure for an employee from the company's pay
  * defaults so payroll readiness doesn't block on a brand-new hire.
@@ -96,15 +108,7 @@ export async function createInitialSalaryStructure({
 }) {
   const amount = Number(basicPay);
   if (!Number.isFinite(amount) || amount <= 0) return null;
-  const resolvedAllowances = Array.isArray(allowances) && allowances.length > 0
-    ? allowances
-      .filter((a) => a?.name && Number(a.amount) > 0)
-      .map((a) => ({
-        name: String(a.name).trim(),
-        amount: Math.round(Number(a.amount)),
-        isTaxable: a.isTaxable !== false,
-      }))
-    : allowancesFromDefaults(company, amount);
+  const resolvedAllowances = resolveHireAllowances(allowances);
   const [structure] = await SalaryStructure.create([{
     companyId: company._id,
     employeeId: employee._id,
@@ -114,7 +118,7 @@ export async function createInitialSalaryStructure({
     basicPay: String(amount),
     allowances: resolvedAllowances,
     createdBy,
-    notes: 'Created from company pay defaults during onboarding.',
+    notes: 'Created when this employee was hired.',
   }], { session });
 
   await Employee.updateOne(
@@ -159,10 +163,19 @@ export async function ensureEmployeeForUser(user, { session = null } = {}) {
       designation: defaultDesignationForRole(user.role),
       dateOfJoining: user.createdAt || new Date(),
       employmentStatus: user.status === 'disabled' ? 'TERMINATED' : 'ACTIVE',
-      isProfileComplete: false,
+      isProfileComplete: ['COMPANY_ADMIN', 'ADMIN'].includes(String(user.role || '').toUpperCase()),
     }], { session });
   } else if (!employee.userId || String(employee.userId) !== String(user._id)) {
     employee.userId = user._id;
+    await employee.save({ session });
+  }
+
+  if (
+    ['COMPANY_ADMIN', 'ADMIN'].includes(String(user.role || '').toUpperCase())
+    && employee.isProfileComplete === false
+  ) {
+    employee.isProfileComplete = true;
+    employee.profileCompletedAt = employee.profileCompletedAt || new Date();
     await employee.save({ session });
   }
 

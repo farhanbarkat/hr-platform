@@ -31,6 +31,7 @@ export default function HireStepReview({
     ['Work mode', value.workMode || 'ON_SITE'],
     ['Remote punch', value.allowRemoteAttendance ? 'Allowed' : 'Office geofence'],
     ['Basic salary', value.basicSalary ? `PKR ${Number(value.basicSalary).toLocaleString()}` : '—'],
+    ['Allowances', (value.allowances || []).filter((item) => item.name && Number(item.amount) > 0).map((item) => `${item.name}: ${item.amount}`).join(', ') || 'None'],
     ['Salary type', salaryType?.name || 'Company default'],
     ['Payroll', value.excludeFromPayroll ? 'Excluded' : 'Included'],
   ];
