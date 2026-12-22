@@ -75,6 +75,12 @@ const payrollRunSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Last calendar day included in the latest calculation. An open month is
+    // calculated only through today, so approval waits until this reaches month end.
+    calculatedThrough: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

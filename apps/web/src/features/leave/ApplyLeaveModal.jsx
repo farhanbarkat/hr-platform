@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import { localTodayIso } from '../../lib/localDate.js';
 
-const todayIso = () => new Date().toISOString().split('T')[0];
+const todayIso = () => localTodayIso();
 
 const listFrom = (res) => {
   const list = res?.data?.data || res?.data || [];

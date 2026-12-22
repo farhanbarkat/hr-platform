@@ -47,6 +47,16 @@ const leaveBalanceSchema = new mongoose.Schema(
       required: true,
       default: 0,
     },
+    carriedForward: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    // Set once so a later visit cannot add last year's unused days again.
+    carryApplied: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );

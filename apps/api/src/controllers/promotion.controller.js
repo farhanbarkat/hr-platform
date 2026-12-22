@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 import { PromotionRecord } from '../models/promotionRecord.model.js';
 import { Employee } from '../models/employee.model.js';
 import { SalaryStructure } from '../models/salaryStructure.model.js';
+import { Company } from '../models/company.model.js';
+import { companyTimeZone } from '../utils/companyCalendar.js';
 import { Department } from '../models/department.model.js';
 import { LetterTemplateService } from '../services/letterTemplate.service.js';
 import { NotificationService } from '../services/notification.service.js';
@@ -150,10 +152,11 @@ export const respondToPromotion = asyncHandler(async (req, res) => {
     }
 
     const acceptedAt = new Date();
+    const company = await Company.findById(companyId).select('timezone defaultTimezone').session(session).lean();
     const newSalary = await SalaryStructure.create([{
       companyId,
       employeeId: employee._id,
-      effectiveFrom: salaryEffectiveFromAcceptance(acceptedAt),
+      effectiveFrom: salaryEffectiveFromAcceptance(acceptedAt, companyTimeZone(company)),
       basicPay: record.proposedSalary.baseSalary,
       allowances: record.proposedSalary.allowances || [],
       salaryTypeId: record.proposedSalary.salaryTypeId || null,

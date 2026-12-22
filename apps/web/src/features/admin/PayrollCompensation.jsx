@@ -14,6 +14,7 @@ export default function PayrollCompensation() {
 
   const [activeRun, setActiveRun] = useState(null);
   const [payslips, setPayslips] = useState([]);
+  const [finalPayslips, setFinalPayslips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [executing, setExecuting] = useState(false);
   const [pdfLoadingId, setPdfLoadingId] = useState(null);
@@ -29,6 +30,8 @@ export default function PayrollCompensation() {
   const [paidDate, setPaidDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [bankReference, setBankReference] = useState('');
   const [markPaidBusy, setMarkPaidBusy] = useState(false);
+  const [variableRows, setVariableRows] = useState([]);
+  const [variableSavingId, setVariableSavingId] = useState(null);
 
   const canManagePayroll =
     isSuperAdmin ||
@@ -57,6 +60,17 @@ export default function PayrollCompensation() {
     }
   }, []);
 
+  const fetchFinalPayslips = useCallback(async () => {
+    try {
+      const res = await apiClient.get('/payroll/final-settlements', {
+        params: { year: selectedYear, month: selectedMonth },
+      });
+      setFinalPayslips(res.data?.data || []);
+    } catch {
+      setFinalPayslips([]);
+    }
+  }, [selectedMonth, selectedYear]);
+
   const fetchRuns = useCallback(async () => {
     try {
       setLoading(true);
@@ -75,13 +89,30 @@ export default function PayrollCompensation() {
         setActiveRun(null);
         setPayslips([]);
       }
+      await fetchFinalPayslips();
     } catch (err) {
       console.error('Failed to fetch payroll runs:', err);
       setPayslips([]);
+      setFinalPayslips([]);
     } finally {
       setLoading(false);
     }
-  }, [selectedMonth, selectedYear, fetchPayslipsForRun]);
+  }, [selectedMonth, selectedYear, fetchPayslipsForRun, fetchFinalPayslips]);
+
+  const fetchVariableInputs = useCallback(async () => {
+    if (!canManagePayroll) {
+      setVariableRows([]);
+      return;
+    }
+    try {
+      const res = await apiClient.get('/salary-types/variable-input', {
+        params: { year: selectedYear, month: selectedMonth },
+      });
+      setVariableRows(res.data?.data || []);
+    } catch {
+      setVariableRows([]);
+    }
+  }, [canManagePayroll, selectedMonth, selectedYear]);
 
   const fetchReadiness = useCallback(async () => {
     try {
@@ -111,9 +142,10 @@ export default function PayrollCompensation() {
     const timeout = setTimeout(() => {
       fetchRuns();
       fetchReadiness();
+      fetchVariableInputs();
     }, 0);
     return () => clearTimeout(timeout);
-  }, [fetchRuns, fetchReadiness]);
+  }, [fetchRuns, fetchReadiness, fetchVariableInputs]);
 
   useEffect(() => {
     if (activeRun && ['APPROVED', 'PAID'].includes(activeRun.status)) {
@@ -335,18 +367,33 @@ export default function PayrollCompensation() {
   const totalDeductions = payslips.reduce((acc, p) => acc + slipDeductions(p), 0);
   const totalNet = payslips.reduce((acc, p) => acc + parseAmount(p.netPay), 0);
 
-  const filteredPayslips = payslips.filter((slip) => {
+  const matchesSearch = (slip) => {
     const emp = slip.employeeId;
     const name = `${emp?.firstName || ''} ${emp?.lastName || ''}`.toLowerCase();
     const code = String(emp?.employeeCode || emp?.employeeId || '').toLowerCase();
     const term = search.toLowerCase();
     return name.includes(term) || code.includes(term);
-  });
+  };
+  const filteredPayslips = payslips.filter(matchesSearch);
+  const filteredFinalPayslips = finalPayslips.filter(matchesSearch);
 
   const missingData = Array.isArray(activeRun?.validationErrors) ? activeRun.validationErrors : [];
   const allPayslipsCalculated = payslips.length > 0 && payslips.every((slip) => ['CALCULATED', 'APPROVED', 'PAID', 'RETURNED'].includes(slip.status));
   const hasNeedsReview = payslips.some((slip) => slip.status === 'NEEDS_REVIEW');
-  const canApproveRun = activeRun?.status === 'CALCULATED' && missingData.length === 0 && allPayslipsCalculated && !hasNeedsReview;
+  const periodStatus = readiness?.payrollWindow?.periodStatus;
+  const monthEnded = periodStatus === 'CLOSED';
+  const calculatedThrough = activeRun?.calculatedThrough
+    ? String(activeRun.calculatedThrough).slice(0, 10)
+    : '';
+  const calculatedThroughMonthEnd = Boolean(
+    calculatedThrough && readiness?.payrollWindow?.monthEnd && calculatedThrough >= readiness.payrollWindow.monthEnd
+  );
+  const canApproveRun = activeRun?.status === 'CALCULATED'
+    && missingData.length === 0
+    && allPayslipsCalculated
+    && !hasNeedsReview
+    && monthEnded
+    && calculatedThroughMonthEnd;
   const readinessBlocking = (readiness?.items || []).filter((i) => i.status === 'blocking');
   const readinessWarnings = (readiness?.items || []).filter((i) => i.status === 'warning');
   const canCalculate = readiness?.ready !== false;
@@ -369,7 +416,7 @@ export default function PayrollCompensation() {
             Monthly payroll
           </h1>
           <p className="text-xs text-[#4D4D4D] mt-0.5">
-            1. Choose the month. 2. Check salary, joining date, bank and shift. 3. Calculate to see days, attendance, tax and net pay. 4. Approve and lock when every slip is correct.
+            1. Choose the month. 2. Check salary, joining date, bank and shift. 3. Calculate to preview pay through today. 4. After the month ends, recalculate, then approve and lock.
           </p>
         </div>
 
@@ -422,7 +469,13 @@ export default function PayrollCompensation() {
                 <button
                   onClick={handleApprovePayroll}
                   disabled={executing || !canApproveRun}
-                  title={!canApproveRun ? 'Every employee must have a successfully calculated payslip before approval.' : 'Approve and lock this payroll run'}
+                  title={!monthEnded
+                    ? 'This month is still open. Calculate to preview pay through today. Approve after the month ends.'
+                    : !calculatedThroughMonthEnd
+                      ? 'Recalculate after the month ends, then approve.'
+                      : !canApproveRun
+                        ? 'Every employee must have a successfully calculated payslip before approval.'
+                        : 'Approve and lock this payroll run'}
                   className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0070F3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
                 >
                   Approve and lock
@@ -505,6 +558,96 @@ export default function PayrollCompensation() {
         </div>
       )}
 
+      {canManagePayroll && variableRows.length > 0 && (
+        <div className="rounded-lg border border-[#EBEBEB] bg-white p-4 shadow-2xs">
+          <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#171717]">
+            Units and performance for {monthNames[selectedMonth - 1]} {selectedYear}
+          </h2>
+          <p className="mt-1 text-xs text-[#4D4D4D]">
+            Per-unit pay uses the units recorded here. Performance pay adds the metric bonus on top of the prorated base.
+          </p>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#FAFAFA] text-[10px] font-mono uppercase text-[#4D4D4D]">
+                <tr>
+                  <th className="px-3 py-2">Employee</th>
+                  <th className="px-3 py-2">Pay type</th>
+                  <th className="px-3 py-2">This month</th>
+                  <th className="px-3 py-2 text-right">Save</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F5F5F5]">
+                {variableRows.map((row) => (
+                  <tr key={row.employeeId}>
+                    <td className="px-3 py-2 font-bold text-[#171717]">{row.employeeName}</td>
+                    <td className="px-3 py-2 font-mono text-[#4D4D4D]">
+                      {row.payMode === 'PER_UNIT' ? `Per ${row.unitLabel || 'unit'}` : `Performance · ${row.metricSource || 'metric'}`}
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={row.payMode === 'PER_UNIT' ? row.unitsWorked : row.metricValue}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setVariableRows((current) => current.map((item) => (
+                            item.employeeId === row.employeeId
+                              ? { ...item, ...(row.payMode === 'PER_UNIT' ? { unitsWorked: value } : { metricValue: value }) }
+                              : item
+                          )));
+                        }}
+                        className="w-32 rounded border border-[#EBEBEB] px-2 py-1 font-mono text-xs"
+                        placeholder={row.payMode === 'PER_UNIT' ? row.unitLabel || 'units' : row.metricSource || 'metric'}
+                      />
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <button
+                        type="button"
+                        disabled={variableSavingId === row.employeeId}
+                        onClick={async () => {
+                          setVariableSavingId(row.employeeId);
+                          setFeedback(null);
+                          try {
+                            await apiClient.post('/salary-types/variable-input', {
+                              employeeId: row.employeeId,
+                              month: Number(selectedMonth),
+                              year: Number(selectedYear),
+                              unitsWorked: row.payMode === 'PER_UNIT' ? Number(row.unitsWorked || 0) : 0,
+                              metricValue: row.payMode === 'PERFORMANCE_BASED' ? Number(row.metricValue || 0) : 0,
+                            });
+                            setFeedback({ ok: true, text: `${row.employeeName} saved for this month. Recalculate payroll to use it.` });
+                            await fetchVariableInputs();
+                            await fetchReadiness();
+                          } catch (err) {
+                            setFeedback({ ok: false, text: err.response?.data?.message || 'Could not save the monthly figure.' });
+                          } finally {
+                            setVariableSavingId(null);
+                          }
+                        }}
+                        className="rounded bg-[#171717] px-2.5 py-1 text-[10px] font-mono font-bold text-white disabled:opacity-50"
+                      >
+                        {row.recorded ? 'Update' : 'Save'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {periodStatus === 'OPEN' && (
+        <div className="rounded border border-[#D3E5FF] bg-[#F3F8FF] p-3 text-xs text-[#0070F3]">
+          Preview only. Pay is counted through {readiness?.payrollWindow?.today || 'today'}. Approve and lock after {monthNames[selectedMonth - 1]} ends, then recalculate so the full month is included.
+        </div>
+      )}
+      {periodStatus === 'CLOSED' && activeRun?.status === 'CALCULATED' && !calculatedThroughMonthEnd && (
+        <div className="rounded border border-[#F5E6C8] bg-[#FFF8EB] p-3 text-xs text-[#8A6100]">
+          This month has ended. Recalculate before approve and lock, so pay covers the full month.
+        </div>
+      )}
       {activeRun?.status === 'CALCULATED' && missingData.length === 0 && !allPayslipsCalculated && (
         <div className="rounded border border-[#D3E5FF] bg-[#D3E5FF] p-3 text-xs text-[#0070F3]">Approval is locked until every employee has a calculated payslip. Calculated slips: {payslips.filter((slip) => slip.status === 'CALCULATED').length} of {payslips.length}.</div>
       )}
@@ -782,6 +925,69 @@ export default function PayrollCompensation() {
                           className="px-2.5 py-1 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-[#0070F3] text-[10px] font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
                         >
                           {isDownloading ? 'GETTING...' : 'PDF ↓'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="bg-white border border-[#EBEBEB] rounded-lg overflow-hidden shadow-2xs">
+        <div className="px-4 py-3 border-b border-[#EBEBEB]">
+          <h3 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#0070F3]">Final settlement payslips</h3>
+          <p className="mt-1 text-[11px] text-[#4D4D4D]">
+            Employees who completed exit this month. These slips are paid on exit and are not part of the monthly run.
+          </p>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-[#EBEBEB] bg-[#FAFAFA] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">
+                <th className="py-3 px-4">Employee</th>
+                <th className="py-3 px-4">Days</th>
+                <th className="py-3 px-4">Net pay</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F5F5F5] text-xs">
+              {filteredFinalPayslips.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center font-mono text-xs text-[#4D4D4D]">
+                    No final settlement payslips for {monthNames[selectedMonth - 1]} {selectedYear}.
+                  </td>
+                </tr>
+              ) : (
+                filteredFinalPayslips.map((slip) => {
+                  const emp = slip.employeeId;
+                  return (
+                    <tr key={slip._id}>
+                      <td className="py-3.5 px-4">
+                        <div className="font-bold text-[#171717]">
+                          {emp ? `${emp.firstName || ''} ${emp.lastName || ''}`.trim() : 'Staff Member'}
+                        </div>
+                        <div className="text-[10px] font-mono text-[#4D4D4D]">
+                          {emp?.employeeCode || emp?.employeeId || 'EMP'}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 font-mono">{slip.payableDays ?? 0} / {slip.totalBasisDays || 0}</td>
+                      <td className="py-3.5 px-4 font-mono font-bold text-[#0070F3]">{formatAmount(slip.netPay)} PKR</td>
+                      <td className="py-3.5 px-4">
+                        <span className="inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold uppercase border bg-[#D3E5FF] text-[#0070F3] border-[#D3E5FF]">
+                          {slip.status}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setInspectSlip(slip)}
+                          className="px-2.5 py-1 bg-white hover:bg-[#FAFAFA] border border-[#EBEBEB] text-[#171717] text-[10px] font-mono font-bold rounded"
+                        >
+                          View slip
                         </button>
                       </td>
                     </tr>

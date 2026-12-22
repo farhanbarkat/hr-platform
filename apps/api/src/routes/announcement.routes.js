@@ -15,9 +15,11 @@ router.use(tenantMiddleware);
 
 // Feed for web & mobile dashboard
 router.get('/feed', getMyAnnouncements);
+router.get('/', getMyAnnouncements);
 
 // Management routes restricted to HR & Admin
 router.post('/', requirePermission('announcement.create'), createAnnouncement);
 router.patch('/:id/deactivate', requirePermission('announcement.update'), deactivateAnnouncement);
+router.patch('/:id/archive', requirePermission('announcement.update'), deactivateAnnouncement);
 
 export default router;

@@ -7,6 +7,7 @@ import {
   generatePresignedUploadUrl,
   generatePresignedDownloadUrl,
   checkS3ObjectExists,
+  hasS3Credentials,
 } from '../utils/s3.js';
 import { uploadCertificateFile, deleteUploadedFile } from '../services/storage.service.js';
 import { scanUploadedFile } from '../services/scanner.service.js';
@@ -209,7 +210,10 @@ export const getDownloadUrl = asyncHandler(async (req, res) => {
   }
 
   // Access Control: Allow Admin/HR or Owning Employee
-  if (req.user.role === 'EMPLOYEE') {
+  const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+  const canReadAll = permissions.includes('*') || permissions.includes('document.read')
+    || ['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN', 'ADMIN'].includes(String(req.user.role || '').toUpperCase());
+  if (!canReadAll) {
     const employee = await Employee.findOne({ _id: document.employeeId, companyId });
     const isSelf = employee && (
       employee.userId?.toString() === req.user._id.toString() ||
@@ -221,9 +225,9 @@ export const getDownloadUrl = asyncHandler(async (req, res) => {
     }
   }
 
-  // Local disk fallback (same as company logos when R2 put fails) is served by express.static('public').
+  // Prefer a private R2/S3 object URL. Local disk is only the development fallback.
   const localFilePath = path.resolve(process.cwd(), 'public/uploads', document.s3Key);
-  if (fs.existsSync(localFilePath)) {
+  if (!hasS3Credentials && fs.existsSync(localFilePath)) {
     const downloadUrl = new URL(
       `/uploads/${document.s3Key.replace(/\\/g, '/')}`,
       `${req.protocol}://${req.get('host')}`

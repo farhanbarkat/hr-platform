@@ -44,8 +44,15 @@ export const validateGeofence = (userLat, userLng, company) => {
     };
   }
 
-  const officeLat = Number(company.worksiteLocation?.latitude ?? 31.5204);
-  const officeLng = Number(company.worksiteLocation?.longitude ?? 74.3587);
+  const officeLat = Number(company.worksiteLocation?.latitude);
+  const officeLng = Number(company.worksiteLocation?.longitude);
+  if (!Number.isFinite(officeLat) || !Number.isFinite(officeLng)) {
+    return {
+      isValid: false,
+      reason: 'Office location is not configured. Ask HR to set the worksite before GPS attendance.',
+      distanceMeters: null,
+    };
+  }
   const allowedRadius = Number(company.allowedRadiusMeters ?? 150);
 
   const distanceMeters = calculateHaversineDistanceMeters(

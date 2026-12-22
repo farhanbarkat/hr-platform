@@ -244,6 +244,22 @@ export default function AppSidebar() {
       isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.READ),
     },
     {
+      label: 'Fingerprint Attendance',
+      path: usesCompanyWorkspace ? '/company-admin/attendance-kiosk' : '/employee/attendance-kiosk',
+      Icon: Icons.Attendance,
+      moduleKey: 'ATTENDANCE',
+      isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.CHECK_IN)
+        || checkAccess(PERMISSIONS.ATTENDANCE.MARK_FOR_OTHERS)
+        || checkAccess(PERMISSIONS.ATTENDANCE.UPDATE),
+    },
+    {
+      label: 'Gate Devices',
+      path: usesCompanyWorkspace ? '/company-admin/biometric-devices' : '/employee/biometric-devices',
+      Icon: Icons.Attendance,
+      moduleKey: 'ATTENDANCE',
+      isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.MANAGE_BIOMETRIC),
+    },
+    {
       label: 'Monthly Reports',
       path: '/company-admin/monthly-reports',
       Icon: Icons.Ledger,
@@ -331,7 +347,11 @@ export default function AppSidebar() {
       path: '/company-admin/finance',
       Icon: Icons.Ledger,
       moduleKey: 'EXPENSES',
-      isAccessible: checkAccess(PERMISSIONS.FINANCE.VIEW_DASHBOARD),
+      isAccessible: checkAnyAccess([
+        PERMISSIONS.FINANCE.VIEW_DASHBOARD,
+        PERMISSIONS.FINANCE.VIEW_OWN,
+        PERMISSIONS.FINANCE.CREATE_EXPENSE,
+      ]),
     },
     {
       label: 'Roles & Delegation',
@@ -363,6 +383,7 @@ export default function AppSidebar() {
     { label: 'Help Desk Queue', path: '/helpdesk', Icon: Icons.Chat, isAccessible: true },
     { label: 'My Helpdesk', path: '/helpdesk/my-tickets', Icon: Icons.Chat, moduleKey: 'HELPDESK', isAccessible: true },
     { label: 'My Attendance & Leaves', path: '/employee/dashboard', Icon: Icons.Attendance, isAccessible: true },
+    { label: 'Fingerprint Attendance', path: '/employee/attendance-kiosk', Icon: Icons.Attendance, isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.CHECK_IN) },
     { label: 'My Payslips', path: '/employee/dashboard', Icon: Icons.Payroll, isAccessible: true },
     { label: 'Company Events', path: '/helpdesk/calendar', Icon: Icons.Calendar, isAccessible: true },
   ];

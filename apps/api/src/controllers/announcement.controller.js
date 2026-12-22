@@ -77,10 +77,12 @@ export const getMyAnnouncements = asyncHandler(async (req, res) => {
   }
 
   // Find calling employee's department and team affiliations
-  const employee = await Employee.findOne({
-    companyId,
-    _id: req.user.employeeId,
-  });
+  const employee = req.user.employeeId
+    ? await Employee.findOne({ companyId, _id: req.user.employeeId })
+    : await Employee.findOne({
+      companyId,
+      $or: [{ userId: req.user._id }, { email: req.user.email ? String(req.user.email).toLowerCase() : '' }],
+    });
 
   const audienceFilters = [{ targetAudience: 'all' }];
 

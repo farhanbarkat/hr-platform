@@ -43,6 +43,8 @@ const WorkforceDirectory = lazy(() => import('./features/admin/WorkforceDirector
 const DepartmentsShifts = lazy(() => import('./features/admin/DepartmentsShifts.jsx'));
 const LeaveOperations = lazy(() => import('./features/admin/LeaveOperations.jsx'));
 const AttendanceTracking = lazy(() => import('./features/admin/TimeAttendance.jsx'));
+const AttendanceKiosk = lazy(() => import('./features/attendance/AttendanceKiosk.jsx'));
+const BiometricDevicesDesk = lazy(() => import('./features/attendance/BiometricDevicesDesk.jsx'));
 const PayrollCompensation = lazy(() => import('./features/admin/PayrollCompensation.jsx'));
 const SalaryConfigurationDesk = lazy(() => import('./features/admin/SalaryConfigurationDesk.jsx'));
 const PromotionWorkflowDesk = lazy(() => import('./features/admin/PromotionWorkflowDesk.jsx'));
@@ -256,6 +258,26 @@ export default function App() {
         >
           <Route path="dashboard" element={<EmployeeDashboard />} />
           <Route
+            path="attendance-kiosk"
+            element={(
+              <ProtectedRoute requiredPermissions={[PERMISSIONS.ATTENDANCE.CHECK_IN, PERMISSIONS.ATTENDANCE.CHECK_OUT, PERMISSIONS.ATTENDANCE.MARK_FOR_OTHERS]}>
+                <FeatureGate moduleKey="ATTENDANCE" title="Fingerprint Attendance">
+                  <AttendanceKiosk />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="biometric-devices"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.ATTENDANCE.MANAGE_BIOMETRIC}>
+                <FeatureGate moduleKey="ATTENDANCE" title="Gate Attendance Devices">
+                  <BiometricDevicesDesk />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
             path="helpdesk"
             element={(
               <FeatureGate moduleKey="HELPDESK" title="My Helpdesk">
@@ -326,6 +348,8 @@ export default function App() {
                   'leave.approve_manager',
                   'attendance.read',
                   'attendance.view_team',
+                  'attendance.mark_for_others',
+                  'attendance.manage_biometric',
                   'payroll.read',
                   'payroll.run',
                   'company.configure',
@@ -403,6 +427,26 @@ export default function App() {
               <ProtectedRoute requiredPermission={PERMISSIONS.ATTENDANCE.READ}>
                 <FeatureGate moduleKey="ATTENDANCE" title="Daily Attendance & Geofencing">
                   <AttendanceTracking />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="attendance-kiosk"
+            element={(
+              <ProtectedRoute requiredPermissions={[PERMISSIONS.ATTENDANCE.CHECK_IN, PERMISSIONS.ATTENDANCE.CHECK_OUT, PERMISSIONS.ATTENDANCE.MARK_FOR_OTHERS]}>
+                <FeatureGate moduleKey="ATTENDANCE" title="Fingerprint Attendance">
+                  <AttendanceKiosk />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="biometric-devices"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.ATTENDANCE.MANAGE_BIOMETRIC}>
+                <FeatureGate moduleKey="ATTENDANCE" title="Gate Attendance Devices">
+                  <BiometricDevicesDesk />
                 </FeatureGate>
               </ProtectedRoute>
             )}
@@ -506,7 +550,7 @@ export default function App() {
           <Route
             path="finance"
             element={(
-              <ProtectedRoute requiredPermission={PERMISSIONS.FINANCE.VIEW_DASHBOARD}>
+              <ProtectedRoute requiredPermissions={[PERMISSIONS.FINANCE.VIEW_DASHBOARD, PERMISSIONS.FINANCE.VIEW_OWN, PERMISSIONS.FINANCE.CREATE_EXPENSE]}>
                 <FeatureGate moduleKey="EXPENSES" title="Expense Claims & Settlements">
                   <FinanceOperationsDesk />
                 </FeatureGate>

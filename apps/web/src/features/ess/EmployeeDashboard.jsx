@@ -85,8 +85,8 @@ export default function EmployeeDashboard() {
     try {
       setSalaryLoading(true);
       const [activeRes, historyRes] = await Promise.all([
-        apiClient.get(`/salaries/employee/${employeeId}/active`).catch(() => ({ data: { data: null } })),
-        apiClient.get(`/salaries/employee/${employeeId}/history`).catch(() => ({ data: { data: [] } }))
+        apiClient.get(`/salary-structures/employee/${employeeId}/active`).catch(() => ({ data: { data: null } })),
+        apiClient.get(`/salary-structures/employee/${employeeId}/history`).catch(() => ({ data: { data: [] } }))
       ]);
 
       setActiveSalary(activeRes.data?.data || activeRes.data || null);
@@ -723,7 +723,10 @@ export default function EmployeeDashboard() {
               <div key={slip._id} className="p-3 bg-[#FAFAFA] border border-[#F5F5F5] rounded flex justify-between items-center gap-3">
                 <div>
                   <div className="text-xs font-bold text-[#171717]">
-                    {new Date(0, slip.payPeriodMonth - 1).toLocaleString('en-US', { month: 'short' })} {slip.payPeriodYear}
+                    {new Date(0, (slip.payPeriodMonth || slip.period?.month || 1) - 1).toLocaleString('en-US', { month: 'short' })} {slip.payPeriodYear || slip.period?.year}
+                    {slip.payslipType === 'FINAL_SETTLEMENT' && (
+                      <span className="block text-[10px] font-mono text-[#0070F3]">Final settlement</span>
+                    )}
                   </div>
                   <div className="text-[10px] font-mono text-[#4D4D4D] mt-0.5">
                     Net: <b className="text-[#171717]">{formatAmount(slip.netPay)} PKR</b>

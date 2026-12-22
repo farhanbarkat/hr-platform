@@ -5,6 +5,7 @@ import {
   approvePayrollRun,
   getPayrollRuns,
   getPayrollRunPayslips,
+  getFinalSettlementPayslips,
   getMyPayslips,
   getPayrollDisbursement,
   exportPayrollDisbursement,
@@ -36,6 +37,7 @@ router.post('/runs/:id/calculate', requirePermission(PERMISSIONS.PAYROLL.RUN), c
 router.post('/runs/:id/approve', requirePermission(PERMISSIONS.PAYROLL.APPROVE), approvePayrollRun);
 router.post('/runs/:id/reverse', requirePermission(PERMISSIONS.PAYROLL.APPROVE), reversePayrollRunHandler);
 router.get('/runs/:id/payslips', requirePermission(PERMISSIONS.PAYROLL.VIEW_PAYSLIPS), getPayrollRunPayslips);
+router.get('/final-settlements', requirePermission(PERMISSIONS.PAYROLL.VIEW_PAYSLIPS), getFinalSettlementPayslips);
 router.post('/runs/:id/arrears', requirePermission(PERMISSIONS.PAYROLL.UPDATE), setPayrollArrears);
 
 // Disbursement (locked runs)

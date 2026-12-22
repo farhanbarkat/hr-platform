@@ -6,6 +6,10 @@ import { LeaveType } from '../models/leaveType.model.js';
 import { Company } from '../models/company.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { availableDays, ensureLeaveBalance } from './leaveBalance.service.js';
+import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
+import { companyTimeZone } from '../utils/companyCalendar.js';
+import { mergeHolidayLists } from '../utils/payrollHolidays.js';
+import { CalendarEvent } from '../models/calendarEvent.model.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -20,27 +24,63 @@ const toUtcDay = (value) => {
  * Leave days between start and end (inclusive). Company weekly off days
  * (0 = Sunday ... 6 = Saturday) are not charged against the quota.
  */
-export const calculateLeaveDays = (startDate, endDate, dayType = 'FULL', weeklyOffDays = []) => {
+export const calculateLeaveDays = (startDate, endDate, dayType = 'FULL', weeklyOffDays = [], holidayDates = []) => {
   const start = toUtcDay(startDate);
   const end = toUtcDay(endDate);
+  const holidays = new Set((holidayDates || []).map((value) => String(value).slice(0, 10)));
+  const isOff = (time) => {
+    const day = new Date(time);
+    const key = day.toISOString().slice(0, 10);
+    return weeklyOffDays.includes(day.getUTCDay()) || holidays.has(key);
+  };
   if (end < start) {
     throw new ApiError(400, 'End date cannot be earlier than start date.');
   }
   if (dayType === 'HALF_FIRST' || dayType === 'HALF_SECOND') {
     if (end !== start) throw new ApiError(400, 'A half-day leave must start and end on the same day.');
-    if (weeklyOffDays.includes(new Date(start).getUTCDay())) {
-      throw new ApiError(400, 'The selected day is already a weekly off day.');
+    if (isOff(start)) {
+      throw new ApiError(400, 'The selected day is already a weekly off or holiday.');
     }
     return 0.5;
   }
   let days = 0;
   for (let t = start; t <= end; t += DAY_MS) {
-    if (!weeklyOffDays.includes(new Date(t).getUTCDay())) days += 1;
+    if (!isOff(t)) days += 1;
   }
   if (days === 0) {
-    throw new ApiError(400, 'The selected dates fall entirely on weekly off days.');
+    throw new ApiError(400, 'The selected dates fall entirely on weekly offs or holidays.');
   }
   return days;
+};
+
+const leaveHolidayDates = async (companyId, startDate, endDate, timeZone) => {
+  const company = await Company.findById(companyId).select('settings.holidays defaultTimezone timezone').lean();
+  const events = await CalendarEvent.find({
+    companyId,
+    type: 'HOLIDAY',
+    $or: [{ teamId: null }, { teamId: { $exists: false } }],
+    startDate: { $lte: new Date(endDate) },
+    endDate: { $gte: new Date(startDate) },
+  }).select('startDate endDate').lean();
+  return mergeHolidayLists([company?.settings?.holidays || [], events], timeZone || companyTimeZone(company));
+};
+
+const employeeOffWeekdays = async (companyId, employeeId, startDate, endDate, fallbackOffs) => {
+  const start = toUtcDay(startDate);
+  const end = toUtcDay(endDate);
+  const offKeys = new Set();
+  let sawShift = false;
+  for (let t = start; t <= end; t += DAY_MS) {
+    const key = new Date(t).toISOString().slice(0, 10);
+    const schedule = await resolveEmployeeScheduleForDate(employeeId, key, companyId);
+    if (schedule && schedule.shiftName !== 'Unassigned') {
+      sawShift = true;
+      if (schedule.isDayOff) offKeys.add(key);
+    } else if (fallbackOffs.includes(new Date(t).getUTCDay())) {
+      offKeys.add(key);
+    }
+  }
+  return { sawShift, offKeys };
 };
 
 export const getCompanyWeeklyOffDays = async (companyId) => {
@@ -86,9 +126,30 @@ export const submitLeaveRequest = async ({
     throw new ApiError(400, 'This leave type is not available. Please choose another one.');
   }
 
+  const employee = await Employee.findOne({ _id: employeeId, companyId });
+  if (employee?.finalSettlementPayslipId) {
+    throw new ApiError(400, 'Leave cannot be requested after the final settlement has been issued.');
+  }
+
+  const company = await Company.findById(companyId).select('settings defaultTimezone timezone').lean();
   const weeklyOffDays = await getCompanyWeeklyOffDays(companyId);
-  const totalDays = calculateLeaveDays(startDate, endDate, dayType, weeklyOffDays);
-  const leaveYear = new Date(startDate).getUTCFullYear();
+  const holidays = await leaveHolidayDates(companyId, startDate, endDate, companyTimeZone(company));
+  const shiftOffs = await employeeOffWeekdays(companyId, employeeId, startDate, endDate, weeklyOffDays);
+  const start = toUtcDay(startDate);
+  const end = toUtcDay(endDate);
+  let totalDays = 0;
+  if (dayType === 'HALF_FIRST' || dayType === 'HALF_SECOND') {
+    totalDays = calculateLeaveDays(startDate, endDate, dayType, [], [...holidays, ...shiftOffs.offKeys]);
+  } else {
+    for (let t = start; t <= end; t += DAY_MS) {
+      const key = new Date(t).toISOString().slice(0, 10);
+      if (holidays.includes(key) || shiftOffs.offKeys.has(key)) continue;
+      if (!shiftOffs.sawShift && weeklyOffDays.includes(new Date(t).getUTCDay())) continue;
+      totalDays += 1;
+    }
+    if (totalDays === 0) throw new ApiError(400, 'The selected dates fall entirely on weekly offs or holidays.');
+  }
+  const leaveYear = Number(String(startDate).slice(0, 4)) || new Date(startDate).getUTCFullYear();
   if (new Date(endDate).getUTCFullYear() !== leaveYear) {
     throw new ApiError(400, 'A leave request cannot span two calendar years. Please split it at 31 December.');
   }
@@ -107,25 +168,30 @@ export const submitLeaveRequest = async ({
 
   // 2. Check the quota and reserve the days atomically (balance is created on demand)
   const balance = await ensureLeaveBalance({ companyId, employeeId, leaveType, year: leaveYear });
-  const reserved = await LeaveBalance.findOneAndUpdate(
-    {
-      _id: balance._id,
-      $expr: { $gte: [{ $subtract: ['$remaining', '$pending'] }, totalDays] },
-    },
-    { $inc: { pending: totalDays } },
-    { new: true }
-  );
-  if (!reserved) {
-    const free = availableDays(balance);
-    throw new ApiError(
-      400,
-      `Not enough ${leaveType.name} left. You requested ${totalDays} day(s) but only ${free} day(s) are available` +
-        (balance.pending ? ` (${balance.pending} day(s) are waiting for approval).` : '.')
+  const allowNegative = leaveType.isPaid === false && company?.settings?.allowUnpaidNegativeBalance === true;
+  let reserved = null;
+  if (!allowNegative) {
+    reserved = await LeaveBalance.findOneAndUpdate(
+      {
+        _id: balance._id,
+        $expr: { $gte: [{ $subtract: ['$remaining', '$pending'] }, totalDays] },
+      },
+      { $inc: { pending: totalDays } },
+      { new: true }
     );
+    if (!reserved) {
+      const free = availableDays(balance);
+      throw new ApiError(
+        400,
+        `Not enough ${leaveType.name} left. You requested ${totalDays} day(s) but only ${free} day(s) are available` +
+          (balance.pending ? ` (${balance.pending} day(s) are waiting for approval).` : '.')
+      );
+    }
+  } else {
+    await LeaveBalance.updateOne({ _id: balance._id }, { $inc: { pending: totalDays } });
   }
 
   // 3. Determine initial status based on Manager availability (Auto-escalation)
-  const employee = await Employee.findOne({ _id: employeeId, companyId });
   
   let initialStatus = 'PENDING_MANAGER';
   let isEscalated = false;
@@ -188,6 +254,12 @@ export const approveByManager = async ({
   // Self-approval block
   if (request.employeeId.toString() === approverEmployeeId.toString()) {
     throw new ApiError(403, 'Self-approval is blocked: You cannot approve your own leave request.');
+  }
+
+  const applicant = await Employee.findOne({ _id: request.employeeId, companyId }).select('managerId reportingManagerId reportsTo');
+  const managerId = request.assignedManagerId || applicant?.managerId || applicant?.reportingManagerId || applicant?.reportsTo;
+  if (managerId && String(managerId) !== String(approverEmployeeId)) {
+    throw new ApiError(403, 'You can approve leave only for employees who report to you.');
   }
 
   request.status = 'PENDING_HR';
@@ -306,6 +378,7 @@ export const rejectLeaveRequest = async ({
   approverEmployeeId,
   rejectionReason,
   companyId,
+  asHr = false,
 }) => {
   const request = await LeaveRequest.findOne({ _id: requestId, companyId });
 
@@ -319,6 +392,14 @@ export const rejectLeaveRequest = async ({
 
   if (request.employeeId.toString() === approverEmployeeId.toString()) {
     throw new ApiError(403, 'Self-action blocked: You cannot reject your own leave request.');
+  }
+
+  if (request.status === 'PENDING_MANAGER' && !asHr) {
+    const applicant = await Employee.findOne({ _id: request.employeeId, companyId }).select('managerId reportingManagerId reportsTo');
+    const managerId = request.assignedManagerId || applicant?.managerId || applicant?.reportingManagerId || applicant?.reportsTo;
+    if (managerId && String(managerId) !== String(approverEmployeeId)) {
+      throw new ApiError(403, 'You can reject leave only for employees who report to you.');
+    }
   }
 
   await releaseReservedQuota(request);

@@ -8,8 +8,11 @@ import {
   PAYROLL_SKIP_LABELS,
   payrollEligibility,
   payrollSkipReason,
-  resolveEffectiveSalary,
 } from '../utils/payrollCalculator.js';
+import { requiresVariableInput, resolvePayrollSalary } from '../utils/payrollSalaryType.js';
+import { VariablePayrollInput } from '../models/variablePayrollInput.model.js';
+import { payrollAbsenceSettings } from './payrollCompanyConfig.service.js';
+import { companyTodayDate, companyTodayIso, monthEndIso, payrollPeriodStatus } from '../utils/companyCalendar.js';
 
 /**
  * Payroll readiness for the month that contains `periodEnd`. Uses the same
@@ -40,7 +43,10 @@ export async function getCompanyReadiness(companyId, periodEnd = new Date()) {
       .lean(),
   ]);
 
-  const employees = candidates.filter((employee) => payrollEligibility(employee, year, month).eligible);
+  const todayIso = companyTodayIso(company);
+  const asOfDate = companyTodayDate(company);
+  const periodStatus = payrollPeriodStatus(year, month, todayIso);
+  const employees = candidates.filter((employee) => payrollEligibility(employee, year, month, asOfDate).eligible);
 
   const settings = company?.settings || {};
   const structures = await SalaryStructure.find({
@@ -48,7 +54,8 @@ export async function getCompanyReadiness(companyId, periodEnd = new Date()) {
     effectiveFrom: { $lte: monthEnd },
   })
     .sort({ effectiveFrom: -1 })
-    .select('employeeId effectiveFrom basicPay allowances')
+    .select('employeeId effectiveFrom basicPay allowances salaryTypeId')
+    .populate('salaryTypeId')
     .lean();
   const structureByEmployee = new Map();
   for (const structure of structures) {
@@ -56,14 +63,17 @@ export async function getCompanyReadiness(companyId, periodEnd = new Date()) {
   }
 
   const missingSalary = [];
+  const missingVariableInput = [];
   const missingJoiningDate = [];
   const missingBankDetails = [];
   const pendingBankChanges = [];
   const skipped = [];
   let usingCompanyDefault = 0;
+  const variableInputs = await VariablePayrollInput.find({ companyId, month, year }).select('employeeId').lean();
+  const employeesWithVariableInput = new Set(variableInputs.map((row) => String(row.employeeId)));
   for (const employee of employees) {
     const name = `${employee.firstName || ''} ${employee.lastName || ''}`.trim() || String(employee._id);
-    const salary = resolveEffectiveSalary({
+    const salary = resolvePayrollSalary({
       structure: structureByEmployee.get(String(employee._id)),
       employee,
       company,
@@ -76,6 +86,15 @@ export async function getCompanyReadiness(companyId, periodEnd = new Date()) {
     }
     if (!salary) missingSalary.push({ employeeId: employee._id, employeeName: name });
     else if (salary.source === 'COMPANY_DEFAULT') usingCompanyDefault += 1;
+    if (salary && requiresVariableInput(salary.payMode) && !employeesWithVariableInput.has(String(employee._id))) {
+      missingVariableInput.push({
+        employeeId: employee._id,
+        employeeName: name,
+        reason: salary.payMode === 'PER_UNIT'
+          ? `Record ${salary.unitLabel || 'units'} worked for this month.`
+          : `Record the ${salary.metricSource || 'performance'} figure for this month.`,
+      });
+    }
     if (!employee.dateOfJoining) {
       missingJoiningDate.push({ employeeId: employee._id, employeeName: name });
     }
@@ -126,6 +145,15 @@ export async function getCompanyReadiness(companyId, periodEnd = new Date()) {
     { key: 'defaultShift', label: 'Default shift', status: shift > 0 ? 'ok' : 'blocking' },
     salaryItem,
     {
+      key: 'variablePayrollInput',
+      label: missingVariableInput.length
+        ? 'Per-unit or performance employees are missing this month\'s units or metric'
+        : 'Variable salary inputs are recorded for this month',
+      hint: 'Enter units or the performance figure on the payroll page before calculating.',
+      status: missingVariableInput.length ? 'blocking' : 'ok',
+      missing: missingVariableInput,
+    },
+    {
       key: 'payrollExclusions',
       label: skipped.length
         ? `${skipped.length} not paid through this payroll (excluded, final settlement already paid, or Company Admin without a salary)`
@@ -149,10 +177,15 @@ export async function getCompanyReadiness(companyId, periodEnd = new Date()) {
     },
     {
       key: 'absenceDeduction',
-      label: settings.absenceDeductionReviewed && settings.deductAbsentDays === false
-        ? 'Absence deduction is turned off. Absent days will not reduce pay.'
-        : 'Absent working days reduce pay',
-      status: settings.absenceDeductionReviewed && settings.deductAbsentDays === false ? 'warning' : 'ok',
+      label: (() => {
+        const absence = payrollAbsenceSettings(settings);
+        if (!absence.deductAbsentDays) return 'Absence deduction is turned off. Absent days will not reduce pay.';
+        if (absence.missingAttendancePolicy === 'warn') {
+          return 'Recorded absences reduce pay. Missing punches are counted and shown as a warning.';
+        }
+        return 'Recorded absences and missing punches reduce pay';
+      })(),
+      status: payrollAbsenceSettings(settings).deductAbsentDays ? 'ok' : 'warning',
       missing: [],
     },
     {
@@ -165,9 +198,25 @@ export async function getCompanyReadiness(companyId, periodEnd = new Date()) {
     },
   ];
 
+  if (periodStatus === 'FUTURE') {
+    items.unshift({
+      key: 'payrollPeriod',
+      label: 'This payroll month has not started yet',
+      hint: 'Calculate payroll only for the current month or a month that has already started.',
+      status: 'blocking',
+      missing: [],
+    });
+  }
+
   return {
     ready: !items.some((item) => item.status === 'blocking'),
     items,
     periodEnd,
+    payrollWindow: {
+      today: todayIso,
+      periodStatus,
+      monthEnd: monthEndIso(year, month),
+      canApprove: periodStatus === 'CLOSED',
+    },
   };
 }

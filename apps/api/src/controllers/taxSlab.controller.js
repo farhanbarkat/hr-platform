@@ -26,7 +26,14 @@ export const upsertTaxSlab = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Country, taxYear, and at least one slab bracket are required.');
   }
 
-  const sortedSlabs = [...slabs].sort((a, b) => a.minIncome - b.minIncome);
+  const sortedSlabs = [...slabs]
+    .sort((a, b) => a.minIncome - b.minIncome)
+    .map((slab) => ({
+      minIncome: Number(slab.minIncome) || 0,
+      maxIncome: slab.maxIncome === '' || slab.maxIncome == null ? null : Number(slab.maxIncome),
+      rate: Number(slab.rate) || 0,
+      fixedAmount: Number(slab.fixedAmount ?? slab.baseTax ?? slab.fixedTax ?? 0) || 0,
+    }));
 
   if (isActive !== false) {
     await TaxSlab.updateMany(

@@ -13,8 +13,12 @@ const asDate = (value) => (value ? new Date(value) : null);
 
 const dateKey = (date) => date.toISOString().slice(0, 10);
 
-const isWorkingDay = (date, weeklyOffDays, holidays) =>
-  !weeklyOffDays.includes(date.getUTCDay()) && !holidays.has(dateKey(date));
+const isWorkingDay = (date, weeklyOffDays, holidays, dayOffDates = null) => {
+  const key = dateKey(date);
+  if (holidays.has(key)) return false;
+  if (dayOffDates) return !dayOffDates.has(key);
+  return !weeklyOffDays.includes(date.getUTCDay());
+};
 
 const asUtcDay = (value) => {
   const date = value instanceof Date ? value : new Date(value);
@@ -84,6 +88,8 @@ export function calculatePayrollUnpaidDays({
     if (leaveStart < start || leaveStart > end || leaveEnd < start || leaveEnd > end) continue;
 
     for (let day = leaveStart; day <= leaveEnd; day = new Date(day.getTime() + 86400000)) {
+      // Weekly offs and holidays stay paid. Unpaid leave is charged only on working days.
+      if (isDayOff(day)) continue;
       if (!isPayableDay(day)) continue;
       const key = dateKey(day);
       const dayLeave = leaveDaysByDate.get(key) || { paid: 0, unpaid: 0 };
@@ -112,6 +118,9 @@ export function calculatePayrollUnpaidDays({
   let absentDays = 0;
   let unexcusedAbsentDays = 0;
   const deductAbsentDays = settings.deductAbsentDays !== false;
+  // Tests and older callers omit the policy and keep deducting missing punches.
+  // Company payroll passes the stored policy: warn counts the day, deduct reduces pay.
+  const deductMissingPunches = settings.missingAttendancePolicy !== 'warn';
 
   for (let day = new Date(start); day <= end; day = new Date(day.getTime() + 86400000)) {
     const key = dateKey(day);
@@ -119,7 +128,10 @@ export function calculatePayrollUnpaidDays({
     if (!isWorkingDayForAbsence(day)) continue;
 
     const record = attendanceByDate.get(key);
-    const status = record?.status === 'MISSING_CHECKOUT' ? 'ABSENT' : record?.status;
+    const todayKey = today ? dateKey(today) : null;
+    const openPastPunch = record?.checkInTime && !record.checkOutTime && todayKey && key < todayKey;
+    const rawStatus = record?.status === 'MISSING_CHECKOUT' || openPastPunch ? 'ABSENT' : record?.status;
+    const status = rawStatus;
     if (PRESENT_STATUSES.has(status)) presentDays += 1;
     else if (status === 'HALF_DAY') presentDays += 0.5;
 
@@ -132,7 +144,9 @@ export function calculatePayrollUnpaidDays({
     const excusedUnits = Math.min(1, leaveDay.paid + leaveDay.unpaid);
     const unexcused = Math.max(0, absentUnits - excusedUnits);
     absentDays += unexcused;
+    const missingPunch = !record;
     if (!deductAbsentDays || unexcused <= 0) continue;
+    if (missingPunch && !deductMissingPunches) continue;
     unexcusedAbsentDays += unexcused;
     unpaidDaysByDate.push({ date: key, units: unexcused, reason: 'UNEXCUSED_ABSENCE' });
   }
@@ -154,17 +168,20 @@ const INACTIVE_STATUSES = ['RESIGNED', 'TERMINATED'];
 /**
  * The part of the payroll month the employee was employed:
  *   activeStart = max(1st of month, joining date)
- *   activeEnd   = min(last day of month, lastWorkingDate)
+ *   activeEnd   = min(last day of month, lastWorkingDate, asOfDate)
+ * asOfDate stops an open month from paying days that have not happened yet.
  * Dates are compared as calendar days (time of day ignored). Returns
  * { activeStart, activeEnd, isActiveInPeriod, joinedMidMonth, exitedMidMonth }.
  */
-export function resolveEmploymentWindow(employee, year, month) {
+export function resolveEmploymentWindow(employee, year, month, asOfDate = null) {
   const monthStart = new Date(Date.UTC(year, month - 1, 1));
   const monthEnd = new Date(Date.UTC(year, month, 0));
   const joiningDate = asUtcDay(employee?.joiningDate || employee?.dateOfJoining);
   const lastWorkingDate = asUtcDay(employee?.lastWorkingDate || employee?.exitDate);
+  const asOf = asUtcDay(asOfDate);
   const activeStart = joiningDate && joiningDate > monthStart ? joiningDate : monthStart;
-  const activeEnd = lastWorkingDate && lastWorkingDate < monthEnd ? lastWorkingDate : monthEnd;
+  let activeEnd = lastWorkingDate && lastWorkingDate < monthEnd ? lastWorkingDate : monthEnd;
+  if (asOf && asOf >= monthStart && asOf < activeEnd) activeEnd = asOf;
   return {
     monthStart,
     monthEnd,
@@ -183,8 +200,8 @@ export function resolveEmploymentWindow(employee, year, month) {
  * - RESIGNED/TERMINATED within the month   -> yes (final, prorated payslip)
  * - RESIGNED/TERMINATED with no exit date  -> 'MISSING_EXIT_DATE'
  */
-export function payrollEligibility(employee, year, month) {
-  const window = resolveEmploymentWindow(employee, year, month);
+export function payrollEligibility(employee, year, month, asOfDate = null) {
+  const window = resolveEmploymentWindow(employee, year, month, asOfDate);
   const hasExitDate = Boolean(asUtcDay(employee?.lastWorkingDate || employee?.exitDate));
   if (INACTIVE_STATUSES.includes(employee?.employmentStatus) && !hasExitDate) {
     return { eligible: false, reason: 'MISSING_EXIT_DATE', window };
@@ -210,23 +227,26 @@ export function calculateEmployeeMonthlyPay({
   month,
   unpaidDays = 0,
   loanEmi = 0,
+  asOfDate = null,
+  dayOffDates = null,
 }) {
   const settings = companyConfig?.settings || companyConfig || {};
   const calculationBasis = settings.salaryCalculationBasis || 'CALENDAR_DAYS';
   const weeklyOffDays = Array.isArray(settings.weeklyOffDays) ? settings.weeklyOffDays : [0];
   const configuredHolidays = settings.holidays || settings.payrollHolidays || [];
   const holidays = new Set(configuredHolidays.map((holiday) => dateKey(asDate(holiday))));
+  const offDates = dayOffDates ? new Set([...dayOffDates].map((value) => String(value).slice(0, 10))) : null;
   const monthEnd = new Date(Date.UTC(year, month, 0));
   const totalCalendarDays = monthEnd.getUTCDate();
   const workingDays = [];
 
   for (let day = 1; day <= totalCalendarDays; day += 1) {
     const date = new Date(Date.UTC(year, month - 1, day));
-    if (isWorkingDay(date, weeklyOffDays, holidays)) workingDays.push(date);
+    if (isWorkingDay(date, weeklyOffDays, holidays, offDates)) workingDays.push(date);
   }
 
   const totalBasisDays = calculationBasis === 'WORKING_DAYS' ? workingDays.length : totalCalendarDays;
-  const { activeStart, activeEnd, isActiveInPeriod } = resolveEmploymentWindow(employee, year, month);
+  const { activeStart, activeEnd, isActiveInPeriod } = resolveEmploymentWindow(employee, year, month, asOfDate);
   const payableDays = !isActiveInPeriod
     ? 0
     : calculationBasis === 'WORKING_DAYS'
@@ -331,13 +351,14 @@ export function buildSalarySegments({
   calculationBasis = 'CALENDAR_DAYS',
   weeklyOffDays = [0],
   holidays = new Set(),
+  dayOffDates = null,
 }) {
   const monthEnd = new Date(Date.UTC(year, month, 0));
   const totalCalendarDays = monthEnd.getUTCDate();
   const workingDays = [];
   for (let day = 1; day <= totalCalendarDays; day += 1) {
     const date = new Date(Date.UTC(year, month - 1, day));
-    if (isWorkingDay(date, weeklyOffDays, holidays)) workingDays.push(date);
+    if (isWorkingDay(date, weeklyOffDays, holidays, dayOffDates)) workingDays.push(date);
   }
   const totalBasisDays = calculationBasis === 'WORKING_DAYS' ? workingDays.length : totalCalendarDays;
 
@@ -447,7 +468,8 @@ export function calculateSegmentUnpaidLeaveDeduction({
     unpaidDays += units;
     const key = typeof entry.date === 'string' ? entry.date : dateKey(asUtcDay(entry.date));
     const rateInfo = rateByDate?.get?.(key);
-    const dayRate = fixedFine != null
+    const useFixedFine = fixedFine != null && entry.reason === 'UNPAID_LEAVE';
+    const dayRate = useFixedFine
       ? Number(fixedFine) || 0
       : (rateInfo?.dayRate
         ?? (rateInfo && totalBasisDays > 0
@@ -480,13 +502,16 @@ export function calculateEmployeeMonthlyPayWithSalaryHistory({
   unpaidDaysByDate = null,
   loanEmi = 0,
   structures = [],
+  asOfDate = null,
+  dayOffDates = null,
 }) {
   const settings = companyConfig?.settings || companyConfig || {};
   const calculationBasis = settings.salaryCalculationBasis || 'CALENDAR_DAYS';
   const weeklyOffDays = Array.isArray(settings.weeklyOffDays) ? settings.weeklyOffDays : [0];
   const configuredHolidays = settings.holidays || settings.payrollHolidays || [];
   const holidays = new Set(configuredHolidays.map((holiday) => dateKey(asDate(holiday))));
-  const { activeStart, activeEnd, isActiveInPeriod } = resolveEmploymentWindow(employee, year, month);
+  const offDates = dayOffDates ? new Set([...dayOffDates].map((value) => String(value).slice(0, 10))) : null;
+  const { activeStart, activeEnd, isActiveInPeriod } = resolveEmploymentWindow(employee, year, month, asOfDate);
 
   const normalizedUnpaidByDate = Array.isArray(unpaidDaysByDate)
     ? unpaidDaysByDate
@@ -503,6 +528,8 @@ export function calculateEmployeeMonthlyPayWithSalaryHistory({
           ? normalizedUnpaidByDate.reduce((sum, d) => sum + (Number(d.units) || 0), 0)
           : unpaidDays,
         loanEmi,
+        asOfDate,
+        dayOffDates,
       }),
       salarySegments: [],
       unpaidLeaveLines: [],
@@ -520,6 +547,7 @@ export function calculateEmployeeMonthlyPayWithSalaryHistory({
     calculationBasis,
     weeklyOffDays,
     holidays,
+    dayOffDates: offDates,
   });
 
   const blendedDayRate = segmented.totalBasisDays > 0
@@ -570,6 +598,8 @@ export function calculateEmployeeMonthlyPayWithSalaryHistory({
         month,
         unpaidDays,
         loanEmi,
+        asOfDate,
+        dayOffDates,
       }),
       salarySegments: segmented.segments,
       unpaidLeaveLines: [],
@@ -592,6 +622,8 @@ export function calculateEmployeeMonthlyPayWithSalaryHistory({
       month,
       unpaidDays: excessUnpaidDays,
       loanEmi,
+      asOfDate,
+      dayOffDates,
     });
     // Override unpaid with segment-day math so half-days / dated maps stay consistent.
     const requestedLoanEmi = Math.max(0, Number(loanEmi) || 0);

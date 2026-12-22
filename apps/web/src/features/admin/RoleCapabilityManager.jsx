@@ -40,6 +40,8 @@ const PERMISSION_CATALOG = [
       { key: PERMISSIONS.ATTENDANCE.CHECK_IN, label: 'Self Punch-in Capability' },
       { key: PERMISSIONS.ATTENDANCE.CHECK_OUT, label: 'Self Punch-out Capability' },
       { key: PERMISSIONS.ATTENDANCE?.UPDATE || 'attendance.update', label: 'Manual Punch Correction & Override' },
+      { key: PERMISSIONS.ATTENDANCE?.MARK_FOR_OTHERS || 'attendance.mark_for_others', label: 'Mark Attendance For Other Employees' },
+      { key: PERMISSIONS.ATTENDANCE?.MANAGE_BIOMETRIC || 'attendance.manage_biometric', label: 'Manage Fingerprint Readers & Gate Devices' },
     ],
   },
   {
@@ -110,6 +112,8 @@ const describePermission = (key) => {
     'attendance.check_in': 'Record your own check-in from the app.',
     'attendance.check_out': 'Record your own check-out from the app.',
     'attendance.update': 'Correct or override punch records.',
+    'attendance.mark_for_others': 'Mark check-in and check-out for another employee from the app or fingerprint kiosk.',
+    'attendance.manage_biometric': 'Enroll fingerprints and register gate attendance devices.',
     'leave.read': 'Browse leave requests across the organization.',
     'leave.view_team': 'See leave requests from direct reports.',
     'leave.approve_manager': 'First-line approval on team leave requests.',

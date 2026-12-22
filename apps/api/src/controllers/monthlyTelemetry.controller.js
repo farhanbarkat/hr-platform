@@ -29,7 +29,14 @@ const monthBounds = (month, year) => {
 
 const getScope = (req) => {
   const role = String(req.user?.role || '').toUpperCase();
-  if (role === 'MANAGER') return { reportingManagerId: req.user.employeeId };
+  if (role === 'MANAGER') {
+    return {
+      $or: [
+        { reportingManagerId: req.user.employeeId },
+        { managerId: req.user.employeeId },
+      ],
+    };
+  }
   if (role === 'EMPLOYEE') return { _id: req.user.employeeId };
   return {};
 };
@@ -171,7 +178,7 @@ export const getMonthlyTelemetry = asyncHandler(async (req, res) => {
 
   const bounds = monthBounds(month, year);
   const scope = getScope(req);
-  if (req.user?.role === 'MANAGER' && !scope.reportingManagerId) {
+  if (req.user?.role === 'MANAGER' && !req.user?.employeeId) {
     throw new ApiError(403, 'Manager account is not linked to an employee profile.');
   }
   if (req.user?.role === 'EMPLOYEE' && !scope._id) {

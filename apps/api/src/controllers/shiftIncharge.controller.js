@@ -91,7 +91,7 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
     AttendanceRecord.find({
       companyId,
       employeeId: { $in: assignedEmployeeIds },
-      date: { $gte: today, $lte: endOfToday },
+      date: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
     }).lean(),
 
     LeaveRequest.find({

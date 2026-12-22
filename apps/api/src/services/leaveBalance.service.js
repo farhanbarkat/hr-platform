@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { LeaveType } from '../models/leaveType.model.js';
 import { LeaveBalance } from '../models/leaveBalance.model.js';
 import { Employee } from '../models/employee.model.js';
+import { carryForwardDays } from '../utils/leaveCarryForward.js';
 
 /**
  * Ensures default leave types exist for a company
@@ -86,6 +87,9 @@ export const initializeCompanyLeaveBalances = async (companyId, targetYear = new
   }
 
   const result = await LeaveBalance.bulkWrite(bulkOps);
+  for (const emp of employees) {
+    await applyCarryForwardForEmployee(compId, emp._id, targetYear);
+  }
   return {
     employeesCount: employees.length,
     leaveTypesCount: activeLeaveTypes.length,
@@ -94,6 +98,48 @@ export const initializeCompanyLeaveBalances = async (companyId, targetYear = new
     modifiedCount: result.modifiedCount,
   };
 };
+
+/**
+ * Add last year's unused days once, up to the leave type carry-forward limit.
+ * Balances created before this rule are updated the next time they are opened.
+ */
+async function applyCarryForwardForEmployee(companyId, employeeId, year, session = null) {
+  const typesQuery = LeaveType.find({ companyId, isActive: { $ne: false } })
+    .select('_id carryForwardMax')
+    .lean();
+  if (session) typesQuery.session(session);
+  const types = await typesQuery;
+  for (const leaveType of types) {
+    const balanceQuery = LeaveBalance.findOne({
+      companyId,
+      employeeId,
+      leaveTypeId: leaveType._id,
+      year,
+    });
+    if (session) balanceQuery.session(session);
+    const balance = await balanceQuery;
+    if (!balance || balance.carryApplied) continue;
+
+    const previousQuery = LeaveBalance.findOne({
+      companyId,
+      employeeId,
+      leaveTypeId: leaveType._id,
+      year: year - 1,
+    }).select('remaining');
+    if (session) previousQuery.session(session);
+    const previous = await previousQuery;
+    const carry = carryForwardDays(previous?.remaining, leaveType.carryForwardMax);
+
+    await LeaveBalance.updateOne(
+      { _id: balance._id, carryApplied: { $ne: true } },
+      {
+        $inc: { allotted: carry, remaining: carry },
+        $set: { carriedForward: carry, carryApplied: true },
+      },
+      { session }
+    );
+  }
+}
 
 /**
  * Atomic Balance Deduction on Leave Approval (Prevents Race Conditions)
@@ -182,6 +228,7 @@ export const ensureEmployeeLeaveBalances = async (
     types.map((lt) => balanceUpsertOp(compId, empId, lt, year)),
     { ordered: false, session }
   );
+  await applyCarryForwardForEmployee(compId, empId, year, session);
 };
 
 /** Get (creating if needed) the balance row for one employee, type and year. */
@@ -189,6 +236,7 @@ export const ensureLeaveBalance = async ({ companyId, employeeId, leaveType, yea
   const compId = toObjectId(companyId);
   const empId = toObjectId(employeeId);
   await LeaveBalance.bulkWrite([balanceUpsertOp(compId, empId, leaveType, year)], { session });
+  await applyCarryForwardForEmployee(compId, empId, year, session);
   return LeaveBalance.findOne({ companyId: compId, employeeId: empId, leaveTypeId: leaveType._id, year }).session(session);
 };
 
@@ -203,6 +251,9 @@ export const provisionLeaveTypeForCompany = async (leaveType, year = new Date().
     employeeIds.map((empId) => balanceUpsertOp(compId, empId, leaveType, year)),
     { ordered: false }
   );
+  for (const empId of employeeIds) {
+    await applyCarryForwardForEmployee(compId, empId, year);
+  }
   return result.upsertedCount;
 };
 

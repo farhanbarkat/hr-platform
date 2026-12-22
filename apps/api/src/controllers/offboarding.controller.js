@@ -7,7 +7,8 @@ import { Offboarding } from '../models/offboarding.model.js';
 import { ClearanceChecklistItem } from '../models/clearanceChecklist.model.js';
 import { Employee } from '../models/employee.model.js';
 import { User } from '../models/user.model.js';
-import { generateFinalSettlement } from '../services/finalSettlement.service.js';
+import { generateFinalSettlement, emailFinalSettlementPayslip } from '../services/finalSettlement.service.js';
+import { Payslip } from '../models/payslip.model.js';
 import { plainMoney } from '../utils/money.js';
 import { LetterTemplateService } from '../services/letterTemplate.service.js';
 import { NotificationService } from '../services/notification.service.js';
@@ -337,6 +338,17 @@ export const completeExit = asyncHandler(async (req, res) => {
     offboarding = await Offboarding.findOne({ _id: id, companyId }).populate('employeeId');
   }
 
+  const settlementPayslip = await Payslip.findOne({
+    _id: offboarding.finalSettlementPayslipId,
+    companyId,
+  }).select('status').lean();
+  if (!settlementPayslip) {
+    throw new ApiError(400, 'Final payroll is required before the exit can be completed.');
+  }
+  if (settlementPayslip.status === 'NEEDS_REVIEW') {
+    throw new ApiError(400, 'Final payroll needs review before the exit can be completed.');
+  }
+
   if (!['settled', 'cleared'].includes(offboarding.status)) {
     throw new ApiError(400, `Cannot complete exit while status is '${offboarding.status}'. Clearance and final payroll are required.`);
   }
@@ -413,14 +425,24 @@ export const completeExit = asyncHandler(async (req, res) => {
     }
   }
 
+  const emailSent = await emailFinalSettlementPayslip({
+    companyId,
+    employeeId: employee._id,
+    payslipId: offboarding.finalSettlementPayslipId,
+    lastWorkingDate: offboarding.lastWorkingDate,
+  });
+
   return res.status(200).json(
     new ApiResponse(
       200,
       {
         offboarding,
+        emailSent,
         downloadPortalUrl: `/api/v1/offboarding/secure-access/${secureToken}`,
       },
-      'Employee exit completed. User login disabled, employment status updated, and letters published.'
+      emailSent
+        ? 'Employee exit completed. Final payroll is on the payroll page and was emailed to the employee.'
+        : 'Employee exit completed. Final payroll is on the payroll page, but the email could not be sent.'
     )
   );
 });
@@ -470,7 +492,7 @@ export const getCompanyOffboardings = asyncHandler(async (req, res) => {
     .populate('employeeId', 'firstName lastName employeeId designation email employmentStatus')
     .populate('initiatedBy', 'email role')
     .populate('acknowledgedBy', 'email role')
-    .populate('finalSettlementPayslipId', 'netPay status period payableDays totalBasisDays earnings deductions settlement')
+    .populate('finalSettlementPayslipId', 'netPay status period payableDays totalBasisDays earnings deductions settlement attendanceSummary payslipType')
     .select('-secureAccessToken -secureTokenExpiresAt')
     .sort({ createdAt: -1 });
 

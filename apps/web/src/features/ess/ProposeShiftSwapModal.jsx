@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import { localTodayIso } from '../../lib/localDate.js';
 
 export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed }) {
   const [peers, setPeers] = useState([]);
@@ -8,7 +9,7 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
 
   const [formData, setFormData] = useState({
     targetEmployeeId: '',
-    swapDate: new Date().toISOString().split('T')[0],
+    swapDate: localTodayIso(),
     reason: '',
   });
 
@@ -82,7 +83,6 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
       await apiClient.post('/shift-swaps', {
         targetEmployeeId: formData.targetEmployeeId,
         requesterShiftAssignmentId: selectedMyShift._id,
-        targetShiftAssignmentId: selectedMyShift._id, // Counter assignment fallback
         swapDate: formData.swapDate,
         reason: formData.reason || 'Personal schedule adjustment',
       });
@@ -192,7 +192,7 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
               <input
                 type="date"
                 required
-                min={new Date().toISOString().split('T')[0]}
+                min={localTodayIso()}
                 value={formData.swapDate}
                 onChange={(e) => setFormData({ ...formData, swapDate: e.target.value })}
                 className="w-full p-2 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3] bg-white font-mono"

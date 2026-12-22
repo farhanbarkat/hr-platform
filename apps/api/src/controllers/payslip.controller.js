@@ -3,9 +3,53 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
 import { Payslip } from '../models/payslip.model.js';
 import { PayslipAdjustment } from '../models/payslipAdjustment.model.js';
+import { Employee } from '../models/employee.model.js';
 import { PayslipPdfService } from '../services/payslipPdf.service.js';
 import mongoose from 'mongoose';
-import { plainMoney } from '../utils/money.js';
+import { plainMoney, toMoneyNumber, withEmployeeCode } from '../utils/money.js';
+import { PayrollRun } from '../models/payrollRun.model.js';
+
+const RELEASED_STATUSES = ['APPROVED', 'RETURNED', 'PAID', 'PUBLISHED'];
+
+export const getPayslip = asyncHandler(async (req, res) => {
+  const { payslipId } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(payslipId)) {
+    throw new ApiError(400, 'Invalid payslip ID.');
+  }
+
+  const payslip = await Payslip.findOne({ _id: payslipId, companyId: req.companyId })
+    .populate({
+      path: 'employeeId',
+      select: 'firstName lastName employeeId email designation departmentId userId',
+      populate: { path: 'userId', select: 'name email' },
+    });
+  if (!payslip) throw new ApiError(404, 'Payslip not found.');
+
+  const role = String(req.user?.role || '').toUpperCase();
+  const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+  const canViewAll = ['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN', 'ADMIN'].includes(role)
+    || permissions.includes('*')
+    || permissions.includes('payroll.view_payslips');
+
+  const employee = payslip.employeeId;
+  const ownerEmployee = await Employee.findOne({
+    companyId: req.companyId,
+    $or: [
+      { userId: req.user._id },
+      ...(req.user.employeeId ? [{ _id: req.user.employeeId }] : []),
+    ],
+  }).select('_id').lean();
+  const isOwner = ownerEmployee && String(employee?._id || employee) === String(ownerEmployee._id);
+
+  if (!canViewAll && !isOwner) {
+    throw new ApiError(403, 'You can only open your own payslip.');
+  }
+  if (!canViewAll && !RELEASED_STATUSES.includes(payslip.status)) {
+    throw new ApiError(403, 'This payslip is not released yet.');
+  }
+
+  return res.status(200).json(new ApiResponse(200, withEmployeeCode(plainMoney(payslip)), 'Payslip retrieved successfully.'));
+});
 
 export const createAdjustment = asyncHandler(async (req, res) => {
   const { payslipId, type, amount, reason } = req.body;
@@ -17,11 +61,23 @@ export const createAdjustment = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Invalid payslip ID.');
   }
 
-  const payslip = await Payslip.findOne({ _id: payslipId, companyId: req.companyId })
-    .select('employeeId payrollRunId');
+  const payslip = await Payslip.findOne({ _id: payslipId, companyId: req.companyId });
   if (!payslip) {
     throw new ApiError(404, 'Payslip not found.');
   }
+  if (payslip.status === 'PAID') {
+    throw new ApiError(400, 'A paid payslip cannot be adjusted. Reverse the payout first.');
+  }
+  if (!['APPROVED', 'RETURNED'].includes(payslip.status)) {
+    throw new ApiError(400, 'Adjustments can be posted only after the payslip is approved.');
+  }
+
+  const delta = Number(amount);
+  if (!Number.isFinite(delta) || delta <= 0) {
+    throw new ApiError(400, 'Adjustment amount must be greater than zero.');
+  }
+  const signed = type === 'DEDUCTION' ? -delta : delta;
+  const nextNet = Math.max(0, Math.round((toMoneyNumber(payslip.netPay, 'net pay') + signed) * 100) / 100);
 
   const adjustment = await PayslipAdjustment.create({
     companyId: req.companyId,
@@ -29,14 +85,30 @@ export const createAdjustment = asyncHandler(async (req, res) => {
     employeeId: payslip.employeeId,
     payrollRunId: payslip.payrollRunId,
     type,
-    amount: mongoose.Types.Decimal128.fromString(amount.toString()),
+    amount: mongoose.Types.Decimal128.fromString(delta.toFixed(2)),
     reason,
     createdBy: req.user._id,
   });
 
+  await Payslip.updateOne(
+    { _id: payslip._id, companyId: req.companyId },
+    { $set: { netPay: mongoose.Types.Decimal128.fromString(nextNet.toFixed(2)) } },
+    { bypassImmutability: true }
+  );
+
+  if (payslip.payrollRunId) {
+    const run = await PayrollRun.findOne({ _id: payslip.payrollRunId, companyId: req.companyId });
+    if (run && run.status !== 'PAID') {
+      const slips = await Payslip.find({ companyId: req.companyId, payrollRunId: run._id }).select('netPay').lean();
+      const totalNet = slips.reduce((sum, slip) => sum + toMoneyNumber(slip.netPay, 'net pay'), 0);
+      run.totalNet = mongoose.Types.Decimal128.fromString(totalNet.toFixed(2));
+      await run.save();
+    }
+  }
+
   return res
     .status(201)
-    .json(new ApiResponse(201, plainMoney(adjustment), 'Payslip post-approval adjustment logged successfully.'));
+    .json(new ApiResponse(201, { ...plainMoney(adjustment), netPay: nextNet }, 'Payslip adjustment applied to net pay.'));
 });
 
 export const generatePdf = asyncHandler(async (req, res) => {
@@ -54,6 +126,9 @@ export const getDownloadUrl = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Invalid payslip ID.');
   }
   const result = await PayslipPdfService.getDownloadUrl(payslipId, req.user, req.companyId);
+  if (result.downloadUrl && result.downloadUrl.startsWith('/')) {
+    result.downloadUrl = `${req.protocol}://${req.get('host')}${result.downloadUrl}`;
+  }
   return res.status(200).json(new ApiResponse(200, result, 'Download URL generated.'));
 });
 

@@ -266,7 +266,12 @@ export const reviewSwapRequestByManager = asyncHandler(async (req, res) => {
     const tempShiftTemplate = reqAssignment.shiftTemplateId;
     reqAssignment.shiftTemplateId = targetAssignment.shiftTemplateId;
     targetAssignment.shiftTemplateId = tempShiftTemplate;
-    await Promise.all([reqAssignment.save(), targetAssignment.save()]);
+    await Promise.all([
+      reqAssignment.save(),
+      targetAssignment.save(),
+      Employee.updateOne({ _id: reqAssignment.employeeId, companyId }, { $set: { shiftId: reqAssignment.shiftTemplateId } }),
+      Employee.updateOne({ _id: targetAssignment.employeeId, companyId }, { $set: { shiftId: targetAssignment.shiftTemplateId } }),
+    ]);
   }
 
   swapRequest.status = 'APPROVED';

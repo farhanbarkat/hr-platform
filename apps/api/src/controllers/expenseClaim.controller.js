@@ -67,7 +67,7 @@ export const getMyExpenseClaims = asyncHandler(async (req, res) => {
     companyId,
     employeeId: employee._id,
   })
-    .populate('receiptDocumentId', 'name fileUrl fileType size')
+    .populate('receiptDocumentId', 'fileName s3Key mimeType fileSize')
     .populate('approvedBy', 'name email')
     .populate('adjustedPayslipId', 'period')
     .sort({ createdAt: -1 })
@@ -100,7 +100,7 @@ export const getExpenseApprovalQueue = asyncHandler(async (req, res) => {
 
   const claims = await ExpenseClaim.find(query)
     .populate('employeeId', 'firstName lastName email designation departmentId employeeCode')
-    .populate('receiptDocumentId', 'name fileUrl fileType size')
+    .populate('receiptDocumentId', 'fileName s3Key mimeType fileSize')
     .populate('approvedBy', 'name email')
     .populate('adjustedPayslipId', 'period')
     .sort({ createdAt: -1 })

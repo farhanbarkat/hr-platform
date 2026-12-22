@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../lib/apiClient.js';
 import { formatAmount } from '../../lib/money.js';
+import { PayslipViewerModal } from '../payroll/index.js';
 
 const STATUS_LABELS = {
   submitted: 'PENDING REVIEW',
@@ -37,6 +38,7 @@ export default function OffboardingManagementDesk() {
   const [checklist, setChecklist] = useState([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(null);
+  const [inspectSlip, setInspectSlip] = useState(null);
 
   // Start-exit modal
   const [employees, setEmployees] = useState([]);
@@ -191,8 +193,8 @@ export default function OffboardingManagementDesk() {
   const handleCompleteExit = async (id) => {
     try {
       setActionLoading(id);
-      await apiClient.post(`/offboarding/${id}/complete-exit`, {});
-      setFeedback({ type: 'success', text: 'Final payroll generated for this employee, exit completed, and letters published.' });
+      const res = await apiClient.post(`/offboarding/${id}/complete-exit`, {});
+      setFeedback({ type: 'success', text: res.data?.message || 'Final payroll generated for this employee, exit completed, and letters published.' });
       await refreshSelected(id);
     } catch (err) {
       setFeedback({ type: 'error', text: err.response?.data?.message || 'Exit completion failed.' });
@@ -236,6 +238,17 @@ export default function OffboardingManagementDesk() {
   const ffPayslip = selectedItem?.finalSettlementPayslipId;
   const ffIssued = !!ffPayslip;
   const blocker = settlementBlocker(selectedItem);
+
+  const openFinalSlip = async () => {
+    const payslipId = ffPayslip?._id || ffPayslip;
+    if (!payslipId) return;
+    try {
+      const res = await apiClient.get(`/payslips/${payslipId}`);
+      setInspectSlip(res.data?.data || null);
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Could not open the final payslip.' });
+    }
+  };
 
   const inputClass = 'mt-1 w-full rounded border border-[#EBEBEB] bg-white px-2 py-2 text-xs normal-case font-sans text-[#171717]';
   const labelClass = 'text-[10px] font-mono font-bold uppercase text-[#4D4D4D]';
@@ -507,6 +520,13 @@ export default function OffboardingManagementDesk() {
                           Employee still owes {formatAmount(settlement.loanStillOutstanding)} PKR on loans after settlement. Manual recovery is required.
                         </p>
                       )}
+                      <button
+                        type="button"
+                        onClick={openFinalSlip}
+                        className="mt-3 rounded border border-[#EBEBEB] px-3 py-2 text-[10px] font-mono font-bold text-[#0070F3]"
+                      >
+                        VIEW FINAL SALARY SLIP
+                      </button>
                     </>
                   ) : (
                     <>
@@ -573,6 +593,7 @@ export default function OffboardingManagementDesk() {
           </div>
         </div>
       )}
+      <PayslipViewerModal slip={inspectSlip} onClose={() => setInspectSlip(null)} />
     </div>
   );
 }

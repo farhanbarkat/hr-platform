@@ -22,6 +22,14 @@ import {
   seedDefaultLeaveTypes,
 } from '../services/leaveBalance.service.js';
 import { User } from '../models/user.model.js';
+import { Company } from '../models/company.model.js';
+import { companyTodayIso } from '../utils/companyCalendar.js';
+
+const companyLeaveYear = async (companyId, requestedYear) => {
+  if (requestedYear) return Number(requestedYear);
+  const company = await Company.findById(companyId).select('defaultTimezone timezone').lean();
+  return Number(companyTodayIso(company).slice(0, 4));
+};
 import { ensureEmployeeForUser } from '../services/teamMember.service.js';
 import { sendEmail } from '../utils/sendEmail.js';
 import { leaveDecisionEmail, leaveSubmittedEmail } from '../utils/emailTemplates.js';
@@ -221,11 +229,13 @@ export const rejectLeave = asyncHandler(async (req, res) => {
 
   const employee = await getEmployeeForUser(req.user);
 
+  const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
   const request = await rejectLeaveRequest({
     requestId: id,
     approverEmployeeId: employee._id,
     rejectionReason: reason,
     companyId: req.user.companyId,
+    asHr: permissions.includes('*') || permissions.includes('leave.approve_hr'),
   });
 
   await notifyLeaveDecision(request, reason);
@@ -654,7 +664,7 @@ export const updateLeaveType = asyncHandler(async (req, res) => {
 export const initializeYearlyBalances = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   if (!companyId) throw new ApiError(400, 'companyId missing from authenticated user');
-  const targetYear = req.body.year ? Number(req.body.year) : new Date().getFullYear();
+  const targetYear = await companyLeaveYear(companyId, req.body.year);
   const stats = await initializeCompanyLeaveBalances(companyId, targetYear);
   return res.status(200).json(new ApiResponse(200, stats, `Leave balances initialized for year ${targetYear} successfully.`));
 });
@@ -662,7 +672,7 @@ export const initializeYearlyBalances = asyncHandler(async (req, res) => {
 export const getMyLeaveBalances = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   if (!companyId) throw new ApiError(400, 'companyId missing from authenticated user');
-  const currentYear = req.query.year ? Number(req.query.year) : new Date().getFullYear();
+  const currentYear = await companyLeaveYear(companyId, req.query.year);
   const userId = req.user?._id || req.user?.id;
   let employee = await Employee.findOne({ companyId, $or: [{ userId }, { _id: req.user?.employeeId }] });
   if (!employee) employee = await getEmployeeForUser(req.user);
@@ -677,7 +687,7 @@ export const getMyLeaveBalances = asyncHandler(async (req, res) => {
 export const getEmployeeBalancesByAdmin = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   if (!companyId) throw new ApiError(400, 'companyId missing from authenticated user');
-  const targetYear = req.query.year ? Number(req.query.year) : new Date().getFullYear();
+  const targetYear = await companyLeaveYear(companyId, req.query.year);
   const employee = await Employee.findOne({ _id: req.params.employeeId, companyId }).select('_id');
   if (!employee) throw new ApiError(404, 'Employee not found.');
   await ensureEmployeeLeaveBalances(companyId, employee._id, targetYear);

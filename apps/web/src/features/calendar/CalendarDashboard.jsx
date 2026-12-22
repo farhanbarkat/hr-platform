@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import EventFormModal from './EventFormModal.jsx';
 import EventLinkControls, { EventModeBadge } from './EventLinkControls.jsx';
+import { calendarDateIso } from '../../lib/localDate.js';
 
 export default function CalendarDashboard() {
   const [events, setEvents] = useState([]);
@@ -34,7 +35,7 @@ export default function CalendarDashboard() {
   const handleSaveEvent = async (eventForm) => {
     try {
       setFormSaving(true);
-      const payload = { ...eventForm, startDate: new Date(eventForm.startDate).toISOString(), endDate: new Date(eventForm.endDate).toISOString() };
+      const payload = { ...eventForm, startDate: calendarDateIso(eventForm.startDate), endDate: calendarDateIso(eventForm.endDate) };
       if (editingEvent) await apiClient.put(`/calendar/${editingEvent._id}`, payload);
       else await apiClient.post('/calendar', payload);
       setFeedback({ type: 'success', text: 'Calendar event created successfully!' });

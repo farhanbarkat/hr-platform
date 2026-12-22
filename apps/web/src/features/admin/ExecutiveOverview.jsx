@@ -66,9 +66,9 @@ export default function ExecutiveOverview() {
           const rawAtt = attRes.value.data?.data || attRes.value.data || [];
           const records = Array.isArray(rawAtt) ? rawAtt : [];
 
-          const onFloor = records.filter((r) => r.checkIn && !r.checkOut).length;
-          const checkedOut = records.filter((r) => r.checkIn && r.checkOut).length;
-          const missing = records.filter((r) => r.isMissingCheckout).length;
+          const onFloor = records.filter((r) => r.checkInTime && !r.checkOutTime).length;
+          const checkedOut = records.filter((r) => r.checkInTime && r.checkOutTime).length;
+          const missing = records.filter((r) => r.status === 'MISSING_CHECKOUT' || (r.checkInTime && !r.checkOutTime)).length;
           const totalPresent = onFloor + checkedOut;
           const absent = Math.max(0, empCount - totalPresent);
           const ratio = empCount > 0 ? Math.round((totalPresent / empCount) * 100) : 0;

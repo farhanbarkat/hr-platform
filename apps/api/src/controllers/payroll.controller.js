@@ -1,6 +1,6 @@
 import { PayrollRun } from '../models/payrollRun.model.js';
 import { Payslip } from '../models/payslip.model.js';
-import { calculatePayrollRunOrchestrator } from '../services/payrollOrchestration.service.js';
+import { applyPayslipSideEffects, calculatePayrollRunOrchestrator } from '../services/payrollOrchestration.service.js';
 import {
   snapshotPayslipsForRun,
   getDisbursementRows,
@@ -19,6 +19,11 @@ import { Employee } from '../models/employee.model.js';
 import { sendEmail } from '../utils/sendEmail.js';
 import { payslipReadyEmail } from '../utils/emailTemplates.js';
 import { plainMoney, toMoney, withEmployeeCode } from '../utils/money.js';
+import {
+  companyTodayIso,
+  monthEndIso,
+  payrollPeriodStatus,
+} from '../utils/companyCalendar.js';
 
 // Payslip/run JSON for the web & mobile apps: plain numeric amounts and the
 // real employee code (stored on Employee as `employeeId`).
@@ -37,15 +42,16 @@ const notifyPayslipsReady = async (companyId, run) => {
     const employees = await Employee.find({
       _id: { $in: payslips.map((p) => p.employeeId) },
       companyId,
-    }).select('email firstName name').lean();
+    }).select('email firstName name userId').populate('userId', 'email').lean();
     const employeeById = new Map(employees.map((e) => [String(e._id), e]));
 
     let sent = 0;
     for (const payslip of payslips) {
       const employee = employeeById.get(String(payslip.employeeId));
-      if (!employee?.email) continue;
+      const recipient = employee?.email || employee?.userId?.email;
+      if (!recipient) continue;
       const result = await sendEmail({
-        to: employee.email,
+        to: recipient,
         ...payslipReadyEmail({
           firstName: employee.firstName || employee.name,
           companyName: company?.name,
@@ -71,6 +77,12 @@ export const createPayrollRun = asyncHandler(async (req, res) => {
 
   if (!year || !month) {
     throw new ApiError(400, 'Year and month (1-12) are required.');
+  }
+
+  const company = await Company.findById(companyId).select('timezone defaultTimezone').lean();
+  const todayIso = companyTodayIso(company);
+  if (payrollPeriodStatus(Number(year), Number(month), todayIso) === 'FUTURE') {
+    throw new ApiError(400, `Payroll for ${month}/${year} cannot be opened before that month starts.`);
   }
 
   const existingRun = await PayrollRun.findOne({
@@ -133,6 +145,23 @@ export const approvePayrollRun = asyncHandler(async (req, res) => {
     throw new ApiError(400, `Cannot approve a run in '${run.status}' state. Run must be in 'CALCULATED' state.`);
   }
 
+  const company = await Company.findById(companyId).select('timezone defaultTimezone').lean();
+  const todayIso = companyTodayIso(company);
+  const monthEnd = monthEndIso(run.period.year, run.period.month);
+  if (payrollPeriodStatus(run.period.year, run.period.month, todayIso) !== 'CLOSED') {
+    throw new ApiError(
+      400,
+      `${run.period.month}/${run.period.year} is still open. Calculate now to preview pay through today. Approve and lock from the day after the month ends, after you recalculate.`
+    );
+  }
+  const calculatedThrough = run.calculatedThrough ? new Date(run.calculatedThrough).toISOString().slice(0, 10) : '';
+  if (calculatedThrough < monthEnd) {
+    throw new ApiError(
+      400,
+      `Recalculate ${run.period.month}/${run.period.year} after the month ends, then approve. The last calculation only covers pay through ${calculatedThrough || 'an earlier day'}.`
+    );
+  }
+
   // Block approve while any slip still needs review.
   const needsReview = await Payslip.countDocuments({
     companyId,
@@ -142,6 +171,8 @@ export const approvePayrollRun = asyncHandler(async (req, res) => {
   if (needsReview > 0) {
     throw new ApiError(400, `${needsReview} payslip(s) still need review before Approve & Lock.`);
   }
+
+  await applyPayslipSideEffects(companyId, run._id);
 
   run.status = 'APPROVED';
   run.approvedBy = req.user._id || req.user.id;
@@ -266,6 +297,30 @@ export const getPayrollRunPayslips = asyncHandler(async (req, res) => {
     .sort({ createdAt: 1 });
 
   return res.status(200).json(new ApiResponse(200, serializePayslips(payslips), 'Payslips retrieved successfully.'));
+});
+
+/** Final settlement payslips for a month. These sit outside the monthly run. */
+export const getFinalSettlementPayslips = asyncHandler(async (req, res) => {
+  const year = Number(req.query.year);
+  const month = Number(req.query.month);
+  if (!year || !month || month < 1 || month > 12) {
+    throw new ApiError(400, 'year and month are required.');
+  }
+
+  const payslips = await Payslip.find({
+    companyId: req.companyId,
+    payslipType: 'FINAL_SETTLEMENT',
+    'period.year': year,
+    'period.month': month,
+  })
+    .populate({
+      path: 'employeeId',
+      select: EMPLOYEE_FIELDS,
+      populate: { path: 'userId', select: 'name email' },
+    })
+    .sort({ createdAt: 1 });
+
+  return res.status(200).json(new ApiResponse(200, serializePayslips(payslips), 'Final settlement payslips retrieved successfully.'));
 });
 
 /**
