@@ -156,7 +156,7 @@ export default function OffboardingManagementDesk() {
       await apiClient.patch(`/offboarding/${id}/acknowledge`, {
         confirmedLastWorkingDate: lastWorkingDate || selectedItem?.lastWorkingDate,
       });
-      setFeedback({ type: 'success', text: 'Resignation acknowledged & clearance initiated.' });
+      setFeedback({ type: 'success', text: 'Resignation acknowledged. Last working day saved, so payroll will count salary only up to that date.' });
       if (selectedItem?._id === id) {
         await refreshSelected(id);
         const response = await apiClient.get(`/offboarding/${id}/checklist`);
@@ -192,7 +192,7 @@ export default function OffboardingManagementDesk() {
     try {
       setActionLoading(id);
       await apiClient.post(`/offboarding/${id}/complete-exit`, {});
-      setFeedback({ type: 'success', text: 'Employee exit completed and letters published!' });
+      setFeedback({ type: 'success', text: 'Final payroll generated for this employee, exit completed, and letters published.' });
       await refreshSelected(id);
     } catch (err) {
       setFeedback({ type: 'error', text: err.response?.data?.message || 'Exit completion failed.' });
@@ -333,7 +333,7 @@ export default function OffboardingManagementDesk() {
                           F&F Settlement
                         </button>
                       )}
-                      {o.status === 'settled' && (
+                      {['cleared', 'settled'].includes(o.status) && (
                         <button
                           onClick={(event) => { event.stopPropagation(); handleCompleteExit(o._id); }}
                           disabled={actionLoading === o._id}
@@ -562,9 +562,9 @@ export default function OffboardingManagementDesk() {
                     {actionLoading === selectedItem._id ? 'GENERATING…' : 'GENERATE FINAL SETTLEMENT (F&F) PAYSLIP'}
                   </button>
                 )}
-                {selectedItem.status === 'settled' && (
+                {['cleared', 'settled'].includes(selectedItem.status) && (
                   <button type="button" onClick={() => handleCompleteExit(selectedItem._id)} disabled={actionLoading === selectedItem._id} className="rounded bg-[#0070F3] px-3 py-2 text-[10px] font-mono font-bold text-white">
-                    COMPLETE EXIT & ISSUE LETTERS
+                    COMPLETE EXIT & GENERATE FINAL PAYROLL
                   </button>
                 )}
                 <button type="button" onClick={() => setSelectedItem(null)} className="rounded border border-[#EBEBEB] px-3 py-2 text-[10px] font-mono font-bold">CLOSE</button>

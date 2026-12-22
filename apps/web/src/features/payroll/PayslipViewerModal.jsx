@@ -145,7 +145,7 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
               Pay for employed days is <b className="text-[#171717]">{formatAmount(employedPay)}</b>.
             </p>
             <p>
-              Present {presentDays} · Absent {absentDays} · Unpaid leave {unpaidLeaveDays}.
+              Present {presentDays} · Absent {absentDays} · Unpaid leave {unpaidLeaveDays} · Tax {formatAmount(tax)}.
               {absentDays > 0 && absenceDeduction > 0
                 ? ` ${employedDays} employed days, ${presentDays} present, ${absentDays} absent working days, so pay was reduced. Weekly offs stay paid.`
                 : absentDays > 0
@@ -229,12 +229,10 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
                 </div>
               )}
 
-              {tax > 0 && (
-                <div className="flex justify-between font-mono text-xs">
-                  <span className="text-[#4D4D4D]">Tax Deductions</span>
-                  <span className="font-semibold text-[#EE0000]">-{formatAmount(tax)}</span>
-                </div>
-              )}
+              <div className="flex justify-between font-mono text-xs">
+                <span className="text-[#4D4D4D]">Tax on salary</span>
+                <span className="font-semibold text-[#EE0000]">-{formatAmount(tax)}</span>
+              </div>
 
               <div className="pt-2 border-t border-[#F5F5F5] flex justify-between font-mono font-bold text-[#EE0000]">
                 <span>Total Deductions</span>

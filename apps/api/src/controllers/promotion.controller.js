@@ -8,6 +8,7 @@ import { NotificationService } from '../services/notification.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { salaryEffectiveFromAcceptance } from '../utils/promotionSalaryDate.js';
 
 const adminRoles = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'ADMIN', 'HR', 'HR_MANAGER'];
 
@@ -148,10 +149,11 @@ export const respondToPromotion = asyncHandler(async (req, res) => {
       return res.status(200).json(new ApiResponse(200, record, 'Promotion offer declined.'));
     }
 
+    const acceptedAt = new Date();
     const newSalary = await SalaryStructure.create([{
       companyId,
       employeeId: employee._id,
-      effectiveFrom: record.effectiveDate,
+      effectiveFrom: salaryEffectiveFromAcceptance(acceptedAt),
       basicPay: record.proposedSalary.baseSalary,
       allowances: record.proposedSalary.allowances || [],
       salaryTypeId: record.proposedSalary.salaryTypeId || null,
@@ -166,7 +168,7 @@ export const respondToPromotion = asyncHandler(async (req, res) => {
     );
     record.status = 'accepted';
     record.newSalaryStructureId = newSalary[0]._id;
-    record.employeeResponseDate = new Date();
+    record.employeeResponseDate = acceptedAt;
     record.employeeRemarks = remarks;
     await record.save({ session });
     await session.commitTransaction();

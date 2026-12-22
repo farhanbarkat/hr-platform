@@ -369,7 +369,7 @@ export default function PayrollCompensation() {
             Monthly payroll
           </h1>
           <p className="text-xs text-[#4D4D4D] mt-0.5">
-            1. Choose the month. 2. Check salary, joining date, bank and shift. 3. Calculate. 4. Open each slip, then approve.
+            1. Choose the month. 2. Check salary, joining date, bank and shift. 3. Calculate to see days, attendance, tax and net pay. 4. Approve and lock when every slip is correct.
           </p>
         </div>
 
@@ -683,7 +683,11 @@ export default function PayrollCompensation() {
             <thead>
               <tr className="border-b border-[#EBEBEB] bg-[#FAFAFA] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">
                 <th className="py-3 px-4">Employee</th>
+                <th className="py-3 px-4">Days</th>
+                <th className="py-3 px-4">Present</th>
+                <th className="py-3 px-4">Absent</th>
                 <th className="py-3 px-4">Pay before deductions</th>
+                <th className="py-3 px-4">Tax</th>
                 <th className="py-3 px-4">Deductions</th>
                 <th className="py-3 px-4">Net pay</th>
                 <th className="py-3 px-4">Status</th>
@@ -693,18 +697,18 @@ export default function PayrollCompensation() {
             <tbody className="divide-y divide-[#F5F5F5] text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
+                  <td colSpan={10} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
                     Loading payroll...
                   </td>
                 </tr>
               ) : filteredPayslips.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center select-none">
+                  <td colSpan={10} className="py-12 text-center select-none">
                     <div className="font-mono text-xs text-[#4D4D4D]">
                       No payslips found for {monthNames[selectedMonth - 1]} {selectedYear}.
                     </div>
                     <p className="text-[11px] text-[#888888] mt-1 max-w-md mx-auto">
-                      Calculate payroll to see every employee salary for this month. Open each slip before approval.
+                      Calculate payroll to see employed days, present, absent, tax, and net pay for this month.
                     </p>
                   </td>
                 </tr>
@@ -714,6 +718,7 @@ export default function PayrollCompensation() {
                   const gross = slipGross(slip);
                   const deductions = slipDeductions(slip);
                   const net = parseAmount(slip.netPay);
+                  const tax = parseAmount(slip.deductions?.taxPlaceholder);
                   const isDownloading = pdfLoadingId === slip._id;
 
                   return (
@@ -728,9 +733,17 @@ export default function PayrollCompensation() {
                         </div>
                       </td>
 
+                      <td className="py-3.5 px-4 font-mono text-[#171717]">{slip.payableDays ?? 0}</td>
+                      <td className="py-3.5 px-4 font-mono text-[#0070F3]">{slip.attendanceSummary?.presentDays ?? 0}</td>
+                      <td className="py-3.5 px-4 font-mono text-[#EE0000]">{slip.attendanceSummary?.absentDays ?? 0}</td>
+
                       {/* Gross */}
                       <td className="py-3.5 px-4 font-mono font-semibold text-[#171717]">
                         {formatAmount(gross)} <span className="text-[10px] text-[#4D4D4D]">PKR</span>
+                      </td>
+
+                      <td className="py-3.5 px-4 font-mono text-[#EE0000]">
+                        -{formatAmount(tax)} <span className="text-[10px] text-[#4D4D4D]">PKR</span>
                       </td>
 
                       {/* Deductions */}

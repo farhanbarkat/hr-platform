@@ -12,6 +12,7 @@ import { ExpenseClaim } from '../models/expenseClaim.model.js';
 import { LeaveRequest } from '../models/leaveRequest.model.js';
 import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { getCompanyReadiness } from './companyReadiness.service.js';
+import { calculateProgressiveTax } from './taxCalculation.service.js';
 import { roundMoney, toDecimal128, toMoneyNumber } from '../utils/money.js';
 import {
   calculateEmployeeMonthlyPayWithSalaryHistory,
@@ -343,7 +344,11 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
     const unpaidLeaveDeduction = roundMoney(absenceDeduction + unpaidLeaveOnlyDeduction);
     const overtimePay = roundMoney(overtimeMinutesTotal * perMinuteRate * overtimeMultiplier);
 
-    const taxPlaceholder = 0.0;
+    const taxableIncome = Math.max(0, roundMoney(
+      calculation.earnedGrossPay + overtimePay - totalLateAndEarlyDeductions - unpaidLeaveDeduction
+    ));
+    const taxResult = await calculateProgressiveTax(companyId, taxableIncome, { seedIfMissing: false });
+    const taxAmount = roundMoney(taxResult.monthlyTax || 0);
     const loanEmiPlaceholder = calculation.loanEmiDeduction;
 
     const queuedClaims = await ExpenseClaim.find({
@@ -359,7 +364,7 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
 
     const grossPay = roundMoney(calculation.earnedGrossPay + overtimePay + totalExpenseReimbursement);
     const totalDeductions = roundMoney(
-      totalLateAndEarlyDeductions + unpaidLeaveDeduction + taxPlaceholder + loanEmiPlaceholder
+      totalLateAndEarlyDeductions + unpaidLeaveDeduction + taxAmount + loanEmiPlaceholder
     );
     const { netPay, needsReview } = calculatePayrollNetPay(grossPay, totalDeductions);
     const trace = [
@@ -402,6 +407,13 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
         result: unpaidLeaveDeduction,
       },
       { step: 'expenseReimbursement', claims: reimbursedClaimIds, result: totalExpenseReimbursement },
+      {
+        step: 'tax',
+        taxableIncome,
+        monthlyTax: taxAmount,
+        taxYear: taxResult.taxYear || null,
+        slabConfigured: taxResult.requiresManualConfig !== true,
+      },
       { step: 'net', gross: grossPay, deductions: totalDeductions, net: netPay, clamped: needsReview },
     ];
 
@@ -441,7 +453,7 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
               lateDeductions: toDecimal128(totalLateAndEarlyDeductions),
               absenceDeductions: toDecimal128(absenceDeduction),
               unpaidLeaveDeductions: toDecimal128(unpaidLeaveOnlyDeduction),
-              taxPlaceholder: toDecimal128(taxPlaceholder),
+              taxPlaceholder: toDecimal128(taxAmount),
               loanEmiPlaceholder: toDecimal128(loanEmiPlaceholder),
               totalDeductions: toDecimal128(totalDeductions),
             },

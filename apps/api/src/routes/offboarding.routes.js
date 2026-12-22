@@ -37,6 +37,6 @@ router.patch('/checklist/:id', requirePermission(PERMISSIONS.EMPLOYEE.UPDATE), u
 router.patch('/:id/acknowledge', requirePermission(PERMISSIONS.EMPLOYEE.UPDATE), acknowledgeResignation);
 // Full & Final payslip = a one-employee payroll run.
 router.post('/:id/settle', requirePermission(PERMISSIONS.PAYROLL.RUN), processFinalSettlement);
-router.post('/:id/complete-exit', requirePermission(PERMISSIONS.EMPLOYEE.DELETE), completeExit);
+router.post('/:id/complete-exit', requireAnyPermission([PERMISSIONS.EMPLOYEE.UPDATE, PERMISSIONS.EMPLOYEE.DELETE]), completeExit);
 
 export default router;
