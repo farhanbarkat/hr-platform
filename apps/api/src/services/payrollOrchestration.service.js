@@ -6,13 +6,28 @@ import { AttendanceRecord } from '../models/attendance.model.js';
 import { Company } from '../models/company.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { SalaryStructure } from '../models/salaryStructure.model.js';
+import { VariablePayrollInput } from '../models/variablePayrollInput.model.js';
+import { payrollCompanyConfig } from './payrollCompanyConfig.service.js';
+import {
+  applyVariableSalaryPay,
+  requiresVariableInput,
+  resolvePayrollSalary,
+  structuresForPayroll,
+} from '../utils/payrollSalaryType.js';
 import { Loan } from '../models/loan.model.js';
 import { LoanRepayment } from '../models/loanRepayment.model.js';
 import { ExpenseClaim } from '../models/expenseClaim.model.js';
 import { LeaveRequest } from '../models/leaveRequest.model.js';
 import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { getCompanyReadiness } from './companyReadiness.service.js';
-import { calculateProgressiveTax } from './taxCalculation.service.js';
+import {
+  calculatedThroughIso,
+  companyTodayDate,
+  companyTodayIso,
+  isoToUtcDate,
+  payrollPeriodStatus,
+} from '../utils/companyCalendar.js';
+import { calculatePayrollTax } from '../utils/payrollTax.js';
 import { roundMoney, toDecimal128, toMoneyNumber } from '../utils/money.js';
 import {
   calculateEmployeeMonthlyPayWithSalaryHistory,
@@ -21,7 +36,6 @@ import {
   payrollEligibility,
   payrollSkipReason,
   PAYROLL_SKIP_LABELS,
-  resolveEffectiveSalary,
 } from '../utils/payrollCalculator.js';
 
 /**
@@ -70,6 +84,74 @@ export const releasePayslipSideEffects = async (companyId, payslipIds, session =
   }
 };
 
+/**
+ * Apply previewed loan EMIs and expense reimbursements when a run is approved.
+ * Recalculating a draft only previews these amounts; balances stay unchanged
+ * until Approve & Lock. Idempotent if approval is retried.
+ */
+export const applyPayslipSideEffects = async (companyId, payrollRunId, session = null) => {
+  const payslips = await Payslip.find({ companyId, payrollRunId }).session(session);
+  for (const payslip of payslips) {
+    if (payslip.reimbursedClaimIds?.length) {
+      await ExpenseClaim.updateMany(
+        {
+          _id: { $in: payslip.reimbursedClaimIds },
+          companyId,
+          status: 'APPROVED',
+          settlementStatus: 'QUEUED_FOR_PAYROLL',
+        },
+        {
+          $set: {
+            settlementStatus: 'ADJUSTED_IN_PAYROLL',
+            adjustedPayslipId: payslip._id,
+            settledAt: new Date(),
+          },
+        },
+        { session }
+      );
+    }
+
+    const alreadyApplied = await LoanRepayment.exists({
+      companyId,
+      payslipId: payslip._id,
+      status: 'APPLIED',
+    }).session(session);
+    if (alreadyApplied) continue;
+
+    let remainingEmi = toMoneyNumber(payslip.deductions?.loanEmiPlaceholder || 0, 'loan EMI');
+    if (!(remainingEmi > 0)) continue;
+
+    const loans = await Loan.find({
+      companyId,
+      employeeId: payslip.employeeId,
+      status: { $in: ['APPROVED', 'ACTIVE'] },
+      remainingBalance: { $gt: mongoose.Types.Decimal128.fromString('0.00') },
+    }).sort({ createdAt: 1 }).session(session);
+
+    for (const loan of loans) {
+      if (remainingEmi <= 0) break;
+      const balance = toMoneyNumber(loan.remainingBalance, 'loan remaining balance');
+      const emi = Math.min(toMoneyNumber(loan.monthlyEmi, 'loan EMI'), balance, remainingEmi);
+      if (!(emi > 0)) continue;
+      const after = roundMoney(balance - emi);
+      loan.remainingBalance = toDecimal128(after);
+      if (after <= 0) loan.status = 'COMPLETED';
+      await loan.save({ session });
+      await LoanRepayment.create([{
+        companyId,
+        loanId: loan._id,
+        employeeId: payslip.employeeId,
+        payslipId: payslip._id,
+        amount: toDecimal128(emi),
+        principalBefore: toDecimal128(balance),
+        principalAfter: toDecimal128(after),
+        repaymentDate: new Date(),
+      }], { session });
+      remainingEmi = roundMoney(remainingEmi - emi);
+    }
+  }
+};
+
 export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) => {
   const run = await PayrollRun.findOne({ _id: payrollRunId, companyId });
   if (!run) {
@@ -82,18 +164,14 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
 
   const company = await Company.findById(companyId);
   if (!company) throw new ApiError(404, 'Company not found.');
-  const absenceDeductionEnabled = company?.settings?.absenceDeductionReviewed
-    ? company.settings.deductAbsentDays !== false
-    : true;
-  const payrollCompany = {
-    ...company.toObject(),
-    settings: {
-      ...(company.settings?.toObject?.() || company.settings || {}),
-      deductAbsentDays: absenceDeductionEnabled,
-    },
-  };
-  const asOfDate = new Date();
   const { startDate, endDate, year, month } = run.period;
+  const payrollCompany = await payrollCompanyConfig(company, startDate, endDate);
+  const absenceDeductionEnabled = payrollCompany.settings.deductAbsentDays !== false;
+  const companyToday = companyTodayIso(company);
+  const asOfDate = companyTodayDate(company);
+  if (payrollPeriodStatus(year, month, companyToday) === 'FUTURE') {
+    throw new ApiError(400, `Payroll for ${month}/${year} cannot be calculated before that month starts.`);
+  }
   const readiness = await getCompanyReadiness(companyId, endDate);
   if (!readiness.ready) {
     const blockingItems = readiness.items
@@ -125,7 +203,7 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
   const skippedEmployees = [];
   const employees = [];
   for (const emp of candidates) {
-    const eligibility = payrollEligibility(emp, year, month);
+    const eligibility = payrollEligibility(emp, year, month, asOfDate);
     if (eligibility.eligible) {
       employees.push({ ...emp, payrollWindow: eligibility.window });
     } else if (eligibility.reason === 'MISSING_EXIT_DATE' && emp.updatedAt && new Date(emp.updatedAt) >= startDate) {
@@ -145,20 +223,22 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
   const salaryStructures = await SalaryStructure.find({
     companyId,
     effectiveFrom: { $lte: endDate },
-  }).sort({ effectiveFrom: 1 }).lean();
+  }).populate('salaryTypeId').sort({ effectiveFrom: 1 }).lean();
   const structuresByEmployee = new Map();
   for (const structure of salaryStructures) {
     const key = String(structure.employeeId);
     if (!structuresByEmployee.has(key)) structuresByEmployee.set(key, []);
     structuresByEmployee.get(key).push(structure);
   }
+  const variableInputs = await VariablePayrollInput.find({ companyId, month, year }).lean();
+  const variableByEmployee = new Map(variableInputs.map((row) => [String(row.employeeId), row]));
 
   for (const emp of employees) {
     const empName = emp.userId?.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || 'Unknown Employee';
     const structures = structuresByEmployee.get(String(emp._id)) || [];
     const structure = structures.length ? structures[structures.length - 1] : null;
-    // Structure -> employee record -> company default (payrollDefaults.defaultBasicPay)
-    const salary = resolveEffectiveSalary({ structure, employee: emp, company: payrollCompany });
+    // Structure -> employee record -> company default, including per-unit and performance types.
+    const salary = resolvePayrollSalary({ structure, employee: emp, company: payrollCompany });
 
     const skipReason = payrollSkipReason({ employee: emp, salary, year, month });
     if (skipReason) {
@@ -175,14 +255,28 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
       continue;
     }
 
+    const variableInput = variableByEmployee.get(String(emp._id)) || null;
+    if (requiresVariableInput(salary.payMode) && !variableInput) {
+      validationErrors.push({
+        employeeId: emp._id,
+        employeeName: empName,
+        reason: salary.payMode === 'PER_UNIT'
+          ? `Record ${salary.unitLabel || 'units'} worked for ${month}/${year} before calculating payroll.`
+          : `Record the ${salary.metricSource || 'performance'} figure for ${month}/${year} before calculating payroll.`,
+      });
+      continue;
+    }
+
     validEmployeeProfiles.push({
       emp,
       basicSalary: salary.basicSalary,
       allowances: salary.allowances,
       salarySource: salary.source,
+      salary,
+      variableInput,
       empName,
       structure,
-      structures,
+      structures: structuresForPayroll(structures),
     });
   }
 
@@ -211,7 +305,6 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
   const standardShiftHours = company?.settings?.workingHoursPerDay || 8;
   const overtimeMultiplier = company?.settings?.overtimeMultiplier || 1.5;
   const payslipBulkOps = [];
-  const repaymentAudits = [];
   const session = await mongoose.startSession();
   session.startTransaction();
   let totalGrossSum = 0;
@@ -240,7 +333,7 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
     }
 
     for (const item of validEmployeeProfiles) {
-    const { emp, structure, structures, salarySource } = item;
+    const { emp, structure, structures, salarySource, salary, variableInput } = item;
 
     // Query attendance using string date match
     const attendanceRecords = await AttendanceRecord.find({
@@ -297,30 +390,46 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
     const presentDaysCount = payrollDeductionDays.presentDays;
     const absentDaysCount = payrollDeductionDays.absentDays;
 
-    const activeLoan = await Loan.findOne({
+    const activeLoans = await Loan.find({
       companyId,
       employeeId: emp._id,
-      status: 'APPROVED',
+      status: { $in: ['APPROVED', 'ACTIVE'] },
       remainingBalance: { $gt: mongoose.Types.Decimal128.fromString('0.00') },
-    }).session(session);
-    const loanBalance = activeLoan ? toMoneyNumber(activeLoan.remainingBalance, `${item.empName} loan balance`) : 0;
-    const configuredEmi = activeLoan ? toMoneyNumber(activeLoan.monthlyEmi, `${item.empName} loan EMI`) : 0;
-    const calculation = calculateEmployeeMonthlyPayWithSalaryHistory({
+    }).sort({ createdAt: 1 }).session(session);
+    const loanEmi = roundMoney(activeLoans.reduce((sum, loan) => {
+      const balance = toMoneyNumber(loan.remainingBalance, `${item.empName} loan balance`);
+      const emi = toMoneyNumber(loan.monthlyEmi, `${item.empName} loan EMI`);
+      return sum + Math.min(emi, balance);
+    }, 0));
+    let calculation = calculateEmployeeMonthlyPayWithSalaryHistory({
       employee: emp,
       companyConfig: payrollCompany,
       year,
       month,
       unpaidDays: payrollDeductionDays.totalDeductionDays,
       unpaidDaysByDate: payrollDeductionDays.unpaidDaysByDate || [],
-      loanEmi: Math.min(configuredEmi, loanBalance),
+      loanEmi,
       structures: structures || (structure ? [structure] : []),
+      asOfDate,
+      dayOffDates,
     });
-    const basicSalary = calculation.salarySegments?.length
-      ? calculation.salarySegments[calculation.salarySegments.length - 1].basicSalary
-      : item.basicSalary;
-    const allowances = calculation.salarySegments?.length
-      ? calculation.salarySegments[calculation.salarySegments.length - 1].allowances
-      : item.allowances;
+    const variablePay = applyVariableSalaryPay({
+      calculation,
+      salary,
+      variableInput,
+      loanEmi,
+    });
+    calculation = variablePay.calculation;
+    const basicSalary = variablePay.earnedBasic != null
+      ? variablePay.earnedBasic
+      : calculation.salarySegments?.length
+        ? calculation.salarySegments[calculation.salarySegments.length - 1].basicSalary
+        : item.basicSalary;
+    const allowances = variablePay.earnedAllowances != null
+      ? variablePay.earnedAllowances
+      : calculation.salarySegments?.length
+        ? calculation.salarySegments[calculation.salarySegments.length - 1].allowances
+        : item.allowances;
     const perDayRate = calculation.perDayRate;
     const perMinuteRate = perDayRate / standardShiftHours / 60;
 
@@ -334,21 +443,34 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
     );
     let absenceDeduction = 0;
     let unpaidLeaveOnlyDeduction = 0;
-    for (const line of calculation.unpaidLeaveLines || []) {
-      if (reasonByDate.get(line.date) === 'UNEXCUSED_ABSENCE') absenceDeduction = roundMoney(absenceDeduction + line.amount);
-      else unpaidLeaveOnlyDeduction = roundMoney(unpaidLeaveOnlyDeduction + line.amount);
-    }
-    if (!(calculation.unpaidLeaveLines || []).length) {
-      unpaidLeaveOnlyDeduction = calculation.unpaidLeaveDeduction;
+    if (salary?.payMode === 'PER_UNIT') {
+      absenceDeduction = 0;
+      unpaidLeaveOnlyDeduction = 0;
+    } else {
+      for (const line of calculation.unpaidLeaveLines || []) {
+        if (reasonByDate.get(line.date) === 'UNEXCUSED_ABSENCE') absenceDeduction = roundMoney(absenceDeduction + line.amount);
+        else unpaidLeaveOnlyDeduction = roundMoney(unpaidLeaveOnlyDeduction + line.amount);
+      }
+      if (!(calculation.unpaidLeaveLines || []).length) {
+        unpaidLeaveOnlyDeduction = calculation.unpaidLeaveDeduction;
+      }
     }
     const unpaidLeaveDeduction = roundMoney(absenceDeduction + unpaidLeaveOnlyDeduction);
     const overtimePay = roundMoney(overtimeMinutesTotal * perMinuteRate * overtimeMultiplier);
 
-    const taxableIncome = Math.max(0, roundMoney(
+    const earnedTaxableIncome = Math.max(0, roundMoney(
       calculation.earnedGrossPay + overtimePay - totalLateAndEarlyDeductions - unpaidLeaveDeduction
     ));
-    const taxResult = await calculateProgressiveTax(companyId, taxableIncome, { seedIfMissing: false });
-    const taxAmount = roundMoney(taxResult.monthlyTax || 0);
+    const taxCalc = await calculatePayrollTax({
+      companyId,
+      structure,
+      salary,
+      calculation,
+      earnedTaxableIncome,
+    });
+    const taxableIncome = taxCalc.taxableIncome;
+    const taxResult = taxCalc.taxResult || {};
+    const taxAmount = taxCalc.taxAmount;
     const loanEmiPlaceholder = calculation.loanEmiDeduction;
 
     const queuedClaims = await ExpenseClaim.find({
@@ -377,6 +499,7 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
         allowances,
         segments: calculation.salarySegments || [],
       },
+      ...(variablePay.salaryTrace ? [variablePay.salaryTrace] : []),
       {
         step: 'proration',
         formula: (calculation.salarySegments || []).length > 1
@@ -402,6 +525,7 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
         presentDays: presentDaysCount,
         absentDays: absentDaysCount,
         absenceDeductionEnabled,
+        missingAttendancePolicy: payrollCompany.settings.missingAttendancePolicy,
         absenceDeduction,
         unpaidLeaveDeduction: unpaidLeaveOnlyDeduction,
         result: unpaidLeaveDeduction,
@@ -416,13 +540,6 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
       },
       { step: 'net', gross: grossPay, deductions: totalDeductions, net: netPay, clamped: needsReview },
     ];
-
-    if (activeLoan && loanEmiPlaceholder > 0) {
-      const newBalance = roundMoney(loanBalance - loanEmiPlaceholder);
-      activeLoan.remainingBalance = toDecimal128(newBalance);
-      if (newBalance <= 0) activeLoan.status = 'COMPLETED';
-      await activeLoan.save({ session });
-    }
 
     totalGrossSum += grossPay;
     totalDeductionsSum += totalDeductions;
@@ -476,57 +593,14 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
       },
     });
 
-    if (activeLoan && loanEmiPlaceholder > 0) {
-      const principalBefore = loanBalance;
-      const principalAfter = roundMoney(loanBalance - loanEmiPlaceholder);
-      repaymentAudits.push({
-        companyId,
-        loanId: activeLoan._id,
-        employeeId: emp._id,
-        amount: toDecimal128(loanEmiPlaceholder),
-        principalBefore: toDecimal128(principalBefore),
-        principalAfter: toDecimal128(principalAfter),
-        repaymentDate: new Date(),
-      });
-    }
   }
 
-  // Execute bulk payslips insertion atomically
+  // Execute bulk payslips insertion atomically. Loan and expense balances
+  // stay unchanged until the run is approved.
     await Payslip.bulkWrite(payslipBulkOps, { session });
-    for (const audit of repaymentAudits) {
-      const payslip = await Payslip.findOne({
-        payrollRunId: run._id,
-        employeeId: audit.employeeId,
-      }).session(session);
-      await LoanRepayment.create([{ ...audit, payslipId: payslip._id }], { session });
-    }
-
-    for (const item of validEmployeeProfiles) {
-      const payslip = await Payslip.findOne({
-        payrollRunId: run._id,
-        employeeId: item.emp._id,
-      }).session(session);
-      if (payslip?.reimbursedClaimIds?.length) {
-        await ExpenseClaim.updateMany(
-          {
-            _id: { $in: payslip.reimbursedClaimIds },
-            companyId,
-            status: 'APPROVED',
-            settlementStatus: 'QUEUED_FOR_PAYROLL',
-          },
-          {
-            $set: {
-              settlementStatus: 'ADJUSTED_IN_PAYROLL',
-              adjustedPayslipId: payslip._id,
-              settledAt: new Date(),
-            },
-          },
-          { session }
-        );
-      }
-    }
 
     run.status = 'CALCULATED';
+    run.calculatedThrough = isoToUtcDate(calculatedThroughIso(year, month, companyToday));
     run.validationErrors = [];
     run.employeeCount = validEmployeeProfiles.length;
     run.totalGross = toDecimal128(totalGrossSum);

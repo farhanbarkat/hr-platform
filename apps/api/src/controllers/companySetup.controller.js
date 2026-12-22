@@ -75,7 +75,7 @@ async function loadSetupState(companyId) {
       officialAddress: company.officialAddress || company.worksiteLocation?.address || '',
       phone: company.phone || '',
       currency: company.currency || 'PKR',
-      timezone: company.timezone || company.defaultTimezone || 'Asia/Karachi',
+      timezone: company.defaultTimezone || company.timezone || 'Asia/Karachi',
       payCycleDay: company.payCycleDay || 1,
       workingDays: [0, 1, 2, 3, 4, 5, 6].filter((d) => !offDays.includes(d)),
       shiftStart: shift?.startTime || company.settings?.workingHours?.start || '09:00',

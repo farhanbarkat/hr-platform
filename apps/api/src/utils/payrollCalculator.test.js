@@ -166,6 +166,34 @@ test('counts unpaid leave using the configured working-day basis and month overl
   expect(result.totalDeductionDays).toBe(1);
 });
 
+test('calendar-day unpaid leave does not deduct weekly offs or holidays', () => {
+  const result = calculatePayrollUnpaidDays({
+    leaveRequests: [{
+      startDate: '2026-12-19T00:00:00.000Z',
+      endDate: '2026-12-21T00:00:00.000Z',
+      dayType: 'FULL',
+      leaveTypeId: { isPaid: false },
+    }],
+    periodStart: '2026-12-19',
+    periodEnd: '2026-12-21',
+    asOfDate: '2026-12-21',
+    companyConfig: {
+      settings: {
+        salaryCalculationBasis: 'CALENDAR_DAYS',
+        weeklyOffDays: [0],
+        holidays: ['2026-12-21'],
+        deductAbsentDays: false,
+      },
+    },
+  });
+
+  // 19 Saturday charged, 20 Sunday and 21 holiday stay paid.
+  expect(result.approvedUnpaidLeaveDays).toBe(1);
+  expect(result.unpaidDaysByDate).toEqual([
+    { date: '2026-12-19', units: 1, reason: 'UNPAID_LEAVE' },
+  ]);
+});
+
 test('counts a working day with no punch as absent and ignores weekly offs and future days', () => {
   const result = calculatePayrollUnpaidDays({
     attendanceRecords: [{ date: '2026-12-14', status: 'PRESENT' }],
@@ -258,6 +286,31 @@ describe('mid-month proration', () => {
     });
     expect(r.payableDays).toBe(15);
     expect(r.earnedGrossPay).toBe(15000);
+  });
+
+  test('joiner hired on the 21st is paid only through the 22nd when payroll runs that day', () => {
+    const r = calculateEmployeeMonthlyPay({
+      employee: { ...salary, dateOfJoining: '2026-12-21' },
+      companyConfig: calendar, year: 2026, month: 12,
+      asOfDate: '2026-12-22',
+    });
+    expect(r.payableDays).toBe(2);
+    expect(r.earnedGrossPay).toBe(2000);
+  });
+
+  test('a closed month is not cut off by a later calculation day', () => {
+    const r = calculateEmployeeMonthlyPay({
+      employee: { ...salary, dateOfJoining: '2023-05-01' },
+      companyConfig: calendar, year: 2026, month: 11,
+      asOfDate: '2026-12-22',
+    });
+    expect(r.payableDays).toBe(30);
+    expect(r.earnedGrossPay).toBe(31000);
+  });
+
+  test('a joiner hired after the calculation day is not on this payroll yet', () => {
+    const result = payrollEligibility({ dateOfJoining: '2026-12-23' }, 2026, 12, '2026-12-22');
+    expect(result.eligible).toBe(false);
   });
 
   test('joined and left in the same month', () => {
@@ -413,6 +466,18 @@ describe('mid-month salary change proration', () => {
     expect(newSeg.days).toBe(16);
     // 30000*15/31 + 60000*16/31
     expect(result.earnedGrossPay).toBe(45483.87);
+  });
+
+  test('salary history also pays a 21st joiner only through the calculation day', () => {
+    const result = calculateEmployeeMonthlyPayWithSalaryHistory({
+      employee: { dateOfJoining: '2026-12-21', salaryStructure: { basicSalary: 20000, allowances: 2000 } },
+      companyConfig: { settings: { salaryCalculationBasis: 'CALENDAR_DAYS' } },
+      year: 2026,
+      month: 12,
+      asOfDate: '2026-12-22',
+    });
+    expect(result.payableDays).toBe(2);
+    expect(result.earnedGrossPay).toBe(1419.35);
   });
 
   test('calculateEmployeeMonthlyPayWithSalaryHistory uses segmented gross', () => {

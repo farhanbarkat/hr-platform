@@ -3,6 +3,7 @@ import {
   createSalaryType,
   getSalaryTypes,
   recordVariablePayrollInput,
+  listVariablePayrollInputs,
   previewSalaryCalculation,
 } from '../controllers/salaryType.controller.js';
 import { verifyJWT } from '../middlewares/auth.middleware.js';
@@ -25,9 +26,15 @@ router.post(
 router.get('/', getSalaryTypes);
 
 // HR/Manager records monthly variables
+router.get(
+  '/variable-input',
+  requirePermission(PERMISSIONS.PAYROLL.RUN),
+  listVariablePayrollInputs
+);
+
 router.post(
   '/variable-input',
-  requirePermission(PERMISSIONS.PAYROLL.UPDATE),
+  requirePermission(PERMISSIONS.PAYROLL.RUN),
   recordVariablePayrollInput
 );
 

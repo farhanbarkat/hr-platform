@@ -98,6 +98,16 @@ describe('TICKET-011: Attendance & Overtime Calculation Service', () => {
   // -------------------------------------------------------------
   // Test Case 6: Custom Company Config Grace Period Override
   // -------------------------------------------------------------
+  it('measures night-shift early leave against the next-day shift end', () => {
+    const result = calculateAttendanceRecord({
+      checkInTime: '2026-08-21T22:00:00.000+05:00',
+      checkOutTime: '2026-08-22T05:00:00.000+05:00',
+      config: { ...companyConfig, shiftStart: '22:00', shiftEnd: '06:00', standardShiftMinutes: 480 },
+    });
+    expect(result.earlyLeaveMinutes).toBe(60);
+    expect(result.totalWorkingMinutes).toBe(420);
+  });
+
   it('should respect custom company grace period config (e.g. 30 minutes grace)', () => {
     const customConfig = { ...companyConfig, gracePeriodMinutes: 30 };
     const checkInTime = '2026-08-21T09:25:00.000+05:00'; // Inside 30 min grace

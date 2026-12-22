@@ -41,23 +41,35 @@ export const initTaxCertificateWorker = () => {
       const approvedPayslips = await Payslip.find({
         companyId: new mongoose.Types.ObjectId(companyId),
         employeeId: new mongoose.Types.ObjectId(employeeId),
-        monthYear: { $in: monthPrefixes },
-        status: { $in: ['APPROVED', 'PAID', 'GENERATED'] }, // Only approved payroll runs
-      }).sort({ monthYear: 1 });
+        status: { $in: ['APPROVED', 'PAID'] },
+      }).sort({ 'period.year': 1, 'period.month': 1 });
+
+      const money = (value) => {
+        const parsed = Number(value?.toString?.() ?? value ?? 0);
+        return Number.isFinite(parsed) ? parsed : 0;
+      };
+      const slipMonthKey = (slip) => {
+        const year = slip.period?.year;
+        const month = slip.period?.month;
+        if (!year || !month) return slip.monthYear || '';
+        return `${year}-${String(month).padStart(2, '0')}`;
+      };
 
       let totalGross = 0;
       let totalTax = 0;
       const breakdown = [];
 
       approvedPayslips.forEach((slip) => {
-        const gross = Number(slip.earnings?.grossPay || slip.grossPay || 0);
-        const tax = Number(slip.deductions?.incomeTax || slip.deductions?.taxDeduction || slip.incomeTax || 0);
+        const monthYear = slipMonthKey(slip);
+        if (monthPrefixes.length && !monthPrefixes.includes(monthYear)) return;
+        const gross = money(slip.earnings?.grossPay || slip.grossPay);
+        const tax = money(slip.deductions?.taxPlaceholder || slip.deductions?.incomeTax || slip.deductions?.taxDeduction);
 
         totalGross += gross;
         totalTax += tax;
 
         breakdown.push({
-          monthYear: slip.monthYear,
+          monthYear,
           grossPay: gross,
           taxDeduction: tax,
           payslipId: slip._id,

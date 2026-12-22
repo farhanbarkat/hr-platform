@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { localTodayIso } from '../../lib/localDate.js';
 
 export default function AttendancePunchCard({ onRecordUpdated }) {
   const { user } = useAuth();
@@ -47,8 +48,8 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
   // 3. Fetch today's record for currently logged-in user
   const fetchTodayStatus = useCallback(async () => {
     try {
-      const todayStr = new Date().toISOString().split('T')[0];
-      const res = await apiClient.get(`/attendance?date=${todayStr}`);
+      const todayStr = localTodayIso();
+      const res = await apiClient.get(`/attendance?date=${todayStr}&mine=1`);
       const payload = res.data?.data || res.data || [];
       const records = Array.isArray(payload) ? payload : payload.records || [];
       if (records.length > 0) {

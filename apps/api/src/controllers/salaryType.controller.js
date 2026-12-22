@@ -1,6 +1,9 @@
 import { SalaryType } from '../models/salaryType.model.js';
 import { VariablePayrollInput } from '../models/variablePayrollInput.model.js';
+import { SalaryStructure } from '../models/salaryStructure.model.js';
+import { Employee } from '../models/employee.model.js';
 import { SalaryStructureService } from '../services/salaryStructure.service.js';
+import { requiresVariableInput, resolvePayrollSalary } from '../utils/payrollSalaryType.js';
 import { calculateEmployeeGrossSalary } from '../services/salaryCalculation.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
@@ -81,6 +84,65 @@ export const recordVariablePayrollInput = asyncHandler(async (req, res) => {
     .json(
       new ApiResponse(200, record, 'Variable payroll input saved successfully.')
     );
+});
+
+// 3b. Employees whose pay depends on this month's units or metric, with any saved input.
+export const listVariablePayrollInputs = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user.companyId;
+  const month = Number(req.query.month);
+  const year = Number(req.query.year);
+  if (!month || !year || month < 1 || month > 12) {
+    throw new ApiError(400, 'month and year are required.');
+  }
+
+  const monthEnd = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
+  const structures = await SalaryStructure.find({
+    companyId,
+    effectiveFrom: { $lte: monthEnd },
+  })
+    .populate('salaryTypeId')
+    .sort({ effectiveFrom: -1 })
+    .lean();
+
+  const latestByEmployee = new Map();
+  for (const structure of structures) {
+    const key = String(structure.employeeId);
+    if (!latestByEmployee.has(key)) latestByEmployee.set(key, structure);
+  }
+
+  const variableStructures = [...latestByEmployee.values()].filter((structure) => {
+    const salary = resolvePayrollSalary({ structure, employee: {}, company: {} });
+    return salary && requiresVariableInput(salary.payMode);
+  });
+
+  const employeeIds = variableStructures.map((structure) => structure.employeeId);
+  const [employees, inputs] = await Promise.all([
+    Employee.find({ companyId, _id: { $in: employeeIds } })
+      .select('_id firstName lastName employeeCode')
+      .lean(),
+    VariablePayrollInput.find({ companyId, month, year, employeeId: { $in: employeeIds } }).lean(),
+  ]);
+  const employeeById = new Map(employees.map((employee) => [String(employee._id), employee]));
+  const inputByEmployee = new Map(inputs.map((row) => [String(row.employeeId), row]));
+
+  const rows = variableStructures.map((structure) => {
+    const salary = resolvePayrollSalary({ structure, employee: {}, company: {} });
+    const employee = employeeById.get(String(structure.employeeId));
+    const input = inputByEmployee.get(String(structure.employeeId));
+    return {
+      employeeId: structure.employeeId,
+      employeeName: `${employee?.firstName || ''} ${employee?.lastName || ''}`.trim() || String(structure.employeeId),
+      employeeCode: employee?.employeeCode || '',
+      payMode: salary.payMode,
+      unitLabel: salary.unitLabel || null,
+      metricSource: salary.metricSource || null,
+      unitsWorked: input?.unitsWorked ?? '',
+      metricValue: input?.metricValue ?? '',
+      recorded: Boolean(input),
+    };
+  });
+
+  return res.status(200).json(new ApiResponse(200, rows, 'Variable payroll inputs retrieved successfully.'));
 });
 
 // 4. Preview Dynamic Gross Salary Calculation (Audit Breakdown)

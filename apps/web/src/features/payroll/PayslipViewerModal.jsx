@@ -32,10 +32,28 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
   const presentDays = slip.attendanceSummary?.presentDays ?? 0;
   const absentDays = slip.attendanceSummary?.absentDays ?? 0;
   const unpaidLeaveDays = slip.attendanceSummary?.unpaidLeaveDays ?? 0;
-  const monthlyGross = basicSalary + allowances;
+  const prorationStep = (slip.trace || []).find((step) => step.step === 'proration');
+  const segments = prorationStep?.salarySegments || [];
   const employedPay = Math.max(0, grossPay - overtimePay - expenseReimbursement);
+  const dayShare = monthDays > 0 ? employedDays / monthDays : 1;
+  const segmentEarned = (pick) => segments.reduce((sum, segment) => {
+    const basic = Number(segment.basicSalary) || 0;
+    const allow = Number(segment.allowances) || 0;
+    const earned = Number(segment.earnedGrossPay) || 0;
+    const share = basic + allow > 0 ? pick(basic, allow) / (basic + allow) : 0;
+    return sum + earned * share;
+  }, 0);
+  const earnedBasic = segments.length
+    ? segmentEarned((basic) => basic)
+    : (employedDays >= monthDays && monthDays > 0 ? basicSalary : basicSalary * dayShare);
+  const earnedAllowances = segments.length
+    ? segmentEarned((_basic, allow) => allow)
+    : (employedDays >= monthDays && monthDays > 0 ? allowances : Math.max(0, employedPay - earnedBasic));
   const leaveStep = (slip.trace || []).find((step) => step.step === 'leaveAndAbsence');
+  const salaryTypeStep = (slip.trace || []).find((step) => step.step === 'salaryType');
   const needsRecalc = String(slip.status || '').toUpperCase() === 'CALCULATED' && leaveStep && leaveStep.presentDays === undefined;
+  const shownBasic = salaryTypeStep?.typeUsed === 'PER_UNIT' ? basicSalary : earnedBasic;
+  const shownAllowances = salaryTypeStep?.typeUsed === 'PER_UNIT' ? allowances : earnedAllowances;
 
   const hasNetPay = slip.netPay !== undefined && slip.netPay !== null;
   const netPay = hasNetPay ? parseAmount(slip.netPay) : Math.max(0, grossPay - totalDeductions);
@@ -134,11 +152,22 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
           </div>
 
           <div className="rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3 text-xs text-[#4D4D4D] space-y-1">
-            <p>
-              Monthly pay is <b className="text-[#171717]">{formatAmount(basicSalary)}</b> basic
-              {allowances > 0 ? <> plus <b className="text-[#171717]">{formatAmount(allowances)}</b> allowances</> : <> and no allowances</>}.
-              That is <b className="text-[#171717]">{formatAmount(monthlyGross)}</b> for a full month.
-            </p>
+            {salaryTypeStep?.typeUsed === 'PER_UNIT' ? (
+              <p>
+                This month is paid per {salaryTypeStep.unitLabel || 'unit'}: <b className="text-[#171717]">{salaryTypeStep.unitsWorked}</b> × <b className="text-[#171717]">{formatAmount(salaryTypeStep.ratePerUnit)}</b>
+                {allowances > 0 ? <>, plus allowances of <b className="text-[#171717]">{formatAmount(allowances)}</b></> : null}.
+              </p>
+            ) : salaryTypeStep?.typeUsed === 'PERFORMANCE_BASED' ? (
+              <p>
+                Base and allowances are prorated for employed days. The {salaryTypeStep.metricSource || 'performance'} figure of <b className="text-[#171717]">{salaryTypeStep.metricValue}</b> adds <b className="text-[#171717]">{formatAmount(salaryTypeStep.incentive)}</b>.
+              </p>
+            ) : (
+              <p>
+                Monthly pay is <b className="text-[#171717]">{formatAmount(basicSalary)}</b> basic
+                {allowances > 0 ? <> plus <b className="text-[#171717]">{formatAmount(allowances)}</b> allowances</> : <> and no allowances</>}.
+                That is <b className="text-[#171717]">{formatAmount(monthlyGross)}</b> for a full month.
+              </p>
+            )}
             <p>
               This person was employed for <b className="text-[#171717]">{employedDays}</b> of <b className="text-[#171717]">{monthDays}</b> {calculationBasis === 'WORKING_DAYS' ? 'working' : 'calendar'} days.
               One day is worth <b className="text-[#171717]">{formatAmount(slip.perDayRate)}</b>.
@@ -148,9 +177,11 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
               Present {presentDays} · Absent {absentDays} · Unpaid leave {unpaidLeaveDays} · Tax {formatAmount(tax)}.
               {absentDays > 0 && absenceDeduction > 0
                 ? ` ${employedDays} employed days, ${presentDays} present, ${absentDays} absent working days, so pay was reduced. Weekly offs stay paid.`
-                : absentDays > 0
-                  ? ' Absent days are shown here. Recalculate payroll if those days should reduce pay.'
-                  : ' No absent working days were deducted.'}
+                : absentDays > 0 && leaveStep?.missingAttendancePolicy === 'warn'
+                  ? ' Missing punches are shown here. The company policy counts them and does not reduce pay.'
+                  : absentDays > 0
+                    ? ' Absent days are shown here. Pay was not reduced for those days.'
+                    : ' No absent working days were deducted.'}
             </p>
             {needsRecalc && (
               <p className="text-[#B45309]">This slip was calculated before absent days were deducted. Recalculate this month to refresh it.</p>
@@ -167,14 +198,20 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
               </div>
 
               <div className="flex justify-between font-mono text-xs">
-                <span className="text-[#4D4D4D]">Monthly basic salary</span>
-                <span className="font-semibold text-[#171717]">{formatAmount(basicSalary)}</span>
+                <span className="text-[#4D4D4D]">{salaryTypeStep?.typeUsed === 'PER_UNIT' ? 'Unit pay' : 'Basic for employed days'}</span>
+                <span className="font-semibold text-[#171717]">{formatAmount(shownBasic)}</span>
               </div>
 
               <div className="flex justify-between font-mono text-xs">
-                <span className="text-[#4D4D4D]">Allowances</span>
-                <span className="font-semibold text-[#171717]">{allowances > 0 ? formatAmount(allowances) : 'None'}</span>
+                <span className="text-[#4D4D4D]">{salaryTypeStep?.typeUsed === 'PER_UNIT' ? 'Allowances' : 'Allowances for employed days'}</span>
+                <span className="font-semibold text-[#171717]">{shownAllowances > 0 ? formatAmount(shownAllowances) : 'None'}</span>
               </div>
+              {salaryTypeStep?.typeUsed === 'PERFORMANCE_BASED' && (
+                <div className="flex justify-between font-mono text-xs">
+                  <span className="text-[#4D4D4D]">Performance incentive</span>
+                  <span className="font-semibold text-[#171717]">{formatAmount(salaryTypeStep.incentive)}</span>
+                </div>
+              )}
               <div className="flex justify-between font-mono text-xs">
                 <span className="text-[#4D4D4D]">Pay for employed days</span>
                 <span className="font-semibold text-[#171717]">{formatAmount(employedPay)}</span>

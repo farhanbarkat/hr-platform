@@ -1,3 +1,5 @@
+import { localTodayIso } from '../../../lib/localDate.js';
+
 const PK_CNIC_RE = /^(\d{5})-?(\d{7})-?(\d)$/;
 
 export const normalizePkCnic = (value) => {
@@ -16,7 +18,7 @@ export const emptyHireForm = () => ({
   cnic: '',
   phone: '',
   employeeId: `EMP-${Math.floor(1000 + Math.random() * 9000)}`,
-  dateOfJoining: new Date().toISOString().split('T')[0],
+  dateOfJoining: localTodayIso(),
   designation: '',
   departmentId: '',
   managerId: '',

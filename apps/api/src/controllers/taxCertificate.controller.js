@@ -27,7 +27,7 @@ export const requestTaxCertificate = asyncHandler(async (req, res) => {
   }
 
   // Authorization Guard: Regular employees can only request their own certificate
-  const isPrivileged = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR_MANAGER'].includes(req.user?.role);
+  const isPrivileged = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR', 'ADMIN', 'HR_MANAGER'].includes(req.user?.role);
   const currentEmpId = req.user?.employeeId ? req.user.employeeId.toString() : null;
 
   if (!isPrivileged && currentEmpId && currentEmpId !== targetEmployeeId.toString()) {
@@ -91,7 +91,7 @@ export const getTaxCertificates = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   const { employeeId, taxYear } = req.query;
 
-  const isPrivileged = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR_MANAGER'].includes(req.user?.role);
+  const isPrivileged = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR', 'ADMIN', 'HR_MANAGER'].includes(req.user?.role);
   const query = { companyId };
 
   if (!isPrivileged) {
@@ -132,7 +132,7 @@ export const downloadTaxCertificate = asyncHandler(async (req, res) => {
   }
 
   // 1. Authorization / Ownership Guard (Must run FIRST)
-  const isPrivileged = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR_MANAGER'].includes(req.user?.role);
+  const isPrivileged = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR', 'ADMIN', 'HR_MANAGER'].includes(req.user?.role);
   let userEmpId = req.user?.employeeId ? req.user.employeeId.toString() : null;
 
   if (!userEmpId && req.user?._id) {

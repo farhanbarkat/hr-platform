@@ -91,7 +91,7 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
       // Only released payslips; drafts (CALCULATED) are still under HR review.
       status: { $in: ['PUBLISHED', 'APPROVED', 'PAID'] },
     })
-      .select('payPeriodMonth payPeriodYear period netPay earnings expenseReimbursement totalDeductions deductions status generatedAt')
+      .select('payPeriodMonth payPeriodYear period payslipType netPay earnings expenseReimbursement totalDeductions deductions status generatedAt')
       .sort({ 'period.year': -1, 'period.month': -1, payPeriodYear: -1, payPeriodMonth: -1 })
       .limit(6)
       .lean(),

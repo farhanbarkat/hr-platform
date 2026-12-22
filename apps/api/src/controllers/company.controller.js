@@ -16,6 +16,50 @@ import { assertSeatsAvailable, provisionTeamMember } from '../services/teamMembe
 import { SubscriptionRequest } from '../models/subscriptionRequest.model.js';
 import { getSaasPlanCatalog } from '../services/saasPlanCatalog.service.js';
 import { expireCompanyTrialIfNeeded } from '../services/trialExpiry.service.js';
+import { LeaveType } from '../models/leaveType.model.js';
+import { applyAllotmentChange } from '../services/leaveBalance.service.js';
+import { companyTodayIso } from '../utils/companyCalendar.js';
+
+async function syncOperatingRules(company, previous, settings) {
+  if (!settings || typeof settings !== 'object') return;
+  const companyId = company._id;
+  const prevSettings = previous?.settings || {};
+  const nextSettings = company.settings || {};
+
+  if (Array.isArray(settings.weeklyOffDays)) {
+    await ShiftTemplate.updateMany(
+      { companyId, isActive: true },
+      { $set: { weeklyOffDays: settings.weeklyOffDays } }
+    );
+  }
+
+  const prevStart = prevSettings.attendance?.shiftStart || prevSettings.workingHours?.start;
+  const prevEnd = prevSettings.attendance?.shiftEnd || prevSettings.workingHours?.end;
+  const nextStart = nextSettings.attendance?.shiftStart || nextSettings.workingHours?.start;
+  const nextEnd = nextSettings.attendance?.shiftEnd || nextSettings.workingHours?.end;
+  const grace = nextSettings.gracePeriodMinutes ?? nextSettings.attendance?.gracePeriodMinutes;
+  if (nextStart && nextEnd && prevStart && prevEnd) {
+    await ShiftTemplate.updateMany(
+      { companyId, isActive: true, startTime: prevStart, endTime: prevEnd },
+      { $set: { startTime: nextStart, endTime: nextEnd, ...(grace != null ? { gracePeriodOverride: Number(grace) } : {}) } }
+    );
+  }
+
+  const quotas = settings.leavePolicyDefaults;
+  if (quotas) {
+    const year = Number(companyTodayIso(company).slice(0, 4));
+    const map = { ANNUAL: quotas.annualQuota, CASUAL: quotas.casualQuota, SICK: quotas.sickQuota };
+    for (const [code, quota] of Object.entries(map)) {
+      if (quota == null || !Number.isFinite(Number(quota))) continue;
+      const leaveType = await LeaveType.findOne({ companyId, code });
+      if (!leaveType) continue;
+      const previousAllotment = leaveType.defaultAllotment;
+      leaveType.defaultAllotment = Number(quota);
+      await leaveType.save();
+      await applyAllotmentChange(leaveType, previousAllotment, year);
+    }
+  }
+}
 
 export const getCompanySubscription = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
@@ -139,7 +183,10 @@ export const saveOnboardingStep = asyncHandler(async (req, res) => {
   if (step === 'profile') {
     if (req.body.logo !== undefined) company.logo = String(req.body.logo).trim();
     if (req.body.currency) company.currency = String(req.body.currency).toUpperCase();
-    if (req.body.timezone) company.timezone = String(req.body.timezone).trim();
+    if (req.body.timezone) {
+      company.timezone = String(req.body.timezone).trim();
+      company.defaultTimezone = company.timezone;
+    }
     if (req.body.payCycleDay !== undefined) {
       const payCycleDay = Number(req.body.payCycleDay);
       if (!Number.isInteger(payCycleDay) || payCycleDay < 1 || payCycleDay > 31) {
@@ -342,7 +389,10 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
 
   if (name) updateFields.name = name;
   if (currency) updateFields.currency = currency;
-  if (defaultTimezone) updateFields.defaultTimezone = defaultTimezone;
+  if (defaultTimezone) {
+    updateFields.defaultTimezone = defaultTimezone;
+    updateFields.timezone = defaultTimezone;
+  }
 
   if (worksiteLocation !== undefined) {
     if (!worksiteLocation || typeof worksiteLocation !== 'object') {
@@ -408,6 +458,7 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
     updateFields['settings.attendance.redisQueuePrefix'] = redisQueuePrefix;
   }
 
+  const previous = await Company.findById(companyId).lean();
   const company = await Company.findByIdAndUpdate(
     companyId,
     { $set: updateFields },
@@ -417,6 +468,8 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
   if (!company) {
     throw new ApiError(404, 'Company not found.');
   }
+
+  await syncOperatingRules(company, previous, settings);
 
   // FIX 2: Invalidate stale Redis cache on mutation
   try {

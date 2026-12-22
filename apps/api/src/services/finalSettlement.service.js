@@ -6,6 +6,14 @@ import { Company } from '../models/company.model.js';
 import { Payslip } from '../models/payslip.model.js';
 import { PayrollRun } from '../models/payrollRun.model.js';
 import { SalaryStructure } from '../models/salaryStructure.model.js';
+import { VariablePayrollInput } from '../models/variablePayrollInput.model.js';
+import { payrollCompanyConfig } from './payrollCompanyConfig.service.js';
+import {
+  applyVariableSalaryPay,
+  requiresVariableInput,
+  resolvePayrollSalary,
+  structuresForPayroll,
+} from '../utils/payrollSalaryType.js';
 import { AttendanceRecord } from '../models/attendance.model.js';
 import { LeaveRequest } from '../models/leaveRequest.model.js';
 import { LeaveBalance } from '../models/leaveBalance.model.js';
@@ -18,11 +26,11 @@ import {
   calculateEmployeeMonthlyPayWithSalaryHistory,
   calculatePayrollNetPay,
   calculatePayrollUnpaidDays,
-  resolveEffectiveSalary,
 } from '../utils/payrollCalculator.js';
-import { calculateProgressiveTax } from './taxCalculation.service.js';
+import { calculatePayrollTax } from '../utils/payrollTax.js';
+import { companyTodayIso, isoToUtcDate } from '../utils/companyCalendar.js';
+import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { releasePayslipSideEffects } from './payrollOrchestration.service.js';
-import { syncLoginAccessForEmployee } from './teamMember.service.js';
 import { sendEmail } from '../utils/sendEmail.js';
 import { finalSettlementEmail } from '../utils/emailTemplates.js';
 
@@ -49,9 +57,9 @@ async function refreshRunTotals(run, session) {
  * same rules as the monthly run (pro-rata gross, unpaid leave / unexcused
  * absences, late/early fines, overtime, queued expense claims), optionally
  * encashes unused paid leave, then recovers outstanding loans from what is
- * left. Creates a FINAL_SETTLEMENT payslip, marks the employee RESIGNED /
- * TERMINATED with finalSettlementPayslipId (so the monthly run skips them)
- * and emails the employee.
+ * left. Creates a FINAL_SETTLEMENT payslip and stores finalSettlementPayslipId
+ * so the monthly run skips them. Login stays open until exit letters are
+ * issued, then the employee is emailed the final payslip.
  */
 export async function generateFinalSettlement({
   companyId,
@@ -88,8 +96,9 @@ export async function generateFinalSettlement({
   }
 
   if (!offboarding.lastWorkingDate) throw new ApiError(400, 'Confirm the last working date first.');
+  const storedForToday = await Company.findById(companyId).select('timezone defaultTimezone').lean();
   const lwd = DAY(new Date(offboarding.lastWorkingDate));
-  const today = DAY(new Date());
+  const today = isoToUtcDate(companyTodayIso(storedForToday));
   if (lwd > today) {
     throw new ApiError(
       400,
@@ -104,15 +113,29 @@ export async function generateFinalSettlement({
   const windowStart = joining && DAY(new Date(joining)) > monthStart ? DAY(new Date(joining)) : monthStart;
   if (windowStart > lwd) throw new ApiError(400, 'The last working date is before the joining date.');
 
-  const company = await Company.findById(companyId).lean();
+  const storedCompany = await Company.findById(companyId).lean();
+  const company = await payrollCompanyConfig(storedCompany, monthStart, lwd);
   const structures = await SalaryStructure.find({ companyId, employeeId: employee._id, effectiveFrom: { $lte: lwd } })
+    .populate('salaryTypeId')
     .sort({ effectiveFrom: 1 })
     .lean();
   const structure = structures.length ? structures[structures.length - 1] : null;
-  const salary = resolveEffectiveSalary({ structure, employee, company });
+  const salary = resolvePayrollSalary({ structure, employee, company });
   if (!salary) {
     throw new ApiError(400, 'This employee has no salary configured (no salary structure, no basic salary and no company default).');
   }
+  const variableInput = requiresVariableInput(salary.payMode)
+    ? await VariablePayrollInput.findOne({ companyId, employeeId: employee._id, month, year }).lean()
+    : null;
+  if (requiresVariableInput(salary.payMode) && !variableInput) {
+    throw new ApiError(
+      400,
+      salary.payMode === 'PER_UNIT'
+        ? `Record ${salary.unitLabel || 'units'} worked for ${month}/${year} before the final settlement.`
+        : `Record the ${salary.metricSource || 'performance'} figure for ${month}/${year} before the final settlement.`
+    );
+  }
+  const payrollStructures = structuresForPayroll(structures);
 
   const session = await mongoose.startSession();
   session.startTransaction();
@@ -157,15 +180,25 @@ export async function generateFinalSettlement({
       .populate('leaveTypeId', 'isPaid')
       .session(session);
 
+    const dayOffDates = [];
+    for (let day = new Date(windowStart); day <= lwd; day = new Date(day.getTime() + 86400000)) {
+      const dateKey = day.toISOString().slice(0, 10);
+      const schedule = await resolveEmployeeScheduleForDate(employee._id, dateKey, companyId);
+      const companyOff = (company.settings?.weeklyOffDays || [0]).includes(day.getUTCDay());
+      const unassignedOff = schedule?.shiftName === 'Unassigned' && companyOff;
+      if (schedule?.isDayOff || unassignedOff) dayOffDates.push(dateKey);
+    }
     const deductionDays = calculatePayrollUnpaidDays({
       leaveRequests,
       attendanceRecords,
       periodStart: windowStart,
       periodEnd: lwd,
       companyConfig: company,
+      dayOffDates,
+      asOfDate: lwd,
     });
 
-    const calculation = calculateEmployeeMonthlyPayWithSalaryHistory({
+    let calculation = calculateEmployeeMonthlyPayWithSalaryHistory({
       employee: {
         ...employee,
         lastWorkingDate: lwd,
@@ -177,27 +210,30 @@ export async function generateFinalSettlement({
       unpaidDays: deductionDays.totalDeductionDays,
       unpaidDaysByDate: deductionDays.unpaidDaysByDate || [],
       loanEmi: 0,
-      structures,
+      structures: payrollStructures,
+      asOfDate: lwd,
+      dayOffDates,
     });
+    const variablePay = applyVariableSalaryPay({
+      calculation,
+      salary,
+      variableInput,
+      loanEmi: 0,
+    });
+    calculation = variablePay.calculation;
+    const slipBasic = variablePay.earnedBasic != null ? variablePay.earnedBasic : salary.basicSalary;
+    const slipAllowances = variablePay.earnedAllowances != null ? variablePay.earnedAllowances : salary.allowances;
 
     let lateMinutes = 0;
     let earlyMinutes = 0;
     let overtimeMinutes = 0;
-    let presentDays = 0;
-    let absentDays = 0;
+    const presentDays = deductionDays.presentDays;
+    const absentDays = deductionDays.absentDays;
     for (const record of attendanceRecords) {
-      if (['PRESENT', 'LATE'].includes(record.status)) {
-        presentDays += 1;
+      if (['PRESENT', 'LATE', 'HALF_DAY'].includes(record.status)) {
         lateMinutes += record.lateMinutes || 0;
         earlyMinutes += record.earlyLeaveMinutes || 0;
         overtimeMinutes += record.overtimeMinutes || 0;
-      } else if (record.status === 'HALF_DAY') {
-        presentDays += 0.5;
-        absentDays += 0.5;
-        lateMinutes += record.lateMinutes || 0;
-        earlyMinutes += record.earlyLeaveMinutes || 0;
-      } else if (record.status === 'ABSENT') {
-        absentDays += 1;
       }
     }
     const shiftHours = company?.settings?.workingHoursPerDay || 8;
@@ -228,11 +264,19 @@ export async function generateFinalSettlement({
     }
     const leaveEncashmentAmount = roundMoney(leaveEncashmentDays * calculation.perDayRate);
 
-    const taxableIncome = Math.max(0, roundMoney(
+    const earnedTaxableIncome = Math.max(0, roundMoney(
       calculation.earnedGrossPay + overtimePay + leaveEncashmentAmount - attendanceDeduction - calculation.unpaidLeaveDeduction
     ));
-    const taxResult = await calculateProgressiveTax(companyId, taxableIncome, { seedIfMissing: false });
-    const taxAmount = roundMoney(taxResult.monthlyTax || 0);
+    const taxCalc = await calculatePayrollTax({
+      companyId,
+      structure,
+      salary,
+      calculation,
+      earnedTaxableIncome,
+    });
+    const taxableIncome = taxCalc.taxableIncome;
+    const taxResult = taxCalc.taxResult || {};
+    const taxAmount = taxCalc.taxAmount;
     const grossPay = roundMoney(calculation.earnedGrossPay + overtimePay + expenseReimbursement + leaveEncashmentAmount);
     const manualDeduction = Math.max(0, roundMoney(Number(otherDeductions) || 0));
     const preLoanDeductions = roundMoney(attendanceDeduction + calculation.unpaidLeaveDeduction + taxAmount + manualDeduction);
@@ -278,8 +322,8 @@ export async function generateFinalSettlement({
       payableDays: calculation.payableDays,
       perDayRate: toDecimal128(calculation.perDayRate),
       earnings: {
-        basicSalary: toDecimal128(salary.basicSalary),
-        allowances: toDecimal128(salary.allowances),
+        basicSalary: toDecimal128(slipBasic),
+        allowances: toDecimal128(slipAllowances),
         overtimePay: toDecimal128(overtimePay),
         grossPay: toDecimal128(grossPay),
       },
@@ -305,13 +349,14 @@ export async function generateFinalSettlement({
         absentDays,
         lateMinutes,
         overtimeMinutes,
-        unpaidLeaveDays: deductionDays.totalDeductionDays,
+        unpaidLeaveDays: deductionDays.approvedUnpaidLeaveDays,
       },
       status: needsReview ? 'NEEDS_REVIEW' : 'APPROVED',
       reviewReason: needsReview ? 'Deductions exceed final earnings.' : null,
       trace: [
         { step: 'finalSettlement', offboardingId: offboarding._id, lastWorkingDate: lwd, generatedBy: actorUserId },
-        { step: 'salaryStructure', source: salary.source, basic: salary.basicSalary, allowances: salary.allowances },
+        { step: 'salaryStructure', source: salary.source, basic: slipBasic, allowances: slipAllowances },
+        ...(variablePay.salaryTrace ? [variablePay.salaryTrace] : []),
         {
           step: 'proration',
           formula: 'earnedGross = (basic + allowances) * payableDays / totalBasisDays',
@@ -358,13 +403,28 @@ export async function generateFinalSettlement({
       );
     }
 
-    // 6. Mark the exit so the monthly run never pays this employee again.
-    const exitStatus = offboarding.initiatedType === 'self-resignation' ? 'RESIGNED' : 'TERMINATED';
+    if (encashLeaves) {
+      const paidTypeIds = (await LeaveBalance.find({ companyId, employeeId: employee._id, year })
+        .populate('leaveTypeId', 'isPaid')
+        .session(session))
+        .filter((balance) => balance.leaveTypeId?.isPaid !== false)
+        .map((balance) => balance._id);
+      if (paidTypeIds.length) {
+        await LeaveBalance.updateMany(
+          { _id: { $in: paidTypeIds } },
+          { $set: { remaining: 0, pending: 0 } },
+          { session }
+        );
+      }
+    }
+
+    // Keep the employee active until exit letters are issued, so the final
+    // payslip can still be opened in the app. Monthly payroll skips them via
+    // finalSettlementPayslipId.
     await Employee.updateOne(
       { _id: employee._id, companyId },
       {
         $set: {
-          employmentStatus: exitStatus,
           lastWorkingDate: lwd,
           finalSettlementPayslipId: payslip._id,
           finalSettlementPeriod: { year, month },
@@ -407,33 +467,14 @@ export async function generateFinalSettlement({
     session.endSession();
   }
 
-  // Exited employees lose login access (Company Admin accounts are untouched).
-  await syncLoginAccessForEmployee({
-    ...employee,
-    userId: employee.userId?._id || employee.userId,
-    employmentStatus: offboarding.initiatedType === 'self-resignation' ? 'RESIGNED' : 'TERMINATED',
-  });
-
-  // Email the final payslip summary (never fails the request).
-  let emailSent = false;
-  if (employee.email && !calculationSummary.needsReview) {
-    const result = await sendEmail({
-      to: employee.email,
-      ...finalSettlementEmail({
-        firstName: employee.firstName,
-        companyName: company?.name,
-        currency: company?.currency || 'PKR',
-        lastWorkingDate: lwd,
-        payableDays: calculationSummary.calculation.payableDays,
-        totalBasisDays: calculationSummary.calculation.totalBasisDays,
-        grossPay: calculationSummary.grossPay,
-        totalDeductions: calculationSummary.totalDeductions,
-        netPay: calculationSummary.netPay,
-        loanStillOutstanding: calculationSummary.loanStillOutstanding,
-      }),
+  const emailSent = calculationSummary.needsReview
+    ? false
+    : await emailFinalSettlementPayslip({
+      companyId,
+      employeeId: employee._id,
+      payslipId: payslip._id,
+      lastWorkingDate: lwd,
     });
-    emailSent = !!result?.success;
-  }
 
   return {
     offboarding: await Offboarding.findById(offboarding._id),
@@ -441,4 +482,37 @@ export async function generateFinalSettlement({
     emailSent,
     needsReview: calculationSummary.needsReview,
   };
+}
+
+/** Email the final payslip. Never throws: a mail failure must not undo settlement. */
+export async function emailFinalSettlementPayslip({ companyId, employeeId, payslipId, lastWorkingDate }) {
+  try {
+    const [company, employee, payslip] = await Promise.all([
+      Company.findById(companyId).select('name currency').lean(),
+      Employee.findOne({ _id: employeeId, companyId }).populate('userId', 'email').lean(),
+      Payslip.findOne({ _id: payslipId, companyId }).lean(),
+    ]);
+    if (!employee || !payslip || payslip.status === 'NEEDS_REVIEW') return false;
+    const recipient = employee.email || employee.userId?.email;
+    if (!recipient) return false;
+
+    const result = await sendEmail({
+      to: recipient,
+      ...finalSettlementEmail({
+        firstName: employee.firstName,
+        companyName: company?.name,
+        currency: company?.currency || 'PKR',
+        lastWorkingDate: lastWorkingDate || employee.lastWorkingDate,
+        payableDays: payslip.payableDays,
+        totalBasisDays: payslip.totalBasisDays,
+        grossPay: toMoney(payslip.earnings?.grossPay),
+        totalDeductions: toMoney(payslip.deductions?.totalDeductions),
+        netPay: toMoney(payslip.netPay),
+        loanStillOutstanding: payslip.settlement?.loanStillOutstanding || 0,
+      }),
+    });
+    return !!result?.success;
+  } catch {
+    return false;
+  }
 }

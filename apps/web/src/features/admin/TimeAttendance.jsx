@@ -2,21 +2,25 @@ import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { PERMISSIONS } from '../../config/permissions.js';
+import { localTodayIso } from '../../lib/localDate.js';
 
 export default function TimeAttendance() {
   const { user, isSuperAdmin, hasPermission } = useAuth();
   
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(localTodayIso());
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
-  const canManage = isSuperAdmin || user?.role === 'COMPANY_ADMIN' || user?.role === 'ADMIN' || hasPermission(PERMISSIONS.ATTENDANCE.MANAGE);
+  const canManage = isSuperAdmin || ['COMPANY_ADMIN', 'ADMIN', 'HR'].includes(user?.role) || hasPermission(PERMISSIONS.ATTENDANCE.UPDATE);
 
   const fetchAttendance = async () => {
     try {
       setLoading(true);
+      if (canManage) {
+        await apiClient.post('/attendance/flag-missing-checkouts', {}).catch(() => {});
+      }
       const res = await apiClient.get(`/attendance?date=${selectedDate}&limit=200`);
       if (!res?.data) throw new Error('Access denied or data unavailable');
       const raw = res.data?.data || res.data || [];
@@ -42,9 +46,9 @@ export default function TimeAttendance() {
   };
 
   // Metrics calculation
-  const onFloorCount = records.filter((r) => (r.clockIn || r.checkIn) && !(r.clockOut || r.checkOut)).length;
-  const lateCount = records.filter((r) => r.isLate).length;
-  const missingCount = records.filter((r) => r.isMissingCheckout).length;
+  const onFloorCount = records.filter((r) => r.checkInTime && !r.checkOutTime).length;
+  const lateCount = records.filter((r) => Number(r.lateMinutes) > 0 || r.status === 'LATE').length;
+  const missingCount = records.filter((r) => r.status === 'MISSING_CHECKOUT' || (r.checkInTime && !r.checkOutTime && r.date < localTodayIso())).length;
 
   const filteredRecords = records.filter((rec) => {
     const term = search.toLowerCase();
@@ -155,19 +159,20 @@ export default function TimeAttendance() {
               <th className="py-3 px-4">Clock Out</th>
               <th className="py-3 px-4">Total Hours</th>
               <th className="py-3 px-4">Source</th>
+              <th className="py-3 px-4">Photo</th>
               <th className="py-3 px-4 text-right">Status</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#F5F5F5] text-xs">
             {loading ? (
               <tr>
-                <td colSpan={7} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
+                <td colSpan={8} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
                   Querying tenant attendance records...
                 </td>
               </tr>
             ) : filteredRecords.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
+                <td colSpan={8} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
                   No attendance entries recorded for {selectedDate}.
                 </td>
               </tr>
@@ -214,6 +219,21 @@ export default function TimeAttendance() {
                           {rec.locationMode === 'WORK_FROM_HOME' ? 'WFH' : 'Remote'}
                         </span>
                       ) : null}
+                    </td>
+
+                    <td className="py-3.5 px-4">
+                      <div className="flex gap-2">
+                        {[rec.checkInPhotoUrl, rec.checkOutPhotoUrl].filter(Boolean).map((photoUrl) => {
+                          const apiOrigin = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1').replace(/\/api\/v1\/?$/, '');
+                          const src = photoUrl.startsWith('/uploads/') ? `${apiOrigin}${photoUrl}` : photoUrl;
+                          return (
+                            <a key={photoUrl} href={src} target="_blank" rel="noreferrer">
+                              <img src={src} alt="Attendance punch" className="h-10 w-10 rounded border border-[#EBEBEB] object-cover" />
+                            </a>
+                          );
+                        })}
+                        {!rec.checkInPhotoUrl && !rec.checkOutPhotoUrl ? <span className="font-mono text-[10px] text-[#4D4D4D]">--</span> : null}
+                      </div>
                     </td>
 
                     <td className="py-3.5 px-4 text-right">

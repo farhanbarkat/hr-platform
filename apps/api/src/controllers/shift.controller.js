@@ -186,6 +186,9 @@ export const assignShift = asyncHandler(async (req, res) => {
     assignedBy: req.user._id,
   });
 
+  employee.shiftId = shiftTemplate._id;
+  await employee.save();
+
   const populated = await ShiftAssignment.findById(assignment._id)
     .populate('employeeId', 'firstName lastName employeeId designation')
     .populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride isNightShift')

@@ -18,6 +18,8 @@ import companyRouter from './src/routes/company.routes.js';
 import employeeRouter from './src/routes/employee.routes.js';
 import documentRouter from './src/routes/document.routes.js';
 import attendanceRouter from './src/routes/attendance.routes.js';
+import biometricAttendanceRouter from './src/routes/biometricAttendance.routes.js';
+import iclockRouter from './src/routes/iclock.routes.js';
 import leaveRoutes from './src/routes/leave.routes.js';
 import salaryStructureRouter from './src/routes/salaryStructure.routes.js';
 import salaryTypeRouter from './src/routes/salaryType.routes.js';
@@ -75,10 +77,27 @@ app.options(/(.*)/, cors(corsOptions));
 app.get('/health', getHealth);
 app.get('/api/v1/health', getHealth);
 
-app.use(express.json({ limit: '16kb' }));
-app.use(express.urlencoded({ extended: true, limit: '16kb' }));
+const deviceBodyParser = express.raw({ type: () => true, limit: '5mb' });
+const jsonBodyParser = express.json({ limit: '16kb' });
+const formBodyParser = express.urlencoded({ extended: true, limit: '16kb' });
+const biometricJsonParser = express.json({ limit: '4mb' });
+const biometricFormParser = express.urlencoded({ extended: true, limit: '4mb' });
+
+app.use((req, res, next) => {
+  if (req.path.startsWith('/iclock')) {
+    return deviceBodyParser(req, res, next);
+  }
+  const useBiometricLimit = req.path.startsWith('/api/v1/attendance/biometric');
+  const jsonParser = useBiometricLimit ? biometricJsonParser : jsonBodyParser;
+  const formParser = useBiometricLimit ? biometricFormParser : formBodyParser;
+  jsonParser(req, res, (error) => {
+    if (error) return next(error);
+    formParser(req, res, next);
+  });
+});
 app.use(express.static('public'));
 app.use(cookieParser());
+app.use('/iclock', iclockRouter);
 
 // Swagger UI Endpoint (Dev & Staging)
 if (process.env.NODE_ENV !== 'production') {
@@ -107,6 +126,7 @@ app.use('/api/v1/custom-roles', customRoleRouter);
 // Protected tenant/company routes (with read-only guard applied)
 app.use('/api/v1/employees', enforceReadOnlyImpersonation, employeeRouter);
 app.use('/api/v1/documents', documentRouter);
+app.use('/api/v1/attendance/biometric', biometricAttendanceRouter);
 app.use('/api/v1/attendance', attendanceRouter);
 app.use('/api/v1/reports/monthly-telemetry', monthlyTelemetryRouter);
 app.use('/api/v1/tasks', taskRoutes);
