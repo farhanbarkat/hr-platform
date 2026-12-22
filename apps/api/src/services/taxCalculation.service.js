@@ -103,8 +103,9 @@ export const calculateProgressiveTax = async (companyId, monthlyTaxableIncome = 
     }).sort({ createdAt: -1 });
   }
 
-  // Auto-seed if missing and preset exists
-  if (!taxConfig && hasTaxPreset(targetCountry)) {
+  // Payroll passes seedIfMissing: false so an unset slab stays tax 0.
+  // Other callers may still auto-seed a country preset.
+  if (!taxConfig && options.seedIfMissing !== false && hasTaxPreset(targetCountry)) {
     const seedResult = await autoSeedCompanyTaxPreset(companyId, targetCountry, null, false);
     if (seedResult.presetApplied) {
       taxConfig = seedResult.taxSlab;

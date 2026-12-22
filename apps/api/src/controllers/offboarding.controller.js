@@ -134,6 +134,10 @@ export const initiateOffboarding = asyncHandler(async (req, res) => {
     await ClearanceChecklistItem.insertMany(checklistPayload);
     offboarding.status = 'clearanceInProgress';
     await offboarding.save();
+    await Employee.updateOne(
+      { _id: employee._id, companyId },
+      { $set: { lastWorkingDate: lwd } }
+    );
   }
 
   return res.status(201).json(
@@ -191,7 +195,13 @@ export const acknowledgeResignation = asyncHandler(async (req, res) => {
   }
 
   if (confirmedLastWorkingDate) {
-    offboarding.lastWorkingDate = new Date(confirmedLastWorkingDate);
+    const confirmed = utcDay(confirmedLastWorkingDate);
+    if (!confirmed) throw new ApiError(400, 'Last working date is not a valid date.');
+    const joining = utcDay(offboarding.employeeId?.joiningDate || offboarding.employeeId?.dateOfJoining);
+    if (joining && confirmed < joining) {
+      throw new ApiError(400, 'Last working date cannot be before the joining date.');
+    }
+    offboarding.lastWorkingDate = confirmed;
   }
 
   offboarding.status = 'clearanceInProgress';
@@ -218,6 +228,10 @@ export const acknowledgeResignation = asyncHandler(async (req, res) => {
   }
 
   await offboarding.save();
+  await Employee.updateOne(
+    { _id: offboarding.employeeId._id, companyId },
+    { $set: { lastWorkingDate: offboarding.lastWorkingDate } }
+  );
 
   const existingItems = await ClearanceChecklistItem.find({
     companyId,
@@ -309,13 +323,22 @@ export const completeExit = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
   const { id } = req.params;
 
-  const offboarding = await Offboarding.findOne({ _id: id, companyId }).populate('employeeId');
+  let offboarding = await Offboarding.findOne({ _id: id, companyId }).populate('employeeId');
   if (!offboarding) {
     throw new ApiError(404, 'Offboarding record not found.');
   }
 
+  if (!offboarding.finalSettlementPayslipId) {
+    await generateFinalSettlement({
+      companyId,
+      offboardingId: offboarding._id,
+      actorUserId: req.user._id,
+    });
+    offboarding = await Offboarding.findOne({ _id: id, companyId }).populate('employeeId');
+  }
+
   if (!['settled', 'cleared'].includes(offboarding.status)) {
-    throw new ApiError(400, `Cannot complete exit while status is '${offboarding.status}'. Settlement is required.`);
+    throw new ApiError(400, `Cannot complete exit while status is '${offboarding.status}'. Clearance and final payroll are required.`);
   }
 
   const employee = offboarding.employeeId;

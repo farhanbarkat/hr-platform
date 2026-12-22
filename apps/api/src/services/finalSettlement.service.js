@@ -15,11 +15,12 @@ import { ExpenseClaim } from '../models/expenseClaim.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { roundMoney, toDecimal128, toMoney } from '../utils/money.js';
 import {
-  calculateEmployeeMonthlyPay,
+  calculateEmployeeMonthlyPayWithSalaryHistory,
   calculatePayrollNetPay,
   calculatePayrollUnpaidDays,
   resolveEffectiveSalary,
 } from '../utils/payrollCalculator.js';
+import { calculateProgressiveTax } from './taxCalculation.service.js';
 import { releasePayslipSideEffects } from './payrollOrchestration.service.js';
 import { syncLoginAccessForEmployee } from './teamMember.service.js';
 import { sendEmail } from '../utils/sendEmail.js';
@@ -104,9 +105,10 @@ export async function generateFinalSettlement({
   if (windowStart > lwd) throw new ApiError(400, 'The last working date is before the joining date.');
 
   const company = await Company.findById(companyId).lean();
-  const structure = await SalaryStructure.findOne({ companyId, employeeId: employee._id, effectiveFrom: { $lte: lwd } })
-    .sort({ effectiveFrom: -1 })
+  const structures = await SalaryStructure.find({ companyId, employeeId: employee._id, effectiveFrom: { $lte: lwd } })
+    .sort({ effectiveFrom: 1 })
     .lean();
+  const structure = structures.length ? structures[structures.length - 1] : null;
   const salary = resolveEffectiveSalary({ structure, employee, company });
   if (!salary) {
     throw new ApiError(400, 'This employee has no salary configured (no salary structure, no basic salary and no company default).');
@@ -163,7 +165,7 @@ export async function generateFinalSettlement({
       companyConfig: company,
     });
 
-    const calculation = calculateEmployeeMonthlyPay({
+    const calculation = calculateEmployeeMonthlyPayWithSalaryHistory({
       employee: {
         ...employee,
         lastWorkingDate: lwd,
@@ -173,7 +175,9 @@ export async function generateFinalSettlement({
       year,
       month,
       unpaidDays: deductionDays.totalDeductionDays,
+      unpaidDaysByDate: deductionDays.unpaidDaysByDate || [],
       loanEmi: 0,
+      structures,
     });
 
     let lateMinutes = 0;
@@ -224,9 +228,14 @@ export async function generateFinalSettlement({
     }
     const leaveEncashmentAmount = roundMoney(leaveEncashmentDays * calculation.perDayRate);
 
+    const taxableIncome = Math.max(0, roundMoney(
+      calculation.earnedGrossPay + overtimePay + leaveEncashmentAmount - attendanceDeduction - calculation.unpaidLeaveDeduction
+    ));
+    const taxResult = await calculateProgressiveTax(companyId, taxableIncome, { seedIfMissing: false });
+    const taxAmount = roundMoney(taxResult.monthlyTax || 0);
     const grossPay = roundMoney(calculation.earnedGrossPay + overtimePay + expenseReimbursement + leaveEncashmentAmount);
     const manualDeduction = Math.max(0, roundMoney(Number(otherDeductions) || 0));
-    const preLoanDeductions = roundMoney(attendanceDeduction + calculation.unpaidLeaveDeduction + manualDeduction);
+    const preLoanDeductions = roundMoney(attendanceDeduction + calculation.unpaidLeaveDeduction + taxAmount + manualDeduction);
 
     // 5. Recover outstanding loans from whatever is left (never below zero)
     const loans = await Loan.find({
@@ -279,7 +288,7 @@ export async function generateFinalSettlement({
       deductions: {
         lateDeductions: toDecimal128(attendanceDeduction),
         unpaidLeaveDeductions: toDecimal128(calculation.unpaidLeaveDeduction),
-        taxPlaceholder: toDecimal128(0),
+        taxPlaceholder: toDecimal128(taxAmount),
         loanEmiPlaceholder: toDecimal128(loanRecovered),
         totalDeductions: toDecimal128(totalDeductions),
       },
@@ -322,6 +331,7 @@ export async function generateFinalSettlement({
         { step: 'overtime', minutes: overtimeMinutes, result: overtimePay },
         { step: 'expenseReimbursement', claims: queuedClaims.map((c) => c._id), result: expenseReimbursement },
         { step: 'leaveEncashment', days: leaveEncashmentDays, result: leaveEncashmentAmount },
+        { step: 'tax', taxableIncome, monthlyTax: taxAmount, slabConfigured: taxResult.requiresManualConfig !== true },
         { step: 'loanRecovery', outstanding, recovered: loanRecovered, stillOutstanding: loanStillOutstanding },
         { step: 'net', gross: grossPay, deductions: totalDeductions, net: netPay, clamped: needsReview },
       ],
