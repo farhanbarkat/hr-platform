@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { PERMISSIONS } from '../../config/permissions.js';
+import { localTodayIso } from '../../lib/localDate.js';
 import ShiftFormModal from './ShiftFormModal.jsx';
 import ShiftRosterPlanner from './ShiftRosterPlanner.jsx';
 
@@ -41,7 +42,7 @@ export default function DepartmentsShifts() {
     employeeId: '',
     shiftTemplateId: '',
     inchargeId: '',
-    startDate: new Date().toISOString().split('T')[0],
+    startDate: localTodayIso(),
     endDate: '',
   });
 
@@ -244,7 +245,7 @@ export default function DepartmentsShifts() {
         employeeId: '',
         shiftTemplateId: '',
         inchargeId: '',
-        startDate: new Date().toISOString().split('T')[0],
+        startDate: localTodayIso(),
         endDate: '',
       });
       fetchData();

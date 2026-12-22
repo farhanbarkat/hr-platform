@@ -25,7 +25,7 @@ export default function OrganizationSettings() {
   // -------------------------------------------------------------
   const [slabs, setSlabs] = useState([]);
   const [countryCode] = useState('PK');
-  const [taxYear, setTaxYear] = useState('2024-2025');
+  const [taxYear, setTaxYear] = useState('2026-2027');
   const [sampleSalary, setSampleSalary] = useState(250000);
   const [simulationResult, setSimulationResult] = useState(null);
   const [simulating, setSimulating] = useState(false);
@@ -46,6 +46,7 @@ export default function OrganizationSettings() {
     salaryCalculationBasis: 'CALENDAR_DAYS',
     weeklyOffDays: [0],
     holidays: [],
+    missingAttendancePolicy: 'warn',
     unpaidLeaveFineType: 'PER_DAY_SALARY',
     unpaidLeaveFixedFine: 0,
     requireStaffTwoFactor: false,
@@ -116,11 +117,11 @@ export default function OrganizationSettings() {
       const payload = res.data?.data;
       if (payload?.slabs && payload.slabs.length > 0) {
         const activeSlabDoc = payload.slabs[0];
-        setTaxYear(activeSlabDoc.taxYear || '2024-2025');
+        setTaxYear(activeSlabDoc.taxYear || '2026-2027');
         const sorted = (activeSlabDoc.slabs || []).map((s) => ({
           minIncome: s.minIncome || 0,
           maxIncome: s.maxIncome !== undefined && s.maxIncome !== null ? s.maxIncome : '',
-          baseTax: s.baseTax || s.fixedTax || 0,
+          baseTax: s.fixedAmount ?? s.baseTax ?? s.fixedTax ?? 0,
           rate: s.rate !== undefined ? s.rate : 0,
         }));
         setSlabs(sorted);
@@ -156,8 +157,10 @@ export default function OrganizationSettings() {
         salaryCalculationBasis: settings.salaryCalculationBasis || prev.salaryCalculationBasis,
         weeklyOffDays: settings.weeklyOffDays || prev.weeklyOffDays,
         holidays: (settings.holidays || []).map((date) => String(date).slice(0, 10)),
+        missingAttendancePolicy: settings.missingAttendancePolicy || 'warn',
         unpaidLeaveFineType: settings.unpaidLeaveFineType || prev.unpaidLeaveFineType,
         unpaidLeaveFixedFine: settings.unpaidLeaveFixedFine ?? prev.unpaidLeaveFixedFine,
+        allowUnpaidNegativeBalance: settings.allowUnpaidNegativeBalance ?? prev.allowUnpaidNegativeBalance,
         requireStaffTwoFactor: Boolean(settings.requireStaffTwoFactor),
         currency: company.currency || prev.currency,
         timezone,
@@ -365,6 +368,7 @@ export default function OrganizationSettings() {
           minIncome: Number(s.minIncome),
           maxIncome: s.maxIncome !== '' ? Number(s.maxIncome) : null,
           baseTax: Number(s.baseTax || 0),
+          fixedAmount: Number(s.baseTax || 0),
           rate: Number(s.rate || 0),
         })),
         isActive: true,
@@ -429,8 +433,10 @@ export default function OrganizationSettings() {
           salaryCalculationBasis: operatingParams.salaryCalculationBasis,
           weeklyOffDays: operatingParams.weeklyOffDays,
           holidays: operatingParams.holidays,
+          missingAttendancePolicy: operatingParams.missingAttendancePolicy,
           unpaidLeaveFineType: operatingParams.unpaidLeaveFineType,
           unpaidLeaveFixedFine: Number(operatingParams.unpaidLeaveFixedFine),
+          allowUnpaidNegativeBalance: Boolean(operatingParams.allowUnpaidNegativeBalance),
           requireStaffTwoFactor: Boolean(operatingParams.requireStaffTwoFactor),
         },
       });
@@ -1460,6 +1466,20 @@ export default function OrganizationSettings() {
                     className="mt-1 w-full bg-white border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717]"
                     placeholder="2026-12-25, 2026-12-31"
                   />
+                  <span className="mt-1 block text-[11px] font-sans normal-case text-[#4D4D4D]">
+                    Company-wide holiday events on the calendar are included automatically.
+                  </span>
+                </label>
+                <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block max-w-md">
+                  MISSING ATTENDANCE
+                  <select
+                    value={operatingParams.missingAttendancePolicy}
+                    onChange={(e) => setOperatingParams({ ...operatingParams, missingAttendancePolicy: e.target.value })}
+                    className="mt-1 w-full bg-white border border-[#EBEBEB] rounded px-3 py-2 text-xs font-sans text-[#171717]"
+                  >
+                    <option value="warn">Warn only — count the day, do not reduce pay</option>
+                    <option value="deduct">Deduct pay when a working day has no attendance</option>
+                  </select>
                 </label>
               </div>
             </div>

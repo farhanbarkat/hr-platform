@@ -250,13 +250,13 @@ const companySchema = new mongoose.Schema(
         type: Number,
         min: -90,
         max: 90,
-        default: 31.5204,
+        default: null,
       },
       longitude: {
         type: Number,
         min: -180,
         max: 180,
-        default: 74.3587,
+        default: null,
       },
       address: {
         type: String,
@@ -469,6 +469,11 @@ const companySchema = new mongoose.Schema(
           default: 'hr-platform:attendance',
           maxlength: 100,
         },
+      },
+
+      allowUnpaidNegativeBalance: {
+        type: Boolean,
+        default: false,
       },
 
       leavePolicyDefaults: {

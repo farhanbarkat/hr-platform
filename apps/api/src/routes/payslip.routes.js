@@ -7,6 +7,7 @@ import {
   createAdjustment,
   generatePdf,
   getDownloadUrl,
+  getPayslip,
   explainPayslip,
   updatePayslip,
 } from '../controllers/payslip.controller.js';
@@ -25,6 +26,7 @@ router
   .route('/:payslipId/generate-pdf')
   .post(requirePermission(PERMISSIONS.PAYROLL.RUN), generatePdf);
 router.route('/:payslipId/download').get(getDownloadUrl);
+router.route('/:payslipId').get(getPayslip);
 router
   .route('/:payslipId/explain')
   .get(requirePermission(PERMISSIONS.PAYROLL.VIEW_PAYSLIPS), explainPayslip);

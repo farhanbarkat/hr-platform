@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { Payslip } from '../models/payslip.model.js';
+import { Employee } from '../models/employee.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import fs from 'fs';
 import path from 'path';
@@ -73,6 +74,8 @@ export class PayslipPdfService {
       printRow('Absent day deductions', payslip.deductions?.absenceDeductions);
       printRow('Unpaid Leave Deductions', payslip.deductions?.unpaidLeaveDeductions);
       printRow('Tax Deductions', payslip.deductions?.taxPlaceholder);
+      printRow('Loan EMI', payslip.deductions?.loanEmiPlaceholder);
+      printRow('Expense reimbursement', payslip.expenseReimbursement);
       printRow('Total Deductions', payslip.deductions?.totalDeductions);
 
       doc.moveTo(40, currentY + 4).lineTo(555, currentY + 4).stroke('#0F172A');
@@ -118,7 +121,7 @@ export class PayslipPdfService {
       }
       const localFilePath = path.join(uploadsDir, `${payslip._id}.pdf`);
       fs.writeFileSync(localFilePath, pdfBuffer);
-      pdfUrl = `http://localhost:5000/temp/payslips/${payslip._id}.pdf`;
+      pdfUrl = `/temp/payslips/${payslip._id}.pdf`;
     }
 
     // Atomic update targeting only whitelisted PDF fields with clean bypass option
@@ -144,21 +147,37 @@ export class PayslipPdfService {
     const payslip = await Payslip.findOne({ _id: payslipId, companyId });
     if (!payslip) throw new ApiError(404, 'Payslip not found');
 
-    const isOwner = user.employeeId && payslip.employeeId.toString() === user.employeeId.toString();
-    const isHrOrAdmin = ['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN'].includes(user.role);
+    let ownerEmployeeId = user.employeeId;
+    if (!ownerEmployeeId && user._id) {
+      const owner = await Employee.findOne({
+        companyId,
+        $or: [{ userId: user._id }, { email: user.email ? String(user.email).toLowerCase() : '' }],
+      }).select('_id');
+      ownerEmployeeId = owner?._id;
+    }
+    const slipEmployeeId = payslip.employeeId?._id || payslip.employeeId;
+    const isOwner = ownerEmployeeId && slipEmployeeId && slipEmployeeId.toString() === ownerEmployeeId.toString();
+    const isHrOrAdmin = ['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN', 'ADMIN'].includes(user.role);
 
     if (!isOwner && !isHrOrAdmin) {
       throw new ApiError(403, 'Forbidden: You can only download your own payslip.');
     }
 
-    if (!hasS3Credentials || !payslip.pdfS3Key) {
-      return {
-        downloadUrl: payslip.pdfUrl || `http://localhost:5000/temp/payslips/${payslipId}.pdf`,
-        s3Key: payslip.pdfS3Key,
-      };
+    if (!payslip.pdfS3Key || !payslip.pdfUrl) {
+      await PayslipPdfService.generateAndUploadPayslip(payslipId, companyId);
+      const refreshed = await Payslip.findOne({ _id: payslipId, companyId });
+      payslip.pdfS3Key = refreshed?.pdfS3Key;
+      payslip.pdfUrl = refreshed?.pdfUrl;
     }
 
-    const presignedUrl = await generatePresignedDownloadUrl(payslip.pdfS3Key, 300, `payslip-${payslipId}.pdf`);
-    return { downloadUrl: presignedUrl, s3Key: payslip.pdfS3Key };
+    if (hasS3Credentials && payslip.pdfS3Key) {
+      const presignedUrl = await generatePresignedDownloadUrl(payslip.pdfS3Key, 300, `payslip-${payslipId}.pdf`);
+      return { downloadUrl: presignedUrl, s3Key: payslip.pdfS3Key };
+    }
+
+    return {
+      downloadUrl: payslip.pdfUrl || `/temp/payslips/${payslipId}.pdf`,
+      s3Key: payslip.pdfS3Key,
+    };
   }
 }

@@ -151,13 +151,16 @@ export const calculateAttendanceRecord = ({ checkInTime, checkOutTime, config = 
       : DateTime.fromISO(checkOutTime)
   ).setZone(timezone);
 
+  const [startHour, startMin] = shiftStart.split(':').map(Number);
   const [endHour, endMin] = shiftEnd.split(':').map(Number);
-  const shiftEndDateTime = checkOutZoned.set({
+  const overnight = (endHour * 60 + endMin) <= (startHour * 60 + startMin);
+  let shiftEndDateTime = checkInZoned.set({
     hour: endHour,
     minute: endMin,
     second: 0,
     millisecond: 0,
   });
+  if (overnight) shiftEndDateTime = shiftEndDateTime.plus({ days: 1 });
 
   // Calculate total duration worked
   const totalWorkingMinutes = Math.max(

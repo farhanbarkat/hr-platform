@@ -3,6 +3,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { TOKEN_TYPES, verifyToken } from '../utils/token.util.js';
 import { rbacService } from '../services/rbac.service.js';
 import { User } from '../models/user.model.js';
+import { Employee } from '../models/employee.model.js';
 
 const getBearerToken = (req) => {
   const authorizationHeader = req.header('Authorization');
@@ -32,9 +33,19 @@ const getCachedLiveUser = async (userId) => {
   const hit = liveUserCache.get(key);
   if (hit && hit.expiresAt > Date.now()) return hit.value;
 
-  const live = await User.findById(userId).select('role status').lean();
-  liveUserCache.set(key, { value: live, expiresAt: Date.now() + ROLE_CACHE_TTL_MS });
-  return live;
+  const live = await User.findById(userId).select('role status employeeId').lean();
+  let employeeId = live?.employeeId || null;
+  let departmentId = null;
+  const employee = employeeId
+    ? await Employee.findById(employeeId).select('_id departmentId').lean()
+    : await Employee.findOne({ userId }).select('_id departmentId').lean();
+  if (employee) {
+    employeeId = employee._id;
+    departmentId = employee.departmentId || null;
+  }
+  const value = live ? { ...live, employeeId, departmentId } : live;
+  liveUserCache.set(key, { value, expiresAt: Date.now() + ROLE_CACHE_TTL_MS });
+  return value;
 };
 
 /** Drop cached role after Edit-person / admin role changes (best-effort). */
@@ -66,6 +77,8 @@ export const verifyJWT = asyncHandler(async (req, res, next) => {
       if (live?.status && live.status !== 'active' && live.status !== 'invited') {
         throw new ApiError(401, 'Unauthorized: account is not active.');
       }
+      decoded.employeeId = live?.employeeId || decoded.employeeId || null;
+      decoded.departmentId = live?.departmentId || decoded.departmentId || null;
     }
 
     // Set companyId context (if impersonating, use target company ID)

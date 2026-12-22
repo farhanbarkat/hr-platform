@@ -27,7 +27,8 @@ const BASE_ROLE_PERMISSIONS = {
     'company.read',
   ],
   EMPLOYEE: [
-    'attendance.record',
+    'attendance.check_in',
+    'attendance.check_out',
   ],
 };
 
@@ -37,8 +38,11 @@ const PERMISSION_CATALOG = [
     permissions: [
       { key: PERMISSIONS.ATTENDANCE?.READ || 'attendance.read', label: 'View Company Attendance Ledger' },
       { key: PERMISSIONS.ATTENDANCE?.VIEW_TEAM || 'attendance.view_team', label: 'Shift Incharge Live Floor Telemetry' },
-      { key: PERMISSIONS.ATTENDANCE?.RECORD || 'attendance.record', label: 'Self Punch-in & Out Capability' },
+      { key: PERMISSIONS.ATTENDANCE?.CHECK_IN || 'attendance.check_in', label: 'Self Punch-in Capability' },
+      { key: PERMISSIONS.ATTENDANCE?.CHECK_OUT || 'attendance.check_out', label: 'Self Punch-out Capability' },
       { key: PERMISSIONS.ATTENDANCE?.UPDATE || 'attendance.update', label: 'Manual Punch Correction & Override' },
+      { key: PERMISSIONS.ATTENDANCE?.MARK_FOR_OTHERS || 'attendance.mark_for_others', label: 'Mark Attendance For Other Employees' },
+      { key: PERMISSIONS.ATTENDANCE?.MANAGE_BIOMETRIC || 'attendance.manage_biometric', label: 'Manage Fingerprint Readers & Gate Devices' },
     ],
   },
   {

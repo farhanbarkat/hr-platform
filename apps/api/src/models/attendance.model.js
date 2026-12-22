@@ -134,6 +134,17 @@ const attendanceRecordSchema = new Schema(
       default: 'ON_SITE',
       index: true,
     },
+
+    checkInPhotoUrl: { type: String, default: null },
+    checkInPhotoKey: { type: String, default: null },
+    checkOutPhotoUrl: { type: String, default: null },
+    checkOutPhotoKey: { type: String, default: null },
+    checkInDeviceId: { type: Schema.Types.ObjectId, ref: 'AttendanceDevice', default: null },
+    checkOutDeviceId: { type: Schema.Types.ObjectId, ref: 'AttendanceDevice', default: null },
+    checkInSource: { type: String, enum: ['APP', 'KIOSK', 'GATE_DEVICE', null], default: null },
+    checkOutSource: { type: String, enum: ['APP', 'KIOSK', 'GATE_DEVICE', null], default: null },
+    markedByUserId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    biometricMatchScore: { type: Number, default: null },
   },
   {
     timestamps: true,

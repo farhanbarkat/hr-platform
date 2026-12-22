@@ -18,14 +18,24 @@ import { PERMISSIONS } from '../config/permissions.js';
 import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { isRemoteAttendanceCurrentlyAllowed } from './employee.controller.js';
 import { calendarDateKey } from '../utils/attendanceReportWindow.js';
+import { DateTime } from 'luxon';
+import { companyTimeZone } from '../utils/companyCalendar.js';
+import { generatePresignedDownloadUrl } from '../utils/s3.js';
+import { hasS3Credentials } from '../utils/s3.js';
 
 const resolvePunchLocation = ({ employee, company, lat, lng, requireGps }) => {
   const remoteAllowed = isRemoteAttendanceCurrentlyAllowed(employee);
   let locationData = { latitude: null, longitude: null, distanceMeters: null };
   let locationMode = 'ON_SITE';
 
-  if (!requireGps && lat === undefined && lng === undefined) {
-    return { locationData, locationMode, remoteAllowed };
+  if (lat === undefined && lng === undefined) {
+    if (remoteAllowed) {
+      locationMode = String(employee.workMode || '').toUpperCase() === 'REMOTE'
+        ? 'WORK_FROM_HOME'
+        : 'REMOTE_ALLOWED';
+      return { locationData, locationMode, remoteAllowed };
+    }
+    throw new ApiError(400, 'GPS location is required for on-site attendance.');
   }
 
   const geoValidation = validateGeofence(lat, lng, company);
@@ -100,6 +110,16 @@ const resolveEmployee = async (req, companyId) => {
     if (!employee) {
       throw new ApiError(404, 'Employee not found in your company.');
     }
+    const isSelf = String(employee.userId || '') === String(req.user._id)
+      || String(employee.email || '').toLowerCase() === String(req.user.email || '').toLowerCase();
+    const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+    const canPunchOthers = permissions.includes('*')
+      || permissions.includes(PERMISSIONS.ATTENDANCE.UPDATE)
+      || permissions.includes(PERMISSIONS.ATTENDANCE.MARK_FOR_OTHERS)
+      || ['HR', 'COMPANY_ADMIN', 'SUPER_ADMIN', 'ADMIN'].includes(String(req.user?.role || '').toUpperCase());
+    if (!isSelf && !canPunchOthers) {
+      throw new ApiError(403, 'You can only punch attendance for yourself.');
+    }
     return employee;
   }
 
@@ -133,6 +153,7 @@ export const checkIn = asyncHandler(async (req, res) => {
   const attendanceConfig = {
     timezone: company?.defaultTimezone || company?.timezone || 'Asia/Karachi',
     ...(company?.settings?.attendance || {}),
+    gracePeriodMinutes: company?.settings?.attendance?.gracePeriodMinutes ?? company?.settings?.gracePeriodMinutes,
   };
 
   const employee = await resolveEmployee(req, companyId);
@@ -211,6 +232,7 @@ export const checkOut = asyncHandler(async (req, res) => {
   const attendanceConfig = {
     timezone: company?.defaultTimezone || company?.timezone || 'Asia/Karachi',
     ...(company?.settings?.attendance || {}),
+    gracePeriodMinutes: company?.settings?.attendance?.gracePeriodMinutes ?? company?.settings?.gracePeriodMinutes,
   };
 
   const employee = await resolveEmployee(req, companyId);
@@ -229,17 +251,29 @@ export const checkOut = asyncHandler(async (req, res) => {
     checkInTime: checkOutTime,
     config: attendanceConfig,
   });
-  const schedule = await resolveEmployeeScheduleForDate(employee._id, dateStr, companyId);
 
-  const attendance = await AttendanceRecord.findOne({
+  let attendance = await AttendanceRecord.findOne({
     companyId,
     employeeId: employee._id,
     date: dateStr,
   });
 
+  if (!attendance || attendance.checkOutTime) {
+    const previous = DateTime.fromISO(dateStr, { zone: 'utc' }).minus({ days: 1 }).toFormat('yyyy-MM-dd');
+    const openPrevious = await AttendanceRecord.findOne({
+      companyId,
+      employeeId: employee._id,
+      date: previous,
+      checkOutTime: null,
+    });
+    if (openPrevious) attendance = openPrevious;
+  }
+
   if (!attendance) {
     throw new ApiError(400, `No check-in record found for today (${dateStr}).`);
   }
+
+  const schedule = await resolveEmployeeScheduleForDate(employee._id, attendance.date, companyId);
 
   if (attendance.checkOutTime) {
     throw new ApiError(409, `Already checked out for today at ${attendance.checkOutTime.toISOString()}.`);
@@ -498,7 +532,7 @@ export const getAttendanceRecords = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Company context is missing.');
   }
 
-  const { employeeId, date, requiresReview, month } = req.query;
+  const { employeeId, date, requiresReview, month, mine } = req.query;
 
   // Company ID matching (handles both ObjectId & string format)
   const isObjectId = mongoose.Types.ObjectId.isValid(companyId);
@@ -514,7 +548,7 @@ export const getAttendanceRecords = asyncHandler(async (req, res) => {
     userPermissions.includes('*') ||
     userPermissions.includes(PERMISSIONS.ATTENDANCE.READ);
 
-  if (!canReadCompanyAttendance) {
+  if (!canReadCompanyAttendance || mine === '1' || mine === 'true') {
     const employee = await Employee.findOne({
       companyId: filter.companyId,
       $or: [{ userId: req.user._id }, { email: req.user.email?.toLowerCase() }],
@@ -540,8 +574,23 @@ export const getAttendanceRecords = asyncHandler(async (req, res) => {
     })
     .sort({ createdAt: -1, checkInTime: -1 });
 
+  const readableRecords = await Promise.all(records.map(async (record) => {
+    const plain = record.toObject();
+    const signPhoto = async (url, key) => {
+      if (!key || !url || String(url).startsWith('/uploads/') || !hasS3Credentials) return url;
+      try {
+        return await generatePresignedDownloadUrl(key, 3600);
+      } catch {
+        return url;
+      }
+    };
+    plain.checkInPhotoUrl = await signPhoto(plain.checkInPhotoUrl, plain.checkInPhotoKey);
+    plain.checkOutPhotoUrl = await signPhoto(plain.checkOutPhotoUrl, plain.checkOutPhotoKey);
+    return plain;
+  }));
+
   return res.status(200).json(
-    new ApiResponse(200, records, 'Attendance records retrieved successfully.')
+    new ApiResponse(200, readableRecords, 'Attendance records retrieved successfully.')
   );
 });
 
@@ -552,7 +601,7 @@ export const getAttendanceRecords = asyncHandler(async (req, res) => {
 export const flagMissingCheckouts = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   const company = await Company.findById(companyId);
-  const timezone = company?.timezone || 'Asia/Karachi';
+  const timezone = companyTimeZone(company);
 
   const { date } = req.body;
   const targetDate = date || DateTime.now().setZone(timezone).minus({ days: 1 }).toFormat('yyyy-MM-dd');

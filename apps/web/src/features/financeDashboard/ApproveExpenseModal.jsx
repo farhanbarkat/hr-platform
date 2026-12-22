@@ -1,16 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { apiClient } from '../../lib/apiClient.js';
 
 export default function ApproveExpenseModal({ claim, onClose, onApprove }) {
   const [reimbursementMode, setReimbursementMode] = useState('INSTANT_PAYOUT');
   const [payoutReference, setPayoutReference] = useState('');
   const [adminNote, setAdminNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [receiptUrl, setReceiptUrl] = useState(claim?.receiptDocumentId?.fileUrl || '');
+
+  useEffect(() => {
+    const receiptId = claim?.receiptDocumentId?._id || claim?.receiptDocumentId;
+    if (!receiptId) return undefined;
+    let cancelled = false;
+    apiClient.get(`/documents/${receiptId}/download-url`)
+      .then((res) => {
+        if (!cancelled) setReceiptUrl(res.data?.data?.downloadUrl || '');
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [claim]);
 
   if (!claim) return null;
 
   const employee = claim.employeeId || {};
   const employeeName = `${employee.firstName || ''} ${employee.lastName || ''}`.trim() || 'Employee';
-  const receiptUrl = claim.receiptDocumentId?.fileUrl;
 
   const submit = async (event) => {
     event.preventDefault();

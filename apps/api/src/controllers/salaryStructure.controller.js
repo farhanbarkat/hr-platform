@@ -36,8 +36,16 @@ export const createSalaryStructure = asyncHandler(async (req, res) => {
     .json(new ApiResponse(201, structure, 'Salary structure revision created successfully.'));
 });
 
+const assertCanReadSalary = (req, employeeId) => {
+  const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+  if (permissions.includes('*') || permissions.includes('payroll.read')) return;
+  if (req.user?.employeeId && String(req.user.employeeId) === String(employeeId)) return;
+  throw new ApiError(403, 'You can only view your own salary.');
+};
+
 export const getActiveSalary = asyncHandler(async (req, res) => {
   const { employeeId } = req.params;
+  assertCanReadSalary(req, employeeId);
   const { date } = req.query;
 
   const targetDate = date ? new Date(date) : new Date();
@@ -61,6 +69,7 @@ export const getActiveSalary = asyncHandler(async (req, res) => {
 
 export const getSalaryHistory = asyncHandler(async (req, res) => {
   const { employeeId } = req.params;
+  assertCanReadSalary(req, employeeId);
 
   const history = await SalaryStructureService.getSalaryHistory(req.user.companyId, employeeId);
 

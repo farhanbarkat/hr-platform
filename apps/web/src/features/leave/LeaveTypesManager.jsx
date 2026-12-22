@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 
-const EMPTY_FORM = { name: '', defaultAllotment: '10', isPaid: true };
+const EMPTY_FORM = { name: '', defaultAllotment: '10', carryForwardMax: '0', isPaid: true };
 
 /**
  * HR / Company Admin: create leave types with a yearly quota, change the quota,
@@ -61,6 +61,7 @@ export default function LeaveTypesManager() {
       const res = await apiClient.post('/leaves/types', {
         name: form.name.trim(),
         defaultAllotment: form.defaultAllotment,
+        carryForwardMax: form.carryForwardMax,
         isPaid: form.isPaid,
       });
       setForm(EMPTY_FORM);
@@ -75,7 +76,12 @@ export default function LeaveTypesManager() {
 
   const startEdit = (type) => {
     setEditingId(type._id);
-    setEditForm({ name: type.name, defaultAllotment: String(type.defaultAllotment ?? 0), isPaid: type.isPaid !== false });
+    setEditForm({
+      name: type.name,
+      defaultAllotment: String(type.defaultAllotment ?? 0),
+      carryForwardMax: String(type.carryForwardMax ?? 0),
+      isPaid: type.isPaid !== false,
+    });
     setMessage(null);
   };
 
@@ -102,7 +108,12 @@ export default function LeaveTypesManager() {
     const quotaChanged = Number(editForm.defaultAllotment) !== Number(type.defaultAllotment);
     update(
       type,
-      { name: editForm.name.trim(), defaultAllotment: editForm.defaultAllotment, isPaid: editForm.isPaid },
+      {
+        name: editForm.name.trim(),
+        defaultAllotment: editForm.defaultAllotment,
+        carryForwardMax: editForm.carryForwardMax,
+        isPaid: editForm.isPaid,
+      },
       quotaChanged
         ? `${editForm.name.trim()} updated. This year's balances were adjusted by ${Number(editForm.defaultAllotment) - Number(type.defaultAllotment)} day(s).`
         : `${editForm.name.trim()} updated.`
@@ -118,8 +129,8 @@ export default function LeaveTypesManager() {
           Leave types &amp; yearly quotas
         </span>
         <p className="text-[11px] text-[#4D4D4D] mt-0.5">
-          Every employee gets each active type&apos;s quota for the year. Approved leave is deducted from it; rejected or
-          cancelled requests give the days back.
+          Every employee gets each active type&apos;s quota for the year. Unused days carry into the next year, up to the
+          carry-forward limit. Approved leave is deducted from the balance.
         </p>
       </div>
 
@@ -153,6 +164,18 @@ export default function LeaveTypesManager() {
             onChange={(e) => setForm({ ...form, defaultAllotment: e.target.value })}
           />
         </label>
+        <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold">
+          Carry forward max
+          <input
+            className={`${inputClass} mt-1 block w-24`}
+            type="number"
+            min="0"
+            max="365"
+            step="0.5"
+            value={form.carryForwardMax}
+            onChange={(e) => setForm({ ...form, carryForwardMax: e.target.value })}
+          />
+        </label>
         <label className="flex items-center gap-1.5 pb-2 text-xs text-[#171717]">
           <input type="checkbox" checked={form.isPaid} onChange={(e) => setForm({ ...form, isPaid: e.target.checked })} />
           Paid leave
@@ -171,6 +194,7 @@ export default function LeaveTypesManager() {
           <tr className="border-b border-[#EBEBEB] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D] bg-[#FAFAFA]/50">
             <th className="py-2.5 px-4">Leave type</th>
             <th className="py-2.5 px-4">Quota / year</th>
+            <th className="py-2.5 px-4">Carry forward</th>
             <th className="py-2.5 px-4">Pay</th>
             <th className="py-2.5 px-4">Status</th>
             <th className="py-2.5 px-4 text-right">Actions</th>
@@ -178,9 +202,9 @@ export default function LeaveTypesManager() {
         </thead>
         <tbody className="divide-y divide-[#F5F5F5] text-xs">
           {loading ? (
-            <tr><td colSpan={5} className="py-6 text-center font-mono text-[#4D4D4D]">Loading leave types...</td></tr>
+            <tr><td colSpan={6} className="py-6 text-center font-mono text-[#4D4D4D]">Loading leave types...</td></tr>
           ) : types.length === 0 ? (
-            <tr><td colSpan={5} className="py-6 text-center font-mono text-[#4D4D4D]">No leave types yet. Add one above.</td></tr>
+            <tr><td colSpan={6} className="py-6 text-center font-mono text-[#4D4D4D]">No leave types yet. Add one above.</td></tr>
           ) : (
             types.map((type) => {
               const active = type.isActive !== false;
@@ -210,6 +234,21 @@ export default function LeaveTypesManager() {
                       />
                     ) : (
                       <span className="font-bold text-[#0070F3]">{type.defaultAllotment} days</span>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-4 font-mono">
+                    {editing ? (
+                      <input
+                        className={`${inputClass} w-20`}
+                        type="number"
+                        min="0"
+                        max="365"
+                        step="0.5"
+                        value={editForm.carryForwardMax}
+                        onChange={(e) => setEditForm({ ...editForm, carryForwardMax: e.target.value })}
+                      />
+                    ) : (
+                      <span>{Number(type.carryForwardMax || 0)} days</span>
                     )}
                   </td>
                   <td className="py-2.5 px-4">

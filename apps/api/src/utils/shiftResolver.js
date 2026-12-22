@@ -17,9 +17,6 @@ export async function resolveEmployeeScheduleForDate(employeeId, dateString, com
   if (!employee) return null;
 
   let shift = roster?.shiftId || null;
-  if (!shift && !roster && employee.shiftId) {
-    shift = await ShiftTemplate.findOne({ _id: employee.shiftId, companyId, isActive: true }).lean();
-  }
   if (!shift && !roster) {
     const targetDate = new Date(`${dateString}T00:00:00.000Z`);
     const assignment = await ShiftAssignment.findOne({
@@ -30,6 +27,9 @@ export async function resolveEmployeeScheduleForDate(employeeId, dateString, com
       $or: [{ endDate: null }, { endDate: { $gte: targetDate } }],
     }).populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride weeklyOffDays isFlexibleTiming requiredWorkMinutes').lean();
     shift = assignment?.shiftTemplateId || null;
+  }
+  if (!shift && !roster && employee.shiftId) {
+    shift = await ShiftTemplate.findOne({ _id: employee.shiftId, companyId, isActive: true }).lean();
   }
 
   const weekday = new Date(`${dateString}T00:00:00.000Z`).getUTCDay();
@@ -43,7 +43,7 @@ export async function resolveEmployeeScheduleForDate(employeeId, dateString, com
     isFlexibleTiming: Boolean(shift?.isFlexibleTiming),
     startTime: roster?.customStartTime || shift?.startTime || null,
     endTime: roster?.customEndTime || shift?.endTime || null,
-    graceMinutes: shift?.gracePeriodOverride ?? 15,
+    graceMinutes: shift?.gracePeriodOverride ?? null,
     shiftName: shift?.name || (isDayOff ? 'Day Off' : 'Unassigned'),
     requiredWorkMinutes: shift?.requiredWorkMinutes || 480,
     notes: roster?.notes || '',

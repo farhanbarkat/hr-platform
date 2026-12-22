@@ -38,9 +38,20 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
   // Load colleagues for swap proposal modal
   const openProposeModal = async () => {
     try {
-      const empRes = await apiClient.get('/employees');
-      const list = empRes.data?.data?.employees || empRes.data?.data || [];
-      setEmployees(Array.isArray(list) ? list : []);
+      const peerRes = await apiClient.get('/shift-swaps/peers');
+      const data = peerRes.data?.data || {};
+      const list = Array.isArray(data.peers) ? data.peers : [];
+      const mine = Array.isArray(data.myAssignments) ? data.myAssignments : [];
+      setEmployees(list);
+      setFormData((prev) => ({
+        ...prev,
+        requesterShiftAssignmentId: mine[0]?._id || '',
+        swapDate: prev.swapDate || new Date().toLocaleDateString('en-CA'),
+      }));
+      if (!mine[0]?._id) {
+        alert('Assign a shift before proposing a swap.');
+        return;
+      }
       setIsProposeModalOpen(true);
     } catch (err) {
       alert('Failed to load colleague list.');

@@ -115,7 +115,7 @@ router.patch(
 // Rejection (Manager or HR)
 router.patch(
   '/requests/:id/reject',
-  allowAdminOrPermission(PERMISSIONS.LEAVE.APPROVE_MANAGER),
+  requireAnyPermission([PERMISSIONS.LEAVE.APPROVE_MANAGER, PERMISSIONS.LEAVE.APPROVE_HR]),
   allowAdminOrEntitlement('mod_leave_complex'),
   rejectRequest
 );
