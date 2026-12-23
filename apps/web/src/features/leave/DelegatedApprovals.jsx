@@ -1,0 +1,153 @@
+import { useEffect, useState } from 'react';
+import { apiClient } from '../../lib/apiClient.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+
+const personName = (person) => `${person?.firstName || ''} ${person?.lastName || ''}`.trim() || 'Employee';
+
+export default function DelegatedApprovals() {
+  const { user } = useAuth();
+  const [delegations, setDelegations] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [employees, setEmployees] = useState([]);
+  const [feedback, setFeedback] = useState('');
+  const [form, setForm] = useState({ delegateEmployeeId: '', startDate: '', endDate: '', note: '' });
+  const [saving, setSaving] = useState(false);
+
+  const load = async () => {
+    const [delegationRes, queueRes] = await Promise.all([
+      apiClient.get('/approval-delegations'),
+      apiClient.get('/leaves/pending-approvals').catch(() => ({ data: { data: [] } })),
+    ]);
+    const delegationRows = delegationRes.data?.data || [];
+    setDelegations(Array.isArray(delegationRows) ? delegationRows : []);
+    const queue = queueRes.data?.data || [];
+    setRequests(Array.isArray(queue) ? queue.filter((row) => row.status === 'PENDING_MANAGER') : []);
+  };
+
+  useEffect(() => {
+    load().catch((err) => setFeedback(err.response?.data?.message || 'Could not load delegated approvals.'));
+    apiClient.get('/employees?limit=200').then((res) => {
+      const raw = res.data?.data || res.data || [];
+      setEmployees(Array.isArray(raw) ? raw : raw.employees || []);
+    }).catch(() => setEmployees([]));
+  }, []);
+
+  const decide = async (id, approve) => {
+    try {
+      setFeedback('');
+      if (approve) await apiClient.patch(`/leaves/requests/${id}/manager-approve`, { notes: 'Approved while covering the manager.' });
+      else await apiClient.patch(`/leaves/requests/${id}/reject`, { reason: 'Rejected while covering the manager.' });
+      await load();
+    } catch (err) {
+      setFeedback(err.response?.data?.message || 'Could not update this leave request.');
+    }
+  };
+
+  const saveDelegation = async (event) => {
+    event.preventDefault();
+    try {
+      setSaving(true);
+      setFeedback('');
+      await apiClient.post('/approval-delegations', form);
+      setForm({ delegateEmployeeId: '', startDate: '', endDate: '', note: '' });
+      await load();
+    } catch (err) {
+      setFeedback(err.response?.data?.message || 'Could not save the delegation.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const cancel = async (id) => {
+    try {
+      await apiClient.patch(`/approval-delegations/${id}/cancel`);
+      await load();
+    } catch (err) {
+      setFeedback(err.response?.data?.message || 'Could not cancel the delegation.');
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5">
+      <div>
+        <h1 className="font-serif text-2xl font-bold text-[#171717]">Delegated approvals</h1>
+        <p className="mt-1 text-xs text-[#4D4D4D]">
+          When a manager is away, the named substitute can approve that manager&apos;s pending leave for the chosen dates.
+        </p>
+      </div>
+      {feedback ? <p className="rounded border border-[#F7D4D6] bg-[#FDF2F3] p-3 text-xs text-[#EE0000]">{feedback}</p> : null}
+
+      {employees.length > 0 ? (
+      <form onSubmit={saveDelegation} className="grid gap-3 rounded-lg border border-[#EBEBEB] bg-white p-4 sm:grid-cols-2">
+        <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">
+          Substitute
+          <select
+            required
+            value={form.delegateEmployeeId}
+            onChange={(event) => setForm((current) => ({ ...current, delegateEmployeeId: event.target.value }))}
+            className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs"
+          >
+            <option value="">Choose employee</option>
+            {employees.filter((employee) => String(employee._id) !== String(user?.employeeId)).map((employee) => (
+              <option key={employee._id} value={employee._id}>{personName(employee)}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">
+          Note
+          <input
+            value={form.note}
+            onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))}
+            className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs"
+          />
+        </label>
+        <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">
+          From
+          <input type="date" required value={form.startDate} onChange={(event) => setForm((current) => ({ ...current, startDate: event.target.value }))} className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs" />
+        </label>
+        <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">
+          To
+          <input type="date" required value={form.endDate} onChange={(event) => setForm((current) => ({ ...current, endDate: event.target.value }))} className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs" />
+        </label>
+        <button type="submit" disabled={saving} className="rounded bg-[#0070F3] px-4 py-2 text-xs font-mono font-bold text-white disabled:opacity-50 sm:col-span-2">
+          {saving ? 'Saving...' : 'Delegate my approvals'}
+        </button>
+      </form>
+      ) : null}
+
+      <div className="rounded-lg border border-[#EBEBEB] bg-white p-4">
+        <h2 className="text-xs font-mono font-bold uppercase text-[#4D4D4D]">Delegations</h2>
+        {delegations.length === 0 ? <p className="mt-2 text-xs text-[#4D4D4D]">No delegations yet.</p> : null}
+        <div className="mt-3 space-y-2">
+          {delegations.map((row) => (
+            <div key={row._id} className="flex items-center justify-between gap-3 rounded border border-[#EBEBEB] px-3 py-2 text-xs">
+              <span>
+                {personName(row.delegatorEmployeeId)} → {personName(row.delegateEmployeeId)} · {row.startDate} to {row.endDate}
+                {row.activeToday ? ' · active today' : ''} · {row.status}
+              </span>
+              {row.status === 'ACTIVE' ? (
+                <button type="button" onClick={() => cancel(row._id)} className="font-mono text-[10px] font-bold text-[#EE0000]">Cancel</button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-[#EBEBEB] bg-white p-4">
+        <h2 className="text-xs font-mono font-bold uppercase text-[#4D4D4D]">Leave waiting for manager approval</h2>
+        {requests.length === 0 ? <p className="mt-2 text-xs text-[#4D4D4D]">Nothing is waiting for you.</p> : null}
+        <div className="mt-3 space-y-2">
+          {requests.map((request) => (
+            <div key={request._id} className="flex items-center justify-between gap-3 rounded border border-[#EBEBEB] px-3 py-2 text-xs">
+              <span>{personName(request.employeeId)} · {request.leaveTypeId?.name || 'Leave'} · {request.totalDays} day(s)</span>
+              <span className="flex gap-2">
+                <button type="button" onClick={() => decide(request._id, true)} className="rounded bg-[#0070F3] px-2 py-1 font-mono text-[10px] font-bold text-white">Approve</button>
+                <button type="button" onClick={() => decide(request._id, false)} className="rounded border border-[#EBEBEB] px-2 py-1 font-mono text-[10px] font-bold">Reject</button>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

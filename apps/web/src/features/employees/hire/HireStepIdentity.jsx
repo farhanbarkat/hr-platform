@@ -32,10 +32,10 @@ const HireStepIdentity = forwardRef(function HireStepIdentity(
         return false;
       }
 
-      if (isEdit) return true;
-
       const normalized = normalizePkCnic(value.cnic);
       onChange({ ...value, cnic: normalized });
+
+      if (isEdit) return true;
 
       try {
         const res = await apiClient.get('/employees/availability', {
@@ -101,7 +101,7 @@ const HireStepIdentity = forwardRef(function HireStepIdentity(
         <label className="block">
           <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">CNIC *</span>
           <input
-            disabled={disabled || isEdit}
+            disabled={disabled}
             placeholder="35201-1234567-1"
             value={value.cnic}
             onChange={(e) => setField('cnic', e.target.value)}
@@ -124,7 +124,7 @@ const HireStepIdentity = forwardRef(function HireStepIdentity(
           <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Joining date *</span>
           <input
             type="date"
-            disabled={disabled || isEdit}
+            disabled={disabled}
             value={value.dateOfJoining}
             onChange={(e) => setField('dateOfJoining', e.target.value)}
             className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3] disabled:bg-[#F5F5F5]"
@@ -135,7 +135,7 @@ const HireStepIdentity = forwardRef(function HireStepIdentity(
       <label className="block">
         <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Employee code</span>
         <input
-          disabled={disabled || isEdit}
+          disabled={disabled}
           value={value.employeeId}
           onChange={(e) => setField('employeeId', e.target.value)}
           className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3] disabled:bg-[#F5F5F5]"
@@ -144,8 +144,8 @@ const HireStepIdentity = forwardRef(function HireStepIdentity(
       {isEdit ? (
         <p className="text-[10px] text-[#4D4D4D]">
           {allowEmailEdit
-            ? 'Email can be updated while the invite is still pending. CNIC, joining date and employee code stay locked.'
-            : 'Email, CNIC, joining date and employee code are locked after hire.'}
+            ? 'Email can be updated while the invite is still pending. Name, CNIC, phone, joining date and employee code can be corrected here.'
+            : 'Email stays locked after the invite is accepted. Name, CNIC, phone, joining date and employee code can still be edited.'}
         </p>
       ) : null}
     </div>

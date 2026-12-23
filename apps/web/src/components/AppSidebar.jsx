@@ -205,6 +205,12 @@ export default function AppSidebar() {
       isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.VIEW_OWN),
     },
     {
+      label: 'Delegated Approvals',
+      path: '/employee/delegated-approvals',
+      Icon: Icons.Roles,
+      isAccessible: true,
+    },
+    {
       label: 'My Helpdesk',
       path: myHelpdeskPath,
       Icon: Icons.Chat,

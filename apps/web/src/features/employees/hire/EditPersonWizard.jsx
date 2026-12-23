@@ -223,6 +223,9 @@ export default function EditPersonWizard({
       firstName: form.firstName.trim(),
       lastName: form.lastName.trim(),
       phone: form.phone || '',
+      cnic: form.cnic,
+      employeeId: form.employeeId,
+      dateOfJoining: form.dateOfJoining,
       designation: form.designation.trim(),
       departmentId: form.departmentId || null,
       managerId: form.managerId || null,
@@ -234,6 +237,7 @@ export default function EditPersonWizard({
       remoteAccessUntil: form.remoteAccessUntil || null,
       excludeFromPayroll: Boolean(form.excludeFromPayroll),
     };
+    if (employee?.userId?.status === 'invited') payload.email = form.email.trim().toLowerCase();
 
     if (canEditPay && form.changePay && Number(form.basicSalary) > 0) {
       payload.salaryChange = {

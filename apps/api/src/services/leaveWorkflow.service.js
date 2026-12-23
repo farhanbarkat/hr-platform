@@ -10,6 +10,7 @@ import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { companyTimeZone } from '../utils/companyCalendar.js';
 import { mergeHolidayLists } from '../utils/payrollHolidays.js';
 import { CalendarEvent } from '../models/calendarEvent.model.js';
+import { canActForManager, managerStageDecision } from './approvalDelegation.service.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -193,23 +194,10 @@ export const submitLeaveRequest = async ({
 
   // 3. Determine initial status based on Manager availability (Auto-escalation)
   
-  let initialStatus = 'PENDING_MANAGER';
-  let isEscalated = false;
-
-  const managerId = employee?.reportsTo || employee?.managerId;
-
-  if (!managerId) {
-    initialStatus = 'PENDING_HR';
-    isEscalated = true;
-  } else {
-    const manager = await Employee.findOne({ _id: managerId, companyId });
-    // Employee has no `status` field; use employmentStatus (checking `status`
-    // escalated every request straight to HR).
-    if (!manager || ['TERMINATED', 'RESIGNED'].includes(manager.employmentStatus)) {
-      initialStatus = 'PENDING_HR';
-      isEscalated = true;
-    }
-  }
+  const managerId = employee?.reportsTo || employee?.managerId || employee?.reportingManagerId;
+  const stage = await managerStageDecision(companyId, managerId);
+  const initialStatus = stage.status;
+  const isEscalated = stage.escalated;
 
   try {
     return await LeaveRequest.create({
@@ -223,7 +211,7 @@ export const submitLeaveRequest = async ({
       reason: String(reason).trim(),
       status: initialStatus,
       isEscalatedToHr: isEscalated,
-      assignedManagerId: initialStatus === 'PENDING_MANAGER' ? (managerId || null) : null,
+      assignedManagerId: stage.assignedManagerId,
       quotaReserved: true,
     });
   } catch (error) {
@@ -258,8 +246,8 @@ export const approveByManager = async ({
 
   const applicant = await Employee.findOne({ _id: request.employeeId, companyId }).select('managerId reportingManagerId reportsTo');
   const managerId = request.assignedManagerId || applicant?.managerId || applicant?.reportingManagerId || applicant?.reportsTo;
-  if (managerId && String(managerId) !== String(approverEmployeeId)) {
-    throw new ApiError(403, 'You can approve leave only for employees who report to you.');
+  if (managerId && !(await canActForManager(companyId, approverEmployeeId, managerId))) {
+    throw new ApiError(403, 'You can approve leave only for employees who report to you, or while covering that manager.');
   }
 
   request.status = 'PENDING_HR';
@@ -397,8 +385,8 @@ export const rejectLeaveRequest = async ({
   if (request.status === 'PENDING_MANAGER' && !asHr) {
     const applicant = await Employee.findOne({ _id: request.employeeId, companyId }).select('managerId reportingManagerId reportsTo');
     const managerId = request.assignedManagerId || applicant?.managerId || applicant?.reportingManagerId || applicant?.reportsTo;
-    if (managerId && String(managerId) !== String(approverEmployeeId)) {
-      throw new ApiError(403, 'You can reject leave only for employees who report to you.');
+    if (managerId && !(await canActForManager(companyId, approverEmployeeId, managerId))) {
+      throw new ApiError(403, 'You can reject leave only for employees who report to you, or while covering that manager.');
     }
   }
 

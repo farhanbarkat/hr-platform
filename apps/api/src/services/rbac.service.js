@@ -1,5 +1,6 @@
 import { Employee } from '../models/employee.model.js';
 import { AccessLog } from '../models/accessLog.model.js';
+import { RolePermission } from '../models/rolePermission.model.js';
 import { getDefaultPermissionsForRole } from '../config/permissions.js';
 import mongoose from 'mongoose';
 
@@ -23,9 +24,18 @@ class RBACService {
       return ['*'];
     }
 
-    const effectiveBase = getDefaultPermissionsForRole(role);
+    let effectiveBase = getDefaultPermissionsForRole(role);
     if (!companyId || !mongoose.Types.ObjectId.isValid(companyId)) {
       return effectiveBase;
+    }
+
+    try {
+      const companyRole = await RolePermission.findOne({ companyId, role }).lean();
+      if (Array.isArray(companyRole?.permissions) && companyRole.permissions.length) {
+        effectiveBase = companyRole.permissions;
+      }
+    } catch (error) {
+      console.error('RBAC: Failed to load company role permissions:', error.message);
     }
 
     const userObjectId = user._id || user.id;
@@ -76,9 +86,11 @@ class RBACService {
       ]);
 
       const customPermissions = resolved?.customRole?.[0]?.permissions;
-      const permissions = new Set(
-        Array.isArray(customPermissions) ? customPermissions : effectiveBase
-      );
+      // A custom role adds duties. It does not wipe the person's system role.
+      const permissions = new Set(effectiveBase);
+      if (Array.isArray(customPermissions)) {
+        for (const permission of customPermissions) permissions.add(permission);
+      }
       const override = resolved?.override?.[0];
       for (const permission of override?.grantedPermissions || []) permissions.add(permission);
       for (const permission of override?.removedPermissions || []) permissions.delete(permission);

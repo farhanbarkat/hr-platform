@@ -29,7 +29,7 @@ export const getPayslip = asyncHandler(async (req, res) => {
   const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
   const canViewAll = ['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN', 'ADMIN'].includes(role)
     || permissions.includes('*')
-    || permissions.includes('payroll.view_payslips');
+    || permissions.includes('payroll.read');
 
   const employee = payslip.employeeId;
   const ownerEmployee = await Employee.findOne({
@@ -41,8 +41,19 @@ export const getPayslip = asyncHandler(async (req, res) => {
   }).select('_id').lean();
   const isOwner = ownerEmployee && String(employee?._id || employee) === String(ownerEmployee._id);
 
-  if (!canViewAll && !isOwner) {
-    throw new ApiError(403, 'You can only open your own payslip.');
+  const slipEmployeeId = employee?._id || employee;
+  const isTeamManager = !canViewAll
+    && permissions.includes('payroll.view_payslips')
+    && ownerEmployee
+    && slipEmployeeId
+    && await Employee.exists({
+      _id: slipEmployeeId,
+      companyId: req.companyId,
+      $or: [{ managerId: ownerEmployee._id }, { reportingManagerId: ownerEmployee._id }],
+    });
+
+  if (!canViewAll && !isOwner && !isTeamManager) {
+    throw new ApiError(403, 'You can only open your own payslip, or a payslip for someone who reports to you.');
   }
   if (!canViewAll && !RELEASED_STATUSES.includes(payslip.status)) {
     throw new ApiError(403, 'This payslip is not released yet.');

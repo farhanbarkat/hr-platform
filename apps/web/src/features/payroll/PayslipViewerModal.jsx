@@ -19,6 +19,11 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
   const expenseReimbursement = parseAmount(slip.expenseReimbursement);
   const grossPay = firstAmount(slip.grossPay, earnings.grossPay, earnings.totalEarnings) ||
     basicSalary + allowances + overtimePay + expenseReimbursement;
+  const monthlyGross = firstAmount(
+    slip.monthlyGrossSalary,
+    slip.calculation?.monthlyGrossSalary,
+    earnings.monthlyGrossSalary
+  ) || (basicSalary + allowances);
 
   const lateDeduction = firstAmount(deductions.lateDeductions, deductions.attendanceDeduction, slip.attendanceDeduction);
   const absenceDeduction = parseAmount(deductions.absenceDeductions);

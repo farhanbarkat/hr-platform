@@ -9,6 +9,7 @@ import { ShiftTemplate } from '../models/shiftTemplate.model.js';
 import {
   calculateCheckIn,
   calculateAttendanceRecord,
+  evaluateCheckInWindow,
 } from '../services/attendanceCalculations.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
@@ -173,14 +174,23 @@ export const checkIn = asyncHandler(async (req, res) => {
     config: attendanceConfig,
   });
   const schedule = await resolveEmployeeScheduleForDate(employee._id, initialMetrics.dateStr, companyId);
+  const shiftConfig = {
+    ...attendanceConfig,
+    shiftStart: schedule?.startTime || attendanceConfig.shiftStart,
+    shiftEnd: schedule?.endTime || attendanceConfig.shiftEnd,
+    gracePeriodMinutes: schedule?.graceMinutes ?? attendanceConfig.gracePeriodMinutes,
+    isFlexibleTiming: Boolean(schedule?.isFlexibleTiming || attendanceConfig.isFlexibleTiming),
+  };
   const scheduledMetrics = calculateCheckIn({
     checkInTime,
-    config: {
-      ...attendanceConfig,
-      shiftStart: schedule?.startTime || attendanceConfig.shiftStart,
-      gracePeriodMinutes: schedule?.graceMinutes ?? attendanceConfig.gracePeriodMinutes,
-    },
+    config: shiftConfig,
   });
+  // Server clock is the authority. A client timestamp cannot open check-in early.
+  const windowNow = evaluateCheckInWindow({ checkInTime: new Date(), config: shiftConfig });
+  const windowPunch = evaluateCheckInWindow({ checkInTime, config: shiftConfig });
+  if (!windowNow.allowed || !windowPunch.allowed) {
+    throw new ApiError(400, windowNow.message || windowPunch.message);
+  }
   const dateStr = scheduledMetrics.dateStr;
   const lateMinutes = scheduledMetrics.lateMinutes;
   const status = schedule?.isDayOff ? 'WEEKLY_OFF' : scheduledMetrics.status;

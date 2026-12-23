@@ -71,6 +71,16 @@ const notifyLeaveApprovers = async (request) => {
         approvers = [{ email: manager.email, name: manager.firstName || manager.name }];
         stage = 'MANAGER';
       }
+      const { companyToday, findActiveDelegation } = await import('../services/approvalDelegation.service.js');
+      const today = await companyToday(request.companyId);
+      const delegation = managerId ? await findActiveDelegation(request.companyId, managerId, today) : null;
+      if (delegation) {
+        const delegate = await Employee.findOne({ _id: delegation.delegateEmployeeId, companyId: request.companyId }).lean();
+        if (delegate?.email && !approvers.some((person) => person.email === delegate.email)) {
+          approvers.push({ email: delegate.email, name: delegate.firstName || delegate.name });
+          stage = 'MANAGER';
+        }
+      }
     }
 
     if (approvers.length === 0 && ['PENDING_MANAGER', 'PENDING_HR'].includes(request.status)) {
@@ -214,6 +224,8 @@ export const hrApprove = asyncHandler(async (req, res) => {
 
   if (request?.status === 'APPROVED') {
     await notifyLeaveDecision(request, notes);
+    const { escalateUnavailableManagerLeaves } = await import('../services/approvalDelegation.service.js');
+    await escalateUnavailableManagerLeaves(req.user.companyId);
   }
 
   return res
@@ -282,6 +294,9 @@ export const getPendingApprovals = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'companyId missing from authenticated user — check JWT payload / auth middleware');
   }
 
+  const { escalateUnavailableManagerLeaves, companyToday, delegatorIdsForDelegate } = await import('../services/approvalDelegation.service.js');
+  await escalateUnavailableManagerLeaves(companyId);
+
   // Confirm these match EXACTLY what's saved in LeaveRequest.status (check your model's enum)
   const filter = {
     companyId,
@@ -301,9 +316,13 @@ export const getPendingApprovals = asyncHandler(async (req, res) => {
     departmentId = viewerEmployee?.departmentId;
   }
 
+  const seesCompanyQueue = userPermissions.includes('*')
+    || userPermissions.includes('leave.approve_hr')
+    || ['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN', 'ADMIN'].includes(String(req.user?.role || '').toUpperCase());
+
   // Managers see PENDING_MANAGER items assigned to them (or their dept as fallback
   // for legacy rows without assignedManagerId).
-  if (userPermissions.includes('leave.approve_manager') && !userPermissions.includes('leave.approve_hr')) {
+  if (!seesCompanyQueue && userPermissions.includes('leave.approve_manager')) {
     const viewerEmployee = req.user?.employeeId
       ? await Employee.findOne({ _id: req.user.employeeId, companyId }).select('_id departmentId')
       : null;
@@ -313,10 +332,14 @@ export const getPendingApprovals = asyncHandler(async (req, res) => {
         companyId,
         $or: [{ managerId: viewerId }, { reportingManagerId: viewerId }],
       }).distinct('_id');
+      const today = await companyToday(companyId);
+      const coveredManagerIds = await delegatorIdsForDelegate(companyId, viewerId, today);
       filter.$or = [
         { status: 'PENDING_MANAGER', assignedManagerId: viewerId },
         { status: 'PENDING_MANAGER', assignedManagerId: null, employeeId: { $in: reportIds } },
-        { status: 'PENDING_HR' },
+        ...(coveredManagerIds.length
+          ? [{ status: 'PENDING_MANAGER', assignedManagerId: { $in: coveredManagerIds } }]
+          : []),
       ];
     } else if (departmentId) {
       const deptEmployeeIds = await Employee.find({
@@ -325,12 +348,19 @@ export const getPendingApprovals = asyncHandler(async (req, res) => {
       }).distinct('_id');
       filter.employeeId = { $in: deptEmployeeIds };
     }
-  } else if (userPermissions.includes('leave.approve_manager') && departmentId) {
-    const deptEmployeeIds = await Employee.find({
-      companyId,
-      departmentId,
-    }).distinct('_id');
-    filter.employeeId = { $in: deptEmployeeIds };
+  } else if (!seesCompanyQueue) {
+    const viewerEmployee = req.user?.employeeId
+      ? await Employee.findOne({ _id: req.user.employeeId, companyId }).select('_id')
+      : await Employee.findOne({ userId: req.user._id, companyId }).select('_id');
+    const today = await companyToday(companyId);
+    const coveredManagerIds = viewerEmployee
+      ? await delegatorIdsForDelegate(companyId, viewerEmployee._id, today)
+      : [];
+    if (!coveredManagerIds.length) {
+      return res.status(200).json(new ApiResponse(200, [], 'Pending approvals retrieved successfully.'));
+    }
+    filter.status = 'PENDING_MANAGER';
+    filter.assignedManagerId = { $in: coveredManagerIds };
   }
 
   const pendingRequests = await LeaveRequest.find(filter)

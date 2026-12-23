@@ -30,6 +30,7 @@ import taskRoutes from './src/routes/task.routes.js';
 import essRouter from './src/routes/ess.routes.js';
 import expenseClaimRouter from './src/routes/expenseClaim.routes.js';
 import customRoleRouter from './src/routes/customRole.routes.js';
+import approvalDelegationRouter from './src/routes/approvalDelegation.routes.js';
 import announcementRouter from './src/routes/announcement.routes.js';
 import notificationRouter from './src/routes/notification.routes.js';
 import letterTemplateRouter from './src/routes/letterTemplate.routes.js';
@@ -122,6 +123,7 @@ app.use('/api/v1/departments', departmentRouter);
 app.use('/api/v1/calendar', calendarRoutes);
 app.use('/api/v1/role-overrides', roleOverrideRouter);
 app.use('/api/v1/custom-roles', customRoleRouter);
+app.use('/api/v1/approval-delegations', approvalDelegationRouter);
 
 // Protected tenant/company routes (with read-only guard applied)
 app.use('/api/v1/employees', enforceReadOnlyImpersonation, employeeRouter);

@@ -671,7 +671,6 @@ export default function WorkforceDirectory() {
                           value={editForm[field] || ''}
                           disabled={
                             !canEditEmployee ||
-                            field === 'cnic' ||
                             (field === 'email' && selectedEmployee?.userId?.status !== 'invited')
                           }
                           onChange={(event) =>

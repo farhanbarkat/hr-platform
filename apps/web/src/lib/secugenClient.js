@@ -5,6 +5,13 @@ const SERVICES = [
   'http://127.0.0.1:4499',
 ];
 
+const READER_SETUP_MESSAGE = [
+  'Laptop fingerprint reader is not reachable.',
+  'This screen works only with a SecuGen USB reader and the SecuGen WebAPI service on this same computer.',
+  'Install the reader driver and WebAPI from https://webapi.secugen.com/, plug in the SecuGen reader, then open https://localhost:8000 once and accept the certificate.',
+  'The built-in Windows Hello fingerprint sensor cannot send a finger image to this page.',
+].join(' ');
+
 const parseServiceResponse = async (response) => {
   const text = await response.text();
   try {
@@ -32,11 +39,25 @@ async function postToService(path, body) {
       lastError = error;
     }
   }
-  throw new Error(
-    lastError?.message
-      ? `Laptop fingerprint reader is not reachable. Install SecuGen WebAPI or SecuGen Connect, plug in the reader, and allow this site. (${lastError.message})`
-      : 'Laptop fingerprint reader is not reachable.'
-  );
+  const detail = lastError?.message ? ` (${lastError.message})` : '';
+  throw new Error(`${READER_SETUP_MESSAGE}${detail}`);
+}
+
+export async function probeFingerprintReader() {
+  for (const base of SERVICES) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2000);
+    try {
+      const response = await fetch(base, { method: 'GET', signal: controller.signal });
+      clearTimeout(timer);
+      if (response.ok || response.status === 404 || response.status === 405) {
+        return { ready: true, service: base };
+      }
+    } catch {
+      clearTimeout(timer);
+    }
+  }
+  return { ready: false, service: null, message: READER_SETUP_MESSAGE };
 }
 
 export async function captureFingerprint() {
