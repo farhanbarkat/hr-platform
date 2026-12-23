@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { PERMISSIONS } from '../../config/permissions.js';
-import { bestFingerprintMatch, captureFingerprint } from '../../lib/secugenClient.js';
+import { bestFingerprintMatch, captureFingerprint, probeFingerprintReader } from '../../lib/secugenClient.js';
 
 export default function AttendanceKiosk() {
   const { hasPermission, isSuperAdmin, user } = useAuth();
@@ -19,6 +19,8 @@ export default function AttendanceKiosk() {
   const [error, setError] = useState('');
   const [preview, setPreview] = useState('');
   const [busy, setBusy] = useState(false);
+  const [readerReady, setReaderReady] = useState(false);
+  const [readerMessage, setReaderMessage] = useState('Checking the laptop fingerprint reader.');
 
   const selected = useMemo(
     () => employees.find((employee) => String(employee._id) === String(selectedId)) || null,
@@ -32,19 +34,37 @@ export default function AttendanceKiosk() {
     if (!selectedId && rows[0]) setSelectedId(rows[0]._id);
   };
 
+  const checkReader = async () => {
+    const result = await probeFingerprintReader();
+    setReaderReady(result.ready);
+    setReaderMessage(result.ready
+      ? `SecuGen reader service is ready at ${result.service}.`
+      : result.message);
+    return result.ready;
+  };
+
   useEffect(() => {
     loadEmployees('').catch((err) => setError(err.response?.data?.message || err.message));
+    checkReader();
   }, []);
 
   const runCapture = async () => {
     setBusy(true);
     setError('');
-    setStatus('Place the finger on the laptop reader.');
+    setStatus('');
     try {
       if (!selected) throw new Error('Select an employee first.');
+      const reader = await probeFingerprintReader();
+      setReaderReady(reader.ready);
+      setReaderMessage(reader.ready ? `SecuGen reader service is ready at ${reader.service}.` : reader.message);
+      if (!reader.ready) throw new Error(reader.message);
+      setStatus('Place the finger on the SecuGen reader.');
       const capture = await captureFingerprint();
       setPreview(capture.imageBase64 ? `data:image/bmp;base64,${capture.imageBase64}` : '');
       return capture;
+    } catch (err) {
+      setStatus('');
+      throw err;
     } finally {
       setBusy(false);
     }
@@ -63,6 +83,7 @@ export default function AttendanceKiosk() {
       setStatus(`Fingerprint enrolled for ${selected.firstName} ${selected.lastName || ''}.`);
       await loadEmployees();
     } catch (err) {
+      setStatus('');
       setError(err.response?.data?.message || err.message);
     } finally {
       setBusy(false);
@@ -104,8 +125,18 @@ export default function AttendanceKiosk() {
       <div>
         <h1 className="text-xl font-semibold text-[#171717]">Fingerprint Attendance</h1>
         <p className="mt-1 text-sm text-[#4D4D4D]">
-          Laptop attendance uses the USB fingerprint reader and stores the captured finger image with the punch.
+          Laptop attendance uses a SecuGen USB reader and stores the captured finger image with the punch.
         </p>
+      </div>
+
+      <div className={`rounded-lg border p-4 text-sm ${readerReady ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#0F766E]' : 'border-[#F7D4D6] bg-[#FFF5F5] text-[#171717]'}`}>
+        <div className="font-semibold">{readerReady ? 'Reader ready' : 'Reader setup required'}</div>
+        <p className="mt-1">{readerMessage}</p>
+        <div className="mt-3 flex flex-wrap gap-3 text-xs font-semibold">
+          <a href="https://webapi.secugen.com/" target="_blank" rel="noreferrer">Download SecuGen WebAPI</a>
+          <a href="https://localhost:8000" target="_blank" rel="noreferrer">Open local reader service</a>
+          <button type="button" onClick={() => checkReader()} className="font-semibold">Check again</button>
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[280px_1fr]">

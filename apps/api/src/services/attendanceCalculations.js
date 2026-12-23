@@ -77,6 +77,78 @@ export const calculateCheckIn = ({ checkInTime, config = {} }) => {
   };
 };
 
+const parseClock = (value, fallback) => {
+  const raw = String(value || fallback || '').trim();
+  const match = raw.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  return { hour, minute, label: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` };
+};
+
+/**
+ * Check-in is closed before the assigned shift starts.
+ * Day shifts (09:00-17:00) reject any punch before 09:00 in the company timezone.
+ * Overnight shifts stay open from start through end, including after midnight.
+ * Flexible shifts do not enforce a start clock.
+ */
+export const evaluateCheckInWindow = ({ checkInTime, config = {} }) => {
+  const timezone = config.timezone || DEFAULT_ATTENDANCE_SETTINGS.timezone;
+  const shiftStart = parseClock(config.shiftStart, DEFAULT_ATTENDANCE_SETTINGS.shiftStart);
+  const shiftEnd = parseClock(config.shiftEnd, DEFAULT_ATTENDANCE_SETTINGS.shiftEnd);
+  const checkInZoned = (
+    checkInTime instanceof Date
+      ? DateTime.fromJSDate(checkInTime)
+      : DateTime.fromISO(String(checkInTime))
+  ).setZone(timezone);
+
+  if (!checkInZoned.isValid || !shiftStart) {
+    return {
+      allowed: false,
+      timezone,
+      shiftStart: shiftStart?.label || DEFAULT_ATTENDANCE_SETTINGS.shiftStart,
+      localTime: null,
+      message: 'Check-in time could not be read.',
+    };
+  }
+
+  const localTime = checkInZoned.toFormat('HH:mm');
+  if (config.isFlexibleTiming) {
+    return { allowed: true, timezone, shiftStart: shiftStart.label, localTime, message: null };
+  }
+
+  const startAt = checkInZoned.set({
+    hour: shiftStart.hour,
+    minute: shiftStart.minute,
+    second: 0,
+    millisecond: 0,
+  });
+  const overnight = Boolean(shiftEnd) && (shiftEnd.hour * 60 + shiftEnd.minute) < (shiftStart.hour * 60 + shiftStart.minute);
+
+  let allowed = checkInZoned >= startAt;
+  if (overnight && shiftEnd) {
+    const endAt = checkInZoned.set({
+      hour: shiftEnd.hour,
+      minute: shiftEnd.minute,
+      second: 0,
+      millisecond: 0,
+    });
+    // After midnight and still before shift end belongs to the shift that started yesterday.
+    allowed = checkInZoned >= startAt || checkInZoned < endAt;
+  }
+
+  return {
+    allowed,
+    timezone,
+    shiftStart: shiftStart.label,
+    localTime,
+    message: allowed
+      ? null
+      : `Check-in opens at ${shiftStart.label}. It is ${localTime} in ${timezone}.`,
+  };
+};
+
 /**
  * Calculates complete attendance metrics including worked duration, early departure, and overtime.
  *

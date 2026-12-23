@@ -733,10 +733,13 @@ export const updateEmployee = asyncHandler(async (req, res) => {
     const account = employee.userId
       ? await User.findOne({ _id: employee.userId, companyId }).select('status email')
       : null;
-    if (!account || account.status !== 'invited') {
+    const currentEmail = String(account?.email || employee.email || '').toLowerCase();
+    // The profile form always posts the current email. Reject only a real change
+    // after the invite is accepted, otherwise every other profile edit fails too.
+    if (normalizedEmail !== currentEmail && (!account || account.status !== 'invited')) {
       throw new ApiError(400, 'Email can only be changed while the invite is still pending.');
     }
-    if (normalizedEmail !== String(account.email || '').toLowerCase()) {
+    if (account && normalizedEmail !== String(account.email || '').toLowerCase()) {
       const [emailTakenUser, emailTakenEmployee] = await Promise.all([
         User.exists({ email: normalizedEmail }),
         Employee.exists({ companyId, email: normalizedEmail, _id: { $ne: employee._id } }),
@@ -757,6 +760,37 @@ export const updateEmployee = asyncHandler(async (req, res) => {
   if (Object.prototype.hasOwnProperty.call(req.body, 'department') && !updates.departmentId) {
     updates.departmentId = req.body.department || null;
   }
+  if (Object.prototype.hasOwnProperty.call(updates, 'cnic')) {
+    const company = await Company.findById(companyId).select('country');
+    updates.cnic = normalizeHireCnic(updates.cnic, company?.country || 'PK');
+    const cnicTaken = await Employee.exists({
+      cnic: updates.cnic,
+      _id: { $ne: employee._id },
+    });
+    if (cnicTaken) {
+      throw new ApiError(409, 'This CNIC is already registered in your company.', [
+        { field: 'cnic', message: 'This CNIC is already registered in your company.' },
+      ]);
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(updates, 'employeeId')) {
+    const nextCode = String(updates.employeeId || '').trim();
+    if (!nextCode) {
+      throw new ApiError(400, 'Employee ID is required.', [{ field: 'employeeId', message: 'Employee ID is required.' }]);
+    }
+    const codeTaken = await Employee.exists({
+      companyId,
+      employeeId: nextCode,
+      _id: { $ne: employee._id },
+    });
+    if (codeTaken) {
+      throw new ApiError(409, 'Another employee already uses this employee ID.', [
+        { field: 'employeeId', message: 'Another employee already uses this employee ID.' },
+      ]);
+    }
+    updates.employeeId = nextCode;
+  }
+  if (updates.dateOfJoining) updates.joiningDate = updates.dateOfJoining;
 
   // Forms send "" for an empty select/date. Optional links and dates become
   // null (e.g. a top-level Company Admin has no reporting manager); casting ""
@@ -901,6 +935,13 @@ export const updateEmployee = asyncHandler(async (req, res) => {
       throw new ApiError(409, 'Another employee in your company already uses this email, employee ID or CNIC.');
     }
     throw error;
+  }
+
+  if (employee.userId && (updates.firstName || updates.lastName)) {
+    const nameUpdate = {};
+    if (updates.firstName) nameUpdate.firstName = String(updates.firstName).trim();
+    if (updates.lastName) nameUpdate.lastName = String(updates.lastName).trim();
+    await User.updateOne({ _id: employee.userId, companyId }, { $set: nameUpdate });
   }
 
   // Deactivating an employee disables their login (and reinstating restores it).

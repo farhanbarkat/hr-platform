@@ -13,6 +13,12 @@ jest.unstable_mockModule('../src/models/accessLog.model.js', () => ({
   },
 }));
 
+jest.unstable_mockModule('../src/models/rolePermission.model.js', () => ({
+  RolePermission: {
+    findOne: jest.fn(() => ({ lean: async () => null })),
+  },
+}));
+
 const { rbacService } = await import('./rbac.service.js');
 const { Employee } = await import('../models/employee.model.js');
 const { getDefaultPermissionsForRole } = await import('../config/permissions.js');
@@ -44,8 +50,8 @@ describe('RBACService', () => {
       expect(Employee.aggregate).toHaveBeenCalled();
     });
 
-    it('should return custom role permissions when aggregate finds a custom role', async () => {
-      const customPermissions = ['leave.read', 'leave.approve_manager'];
+    it('should add custom role permissions on top of the system role', async () => {
+      const customPermissions = ['leave.approve_manager'];
       Employee.aggregate.mockResolvedValue([
         {
           customRole: [{ permissions: customPermissions }],
@@ -55,7 +61,10 @@ describe('RBACService', () => {
 
       const permissions = await rbacService.getUserPermissions(mockUser);
 
-      expect(permissions).toEqual(customPermissions);
+      expect(permissions).toEqual(expect.arrayContaining([
+        ...getDefaultPermissionsForRole('HR'),
+        'leave.approve_manager',
+      ]));
     });
 
     it('should apply capability override grants and removals', async () => {

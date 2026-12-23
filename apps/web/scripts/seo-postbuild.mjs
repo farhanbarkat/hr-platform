@@ -86,7 +86,8 @@ function injectHead(html, meta) {
     <meta name="description" content="${escapeHtml(meta.description)}" />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="${canonical}" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="OpsDeck" />
     <meta property="og:title" content="${escapeHtml(meta.title)}" />

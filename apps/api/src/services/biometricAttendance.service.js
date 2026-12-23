@@ -3,7 +3,7 @@ import { AttendanceRecord } from '../models/attendance.model.js';
 import { Company } from '../models/company.model.js';
 import { Employee } from '../models/employee.model.js';
 import { ApiError } from '../utils/ApiError.js';
-import { calculateAttendanceRecord, calculateCheckIn } from './attendanceCalculations.js';
+import { calculateAttendanceRecord, calculateCheckIn, evaluateCheckInWindow } from './attendanceCalculations.js';
 import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { uploadCertificateFile } from './storage.service.js';
 import { NotificationService } from './notification.service.js';
@@ -65,14 +65,21 @@ export async function recordBiometricCheckIn({
   const attendanceConfig = attendanceConfigFor(company);
   const scheduleDate = calculateCheckIn({ checkInTime: punchedAt, config: attendanceConfig });
   const schedule = await resolveEmployeeScheduleForDate(employee._id, scheduleDate.dateStr, companyId);
+  const shiftConfig = {
+    ...attendanceConfig,
+    shiftStart: schedule?.startTime || attendanceConfig.shiftStart,
+    shiftEnd: schedule?.endTime || attendanceConfig.shiftEnd,
+    gracePeriodMinutes: schedule?.graceMinutes ?? attendanceConfig.gracePeriodMinutes,
+    isFlexibleTiming: Boolean(schedule?.isFlexibleTiming || attendanceConfig.isFlexibleTiming),
+  };
   const scheduledMetrics = calculateCheckIn({
     checkInTime: punchedAt,
-    config: {
-      ...attendanceConfig,
-      shiftStart: schedule?.startTime || attendanceConfig.shiftStart,
-      gracePeriodMinutes: schedule?.graceMinutes ?? attendanceConfig.gracePeriodMinutes,
-    },
+    config: shiftConfig,
   });
+  const window = evaluateCheckInWindow({ checkInTime: punchedAt, config: shiftConfig });
+  if (!window.allowed) {
+    throw new ApiError(400, window.message);
+  }
   const dateStr = scheduledMetrics.dateStr;
   const existing = await AttendanceRecord.findOne({ companyId, employeeId: employee._id, date: dateStr });
   if (existing) {
