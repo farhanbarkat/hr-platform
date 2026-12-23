@@ -51,6 +51,7 @@ const PromotionWorkflowDesk = lazy(() => import('./features/admin/PromotionWorkf
 const OrganizationSettings = lazy(() => import('./features/admin/OrganizationSettings.jsx'));
 const RoleCapabilityManager = lazy(() => import('./features/admin/RoleCapabilityManager.jsx'));
 const EmployeeDashboard = lazy(() => import('./features/ess/EmployeeDashboard.jsx'));
+const DelegatedApprovals = lazy(() => import('./features/leave/DelegatedApprovals.jsx'));
 const ShiftInchargeDashboard = lazy(() => import('./features/shifts/ShiftInchargeDashboard.jsx'));
 const DirectChatDesk = lazy(() => import('./features/communication/DirectChatDesk.jsx'));
 const CalendarDashboard = lazy(() => import('./features/calendar/CalendarDashboardV2.jsx'));
@@ -257,6 +258,7 @@ export default function App() {
           )}
         >
           <Route path="dashboard" element={<EmployeeDashboard />} />
+          <Route path="delegated-approvals" element={<DelegatedApprovals />} />
           <Route
             path="attendance-kiosk"
             element={(

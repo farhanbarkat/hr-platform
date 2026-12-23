@@ -55,7 +55,8 @@ export default function SeoHead({
     upsertMeta('meta[name="theme-color"]', { name: 'theme-color', content: '#F6F5F1' });
 
     upsertLink('canonical', canonical);
-    upsertLink('icon', '/favicon.svg', { type: 'image/svg+xml' });
+    upsertLink('icon', '/favicon.png', { type: 'image/png' });
+    upsertLink('apple-touch-icon', '/favicon.png');
 
     upsertMeta('meta[property="og:site_name"]', { property: 'og:site_name', content: SITE_NAME });
     upsertMeta('meta[property="og:type"]', { property: 'og:type', content: type });

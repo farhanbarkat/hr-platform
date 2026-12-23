@@ -80,6 +80,7 @@ export async function patchEmployeeEmployment({
   const copyFields = [
     'firstName', 'lastName', 'phone', 'designation', 'departmentId', 'managerId',
     'shiftId', 'workMode', 'allowRemoteAttendance', 'remoteAccessUntil', 'excludeFromPayroll',
+    'cnic', 'dateOfJoining', 'employeeId',
   ];
   for (const field of copyFields) {
     if (Object.prototype.hasOwnProperty.call(body, field)) updates[field] = body[field];
@@ -105,6 +106,47 @@ export async function patchEmployeeEmployment({
     const until = new Date(updates.remoteAccessUntil);
     if (!Number.isFinite(until.getTime())) throw new ApiError(400, 'remoteAccessUntil must be a valid date.');
     updates.remoteAccessUntil = until;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(updates, 'cnic')) {
+    const raw = String(updates.cnic || '').trim().replace(/\s/g, '');
+    const match = raw.match(/^(\d{5})-?(\d{7})-?(\d)$/);
+    if (!match) throw new ApiError(400, 'CNIC must be 13 digits in the format 12345-1234567-1.');
+    const cnic = `${match[1]}-${match[2]}-${match[3]}`;
+    const taken = await Employee.exists({ cnic, _id: { $ne: employeeId } });
+    if (taken) throw new ApiError(409, 'This CNIC is already registered.');
+    updates.cnic = cnic;
+  }
+  if (Object.prototype.hasOwnProperty.call(updates, 'employeeId')) {
+    const nextCode = String(updates.employeeId || '').trim();
+    if (!nextCode) throw new ApiError(400, 'Employee ID is required.');
+    const taken = await Employee.exists({ companyId, employeeId: nextCode, _id: { $ne: employeeId } });
+    if (taken) throw new ApiError(409, 'Another employee already uses this employee ID.');
+    updates.employeeId = nextCode;
+  }
+  if (Object.prototype.hasOwnProperty.call(updates, 'dateOfJoining')) {
+    const joined = new Date(updates.dateOfJoining);
+    if (!Number.isFinite(joined.getTime())) throw new ApiError(400, 'Joining date must be a valid date.');
+    updates.dateOfJoining = joined;
+    updates.joiningDate = joined;
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'email')) {
+    const normalizedEmail = String(body.email || '').trim().toLowerCase();
+    if (!normalizedEmail) throw new ApiError(400, 'Email is required.');
+    const currentEmail = String(account.email || employee.email || '').toLowerCase();
+    if (normalizedEmail !== currentEmail) {
+      if (account.status !== 'invited') {
+        throw new ApiError(400, 'Email can only be changed while the invite is still pending.');
+      }
+      const [emailTakenUser, emailTakenEmployee] = await Promise.all([
+        User.exists({ email: normalizedEmail, _id: { $ne: account._id } }),
+        Employee.exists({ companyId, email: normalizedEmail, _id: { $ne: employeeId } }),
+      ]);
+      if (emailTakenUser || emailTakenEmployee) {
+        throw new ApiError(409, 'Another account already uses this email.');
+      }
+      updates.email = normalizedEmail;
+    }
   }
 
   if (updates.managerId && String(updates.managerId) === String(employeeId)) {
@@ -202,12 +244,19 @@ export async function patchEmployeeEmployment({
         updatedEmployee = employee;
       }
 
-      if (requestedRole && requestedRole !== oldRole) {
+      const accountUpdate = {};
+      if (updates.firstName) accountUpdate.firstName = String(updates.firstName).trim();
+      if (updates.lastName) accountUpdate.lastName = String(updates.lastName).trim();
+      if (updates.email) accountUpdate.email = updates.email;
+      if (requestedRole && requestedRole !== oldRole) accountUpdate.role = requestedRole;
+      if (Object.keys(accountUpdate).length) {
         await User.updateOne(
           { _id: account._id, companyId },
-          { $set: { role: requestedRole } },
+          { $set: accountUpdate },
           { session }
         );
+      }
+      if (requestedRole && requestedRole !== oldRole) {
         audits.push({
           action: 'EMPLOYEE_ROLE_CHANGED',
           details: { from: oldRole, to: requestedRole },

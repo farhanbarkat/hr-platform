@@ -98,9 +98,10 @@ const loanSchema = new Schema(
 loanSchema.index({ companyId: 1, employeeId: 1, status: 1 });
 loanSchema.index({ companyId: 1, employeeId: 1, requestType: 1, status: 1 });
 
-loanSchema.pre('validate', function setSalaryAdvanceTenure(next) {
+// Mongoose 9 no longer passes `next` into document middleware. Calling it
+// threw "next is not a function" as soon as an employee applied for an advance.
+loanSchema.pre('validate', function setSalaryAdvanceTenure() {
   if (this.requestType === 'SALARY_ADVANCE') this.tenureMonths = 1;
-  next();
 });
 
 export const Loan = mongoose.model('Loan', loanSchema);

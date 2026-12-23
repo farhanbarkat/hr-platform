@@ -123,9 +123,9 @@ export const verify2FAChallenge = asyncHandler(async (req, res, next) => {
 
 /**
  * Resolves user's effective permissions:
- * 1. If CustomRole is assigned (TICKET-005F) -> uses CustomRole.permissions array
- * 2. If no CustomRole -> falls back to base system role default permissions (TICKET-004)
- * 3. If subtractive RoleCapabilityOverride exists (TICKET-005E) -> removes those permissions
+ * 1. Company role override, otherwise the system role defaults
+ * 2. Custom role permissions are added on top of that base role
+ * 3. Employee capability grants are added and removals are subtracted
  */
 export const getUserEffectivePermissions = async (companyId, userId, userEmail, userRole) => {
   return rbacService.getEffectivePermissions({

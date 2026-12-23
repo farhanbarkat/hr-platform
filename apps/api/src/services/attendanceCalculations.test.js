@@ -1,6 +1,7 @@
 import {
   calculateCheckIn,
   calculateAttendanceRecord,
+  evaluateCheckInWindow,
 } from './attendanceCalculations.js';
 
 describe('TICKET-011: Attendance & Overtime Calculation Service', () => {
@@ -117,5 +118,38 @@ describe('TICKET-011: Attendance & Overtime Calculation Service', () => {
     expect(result.status).toBe('PRESENT');
     expect(result.isLate).toBe(false);
     expect(result.lateMinutes).toBe(0);
+  });
+
+  it('rejects check-in before the 09:00 shift start', () => {
+    const result = evaluateCheckInWindow({
+      checkInTime: '2026-08-21T08:59:00.000+05:00',
+      config: companyConfig,
+    });
+    expect(result.allowed).toBe(false);
+    expect(result.shiftStart).toBe('09:00');
+  });
+
+  it('allows check-in at the 09:00 shift start', () => {
+    const result = evaluateCheckInWindow({
+      checkInTime: '2026-08-21T09:00:00.000+05:00',
+      config: companyConfig,
+    });
+    expect(result.allowed).toBe(true);
+  });
+
+  it('allows an overnight shift to check in after midnight and before shift end', () => {
+    const result = evaluateCheckInWindow({
+      checkInTime: '2026-08-22T01:15:00.000+05:00',
+      config: { ...companyConfig, shiftStart: '22:00', shiftEnd: '06:00' },
+    });
+    expect(result.allowed).toBe(true);
+  });
+
+  it('rejects an overnight shift check-in before that night starts', () => {
+    const result = evaluateCheckInWindow({
+      checkInTime: '2026-08-21T21:30:00.000+05:00',
+      config: { ...companyConfig, shiftStart: '22:00', shiftEnd: '06:00' },
+    });
+    expect(result.allowed).toBe(false);
   });
 });

@@ -296,7 +296,25 @@ export const getPayrollRunPayslips = asyncHandler(async (req, res) => {
     })
     .sort({ createdAt: 1 });
 
-  return res.status(200).json(new ApiResponse(200, serializePayslips(payslips), 'Payslips retrieved successfully.'));
+  const role = String(req.user?.role || '').toUpperCase();
+  const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+  const canViewAll = ['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN', 'ADMIN'].includes(role)
+    || permissions.includes('*')
+    || permissions.includes('payroll.read');
+  let visible = payslips;
+  if (!canViewAll) {
+    const viewerId = req.user?.employeeId;
+    const reportIds = viewerId
+      ? await Employee.find({
+        companyId,
+        $or: [{ managerId: viewerId }, { reportingManagerId: viewerId }],
+      }).distinct('_id')
+      : [];
+    const allowed = new Set(reportIds.map((id) => String(id)));
+    visible = payslips.filter((slip) => allowed.has(String(slip.employeeId?._id || slip.employeeId)));
+  }
+
+  return res.status(200).json(new ApiResponse(200, serializePayslips(visible), 'Payslips retrieved successfully.'));
 });
 
 /** Final settlement payslips for a month. These sit outside the monthly run. */

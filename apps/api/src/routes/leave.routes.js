@@ -27,6 +27,10 @@ import {
 import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
 import { requireAnyPermission, requirePermission } from '../middlewares/rbac.middleware.js';
+import { hasActiveDelegationAsDelegate } from '../services/approvalDelegation.service.js';
+import { Employee } from '../models/employee.model.js';
+import { ApiError } from '../utils/ApiError.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
 import { requireEntitlement } from '../middlewares/entitlement.middleware.js';
 import { requireModule } from '../middlewares/entitlement.middleware.js';
 import { PERMISSIONS } from '../config/permissions.js';
@@ -40,6 +44,33 @@ router.use(requireModule('LEAVES'));
 
 // Leave access is capability-driven; admin bypasses are handled by the RBAC service.
 const allowAdminOrPermission = (permissionKey) => requirePermission(permissionKey);
+
+const requireManagerOrDelegate = asyncHandler(async (req, res, next) => {
+  const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+  if (permissions.includes('*') || permissions.includes(PERMISSIONS.LEAVE.APPROVE_MANAGER) || permissions.includes(PERMISSIONS.LEAVE.APPROVE_HR)) {
+    return next();
+  }
+  const companyId = req.companyId || req.user?.companyId;
+  const employee = req.user?.employeeId
+    ? await Employee.findOne({ _id: req.user.employeeId, companyId }).select('_id')
+    : await Employee.findOne({ userId: req.user._id, companyId }).select('_id');
+  if (employee && await hasActiveDelegationAsDelegate(companyId, employee._id)) return next();
+  throw new ApiError(403, 'Access denied: manager approval or an active delegation is required.');
+});
+
+const requirePendingQueueAccess = asyncHandler(async (req, res, next) => {
+  const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+  if (
+    permissions.includes('*')
+    || permissions.includes(PERMISSIONS.LEAVE.APPROVE_MANAGER)
+    || permissions.includes(PERMISSIONS.LEAVE.APPROVE_HR)
+    || permissions.includes(PERMISSIONS.LEAVE.READ)
+    || permissions.includes(PERMISSIONS.LEAVE.VIEW_TEAM)
+  ) {
+    return next();
+  }
+  return requireManagerOrDelegate(req, res, next);
+});
 
 // Helper Guard: Admin bypass for Entitlement lock on administrative views
 const allowAdminOrEntitlement = (entitlementKey) => {
@@ -88,18 +119,14 @@ router.get(
 // FIX: Admins can view approval queue even if tenant plan is missing 'mod_leave_complex'
 router.get(
   '/pending-approvals',
-  requireAnyPermission([
-    PERMISSIONS.LEAVE.VIEW_TEAM,
-    PERMISSIONS.LEAVE.READ,
-    PERMISSIONS.LEAVE.APPROVE_MANAGER,
-  ]),
+  requirePendingQueueAccess,
   getPendingApprovals
 );
 
 // Stage 1: Manager Approval
 router.patch(
   '/requests/:id/manager-approve',
-  allowAdminOrPermission(PERMISSIONS.LEAVE.APPROVE_MANAGER),
+  requireManagerOrDelegate,
   allowAdminOrEntitlement('mod_leave_complex'),
   managerApproveRequest
 );
@@ -115,7 +142,7 @@ router.patch(
 // Rejection (Manager or HR)
 router.patch(
   '/requests/:id/reject',
-  requireAnyPermission([PERMISSIONS.LEAVE.APPROVE_MANAGER, PERMISSIONS.LEAVE.APPROVE_HR]),
+  requireManagerOrDelegate,
   allowAdminOrEntitlement('mod_leave_complex'),
   rejectRequest
 );
@@ -142,7 +169,7 @@ router.get(
 // Detail View History Timeline
 router.get(
   '/requests/:id/timeline',
-  requirePermission(PERMISSIONS.LEAVE.READ),
+  requireManagerOrDelegate,
   allowAdminOrEntitlement('mod_leave_complex'),
   getLeaveRequestTimeline
 );

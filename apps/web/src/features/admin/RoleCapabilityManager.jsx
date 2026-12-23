@@ -180,6 +180,15 @@ export default function RoleCapabilityManager() {
   const [customRoles, setCustomRoles] = useState([]);
   const [starterTemplates, setStarterTemplates] = useState([]);
   const [permissionGroups, setPermissionGroups] = useState(PERMISSION_CATALOG_ENRICHED);
+  const [roleDefaults, setRoleDefaults] = useState(BASE_ROLE_PERMISSIONS);
+  const [delegations, setDelegations] = useState([]);
+  const [delegationForm, setDelegationForm] = useState({
+    delegatorEmployeeId: '',
+    delegateEmployeeId: '',
+    startDate: '',
+    endDate: '',
+    note: '',
+  });
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -226,12 +235,13 @@ export default function RoleCapabilityManager() {
   const loadData = async (preserveSelectedId = null) => {
     try {
       setLoading(true);
-      const [empRes, overridesRes, customRolesRes, templatesRes, catalogRes] = await Promise.allSettled([
+      const [empRes, overridesRes, customRolesRes, templatesRes, catalogRes, delegationRes] = await Promise.allSettled([
         apiClient.get('/employees?limit=200'),
         apiClient.get('/role-overrides'),
         apiClient.get('/custom-roles?scope=custom'),
         apiClient.get('/custom-roles?scope=templates'),
         apiClient.get('/custom-roles/permissions-catalog'),
+        apiClient.get('/approval-delegations'),
       ]);
 
       let empList = [];
@@ -259,6 +269,12 @@ export default function RoleCapabilityManager() {
       if (catalogRes.status === 'fulfilled') {
         const catalog = catalogRes.value.data?.data || catalogRes.value.data || {};
         setPermissionGroups(normalizePermissionGroups(catalog.modules));
+        if (catalog.defaultTemplates) setRoleDefaults(catalog.defaultTemplates);
+      }
+
+      if (delegationRes.status === 'fulfilled') {
+        const rows = delegationRes.value.data?.data || [];
+        setDelegations(Array.isArray(rows) ? rows : []);
       }
 
       const merged = (empList || []).map((emp) => {
@@ -309,7 +325,7 @@ export default function RoleCapabilityManager() {
   const isBaseInherited = (permKey) => {
     if (!selectedEmployee) return false;
     const role = (selectedEmployee.role || selectedEmployee.userId?.role || 'EMPLOYEE').toUpperCase();
-    const rolePerms = BASE_ROLE_PERMISSIONS[role] || [];
+    const rolePerms = roleDefaults[role] || BASE_ROLE_PERMISSIONS[role] || [];
     return rolePerms.includes('*') || rolePerms.includes(permKey);
   };
 
@@ -526,6 +542,16 @@ export default function RoleCapabilityManager() {
             }`}
           >
             Custom Role Templates ({customRoles.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('APPROVAL_DELEGATION')}
+            className={`px-3.5 py-1.5 text-xs font-mono font-bold rounded cursor-pointer transition-colors ${
+              activeTab === 'APPROVAL_DELEGATION'
+                ? 'bg-[#171717] text-white'
+                : 'bg-white border border-[#EBEBEB] text-[#4D4D4D] hover:bg-[#FAFAFA]'
+            }`}
+          >
+            Approval Delegation
           </button>
           <button
             onClick={() => {
@@ -1113,6 +1139,90 @@ export default function RoleCapabilityManager() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'APPROVAL_DELEGATION' && (
+        <div className="space-y-4">
+          <form
+            className="grid gap-3 rounded-lg border border-[#EBEBEB] bg-white p-4 sm:grid-cols-2"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              try {
+                setSaving(true);
+                setFeedback({ type: '', text: '' });
+                await apiClient.post('/approval-delegations', delegationForm);
+                setDelegationForm({ delegatorEmployeeId: '', delegateEmployeeId: '', startDate: '', endDate: '', note: '' });
+                setFeedback({ type: 'success', text: 'Approval delegation saved. The substitute can approve that manager’s pending leave on those dates.' });
+                loadData(selectedEmployee?._id);
+              } catch (err) {
+                setFeedback({ type: 'error', text: err.response?.data?.message || 'Could not save delegation.' });
+              } finally {
+                setSaving(false);
+              }
+            }}
+          >
+            <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">
+              Manager who is away
+              <select required value={delegationForm.delegatorEmployeeId} onChange={(event) => setDelegationForm((current) => ({ ...current, delegatorEmployeeId: event.target.value }))} className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs">
+                <option value="">Choose manager</option>
+                {employees.map((employee) => (
+                  <option key={employee._id} value={employee._id}>{employee.firstName} {employee.lastName}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">
+              Substitute approver
+              <select required value={delegationForm.delegateEmployeeId} onChange={(event) => setDelegationForm((current) => ({ ...current, delegateEmployeeId: event.target.value }))} className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs">
+                <option value="">Choose substitute</option>
+                {employees.map((employee) => (
+                  <option key={employee._id} value={employee._id}>{employee.firstName} {employee.lastName}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">
+              From
+              <input type="date" required value={delegationForm.startDate} onChange={(event) => setDelegationForm((current) => ({ ...current, startDate: event.target.value }))} className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs" />
+            </label>
+            <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">
+              To
+              <input type="date" required value={delegationForm.endDate} onChange={(event) => setDelegationForm((current) => ({ ...current, endDate: event.target.value }))} className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs" />
+            </label>
+            <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D] sm:col-span-2">
+              Note
+              <input value={delegationForm.note} onChange={(event) => setDelegationForm((current) => ({ ...current, note: event.target.value }))} className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs" />
+            </label>
+            <button type="submit" disabled={saving} className="rounded bg-[#0070F3] px-4 py-2 text-xs font-mono font-bold text-white disabled:opacity-50 sm:col-span-2">
+              Save delegation
+            </button>
+          </form>
+          <div className="rounded-lg border border-[#EBEBEB] bg-white p-4 space-y-2">
+            {delegations.length === 0 ? <p className="text-xs text-[#4D4D4D]">No approval delegations yet.</p> : null}
+            {delegations.map((row) => (
+              <div key={row._id} className="flex items-center justify-between gap-3 rounded border border-[#EBEBEB] px-3 py-2 text-xs">
+                <span>
+                  {(row.delegatorEmployeeId?.firstName || '')} {(row.delegatorEmployeeId?.lastName || '')} → {(row.delegateEmployeeId?.firstName || '')} {(row.delegateEmployeeId?.lastName || '')} · {row.startDate} to {row.endDate} · {row.status}
+                  {row.activeToday ? ' · active today' : ''}
+                </span>
+                {row.status === 'ACTIVE' ? (
+                  <button
+                    type="button"
+                    className="font-mono text-[10px] font-bold text-[#EE0000]"
+                    onClick={async () => {
+                      try {
+                        await apiClient.patch(`/approval-delegations/${row._id}/cancel`);
+                        loadData(selectedEmployee?._id);
+                      } catch (err) {
+                        setFeedback({ type: 'error', text: err.response?.data?.message || 'Could not cancel delegation.' });
+                      }
+                    }}
+                  >
+                    Cancel
+                  </button>
+                ) : null}
+              </div>
+            ))}
           </div>
         </div>
       )}
