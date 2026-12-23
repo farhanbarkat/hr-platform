@@ -71,6 +71,7 @@ export default function OrganizationSettings() {
     longitude: 74.3587,
     allowedRadiusMeters: 150,
     redisQueuePrefix: 'hr-platform:attendance',
+    worksites: [],
   });
 
   // 1. Load Letter Templates
@@ -210,6 +211,7 @@ export default function OrganizationSettings() {
         longitude: company.worksiteLocation?.longitude ?? 74.3587,
         allowedRadiusMeters: company.allowedRadiusMeters ?? 150,
         redisQueuePrefix: company.settings?.attendance?.redisQueuePrefix || 'hr-platform:attendance',
+        worksites: Array.isArray(company.worksites) ? company.worksites : [],
       });
     } catch (err) {
       setActionError(err.response?.data?.message || 'Failed to load worksite settings.');
@@ -462,6 +464,7 @@ export default function OrganizationSettings() {
           longitude: Number(worksiteSettings.longitude),
         },
         allowedRadiusMeters: Number(worksiteSettings.allowedRadiusMeters),
+        worksites: worksiteSettings.worksites,
         settings: {
           attendance: {
             redisQueuePrefix: worksiteSettings.redisQueuePrefix.trim(),
@@ -469,6 +472,7 @@ export default function OrganizationSettings() {
         },
       });
       setActionStatus('Worksite geofence and attendance queue settings updated successfully.');
+      await loadWorksiteSettings();
     } catch (err) {
       setActionError(err.response?.data?.message || 'Failed to update worksite settings.');
     } finally {
@@ -721,6 +725,7 @@ export default function OrganizationSettings() {
                   <span className="text-[10px] font-mono text-[#0070F3] whitespace-nowrap">OpenStreetMap</span>
                 </div>
                 <WorksiteMapPicker
+                  idPrefix="primary-worksite"
                   latitude={worksiteSettings.latitude}
                   longitude={worksiteSettings.longitude}
                   radius={worksiteSettings.allowedRadiusMeters}
@@ -773,6 +778,74 @@ export default function OrganizationSettings() {
                     <span className="text-xs font-mono text-[#4D4D4D] whitespace-nowrap">Meters</span>
                   </div>
                 </div>
+              </div>
+
+              <div className="space-y-3 rounded border border-[#EBEBEB] p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Additional offices</span>
+                  <button
+                    type="button"
+                    onClick={() => setWorksiteSettings({
+                      ...worksiteSettings,
+                      worksites: [...(worksiteSettings.worksites || []), { name: '', address: '', latitude: worksiteSettings.latitude, longitude: worksiteSettings.longitude, allowedRadiusMeters: 150 }],
+                    })}
+                    className="text-[10px] font-bold text-[#0070F3]"
+                  >
+                    Add office
+                  </button>
+                </div>
+                {(worksiteSettings.worksites || []).map((site, index) => (
+                  <div key={site._id || index} className="space-y-2 rounded border border-[#EBEBEB] p-3">
+                    <div className="grid gap-2 md:grid-cols-2">
+                      <input value={site.name} placeholder="Office name" onChange={(e) => {
+                        const worksites = [...worksiteSettings.worksites];
+                        worksites[index] = { ...site, name: e.target.value };
+                        setWorksiteSettings({ ...worksiteSettings, worksites });
+                      }} className="rounded border border-[#EBEBEB] px-3 py-2 text-xs" />
+                      <input value={site.address || ''} placeholder="Address" onChange={(e) => {
+                        const worksites = [...worksiteSettings.worksites];
+                        worksites[index] = { ...site, address: e.target.value };
+                        setWorksiteSettings({ ...worksiteSettings, worksites });
+                      }} className="rounded border border-[#EBEBEB] px-3 py-2 text-xs" />
+                    </div>
+                    <WorksiteMapPicker
+                      idPrefix={`extra-worksite-${site._id || index}`}
+                      latitude={site.latitude}
+                      longitude={site.longitude}
+                      radius={site.allowedRadiusMeters || 150}
+                      onChange={([latitude, longitude]) => {
+                        const worksites = [...worksiteSettings.worksites];
+                        worksites[index] = { ...site, latitude, longitude };
+                        setWorksiteSettings({ ...worksiteSettings, worksites });
+                      }}
+                    />
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="number"
+                        min="1"
+                        max="100000"
+                        value={site.allowedRadiusMeters || 150}
+                        onChange={(e) => {
+                          const worksites = [...worksiteSettings.worksites];
+                          worksites[index] = { ...site, allowedRadiusMeters: Number(e.target.value) };
+                          setWorksiteSettings({ ...worksiteSettings, worksites });
+                        }}
+                        className="w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs font-mono"
+                      />
+                      <span className="whitespace-nowrap text-xs text-[#4D4D4D]">Meters</span>
+                      <button
+                        type="button"
+                        onClick={() => setWorksiteSettings({
+                          ...worksiteSettings,
+                          worksites: worksiteSettings.worksites.filter((_, siteIndex) => siteIndex !== index),
+                        })}
+                        className="whitespace-nowrap text-[10px] font-bold text-[#EE0000]"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
 
               <div className="space-y-1.5">

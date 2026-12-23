@@ -8,16 +8,25 @@ export default function DelegatedApprovals() {
   const { user } = useAuth();
   const [delegations, setDelegations] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [expenses, setExpenses] = useState([]);
+  const [loans, setLoans] = useState([]);
+  const [swaps, setSwaps] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [feedback, setFeedback] = useState('');
   const [form, setForm] = useState({ delegateEmployeeId: '', startDate: '', endDate: '', note: '' });
   const [saving, setSaving] = useState(false);
 
   const load = async () => {
-    const [delegationRes, queueRes] = await Promise.all([
+    const [delegationRes, queueRes, expenseRes, loanRes, swapRes] = await Promise.all([
       apiClient.get('/approval-delegations'),
       apiClient.get('/leaves/pending-approvals').catch(() => ({ data: { data: [] } })),
+      apiClient.get('/expenses/queue?status=PENDING').catch(() => ({ data: { data: [] } })),
+      apiClient.get('/loans?status=PENDING_MANAGER').catch(() => ({ data: { data: [] } })),
+      apiClient.get('/shift-swaps?status=PENDING_MANAGER_APPROVAL').catch(() => ({ data: { data: [] } })),
     ]);
+    setExpenses((expenseRes.data?.data || []).filter((row) => ['PENDING', 'PENDING_MANAGER'].includes(row.status)));
+    setLoans((loanRes.data?.data || []).filter((row) => row.status === 'PENDING_MANAGER'));
+    setSwaps((swapRes.data?.data || []).filter((row) => row.status === 'PENDING_MANAGER_APPROVAL'));
     const delegationRows = delegationRes.data?.data || [];
     setDelegations(Array.isArray(delegationRows) ? delegationRows : []);
     const queue = queueRes.data?.data || [];
@@ -72,7 +81,7 @@ export default function DelegatedApprovals() {
       <div>
         <h1 className="font-serif text-2xl font-bold text-[#171717]">Delegated approvals</h1>
         <p className="mt-1 text-xs text-[#4D4D4D]">
-          When a manager is away, the named substitute can approve that manager&apos;s pending leave for the chosen dates.
+          When a manager is away, the named substitute can approve that manager&apos;s pending leave, expenses, loans, and shift swaps for the chosen dates.
         </p>
       </div>
       {feedback ? <p className="rounded border border-[#F7D4D6] bg-[#FDF2F3] p-3 text-xs text-[#EE0000]">{feedback}</p> : null}
@@ -143,6 +152,54 @@ export default function DelegatedApprovals() {
               <span className="flex gap-2">
                 <button type="button" onClick={() => decide(request._id, true)} className="rounded bg-[#0070F3] px-2 py-1 font-mono text-[10px] font-bold text-white">Approve</button>
                 <button type="button" onClick={() => decide(request._id, false)} className="rounded border border-[#EBEBEB] px-2 py-1 font-mono text-[10px] font-bold">Reject</button>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-[#EBEBEB] bg-white p-4">
+        <h2 className="text-xs font-mono font-bold uppercase text-[#4D4D4D]">Expenses waiting for manager approval</h2>
+        {expenses.length === 0 ? <p className="mt-2 text-xs text-[#4D4D4D]">No expense claims are waiting.</p> : null}
+        <div className="mt-3 space-y-2">
+          {expenses.map((claim) => (
+            <div key={claim._id} className="flex items-center justify-between gap-3 rounded border border-[#EBEBEB] px-3 py-2 text-xs">
+              <span>{personName(claim.employeeId)} · {claim.amount}</span>
+              <span className="flex gap-2">
+                <button type="button" onClick={async () => { await apiClient.patch(`/expenses/${claim._id}/action`, { action: 'APPROVE' }); await load(); }} className="rounded bg-[#0070F3] px-2 py-1 font-mono text-[10px] font-bold text-white">Approve</button>
+                <button type="button" onClick={async () => { await apiClient.patch(`/expenses/${claim._id}/action`, { action: 'REJECT', rejectionReason: 'Rejected while covering the manager.' }); await load(); }} className="rounded border border-[#EBEBEB] px-2 py-1 font-mono text-[10px] font-bold">Reject</button>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-[#EBEBEB] bg-white p-4">
+        <h2 className="text-xs font-mono font-bold uppercase text-[#4D4D4D]">Loans waiting for manager approval</h2>
+        {loans.length === 0 ? <p className="mt-2 text-xs text-[#4D4D4D]">No loan requests are waiting.</p> : null}
+        <div className="mt-3 space-y-2">
+          {loans.map((loan) => (
+            <div key={loan._id} className="flex items-center justify-between gap-3 rounded border border-[#EBEBEB] px-3 py-2 text-xs">
+              <span>{personName(loan.employeeId)} · {loan.requestType === 'SALARY_ADVANCE' ? 'Advance' : 'Loan'} · {loan.principal}</span>
+              <span className="flex gap-2">
+                <button type="button" onClick={async () => { await apiClient.patch(`/loans/${loan._id}/approval`, { decision: 'APPROVED' }); await load(); }} className="rounded bg-[#0070F3] px-2 py-1 font-mono text-[10px] font-bold text-white">Approve</button>
+                <button type="button" onClick={async () => { await apiClient.patch(`/loans/${loan._id}/approval`, { decision: 'REJECTED', rejectionReason: 'Rejected while covering the manager.' }); await load(); }} className="rounded border border-[#EBEBEB] px-2 py-1 font-mono text-[10px] font-bold">Reject</button>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-[#EBEBEB] bg-white p-4">
+        <h2 className="text-xs font-mono font-bold uppercase text-[#4D4D4D]">Shift swaps waiting for manager approval</h2>
+        {swaps.length === 0 ? <p className="mt-2 text-xs text-[#4D4D4D]">No shift swaps are waiting.</p> : null}
+        <div className="mt-3 space-y-2">
+          {swaps.map((swap) => (
+            <div key={swap._id} className="flex items-center justify-between gap-3 rounded border border-[#EBEBEB] px-3 py-2 text-xs">
+              <span>{personName(swap.requesterId)} ↔ {personName(swap.targetEmployeeId)}</span>
+              <span className="flex gap-2">
+                <button type="button" onClick={async () => { await apiClient.put(`/shift-swaps/${swap._id}/manager-approval`, { action: 'APPROVE' }); await load(); }} className="rounded bg-[#0070F3] px-2 py-1 font-mono text-[10px] font-bold text-white">Approve</button>
+                <button type="button" onClick={async () => { await apiClient.put(`/shift-swaps/${swap._id}/manager-approval`, { action: 'REJECT' }); await load(); }} className="rounded border border-[#EBEBEB] px-2 py-1 font-mono text-[10px] font-bold">Reject</button>
               </span>
             </div>
           ))}

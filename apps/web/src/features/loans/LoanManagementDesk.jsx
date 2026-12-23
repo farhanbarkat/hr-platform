@@ -4,9 +4,15 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { PERMISSIONS } from '../../config/permissions.js';
 
 export default function LoanManagementDesk() {
-  const { hasPermission } = useAuth();
-
-  const isHRorAdmin = hasPermission(PERMISSIONS.FINANCE.READ_EXPENSE);
+  const { hasPermission, user } = useAuth();
+  const isHRorAdmin = hasPermission(PERMISSIONS.FINANCE.READ_EXPENSE)
+    || ['COMPANY_ADMIN', 'ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase());
+  const canApproveLoan = hasPermission(PERMISSIONS.FINANCE.APPROVE_LOAN);
+  const isManagerReviewer = String(user?.role || '').toUpperCase() === 'MANAGER' && !canApproveLoan;
+  const openLoanStatuses = ['PENDING', 'APPLIED', 'PENDING_MANAGER', 'PENDING_HR'];
+  const canReviewLoan = (loan) => canApproveLoan
+    ? openLoanStatuses.includes(loan.status)
+    : isManagerReviewer && loan.status === 'PENDING_MANAGER';
   const canApplyForLoan = hasPermission(PERMISSIONS.FINANCE.CREATE_LOAN);
 
   const [activeTab, setActiveTab] = useState(isHRorAdmin ? 'company-loans' : 'my-loans');
@@ -171,7 +177,7 @@ export default function LoanManagementDesk() {
     .filter((l) => ['APPROVED', 'ACTIVE'].includes(l.status))
     .reduce((acc, l) => acc + (parseFloat(l.remainingBalance?.toString()) || 0), 0);
 
-  const pendingCount = companyLoans.filter((l) => ['PENDING', 'APPLIED'].includes(l.status)).length;
+  const pendingCount = companyLoans.filter((l) => openLoanStatuses.includes(l.status)).length;
 
   return (
     <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-24">
@@ -288,7 +294,7 @@ export default function LoanManagementDesk() {
           <div className="flex items-center justify-between bg-white p-3.5 rounded-lg border border-[#EBEBEB]">
             <div className="flex items-center gap-2 text-xs font-mono">
               <span className="text-[#4D4D4D]">Filter Status:</span>
-              {['', 'PENDING', 'APPLIED', 'APPROVED', 'ACTIVE', 'COMPLETED', 'REJECTED'].map((st) => (
+              {['', 'PENDING', 'PENDING_MANAGER', 'PENDING_HR', 'APPLIED', 'APPROVED', 'ACTIVE', 'COMPLETED', 'REJECTED'].map((st) => (
                 <button
                   key={st}
                   onClick={() => setStatusFilter(st)}
@@ -407,12 +413,12 @@ export default function LoanManagementDesk() {
                             {new Date(l.createdAt).toLocaleDateString()}
                           </td>
                           <td className="py-3 px-4 text-right space-x-1.5">
-                            {l.status === 'APPLIED' ? (
+                            {canReviewLoan(l) ? (
                               <button
                                 onClick={() => handleCheckPreApproval(l._id)}
                                 className="px-2.5 py-1 bg-[#171717] hover:bg-[#171717] text-white rounded text-[10px] font-bold cursor-pointer transition-colors"
                               >
-                                Review & Approve
+                                {l.status === 'PENDING_MANAGER' && !canApproveLoan ? 'Review for HR' : 'Review & Approve'}
                               </button>
                             ) : (
                               <button
@@ -689,7 +695,7 @@ export default function LoanManagementDesk() {
                   disabled={loading}
                   className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0070F3] text-white font-bold rounded cursor-pointer text-xs disabled:opacity-50"
                 >
-                  {loading ? 'Processing...' : 'Approve & Sanction'}
+                  {loading ? 'Processing...' : (preApprovalModal.loan?.status === 'PENDING_MANAGER' && !canApproveLoan ? 'Approve for HR' : 'Approve & Sanction')}
                 </button>
               </div>
             </div>

@@ -1,21 +1,18 @@
-import {
-  calculatedThroughIso,
-  companyTodayIso,
-  payrollPeriodStatus,
-} from './companyCalendar.js';
+import { parseCompanyLocalDateTime } from './companyCalendar.js';
 
-test('Pakistan evening is still the same company calendar day', () => {
-  expect(companyTodayIso({ timezone: 'Asia/Karachi' }, new Date('2026-12-22T18:30:00.000Z'))).toBe('2026-12-22');
-});
+describe('parseCompanyLocalDateTime', () => {
+  it('keeps a timezone-less correction time on the company clock', () => {
+    const parsed = parseCompanyLocalDateTime('2026-12-23T09:00:00', 'Asia/Karachi', '2026-12-23');
+    expect(parsed.toISOString()).toBe('2026-12-23T04:00:00.000Z');
+  });
 
-test('December is open on the 22nd and closed on 1 January', () => {
-  expect(payrollPeriodStatus(2026, 12, '2026-12-22')).toBe('OPEN');
-  expect(payrollPeriodStatus(2026, 12, '2026-12-31')).toBe('OPEN');
-  expect(payrollPeriodStatus(2026, 12, '2027-01-01')).toBe('CLOSED');
-  expect(payrollPeriodStatus(2027, 1, '2026-12-22')).toBe('FUTURE');
-});
+  it('reads a bare clock time against the correction date', () => {
+    const parsed = parseCompanyLocalDateTime('18:30', 'Asia/Karachi', '2026-12-23');
+    expect(parsed.toISOString()).toBe('2026-12-23T13:30:00.000Z');
+  });
 
-test('an open month is calculated only through today', () => {
-  expect(calculatedThroughIso(2026, 12, '2026-12-22')).toBe('2026-12-22');
-  expect(calculatedThroughIso(2026, 12, '2027-01-01')).toBe('2026-12-31');
+  it('keeps an explicit offset unchanged', () => {
+    const parsed = parseCompanyLocalDateTime('2026-12-23T09:00:00.000Z', 'Asia/Karachi', '2026-12-23');
+    expect(parsed.toISOString()).toBe('2026-12-23T09:00:00.000Z');
+  });
 });

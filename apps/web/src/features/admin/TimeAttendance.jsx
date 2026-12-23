@@ -12,6 +12,8 @@ export default function TimeAttendance() {
   const [selectedDate, setSelectedDate] = useState(localTodayIso());
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [corrections, setCorrections] = useState([]);
+  const [overtimeRows, setOvertimeRows] = useState([]);
 
   const canManage = isSuperAdmin || ['COMPANY_ADMIN', 'ADMIN', 'HR'].includes(user?.role) || hasPermission(PERMISSIONS.ATTENDANCE.UPDATE);
 
@@ -26,6 +28,12 @@ export default function TimeAttendance() {
       const raw = res.data?.data || res.data || [];
       const list = Array.isArray(raw) ? raw : (raw.records || raw.data || []);
       setRecords(list);
+      const [correctionRes, overtimeRes] = await Promise.all([
+        apiClient.get('/attendance/corrections?status=PENDING').catch(() => ({ data: { data: [] } })),
+        apiClient.get('/attendance/overtime/pending').catch(() => ({ data: { data: [] } })),
+      ]);
+      setCorrections(correctionRes.data?.data || []);
+      setOvertimeRows(overtimeRes.data?.data || []);
     } catch (err) {
       console.error('Failed to load attendance ledger:', err);
       setRecords([]);
@@ -60,8 +68,45 @@ export default function TimeAttendance() {
     return matchesSearch && matchesStatus;
   });
 
+  const reviewCorrection = async (id, action) => {
+    await apiClient.patch(`/attendance/corrections/${id}`, { action });
+    await fetchAttendance();
+  };
+  const reviewOvertime = async (id, action) => {
+    await apiClient.patch(`/attendance/${id}/overtime`, { action });
+    await fetchAttendance();
+  };
+
   return (
     <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-12">
+      {(corrections.length > 0 || overtimeRows.length > 0) && (
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="rounded-lg border border-[#EBEBEB] bg-white p-4">
+            <h2 className="text-xs font-mono font-bold uppercase text-[#4D4D4D]">Correction requests</h2>
+            {corrections.map((row) => (
+              <div key={row._id} className="mt-2 flex items-center justify-between text-xs">
+                <span>{row.employeeId?.firstName} {row.employeeId?.lastName} · {row.date}</span>
+                <span className="flex gap-2">
+                  <button type="button" onClick={() => reviewCorrection(row._id, 'APPROVE')} className="font-bold text-[#0070F3]">Approve</button>
+                  <button type="button" onClick={() => reviewCorrection(row._id, 'REJECT')} className="font-bold text-[#EE0000]">Reject</button>
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="rounded-lg border border-[#EBEBEB] bg-white p-4">
+            <h2 className="text-xs font-mono font-bold uppercase text-[#4D4D4D]">Overtime waiting</h2>
+            {overtimeRows.map((row) => (
+              <div key={row._id} className="mt-2 flex items-center justify-between text-xs">
+                <span>{row.employeeId?.firstName} {row.employeeId?.lastName} · {row.date} · {row.overtimeMinutes} min</span>
+                <span className="flex gap-2">
+                  <button type="button" onClick={() => reviewOvertime(row._id, 'APPROVE')} className="font-bold text-[#0070F3]">Approve</button>
+                  <button type="button" onClick={() => reviewOvertime(row._id, 'REJECT')} className="font-bold text-[#EE0000]">Reject</button>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       
       {/* 1. Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EBEBEB] gap-4">

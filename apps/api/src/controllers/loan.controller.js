@@ -6,6 +6,19 @@ import { Loan } from '../models/loan.model.js';
 import { LoanRepayment } from '../models/loanRepayment.model.js';
 import { Company } from '../models/company.model.js';
 import { calculateEmployeeMonthlyPay } from '../utils/payrollCalculator.js';
+import { guardEmployeeCanRequest } from '../services/employmentGate.service.js';
+import { freezeCompanyPastLastWorkingDay } from '../services/exitFreeze.service.js';
+import {
+  canApproveForEmployee,
+  isHrOrAdmin,
+  managerIdOf,
+  resolveActorEmployee,
+  visibleEmployeeFilter,
+} from '../services/teamScope.service.js';
+import { notifyEmployee, notifyHr, notifyManagerAndDelegate } from '../services/approvalNotify.service.js';
+
+const OPEN_LOAN_STATUSES = ['PENDING', 'APPLIED', 'PENDING_MANAGER', 'PENDING_HR'];
+const FINAL_LOAN_STATUSES = ['PENDING', 'APPLIED', 'PENDING_HR'];
 import { Employee } from '../models/employee.model.js';
 import { Payslip } from '../models/payslip.model.js';
 import { SalaryStructure } from '../models/salaryStructure.model.js';
@@ -53,6 +66,8 @@ export const applyLoan = asyncHandler(async (req, res) => {
   if (!employee) {
     throw new ApiError(404, 'Employee record not found for the authenticated user.');
   }
+  const companyForGate = await Company.findById(companyId).select('defaultTimezone timezone').lean();
+  await guardEmployeeCanRequest(employee, companyForGate);
 
   let effectiveTenure = parsedTenure;
   if (requestType === 'SALARY_ADVANCE') {
@@ -79,7 +94,7 @@ export const applyLoan = asyncHandler(async (req, res) => {
       companyId,
       employeeId: employee._id,
       requestType: 'SALARY_ADVANCE',
-      status: { $in: ['PENDING', 'APPLIED', 'APPROVED', 'ACTIVE'] },
+      status: { $in: [...OPEN_LOAN_STATUSES, 'APPROVED', 'ACTIVE'] },
     });
     if (existingAdvance) {
       throw new ApiError(400, 'You already have an active or pending salary advance.');
@@ -105,7 +120,7 @@ export const applyLoan = asyncHandler(async (req, res) => {
       companyId,
       employeeId: employee._id,
       requestType: 'LOAN',
-      status: { $in: ['APPLIED', 'APPROVED', 'ACTIVE'] },
+      status: { $in: [...OPEN_LOAN_STATUSES, 'APPROVED', 'ACTIVE'] },
     })
     : null;
 
@@ -130,8 +145,14 @@ export const applyLoan = asyncHandler(async (req, res) => {
     remainingBalance: mongoose.Types.Decimal128.fromString(parsedPrincipal.toFixed(2)),
     tenureMonths: effectiveTenure,
     purpose: reason ?? purpose ?? '',
-    status: 'APPLIED',
+    status: managerIdOf(employee) ? 'PENDING_MANAGER' : 'PENDING_HR',
   });
+  const employeeName = `${employee.firstName || ''} ${employee.lastName || ''}`.trim() || 'An employee';
+  if (loan.status === 'PENDING_MANAGER') {
+    await notifyManagerAndDelegate(companyId, employee, 'Loan request waiting', `${employeeName} submitted a loan or salary advance.`);
+  } else {
+    await notifyHr(companyId, 'Loan request waiting', `${employeeName} submitted a loan or salary advance.`);
+  }
 
   const populatedLoan = await Loan.findById(loan._id).populate(
     'employeeId',
@@ -177,6 +198,21 @@ export const getMyLoans = asyncHandler(async (req, res) => {
   );
 });
 
+const assertLoanReviewer = async (req, loan) => {
+  const employee = loan.employeeId?._id
+    ? await Employee.findById(loan.employeeId._id)
+    : await Employee.findById(loan.employeeId);
+  const actor = await resolveActorEmployee(req);
+  const hrReviewer = isHrOrAdmin(req.user);
+  if (hrReviewer) return { employee, actor, hrReviewer };
+  if (loan.status !== 'PENDING_MANAGER') {
+    throw new ApiError(403, 'HR approval is required for this loan.');
+  }
+  const allowed = await canApproveForEmployee(req.companyId, actor, employee);
+  if (!allowed) throw new ApiError(403, 'You can review loans only for your team, or while covering that manager.');
+  return { employee, actor, hrReviewer };
+};
+
 /**
  * 3. Review Loan Approval Flags (Pre-approval Check for HR/Admin)
  */
@@ -192,12 +228,13 @@ export const checkLoanPreApproval = asyncHandler(async (req, res) => {
     companyId: new mongoose.Types.ObjectId(req.companyId),
   }).populate(
     'employeeId',
-    'firstName lastName employeeId contractEndDate joiningDate designation email'
+    'firstName lastName employeeId contractEndDate joiningDate designation email managerId reportingManagerId'
   );
 
   if (!loan) {
     throw new ApiError(404, 'Loan application not found for this tenant.');
   }
+  await assertLoanReviewer(req, loan);
 
   const flags = [];
   const currentDate = new Date();
@@ -253,8 +290,16 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Loan application not found for this tenant.');
   }
 
-  if (loan.status !== 'APPLIED') {
+  if (!OPEN_LOAN_STATUSES.includes(loan.status)) {
     throw new ApiError(400, `Cannot process loan with status '${loan.status}'.`);
+  }
+
+  const { hrReviewer } = await assertLoanReviewer(req, loan);
+  const applicant = await Employee.findById(loan.employeeId?._id || loan.employeeId).select('userId email');
+  const selfByUser = applicant?.userId && String(applicant.userId) === String(req.user._id);
+  const selfByEmail = applicant?.email && String(applicant.email).toLowerCase() === String(req.user.email || '').toLowerCase();
+  if (selfByUser || selfByEmail) {
+    throw new ApiError(403, 'Self-approval is blocked. You cannot approve or reject your own loan.');
   }
 
   if (decision === 'REJECTED') {
@@ -263,10 +308,25 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
     loan.approvedBy = req.user._id;
     loan.approvedAt = new Date();
     await loan.save();
+    await notifyEmployee(req.companyId, loan.employeeId?._id || loan.employeeId, 'Loan request rejected', 'Your loan or salary advance was rejected.');
 
     return res.status(200).json(
       new ApiResponse(200, loan, 'Loan application has been rejected.')
     );
+  }
+
+  if (loan.status === 'PENDING_MANAGER' && !hrReviewer) {
+    loan.status = 'PENDING_HR';
+    loan.managerApprovedBy = req.user._id;
+    await loan.save();
+    await notifyHr(req.companyId, 'Loan request ready for HR', 'A manager approved a loan or salary advance. Finance review is next.');
+    return res.status(200).json(
+      new ApiResponse(200, loan, 'Loan approved by manager and sent to HR.')
+    );
+  }
+
+  if (!FINAL_LOAN_STATUSES.includes(loan.status) && !(loan.status === 'PENDING_MANAGER' && hrReviewer)) {
+    throw new ApiError(400, `Cannot give final approval while the loan is '${loan.status}'.`);
   }
 
   const now = new Date();
@@ -294,6 +354,7 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
   loan.approvalFlags = flags;
 
   await loan.save();
+  await notifyEmployee(req.companyId, loan.employeeId?._id || loan.employeeId, 'Loan request approved', 'Your loan or salary advance was approved.');
 
   return res.status(200).json(
     new ApiResponse(
@@ -311,10 +372,19 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
  */
 export const getAllCompanyLoans = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
+  await freezeCompanyPastLastWorkingDay(companyId);
   const { status, employeeId, requestType } = req.query;
 
   const query = { companyId };
-  if (status) query.status = status;
+  if (!isHrOrAdmin(req.user)) {
+    const scope = await visibleEmployeeFilter(req);
+    if (scope) Object.assign(query, scope);
+  }
+  if (String(status || '').toUpperCase() === 'PENDING') {
+    query.status = { $in: OPEN_LOAN_STATUSES };
+  } else if (status) {
+    query.status = status;
+  }
   if (employeeId) query.employeeId = employeeId;
   if (requestType) {
     if (!['LOAN', 'SALARY_ADVANCE'].includes(String(requestType).toUpperCase())) {

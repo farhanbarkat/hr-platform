@@ -29,6 +29,7 @@ const emptyFromEmployee = (employee = {}, role = 'EMPLOYEE') => ({
   role: role || 'EMPLOYEE',
   shiftId: employee.shiftId?._id || employee.shiftId || '',
   workMode: employee.workMode || 'ON_SITE',
+  worksiteId: employee.worksiteId?._id || employee.worksiteId || '',
   allowRemoteAttendance: Boolean(employee.allowRemoteAttendance),
   remoteAccessUntil: employee.remoteAccessUntil
     ? String(employee.remoteAccessUntil).slice(0, 10)
@@ -233,6 +234,7 @@ export default function EditPersonWizard({
       shiftId: form.shiftId || null,
       shiftEffectiveFrom: form.shiftEffectiveFrom || undefined,
       workMode: form.workMode || 'ON_SITE',
+      worksiteId: form.worksiteId || null,
       allowRemoteAttendance: Boolean(form.allowRemoteAttendance),
       remoteAccessUntil: form.remoteAccessUntil || null,
       excludeFromPayroll: Boolean(form.excludeFromPayroll),

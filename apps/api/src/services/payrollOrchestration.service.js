@@ -360,10 +360,17 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
     for (const record of attendanceRecords) {
       const recordDay = String(record.date).slice(0, 10);
       if (recordDay < windowStartStr || recordDay > windowEndStr) continue;
+      const onApprovedLeave = leaveRequests.some((leave) => {
+        const start = new Date(leave.startDate).toISOString().slice(0, 10);
+        const end = new Date(leave.endDate).toISOString().slice(0, 10);
+        return (!leave.dayType || leave.dayType === 'FULL') && recordDay >= start && recordDay <= end;
+      });
+      if (onApprovedLeave || record.status === 'ON_LEAVE') continue;
       if (record.status === 'PRESENT' || record.status === 'LATE' || record.status === 'HALF_DAY') {
         lateMinutesTotal += record.lateMinutes || 0;
         earlyLeaveMinutesTotal += record.earlyLeaveMinutes || 0;
-        overtimeMinutesTotal += record.overtimeMinutes || 0;
+        const overtimePayable = !record.overtimeStatus || record.overtimeStatus === 'APPROVED';
+        if (overtimePayable) overtimeMinutesTotal += record.overtimeMinutes || 0;
       }
     }
 

@@ -4,6 +4,7 @@ import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
 import { requireModule } from '../middlewares/entitlement.middleware.js';
 import { requirePermission } from '../middlewares/rbac.middleware.js';
 import { PERMISSIONS } from '../config/permissions.js';
+import { ApiError } from '../utils/ApiError.js';
 import {
   applyLoan,
   getMyLoans,
@@ -11,7 +12,6 @@ import {
   processLoanApproval,
   getAllCompanyLoans,
   getLoanRepaymentHistory,
-  runMonthlyPayroll,
 } from '../controllers/loan.controller.js';
 
 const router = Router();
@@ -33,7 +33,7 @@ router.get('/my-loans', requirePermission(PERMISSIONS.FINANCE.VIEW_OWN), getMyLo
 router.post(
   '/run-payroll',
   requirePermission('payroll.run'),
-  runMonthlyPayroll
+  (_req, _res, next) => next(new ApiError(410, 'This payroll path is closed. Run payroll from Payroll & Compensation.'))
 );
 
 // ==========================================
@@ -50,13 +50,11 @@ router.get(
 // ==========================================
 router.get(
   '/pre-approval-check/:loanId',
-  requirePermission('finance.approve_loan'),
   checkLoanPreApproval
 );
 
 router.patch(
   '/:loanId/approval',
-  requirePermission('finance.approve_loan'),
   processLoanApproval
 );
 
@@ -65,7 +63,6 @@ router.patch(
 // ==========================================
 router.get(
   '/',
-  requirePermission('finance.read_expense'),
   getAllCompanyLoans
 );
 

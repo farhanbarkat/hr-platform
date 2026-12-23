@@ -57,7 +57,26 @@ export default function EmployeeDashboard() {
       setError(null);
       const res = await apiClient.get('/ess/dashboard');
       if (res.data?.data) {
-        setDashboardData(res.data.data);
+        const now = new Date();
+        let attendance = res.data.data.attendance;
+        try {
+          const monthRes = await apiClient.get(`/attendance/my?month=${now.getMonth() + 1}&year=${now.getFullYear()}`);
+          const summary = monthRes.data?.data?.summary;
+          if (summary) {
+            attendance = {
+              ...attendance,
+              presentDays: (summary.presentOnTimeDays || 0) + (summary.lateDays || 0),
+              absentDays: summary.absentDays || 0,
+              leaveDays: summary.leaveDays || 0,
+              lateDays: summary.lateDays || 0,
+              halfDays: summary.halfDays || 0,
+              totalLoggedDays: summary.totalWorkingDays || 0,
+            };
+          }
+        } catch {
+          // Keep the dashboard summary if the month view is unavailable.
+        }
+        setDashboardData({ ...res.data.data, attendance });
       }
     } catch (err) {
       setError(
@@ -276,7 +295,7 @@ export default function EmployeeDashboard() {
       <AnnouncementFeed />
 
       <section className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-2xs">
-        <div className="flex items-center justify-between mb-3"><h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">Upcoming Company Events</h2><button onClick={() => navigate('/company-admin/calendar')} className="text-[10px] font-mono text-[#0070F3] hover:underline">View calendar →</button></div>
+        <div className="flex items-center justify-between mb-3"><h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">Upcoming Company Events</h2><button onClick={() => navigate('/employee/calendar')} className="text-[10px] font-mono text-[#0070F3] hover:underline">View calendar →</button></div>
         {upcomingEvents.length ? <div className="grid gap-3 md:grid-cols-2">{upcomingEvents.map((event) => <div key={event._id} className="rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3"><div className="flex items-start justify-between gap-2"><div><h3 className="text-xs font-bold">{event.title}</h3><p className="mt-1 text-[10px] text-[#4D4D4D]">{new Date(event.startDate).toLocaleString()}</p></div><EventModeBadge event={event} /></div>{event.location && <p className="mt-2 text-[10px] text-[#4D4D4D]">Location: {event.location}</p>}<EventLinkControls event={event} compact /></div>)}</div> : <p className="text-xs text-[#4D4D4D]">No upcoming events scheduled.</p>}
       </section>
 
@@ -355,8 +374,8 @@ export default function EmployeeDashboard() {
               <div className="text-[9px] font-mono text-[#4D4D4D] mt-0.5">LATE DAYS</div>
             </div>
             <div className="p-2.5 bg-[#FAFAFA] border border-[#F5F5F5] rounded">
-              <div className="text-xl font-bold font-mono text-[#171717]">{attendance?.totalLoggedDays ?? 0}</div>
-              <div className="text-[9px] font-mono text-[#4D4D4D] mt-0.5">LOGGED DAYS</div>
+              <div className="text-xl font-bold font-mono text-[#171717]">{attendance?.leaveDays ?? 0}</div>
+              <div className="text-[9px] font-mono text-[#4D4D4D] mt-0.5">LEAVE DAYS</div>
             </div>
           </div>
 
@@ -639,7 +658,7 @@ export default function EmployeeDashboard() {
 
           <div className="flex items-center gap-2 font-mono text-xs">
             <button
-              onClick={() => navigate('/company-admin/loans')}
+              onClick={() => navigate('/employee/loans')}
               className="px-3 py-1.5 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-[#171717] font-bold rounded cursor-pointer transition-colors"
             >
               Audit Ledger &rarr;

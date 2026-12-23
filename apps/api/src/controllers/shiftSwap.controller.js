@@ -4,6 +4,12 @@ import { Employee } from '../models/employee.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { ShiftRoster } from '../models/shiftRoster.model.js';
+import { Company } from '../models/company.model.js';
+import { guardEmployeeCanRequest } from '../services/employmentGate.service.js';
+import { canApproveForEmployee, isHrOrAdmin, resolveActorEmployee, visibleEmployeeFilter } from '../services/teamScope.service.js';
+import { notifyEmployee, notifyManagerAndDelegate } from '../services/approvalNotify.service.js';
+import { calendarDateKey } from '../utils/attendanceReportWindow.js';
 
 /**
  * 0. Get Peers and Logged-In User Active Shifts
@@ -34,7 +40,7 @@ export const getEligiblePeersAndMyShifts = asyncHandler(async (req, res) => {
   const peers = await Employee.find({
     companyId,
     _id: { $ne: currentEmployee._id },
-    status: { $ne: 'TERMINATED' },
+    employmentStatus: { $nin: ['TERMINATED', 'RESIGNED'] },
   })
     .select('firstName lastName designation department employeeCode')
     .lean();
@@ -72,6 +78,8 @@ export const proposeShiftSwap = asyncHandler(async (req, res) => {
   if (!requesterEmployee) {
     throw new ApiError(404, 'Requester employee profile not found.');
   }
+  const company = await Company.findById(companyId).select('defaultTimezone timezone').lean();
+  await guardEmployeeCanRequest(requesterEmployee, company);
 
   if (requesterEmployee._id.toString() === targetEmployeeId) {
     throw new ApiError(400, 'You cannot propose a shift swap with yourself.');
@@ -200,6 +208,10 @@ export const respondToPeerSwapRequest = asyncHandler(async (req, res) => {
   swapRequest.peerActionAt = new Date();
   swapRequest.peerComments = comments || '';
   await swapRequest.save();
+  if (action === 'ACCEPT') {
+    const requester = await Employee.findOne({ _id: swapRequest.requesterId, companyId });
+    await notifyManagerAndDelegate(companyId, requester, 'Shift swap waiting', 'A shift swap is waiting for manager approval.');
+  }
 
   return res.status(200).json(
     new ApiResponse(
@@ -240,6 +252,18 @@ export const reviewSwapRequestByManager = asyncHandler(async (req, res) => {
     );
   }
 
+  const requester = await Employee.findOne({ _id: swapRequest.requesterId, companyId });
+  const actor = await resolveActorEmployee(req);
+  if (!isHrOrAdmin(req.user)) {
+    const allowed = await canApproveForEmployee(companyId, actor, requester);
+    if (!allowed) {
+      throw new ApiError(403, 'Only the employee manager, their covering delegate, or HR can approve this shift swap.');
+    }
+  }
+  if (actor && String(actor._id) === String(swapRequest.requesterId)) {
+    throw new ApiError(403, 'Self-approval is blocked. You cannot approve your own shift swap.');
+  }
+
   if (action === 'REJECT') {
     swapRequest.status = 'MANAGER_REJECTED';
     swapRequest.approvedBy = req.user._id;
@@ -252,7 +276,8 @@ export const reviewSwapRequestByManager = asyncHandler(async (req, res) => {
     );
   }
 
-  // Swap shift templates atomically
+  // Swap only the requested date. Standing shift assignments stay in place.
+  const swapDateKey = calendarDateKey(swapRequest.swapDate);
   const reqAssignment = await ShiftAssignment.findOne({
     _id: swapRequest.requesterShiftAssignmentId,
     companyId,
@@ -262,16 +287,23 @@ export const reviewSwapRequestByManager = asyncHandler(async (req, res) => {
     companyId,
   });
 
-  if (reqAssignment && targetAssignment && reqAssignment._id.toString() !== targetAssignment._id.toString()) {
-    const tempShiftTemplate = reqAssignment.shiftTemplateId;
-    reqAssignment.shiftTemplateId = targetAssignment.shiftTemplateId;
-    targetAssignment.shiftTemplateId = tempShiftTemplate;
-    await Promise.all([
-      reqAssignment.save(),
-      targetAssignment.save(),
-      Employee.updateOne({ _id: reqAssignment.employeeId, companyId }, { $set: { shiftId: reqAssignment.shiftTemplateId } }),
-      Employee.updateOne({ _id: targetAssignment.employeeId, companyId }, { $set: { shiftId: targetAssignment.shiftTemplateId } }),
-    ]);
+  if (reqAssignment && targetAssignment && swapDateKey) {
+    const writeRosterDay = async (employeeId, shiftId) => {
+      await ShiftRoster.findOneAndUpdate(
+        { companyId, employeeId, date: swapDateKey },
+        {
+          $set: {
+            shiftId,
+            isDayOff: false,
+            assignedBy: req.user._id,
+            notes: 'Shift swap',
+          },
+        },
+        { upsert: true, new: true }
+      );
+    };
+    await writeRosterDay(reqAssignment.employeeId, targetAssignment.shiftTemplateId);
+    await writeRosterDay(targetAssignment.employeeId, reqAssignment.shiftTemplateId);
   }
 
   swapRequest.status = 'APPROVED';
@@ -300,12 +332,15 @@ export const getShiftSwapRequests = asyncHandler(async (req, res) => {
   const query = { companyId };
   if (status) query.status = status;
 
-  const isManagement = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'ADMIN', 'HR', 'MANAGER'].includes(req.user.role);
+  const isManagement = isHrOrAdmin(req.user) || String(req.user.role || '').toUpperCase() === 'MANAGER';
 
   if (!isManagement || type === 'sent') {
     query.requesterId = currentEmployee?._id;
   } else if (type === 'received') {
     query.targetEmployeeId = currentEmployee?._id;
+  } else if (!isHrOrAdmin(req.user)) {
+    const scope = await visibleEmployeeFilter(req);
+    query.requesterId = scope?.employeeId || { $in: [] };
   }
 
   const swapRequests = await ShiftSwapRequest.find(query)

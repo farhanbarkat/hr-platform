@@ -61,6 +61,9 @@ const MyHelpdeskDesk = lazy(() => import('./features/helpdesk/MyHelpdeskDesk.jsx
 const FinanceOperationsDesk = lazy(() => import('./features/financeDashboard/index.js').then((m) => ({ default: m.FinanceOperationsDesk })));
 const LoanManagementDesk = lazy(() => import('./features/loans/index.js').then((m) => ({ default: m.LoanManagementDesk })));
 const TaskWorkspaceDesk = lazy(() => import('./features/tasks/index.js').then((m) => ({ default: m.TaskWorkspaceDesk })));
+const MyDocumentsDesk = lazy(() => import('./features/ess/MyDocumentsDesk.jsx'));
+const MyAttendanceRequests = lazy(() => import('./features/ess/MyAttendanceRequests.jsx'));
+const AssetRegisterDesk = lazy(() => import('./features/admin/AssetRegisterDesk.jsx'));
 const TaxWorkspaceDesk = lazy(() => import('./features/tax/index.js').then((m) => ({ default: m.TaxWorkspaceDesk })));
 const TeamHubDesk = lazy(() => import('./features/teams/index.js').then((m) => ({ default: m.TeamHubDesk })));
 const MonthlyTelemetryReport = lazy(() => import('./features/admin/MonthlyTelemetryReport.jsx'));
@@ -259,6 +262,12 @@ export default function App() {
         >
           <Route path="dashboard" element={<EmployeeDashboard />} />
           <Route path="delegated-approvals" element={<DelegatedApprovals />} />
+          <Route path="expenses" element={<FinanceOperationsDesk />} />
+          <Route path="loans" element={<LoanManagementDesk />} />
+          <Route path="calendar" element={<CalendarDashboard />} />
+          <Route path="documents" element={<MyDocumentsDesk />} />
+          <Route path="tasks" element={<TaskWorkspaceDesk />} />
+          <Route path="requests" element={<MyAttendanceRequests />} />
           <Route
             path="attendance-kiosk"
             element={(
@@ -356,11 +365,9 @@ export default function App() {
                   'payroll.run',
                   'company.configure',
                   'finance.view_dashboard',
+                  'finance.read_expense',
+                  'finance.approve_expense',
                   'settings.read',
-                  'task.read',
-                  'tasks.read',
-                  'tasks.create',
-                  'tasks.update_status',
                   'loan.read',
                 ]);
               }}
@@ -481,6 +488,14 @@ export default function App() {
                 <FeatureGate moduleKey="EVENTS" title="Company Events & Calendar">
                   <CalendarDashboard />
                 </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
+          <Route
+            path="assets"
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.EMPLOYEE.UPDATE}>
+                <AssetRegisterDesk />
               </ProtectedRoute>
             )}
           />

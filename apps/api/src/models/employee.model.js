@@ -210,6 +210,12 @@ const employeeSchema = new Schema(
       default: 'ON_SITE',
       index: true,
     },
+    // Null means the company's primary worksiteLocation.
+    worksiteId: {
+      type: Schema.Types.ObjectId,
+      default: null,
+      index: true,
+    },
 
     basicSalary: {
       type: Number,

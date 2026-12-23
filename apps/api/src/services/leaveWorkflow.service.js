@@ -128,9 +128,9 @@ export const submitLeaveRequest = async ({
   }
 
   const employee = await Employee.findOne({ _id: employeeId, companyId });
-  if (employee?.finalSettlementPayslipId) {
-    throw new ApiError(400, 'Leave cannot be requested after the final settlement has been issued.');
-  }
+  const { guardEmployeeCanRequest } = await import('./employmentGate.service.js');
+  const companyForGate = await Company.findById(companyId).select('defaultTimezone timezone').lean();
+  await guardEmployeeCanRequest(employee, companyForGate);
 
   const company = await Company.findById(companyId).select('settings defaultTimezone timezone').lean();
   const weeklyOffDays = await getCompanyWeeklyOffDays(companyId);
