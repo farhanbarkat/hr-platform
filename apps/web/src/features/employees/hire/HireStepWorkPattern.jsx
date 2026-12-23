@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { apiClient } from '../../../lib/apiClient.js';
 
 const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
@@ -7,6 +7,7 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
 ) {
   const isEdit = mode === 'edit';
   const [localError, setLocalError] = useState('');
+  const [worksites, setWorksites] = useState([]);
   const [showNewShift, setShowNewShift] = useState(false);
   const [creatingShift, setCreatingShift] = useState(false);
   const [shiftForm, setShiftForm] = useState({
@@ -17,6 +18,12 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
   });
 
   const setField = (field, next) => onChange({ ...value, [field]: next });
+
+  useEffect(() => {
+    apiClient.get('/companies/me').then((res) => {
+      setWorksites(res.data?.data?.worksites || []);
+    }).catch(() => setWorksites([]));
+  }, []);
 
   useImperativeHandle(ref, () => ({
     async validate() {
@@ -183,6 +190,21 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
           <option value="ON_SITE">On-site</option>
           <option value="HYBRID">Hybrid</option>
           <option value="REMOTE">Remote</option>
+        </select>
+      </label>
+
+      <label className="block">
+        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Office location</span>
+        <select
+          disabled={disabled}
+          value={value.worksiteId || ''}
+          onChange={(e) => setField('worksiteId', e.target.value)}
+          className="w-full rounded border border-[#EBEBEB] bg-white px-3 py-1.5 outline-none focus:border-[#0070F3]"
+        >
+          <option value="">Primary office</option>
+          {worksites.map((site) => (
+            <option key={site._id} value={site._id}>{site.name}</option>
+          ))}
         </select>
       </label>
 

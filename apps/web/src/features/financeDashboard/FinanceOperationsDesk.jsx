@@ -4,7 +4,12 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import ApproveExpenseModal from './ApproveExpenseModal.jsx';
 
 export default function FinanceOperationsDesk() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const role = String(user?.role || '').toUpperCase();
+  const isHrReviewer = ['COMPANY_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'HR'].includes(role) || hasPermission('*');
+  const canReviewQueue = ['COMPANY_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'HR', 'MANAGER'].includes(role)
+    || hasPermission('finance.approve_expense');
+  const openStatuses = ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'];
 
   const [activeTab, setActiveTab] = useState(
     ['COMPANY_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(user?.role) ? 'claims' : 'my-claims'
@@ -133,7 +138,7 @@ export default function FinanceOperationsDesk() {
       )}
       {/* Tabs Switcher */}
       <div className="flex border-b border-[#EBEBEB] gap-6 text-xs font-mono">
-        <button
+        {canReviewQueue ? <button
           onClick={() => setActiveTab('claims')}
           className={`pb-2.5 transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'claims'
@@ -142,12 +147,12 @@ export default function FinanceOperationsDesk() {
           }`}
         >
           <span>REIMBURSEMENT QUEUE</span>
-          {claimsQueue.filter((c) => c.status === 'PENDING').length > 0 && (
+          {claimsQueue.filter((c) => ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'].includes(c.status)).length > 0 && (
             <span className="px-1.5 py-0.2 bg-[#0070F3] text-white rounded-full text-[9px]">
-              {claimsQueue.filter((c) => c.status === 'PENDING').length}
+              {claimsQueue.filter((c) => ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'].includes(c.status)).length}
             </span>
           )}
-        </button>
+        </button> : null}
         <button
           onClick={() => setActiveTab('my-claims')}
           className={`pb-2.5 transition-all cursor-pointer ${
@@ -166,7 +171,7 @@ export default function FinanceOperationsDesk() {
           <div className="flex items-center justify-between bg-white p-3.5 rounded-lg border border-[#EBEBEB]">
             <div className="flex items-center gap-2 text-xs font-mono">
               <span className="text-[#4D4D4D]">Filter by Status:</span>
-              {['PENDING', 'APPROVED', 'REJECTED', 'QUEUED_FOR_PAYROLL', 'PAID_INSTANTLY'].map((st) => (
+              {['PENDING', 'PENDING_MANAGER', 'PENDING_HR', 'APPROVED', 'REJECTED', 'QUEUED_FOR_PAYROLL', 'PAID_INSTANTLY'].map((st) => (
                 <button
                   key={st}
                   onClick={() => setStatusFilter(st)}
@@ -263,16 +268,21 @@ export default function FinanceOperationsDesk() {
                             </span>
                           </td>
                           <td className="py-3 px-4 text-right">
-                            {claim.status === 'PENDING' ? (
+                            {openStatuses.includes(claim.status) ? (
                               isSelf ? (
                                 <span className="text-[9.5px] text-[#4D4D4D] italic">Self-Claim Guard</span>
+                              ) : !isHrReviewer && claim.status !== 'PENDING_MANAGER' && claim.status !== 'PENDING' ? (
+                                <span className="text-[10px] text-[#4D4D4D]">Waiting for HR</span>
                               ) : (
                                 <div className="flex items-center justify-end gap-1.5">
                                   <button
-                                    onClick={() => setApprovingClaim(claim)}
+                                    onClick={() => {
+                                      if (isHrReviewer || claim.status !== 'PENDING_MANAGER') setApprovingClaim(claim);
+                                      else handleReviewClaim(claim._id, 'APPROVE');
+                                    }}
                                     className="px-2 py-1 bg-[#0070F3] hover:bg-[#0070F3] text-white rounded text-[10px] font-bold cursor-pointer"
                                   >
-                                    Approve
+                                    {claim.status === 'PENDING_MANAGER' && !isHrReviewer ? 'Approve for HR' : 'Approve'}
                                   </button>
                                   <button
                                     onClick={() => setRejectingClaimId(claim._id)}

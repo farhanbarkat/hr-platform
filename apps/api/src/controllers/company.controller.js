@@ -383,6 +383,7 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
     defaultTimezone,
     worksiteLocation,
     allowedRadiusMeters,
+    worksites,
   } = req.body;
 
   const updateFields = {};
@@ -418,6 +419,32 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
     updateFields['worksiteLocation.latitude'] = latitudeNumber;
     updateFields['worksiteLocation.longitude'] = longitudeNumber;
     updateFields['worksiteLocation.address'] = address.trim();
+  }
+
+  if (worksites !== undefined) {
+    if (!Array.isArray(worksites)) throw new ApiError(400, 'Worksites must be a list.');
+    updateFields.worksites = worksites.map((site) => {
+      const latitude = Number(site.latitude);
+      const longitude = Number(site.longitude);
+      if (!site?.name || !String(site.name).trim()) throw new ApiError(400, 'Each worksite needs a name.');
+      if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) throw new ApiError(400, 'Worksite latitude must be between -90 and 90.');
+      if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) throw new ApiError(400, 'Worksite longitude must be between -180 and 180.');
+      return {
+        ...(site._id ? { _id: site._id } : {}),
+        name: String(site.name).trim(),
+        address: String(site.address || '').trim(),
+        latitude,
+        longitude,
+        allowedRadiusMeters: (() => {
+          if (site.allowedRadiusMeters === undefined || site.allowedRadiusMeters === null || site.allowedRadiusMeters === '') return 150;
+          const radius = Number(site.allowedRadiusMeters);
+          if (!Number.isFinite(radius) || radius < 1 || radius > 100000) {
+            throw new ApiError(400, 'Each worksite radius must be between 1 and 100000 meters.');
+          }
+          return radius;
+        })(),
+      };
+    });
   }
 
   if (allowedRadiusMeters !== undefined) {

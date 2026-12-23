@@ -23,6 +23,9 @@ import { DateTime } from 'luxon';
 import { companyTimeZone } from '../utils/companyCalendar.js';
 import { generatePresignedDownloadUrl } from '../utils/s3.js';
 import { hasS3Credentials } from '../utils/s3.js';
+import { guardEmployeeCanPunch } from '../services/employmentGate.service.js';
+import { assertNotOnFullDayLeave } from '../services/leaveAttendance.service.js';
+import { isHrOrAdmin, resolveActorEmployee, coveredEmployeeIds } from '../services/teamScope.service.js';
 
 const resolvePunchLocation = ({ employee, company, lat, lng, requireGps }) => {
   const remoteAllowed = isRemoteAttendanceCurrentlyAllowed(employee);
@@ -39,7 +42,7 @@ const resolvePunchLocation = ({ employee, company, lat, lng, requireGps }) => {
     throw new ApiError(400, 'GPS location is required for on-site attendance.');
   }
 
-  const geoValidation = validateGeofence(lat, lng, company);
+  const geoValidation = validateGeofence(lat, lng, company, employee);
   locationData = {
     latitude: lat !== undefined && lat !== null ? Number(lat) : null,
     longitude: lng !== undefined && lng !== null ? Number(lng) : null,
@@ -192,6 +195,8 @@ export const checkIn = asyncHandler(async (req, res) => {
     throw new ApiError(400, windowNow.message || windowPunch.message);
   }
   const dateStr = scheduledMetrics.dateStr;
+  await guardEmployeeCanPunch(employee, dateStr, company);
+  await assertNotOnFullDayLeave(companyId, employee._id, dateStr);
   const lateMinutes = scheduledMetrics.lateMinutes;
   const status = schedule?.isDayOff ? 'WEEKLY_OFF' : scheduledMetrics.status;
 
@@ -202,9 +207,13 @@ export const checkIn = asyncHandler(async (req, res) => {
   });
 
   if (existingRecord) {
+    if (existingRecord.status === 'ON_LEAVE') {
+      throw new ApiError(400, `You are on approved leave on ${dateStr}. Check-in is closed for that day.`);
+    }
+    const punchedAt = existingRecord.checkInTime ? existingRecord.checkInTime.toISOString() : 'an earlier punch';
     throw new ApiError(
       409,
-      `Already checked in for today (${dateStr}) at ${existingRecord.checkInTime.toISOString()}. Duplicate check-in rejected.`
+      `Already checked in for today (${dateStr}) at ${punchedAt}. Duplicate check-in rejected.`
     );
   }
 
@@ -247,6 +256,8 @@ export const checkOut = asyncHandler(async (req, res) => {
 
   const employee = await resolveEmployee(req, companyId);
   const checkOutTime = req.body.checkOutTime ? new Date(req.body.checkOutTime) : new Date();
+  const checkOutDate = calculateCheckIn({ checkInTime: checkOutTime, config: attendanceConfig }).dateStr;
+  await guardEmployeeCanPunch(employee, checkOutDate, company);
   const checkOutMethod = req.body.checkOutMethod || (req.body.lat !== undefined ? 'GPS' : 'MANUAL');
   const requireGps = checkOutMethod === 'GPS' || req.body.lat !== undefined;
   const { locationData, locationMode } = resolvePunchLocation({
@@ -318,6 +329,7 @@ export const checkOut = asyncHandler(async (req, res) => {
   attendance.totalWorkingMinutes = metrics.totalWorkingMinutes;
   attendance.earlyLeaveMinutes = metrics.earlyLeaveMinutes;
   attendance.overtimeMinutes = metrics.overtimeMinutes;
+  attendance.overtimeStatus = Number(metrics.overtimeMinutes || 0) > 0 ? 'PENDING' : 'NONE';
   attendance.status = schedule?.isDayOff ? 'WEEKLY_OFF' : metrics.status;
   // Prefer the more "remote" tag if either punch used authorized remote access.
   if (locationMode !== 'ON_SITE' || !attendance.locationMode) {
@@ -449,7 +461,8 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
     if (exitKey && date > exitKey) continue;
 
     let status;
-    if (record) status = normalizeAttendanceStatus(record.status);
+    if (leave && (!leave.dayType || leave.dayType === 'FULL')) status = 'LEAVE';
+    else if (record) status = normalizeAttendanceStatus(record.status);
     else if (weeklyOff) status = 'WEEKLY_OFF';
     else if (leave) status = 'LEAVE';
     else if (isFuture) status = 'UPCOMING';
@@ -553,12 +566,13 @@ export const getAttendanceRecords = asyncHandler(async (req, res) => {
   };
 
   const userPermissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
-  const canReadCompanyAttendance =
-    req.user?.role === 'SUPER_ADMIN' ||
-    userPermissions.includes('*') ||
-    userPermissions.includes(PERMISSIONS.ATTENDANCE.READ);
+  const canReadCompanyAttendance = isHrOrAdmin(req.user)
+    || req.user?.role === 'SUPER_ADMIN'
+    || userPermissions.includes('*');
+  const canReadTeamAttendance = userPermissions.includes(PERMISSIONS.ATTENDANCE.READ)
+    || userPermissions.includes(PERMISSIONS.ATTENDANCE.VIEW_TEAM);
 
-  if (!canReadCompanyAttendance || mine === '1' || mine === 'true') {
+  if (mine === '1' || mine === 'true' || (!canReadCompanyAttendance && !canReadTeamAttendance)) {
     const employee = await Employee.findOne({
       companyId: filter.companyId,
       $or: [{ userId: req.user._id }, { email: req.user.email?.toLowerCase() }],
@@ -567,6 +581,13 @@ export const getAttendanceRecords = asyncHandler(async (req, res) => {
       throw new ApiError(404, 'Your account is not linked to an employee profile.');
     }
     filter.employeeId = employee._id;
+  } else if (!canReadCompanyAttendance) {
+    const actor = await resolveActorEmployee(req);
+    const teamIds = actor ? await coveredEmployeeIds(req.companyId || req.user.companyId, actor._id) : [];
+    if (employeeId && !teamIds.includes(String(employeeId)) && String(actor?._id) !== String(employeeId)) {
+      throw new ApiError(403, 'You can view attendance only for your own team.');
+    }
+    filter.employeeId = employeeId || { $in: [...teamIds, actor?._id].filter(Boolean) };
   } else if (employeeId) {
     filter.employeeId = employeeId;
   }
@@ -622,6 +643,8 @@ export const flagMissingCheckouts = asyncHandler(async (req, res) => {
       companyId,
       date: targetDate,
       checkOutTime: null,
+      checkInTime: { $ne: null },
+      status: { $nin: ['ON_LEAVE', 'WEEKLY_OFF'] },
       requiresReview: false,
     },
     {

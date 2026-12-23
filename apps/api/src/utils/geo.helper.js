@@ -23,7 +23,26 @@ export const calculateHaversineDistanceMeters = (lat1, lon1, lat2, lon2) => {
 /**
  * Validates whether given coordinates fall within company geofence
  */
-export const validateGeofence = (userLat, userLng, company) => {
+export const resolveWorksite = (company, employee) => {
+  const assignedId = employee?.worksiteId ? String(employee.worksiteId) : '';
+  const extra = (company?.worksites || []).find((site) => String(site._id) === assignedId);
+  if (extra) {
+    return {
+      latitude: extra.latitude,
+      longitude: extra.longitude,
+      allowedRadiusMeters: extra.allowedRadiusMeters ?? company?.allowedRadiusMeters ?? 150,
+      name: extra.name,
+    };
+  }
+  return {
+    latitude: company?.worksiteLocation?.latitude,
+    longitude: company?.worksiteLocation?.longitude,
+    allowedRadiusMeters: company?.allowedRadiusMeters ?? 150,
+    name: company?.worksiteLocation?.name || 'Main Office',
+  };
+};
+
+export const validateGeofence = (userLat, userLng, company, employee = null) => {
   if (userLat === undefined || userLng === undefined || userLat === null || userLng === null) {
     return {
       isValid: false,
@@ -44,8 +63,9 @@ export const validateGeofence = (userLat, userLng, company) => {
     };
   }
 
-  const officeLat = Number(company.worksiteLocation?.latitude);
-  const officeLng = Number(company.worksiteLocation?.longitude);
+  const worksite = resolveWorksite(company, employee);
+  const officeLat = Number(worksite.latitude);
+  const officeLng = Number(worksite.longitude);
   if (!Number.isFinite(officeLat) || !Number.isFinite(officeLng)) {
     return {
       isValid: false,
@@ -53,7 +73,7 @@ export const validateGeofence = (userLat, userLng, company) => {
       distanceMeters: null,
     };
   }
-  const allowedRadius = Number(company.allowedRadiusMeters ?? 150);
+  const allowedRadius = Number(worksite.allowedRadiusMeters ?? 150);
 
   const distanceMeters = calculateHaversineDistanceMeters(
     lat,

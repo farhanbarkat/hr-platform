@@ -26,7 +26,7 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
     $or: [{ userId: req.user._id }, { email: req.user.email }],
     companyId,
   })
-    .select('firstName lastName email employeeCode designation departmentId shiftId joiningDate')
+    .select('firstName lastName email employeeCode designation departmentId shiftId joiningDate lastWorkingDate companyId')
     .populate('departmentId', 'name')
     .lean();
 
@@ -37,6 +37,8 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
   const employeeId = employee._id;
 
   const company = await Company.findById(companyId).select('defaultTimezone timezone');
+  const { freezeOpenRequestsIfPastLastWorkingDay } = await import('../services/exitFreeze.service.js');
+  await freezeOpenRequestsIfPastLastWorkingDay({ ...employee, companyId }, company);
   const timezone = company?.defaultTimezone || company?.timezone || 'Asia/Karachi';
   const now = DateTime.now().setZone(timezone);
   const startOfMonth = now.startOf('month').toFormat('yyyy-MM-dd');
@@ -108,16 +110,51 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
       .lean(),
   ]);
 
-  // 3. Compute lightweight summary metrics
+  const approvedLeaves = await LeaveRequest.find({
+    employeeId,
+    companyId,
+    status: 'APPROVED',
+    startDate: { $lte: new Date(`${endOfMonth}T23:59:59.999Z`) },
+    endDate: { $gte: new Date(`${startOfMonth}T00:00:00.000Z`) },
+  }).select('startDate endDate dayType').lean();
+
+  const leaveCovers = (dateKey) => approvedLeaves.some((leave) => {
+    if (leave.dayType && leave.dayType !== 'FULL') return false;
+    const start = new Date(leave.startDate).toISOString().slice(0, 10);
+    const end = new Date(leave.endDate).toISOString().slice(0, 10);
+    return dateKey >= start && dateKey <= end;
+  });
+
+  const todayKey = now.toFormat('yyyy-MM-dd');
+  const attendanceByDate = new Map(monthlyAttendance.map((row) => [String(row.date).slice(0, 10), row]));
+  let presentDays = 0;
+  let absentDays = 0;
+  let leaveDays = 0;
+  let lateDays = 0;
+  let halfDays = 0;
+  for (let day = DateTime.fromISO(startOfMonth, { zone: timezone }); day <= now && day.toFormat('yyyy-MM') === now.toFormat('yyyy-MM'); day = day.plus({ days: 1 })) {
+    const key = day.toFormat('yyyy-MM-dd');
+    if (key > todayKey) break;
+    if (leaveCovers(key)) {
+      leaveDays += 1;
+      continue;
+    }
+    const record = attendanceByDate.get(key);
+    if (!record) continue;
+    if (['PRESENT', 'LATE'].includes(record.status)) presentDays += 1;
+    if (record.status === 'HALF_DAY') halfDays += 1;
+    if (record.status === 'ABSENT' || record.status === 'MISSING_CHECKOUT') absentDays += 1;
+    if (record.lateMinutes > 0) lateDays += 1;
+  }
+
   const attendanceSummary = {
     totalLoggedDays: monthlyAttendance.length,
-    presentDays: monthlyAttendance.filter((a) =>
-      ['PRESENT', 'LATE', 'HALF_DAY'].includes(a.status)
-    ).length,
-    absentDays: monthlyAttendance.filter((a) => a.status === 'ABSENT').length,
-    lateDays: monthlyAttendance.filter((a) => a.lateMinutes > 0).length,
-    halfDays: monthlyAttendance.filter((a) => a.status === 'HALF_DAY').length,
-    currentMonthRecords: monthlyAttendance.slice(0, 7), // Last 7 records for quick chart/feed
+    presentDays,
+    absentDays,
+    leaveDays,
+    lateDays,
+    halfDays,
+    currentMonthRecords: monthlyAttendance.slice(0, 7),
   };
 
   // Annotate overdue flags on tasks

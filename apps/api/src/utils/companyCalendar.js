@@ -1,7 +1,35 @@
+import { DateTime } from 'luxon';
+
 /** Company-local calendar helpers. Payroll dates are stored as UTC midnights of those calendar days. */
 
 export function companyTimeZone(company) {
   return company?.defaultTimezone || company?.timezone || 'Asia/Karachi';
+}
+
+/**
+ * Parse a punch or correction time as company-local wall clock.
+ * Strings without an offset, such as 2026-12-23T09:00:00, stay 09:00 in the company timezone.
+ */
+export function parseCompanyLocalDateTime(value, timezone, fallbackDate) {
+  if (value == null || value === '') return null;
+  const zone = timezone || 'Asia/Karachi';
+  const raw = String(value).trim();
+  if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(raw)) {
+    const zoned = DateTime.fromISO(raw, { setZone: true });
+    return zoned.isValid ? zoned.toJSDate() : null;
+  }
+  const timeOnly = raw.match(/^(\d{2}:\d{2})(?::(\d{2}))?$/);
+  if (timeOnly && fallbackDate) {
+    const local = DateTime.fromISO(`${fallbackDate}T${timeOnly[1]}:${timeOnly[2] || '00'}`, { zone });
+    return local.isValid ? local.toJSDate() : null;
+  }
+  const naive = raw.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?/);
+  if (naive) {
+    const local = DateTime.fromISO(`${naive[1]}T${naive[2]}:${naive[3] || '00'}`, { zone });
+    return local.isValid ? local.toJSDate() : null;
+  }
+  const fallback = DateTime.fromISO(raw, { zone });
+  return fallback.isValid ? fallback.toJSDate() : null;
 }
 
 export function companyTodayIso(company, now = new Date()) {

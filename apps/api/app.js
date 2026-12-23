@@ -29,6 +29,7 @@ import calendarRoutes from './src/routes/calendar.routes.js';
 import taskRoutes from './src/routes/task.routes.js';
 import essRouter from './src/routes/ess.routes.js';
 import expenseClaimRouter from './src/routes/expenseClaim.routes.js';
+import employeeAssetRouter from './src/routes/employeeAsset.routes.js';
 import customRoleRouter from './src/routes/customRole.routes.js';
 import approvalDelegationRouter from './src/routes/approvalDelegation.routes.js';
 import announcementRouter from './src/routes/announcement.routes.js';
@@ -149,6 +150,7 @@ app.use('/api/v1/ess', essRouter);
 
 // Expense Claims Route
 app.use('/api/v1/expenses', expenseClaimRouter);
+app.use('/api/v1/assets', employeeAssetRouter);
 
 // Announcements & Notifications routes
 app.use('/api/v1/announcements', announcementRouter);

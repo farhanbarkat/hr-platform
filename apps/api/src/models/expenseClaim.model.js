@@ -38,9 +38,14 @@ const expenseClaimSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ['PENDING', 'APPROVED', 'REJECTED'],
+      enum: ['PENDING', 'PENDING_MANAGER', 'PENDING_HR', 'APPROVED', 'REJECTED'],
       default: 'PENDING',
       index: true,
+    },
+    managerApprovedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
     },
     reimbursementMode: {
       type: String,

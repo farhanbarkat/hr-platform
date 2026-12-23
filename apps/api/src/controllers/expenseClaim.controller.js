@@ -4,6 +4,17 @@ import { Employee } from '../models/employee.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { Company } from '../models/company.model.js';
+import { guardEmployeeCanRequest } from '../services/employmentGate.service.js';
+import { freezeCompanyPastLastWorkingDay } from '../services/exitFreeze.service.js';
+import {
+  canApproveForEmployee,
+  isHrOrAdmin,
+  resolveActorEmployee,
+  visibleEmployeeFilter,
+  managerIdOf,
+} from '../services/teamScope.service.js';
+import { notifyEmployee, notifyHr, notifyManagerAndDelegate } from '../services/approvalNotify.service.js';
 
 /**
  * 1. Submit a new expense claim (Employee Self-Service)
@@ -32,6 +43,10 @@ export const submitExpenseClaim = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Employee record not found for logged-in user.');
   }
 
+  const company = await Company.findById(companyId).select('defaultTimezone timezone').lean();
+  await guardEmployeeCanRequest(employee, company);
+  const status = managerIdOf(employee) ? 'PENDING_MANAGER' : 'PENDING_HR';
+
   const claim = await ExpenseClaim.create({
     companyId,
     employeeId: employee._id,
@@ -39,8 +54,15 @@ export const submitExpenseClaim = asyncHandler(async (req, res) => {
     amount: mongoose.Types.Decimal128.fromString(parsedAmount.toFixed(2)),
     description,
     receiptDocumentId: receiptDocumentId || null,
-    status: 'PENDING',
+    status,
   });
+
+  const employeeName = `${employee.firstName || ''} ${employee.lastName || ''}`.trim();
+  if (status === 'PENDING_MANAGER') {
+    await notifyManagerAndDelegate(companyId, employee, 'Expense claim waiting', `${employeeName} submitted an expense claim.`);
+  } else {
+    await notifyHr(companyId, 'Expense claim waiting', `${employeeName} submitted an expense claim.`);
+  }
 
   return res.status(201).json(
     new ApiResponse(201, claim, 'Expense claim submitted successfully.')
@@ -89,11 +111,18 @@ export const getMyExpenseClaims = asyncHandler(async (req, res) => {
  */
 export const getExpenseApprovalQueue = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user.companyId;
+  await freezeCompanyPastLastWorkingDay(companyId);
   const { status = 'PENDING' } = req.query;
 
   const query = { companyId };
-  if (['QUEUED_FOR_PAYROLL', 'PAID_INSTANTLY', 'ADJUSTED_IN_PAYROLL'].includes(status.toUpperCase())) {
+  const scope = await visibleEmployeeFilter(req);
+  if (scope) Object.assign(query, scope);
+  if (['PENDING', 'PENDING_MANAGER', 'PENDING_HR'].includes(String(status).toUpperCase()) && !isHrOrAdmin(req.user)) {
+    query.status = 'PENDING_MANAGER';
+  } else if (['QUEUED_FOR_PAYROLL', 'PAID_INSTANTLY', 'ADJUSTED_IN_PAYROLL'].includes(status.toUpperCase())) {
     query.settlementStatus = status.toUpperCase();
+  } else if (String(status).toUpperCase() === 'PENDING') {
+    query.status = { $in: ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'] };
   } else if (status) {
     query.status = status.toUpperCase();
   }
@@ -134,20 +163,28 @@ export const reviewExpenseClaim = asyncHandler(async (req, res) => {
   if (!['APPROVE', 'REJECT'].includes(action)) {
     throw new ApiError(400, 'Action must be either APPROVE or REJECT.');
   }
-  if (
-    action === 'APPROVE' &&
-    !['INSTANT_PAYOUT', 'PAYROLL_ADJUSTMENT'].includes(reimbursementMode)
-  ) {
-    throw new ApiError(400, 'A valid reimbursement mode is required when approving a claim.');
-  }
-
   const claim = await ExpenseClaim.findOne({ _id: id, companyId }).populate('employeeId');
   if (!claim) {
     throw new ApiError(404, 'Expense claim not found.');
   }
 
-  if (claim.status !== 'PENDING') {
+  if (!['PENDING', 'PENDING_MANAGER', 'PENDING_HR'].includes(claim.status)) {
     throw new ApiError(400, `Cannot update claim. Current status is already ${claim.status}.`);
+  }
+
+  const actor = await resolveActorEmployee(req);
+  const hrReviewer = isHrOrAdmin(req.user);
+  const waitingOnManager = claim.status === 'PENDING_MANAGER';
+  if (waitingOnManager && !hrReviewer) {
+    const allowed = await canApproveForEmployee(companyId, actor, claim.employeeId);
+    if (!allowed) throw new ApiError(403, 'You can approve expenses only for your team, or while covering that manager.');
+  }
+  if (!waitingOnManager && !hrReviewer && claim.status !== 'PENDING') {
+    throw new ApiError(403, 'HR approval is required for this expense claim.');
+  }
+  if (claim.status === 'PENDING' && !hrReviewer) {
+    const allowed = await canApproveForEmployee(companyId, actor, claim.employeeId);
+    if (!allowed) throw new ApiError(403, 'You can approve expenses only for your team, or while covering that manager.');
   }
 
   // SELF-APPROVAL GUARD: Block approver if the claim belongs to them
@@ -159,6 +196,23 @@ export const reviewExpenseClaim = asyncHandler(async (req, res) => {
     (claimantEmail && claimantEmail.toLowerCase() === req.user.email?.toLowerCase())
   ) {
     throw new ApiError(403, 'Self-approval is blocked. You cannot approve or reject your own expense claim.');
+  }
+
+  if (
+    action === 'APPROVE' &&
+    !(waitingOnManager && !hrReviewer) &&
+    !['INSTANT_PAYOUT', 'PAYROLL_ADJUSTMENT'].includes(reimbursementMode)
+  ) {
+    throw new ApiError(400, 'A valid reimbursement mode is required when approving a claim.');
+  }
+
+  if (action === 'APPROVE' && waitingOnManager && !hrReviewer) {
+    claim.status = 'PENDING_HR';
+    claim.managerApprovedBy = req.user._id;
+    claim.actionDate = new Date();
+    await claim.save();
+    await notifyHr(companyId, 'Expense claim ready for HR', 'A manager approved an expense claim. Finance review is next.');
+    return res.status(200).json(new ApiResponse(200, claim, 'Expense claim approved by manager and sent to HR.'));
   }
 
   if (action === 'APPROVE') {
@@ -184,6 +238,12 @@ export const reviewExpenseClaim = asyncHandler(async (req, res) => {
   }
 
   await claim.save();
+  await notifyEmployee(
+    companyId,
+    claim.employeeId?._id || claim.employeeId,
+    `Expense claim ${claim.status.toLowerCase()}`,
+    `Your expense claim was ${claim.status.toLowerCase()}.`
+  );
 
   return res.status(200).json(
     new ApiResponse(200, claim, `Expense claim ${claim.status.toLowerCase()} successfully.`)

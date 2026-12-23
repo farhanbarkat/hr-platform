@@ -39,7 +39,7 @@ const MapClickHandler = ({ onChange }) => {
   return null;
 };
 
-export default function WorksiteMapPicker({ latitude, longitude, radius, onChange }) {
+export default function WorksiteMapPicker({ latitude, longitude, radius, onChange, idPrefix = 'worksite' }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -114,9 +114,9 @@ export default function WorksiteMapPicker({ latitude, longitude, radius, onChang
     <div className="overflow-hidden rounded-lg border border-[#EBEBEB] bg-[#F5F5F5]">
       <div className="space-y-2 border-b border-[#EBEBEB] bg-white p-3">
         <form onSubmit={handleSearch} className="flex flex-col gap-2 sm:flex-row">
-          <label htmlFor="worksite-map-search" className="sr-only">Search for a worksite location</label>
+          <label htmlFor={`${idPrefix}-map-search`} className="sr-only">Search for a worksite location</label>
           <input
-            id="worksite-map-search"
+            id={`${idPrefix}-map-search`}
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}

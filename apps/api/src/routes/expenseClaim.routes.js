@@ -21,16 +21,8 @@ router.post('/', submitExpenseClaim);
 router.get('/my-claims', getMyExpenseClaims);
 
 // HR / Manager Approval Queue Routes
-router.get(
-  '/queue',
-  requirePermission('finance.approve_expense'),
-  getExpenseApprovalQueue
-);
+router.get('/queue', getExpenseApprovalQueue);
 
-router.patch(
-  '/:id/action',
-  requirePermission('finance.approve_expense'),
-  reviewExpenseClaim
-);
+router.patch('/:id/action', reviewExpenseClaim);
 
 export default router;

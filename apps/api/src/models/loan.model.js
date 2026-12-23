@@ -44,8 +44,8 @@ const loanSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ['PENDING', 'APPLIED', 'APPROVED', 'ACTIVE', 'REJECTED', 'COMPLETED', 'CANCELLED'],
-      default: 'APPLIED',
+      enum: ['PENDING', 'APPLIED', 'PENDING_MANAGER', 'PENDING_HR', 'APPROVED', 'ACTIVE', 'REJECTED', 'COMPLETED', 'CANCELLED'],
+      default: 'PENDING_HR',
       index: true,
     },
     disbursementDate: {
@@ -54,6 +54,11 @@ const loanSchema = new Schema(
     },
     expectedPayoffDate: {
       type: Date,
+      default: null,
+    },
+    managerApprovedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
       default: null,
     },
     approvedBy: {

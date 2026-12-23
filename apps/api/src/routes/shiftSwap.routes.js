@@ -27,10 +27,6 @@ router.route('/')
 router.put('/:id/peer-response', respondToPeerSwapRequest);
 
 // 3. Manager / Shift Incharge Final Approval
-router.put(
-  '/:id/manager-approval',
-  authorizePermission(PERMISSIONS.ATTENDANCE.UPDATE),
-  reviewSwapRequestByManager
-);
+router.put('/:id/manager-approval', reviewSwapRequestByManager);
 
 export default router;

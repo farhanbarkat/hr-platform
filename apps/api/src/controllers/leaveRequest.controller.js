@@ -63,7 +63,7 @@ const notifyLeaveApprovers = async (request) => {
     let stage = 'HR';
 
     if (request.status === 'PENDING_MANAGER') {
-      const managerId = employee?.reportsTo || employee?.managerId;
+      const managerId = employee?.managerId || employee?.reportingManagerId || employee?.reportsTo;
       const manager = managerId
         ? await Employee.findOne({ _id: managerId, companyId: request.companyId }).lean()
         : null;
@@ -223,6 +223,8 @@ export const hrApprove = asyncHandler(async (req, res) => {
   });
 
   if (request?.status === 'APPROVED') {
+    const { markApprovedLeaveAttendance } = await import('../services/leaveAttendance.service.js');
+    await markApprovedLeaveAttendance(request);
     await notifyLeaveDecision(request, notes);
     const { escalateUnavailableManagerLeaves } = await import('../services/approvalDelegation.service.js');
     await escalateUnavailableManagerLeaves(req.user.companyId);
@@ -295,6 +297,8 @@ export const getPendingApprovals = asyncHandler(async (req, res) => {
   }
 
   const { escalateUnavailableManagerLeaves, companyToday, delegatorIdsForDelegate } = await import('../services/approvalDelegation.service.js');
+  const { freezeCompanyPastLastWorkingDay } = await import('../services/exitFreeze.service.js');
+  await freezeCompanyPastLastWorkingDay(companyId);
   await escalateUnavailableManagerLeaves(companyId);
 
   // Confirm these match EXACTLY what's saved in LeaveRequest.status (check your model's enum)
