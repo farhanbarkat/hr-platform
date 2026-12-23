@@ -205,6 +205,18 @@ export default function AppSidebar() {
       isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.VIEW_OWN),
     },
     {
+      label: 'My Documents',
+      path: '/employee/documents',
+      Icon: Icons.Workforce,
+      isAccessible: checkAccess(PERMISSIONS.DOCUMENT.VIEW_OWN),
+    },
+    {
+      label: 'Attendance Requests',
+      path: '/employee/requests',
+      Icon: Icons.Attendance,
+      isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.CHECK_IN),
+    },
+    {
       label: 'Delegated Approvals',
       path: '/employee/delegated-approvals',
       Icon: Icons.Roles,
@@ -278,7 +290,7 @@ export default function AppSidebar() {
     },
     {
       label: 'Task & Workspace',
-      path: '/company-admin/tasks',
+      path: usesCompanyWorkspace ? '/company-admin/tasks' : '/employee/tasks',
       Icon: Icons.Tasks,
       moduleKey: 'TASKS',
       isAccessible: checkAnyAccess(['task.read', 'tasks.read']),
@@ -291,10 +303,16 @@ export default function AppSidebar() {
     },
     {
       label: 'Company Calendar',
-      path: '/company-admin/calendar',
+      path: usesCompanyWorkspace ? '/company-admin/calendar' : '/employee/calendar',
       Icon: Icons.Calendar,
       moduleKey: 'EVENTS',
       isAccessible: checkAccess(PERMISSIONS.CALENDAR.READ),
+    },
+    {
+      label: 'Asset Register',
+      path: '/company-admin/assets',
+      Icon: Icons.Workforce,
+      isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.UPDATE),
     },
     {
       label: 'Exit & Offboarding',
@@ -337,7 +355,7 @@ export default function AppSidebar() {
     },
     {
       label: 'Loan & Advances',
-      path: '/company-admin/loans',
+      path: usesCompanyWorkspace ? '/company-admin/loans' : '/employee/loans',
       Icon: Icons.Loan,
       moduleKey: 'LOANS_ADVANCES',
       isAccessible: checkAnyAccess([
@@ -350,7 +368,7 @@ export default function AppSidebar() {
   const platformNav = [
     {
       label: 'Expense Claims',
-      path: '/company-admin/finance',
+      path: usesCompanyWorkspace ? '/company-admin/finance' : '/employee/expenses',
       Icon: Icons.Ledger,
       moduleKey: 'EXPENSES',
       isAccessible: checkAnyAccess([

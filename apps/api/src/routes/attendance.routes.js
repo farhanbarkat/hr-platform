@@ -6,6 +6,13 @@ import {
   getAttendanceRecords,
   flagMissingCheckouts,
 } from '../controllers/attendance.controller.js';
+import {
+  requestAttendanceCorrection,
+  listAttendanceCorrections,
+  reviewAttendanceCorrection,
+  reviewOvertime,
+  listPendingOvertime,
+} from '../controllers/attendanceCorrection.controller.js';
 import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
 import { requirePermission, requireAnyPermission } from '../middlewares/rbac.middleware.js';
@@ -69,5 +76,11 @@ router.post(
   requirePermission(PERMISSIONS.ATTENDANCE.UPDATE),
   flagMissingCheckouts
 );
+
+router.post('/corrections', requirePermission(PERMISSIONS.ATTENDANCE.CHECK_IN), requestAttendanceCorrection);
+router.get('/corrections', listAttendanceCorrections);
+router.patch('/corrections/:id', reviewAttendanceCorrection);
+router.get('/overtime/pending', listPendingOvertime);
+router.patch('/:id/overtime', reviewOvertime);
 
 export default router;

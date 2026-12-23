@@ -80,7 +80,7 @@ export async function patchEmployeeEmployment({
   const copyFields = [
     'firstName', 'lastName', 'phone', 'designation', 'departmentId', 'managerId',
     'shiftId', 'workMode', 'allowRemoteAttendance', 'remoteAccessUntil', 'excludeFromPayroll',
-    'cnic', 'dateOfJoining', 'employeeId',
+    'cnic', 'dateOfJoining', 'employeeId', 'worksiteId',
   ];
   for (const field of copyFields) {
     if (Object.prototype.hasOwnProperty.call(body, field)) updates[field] = body[field];
@@ -90,7 +90,7 @@ export async function patchEmployeeEmployment({
   }
 
   const isBlank = (value) => value === '' || value === undefined || value === 'null';
-  for (const field of ['managerId', 'departmentId', 'shiftId', 'remoteAccessUntil']) {
+  for (const field of ['managerId', 'departmentId', 'shiftId', 'remoteAccessUntil', 'worksiteId']) {
     if (field in updates && isBlank(updates[field])) updates[field] = null;
   }
   if ('allowRemoteAttendance' in updates) updates.allowRemoteAttendance = Boolean(updates.allowRemoteAttendance);

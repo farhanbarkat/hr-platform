@@ -65,7 +65,7 @@ const EMPLOYEE_UPDATABLE_FIELDS = [
   'bankDetails', 'employeeId', 'departmentId', 'designation', 'jobTitle', 'managerId',
   'shiftId', 'dateOfJoining', 'joiningDate', 'contractEndDate', 'lastWorkingDate',
   'employmentStatus', 'basicSalary', 'customRoleId', 'excludeFromPayroll',
-  'allowRemoteAttendance', 'remoteAccessUntil', 'workMode',
+  'allowRemoteAttendance', 'remoteAccessUntil', 'workMode', 'worksiteId',
 ];
 
 const WORK_MODES = ['ON_SITE', 'HYBRID', 'REMOTE'];
@@ -165,6 +165,7 @@ export const createEmployee = asyncHandler(async (req, res) => {
     allowRemoteAttendance,
     remoteAccessUntil,
     workMode,
+    worksiteId,
   } = req.body;
 
   const company = await Company.findById(companyId);
@@ -330,6 +331,7 @@ export const createEmployee = asyncHandler(async (req, res) => {
         allowRemoteAttendance: Boolean(allowRemoteAttendance),
         remoteAccessUntil: resolvedRemoteUntil,
         workMode: resolvedWorkMode,
+        worksiteId: worksiteId || null,
       }], { session });
 
       await User.updateOne(

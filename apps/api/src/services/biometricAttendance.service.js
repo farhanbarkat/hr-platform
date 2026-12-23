@@ -8,6 +8,8 @@ import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { uploadCertificateFile } from './storage.service.js';
 import { NotificationService } from './notification.service.js';
 import { companyTimeZone } from '../utils/companyCalendar.js';
+import { guardEmployeeCanPunch } from './employmentGate.service.js';
+import { assertNotOnFullDayLeave } from './leaveAttendance.service.js';
 
 const attendanceConfigFor = (company) => ({
   timezone: companyTimeZone(company),
@@ -81,6 +83,8 @@ export async function recordBiometricCheckIn({
     throw new ApiError(400, window.message);
   }
   const dateStr = scheduledMetrics.dateStr;
+  await guardEmployeeCanPunch(employee, dateStr, company);
+  await assertNotOnFullDayLeave(companyId, employee._id, dateStr);
   const existing = await AttendanceRecord.findOne({ companyId, employeeId: employee._id, date: dateStr });
   if (existing) {
     if (skipIfDuplicate) return { record: existing, skipped: true, action: 'IN' };
@@ -136,6 +140,7 @@ export async function recordBiometricCheckOut({
   const companyId = company._id;
   const attendanceConfig = attendanceConfigFor(company);
   const { dateStr } = calculateCheckIn({ checkInTime: punchedAt, config: attendanceConfig });
+  await guardEmployeeCanPunch(employee, dateStr, company);
   let attendance = await AttendanceRecord.findOne({ companyId, employeeId: employee._id, date: dateStr });
   if (!attendance || attendance.checkOutTime) {
     const previous = DateTime.fromISO(dateStr, { zone: 'utc' }).minus({ days: 1 }).toFormat('yyyy-MM-dd');
@@ -195,6 +200,7 @@ export async function recordBiometricCheckOut({
   attendance.totalWorkingMinutes = metrics.totalWorkingMinutes;
   attendance.earlyLeaveMinutes = metrics.earlyLeaveMinutes;
   attendance.overtimeMinutes = metrics.overtimeMinutes;
+  attendance.overtimeStatus = Number(metrics.overtimeMinutes || 0) > 0 ? 'PENDING' : 'NONE';
   attendance.status = schedule?.isDayOff ? 'WEEKLY_OFF' : metrics.status;
   attendance.locationMode = 'ON_SITE';
   attendance.checkOutPhotoUrl = photo.url;

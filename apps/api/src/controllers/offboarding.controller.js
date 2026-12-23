@@ -12,6 +12,9 @@ import { Payslip } from '../models/payslip.model.js';
 import { plainMoney } from '../utils/money.js';
 import { LetterTemplateService } from '../services/letterTemplate.service.js';
 import { NotificationService } from '../services/notification.service.js';
+import { freezePendingRequestsForExit, freezeOpenRequestsIfPastLastWorkingDay } from '../services/exitFreeze.service.js';
+import { Company } from '../models/company.model.js';
+import { EmployeeAsset } from '../models/employeeAsset.model.js';
 
 const DEFAULT_CHECKLIST_ITEMS = [
   { itemType: 'assetReturn', title: 'Laptop & Hardware Asset Handover', description: 'Return office laptop, security tokens, and monitor.' },
@@ -233,6 +236,11 @@ export const acknowledgeResignation = asyncHandler(async (req, res) => {
     { _id: offboarding.employeeId._id, companyId },
     { $set: { lastWorkingDate: offboarding.lastWorkingDate } }
   );
+  const companyForFreeze = await Company.findById(companyId).select('defaultTimezone timezone').lean();
+  await freezeOpenRequestsIfPastLastWorkingDay(
+    { _id: offboarding.employeeId._id, companyId, lastWorkingDate: offboarding.lastWorkingDate },
+    companyForFreeze
+  );
 
   const existingItems = await ClearanceChecklistItem.find({
     companyId,
@@ -268,6 +276,17 @@ export const updateChecklistItem = asyncHandler(async (req, res) => {
   const item = await ClearanceChecklistItem.findOne({ _id: id, companyId });
   if (!item) {
     throw new ApiError(404, 'Clearance checklist item not found.');
+  }
+
+  if (item.itemType === 'assetReturn' && status === 'completed') {
+    const openAssets = await EmployeeAsset.countDocuments({
+      companyId,
+      employeeId: (await Offboarding.findById(item.offboardingId).select('employeeId'))?.employeeId,
+      status: 'ASSIGNED',
+    });
+    if (openAssets > 0) {
+      throw new ApiError(400, 'Return every assigned asset before marking asset handover complete.');
+    }
   }
 
   item.status = status;
@@ -352,6 +371,16 @@ export const completeExit = asyncHandler(async (req, res) => {
   if (!['settled', 'cleared'].includes(offboarding.status)) {
     throw new ApiError(400, `Cannot complete exit while status is '${offboarding.status}'. Clearance and final payroll are required.`);
   }
+
+  const openAssets = await EmployeeAsset.countDocuments({
+    companyId,
+    employeeId: offboarding.employeeId._id,
+    status: 'ASSIGNED',
+  });
+  if (openAssets > 0) {
+    throw new ApiError(400, 'Return every assigned asset before completing the exit.');
+  }
+  await freezePendingRequestsForExit(companyId, offboarding.employeeId._id);
 
   const employee = offboarding.employeeId;
 

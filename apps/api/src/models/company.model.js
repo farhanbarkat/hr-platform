@@ -271,6 +271,17 @@ const companySchema = new mongoose.Schema(
       default: 150,
     },
 
+    // Additional offices. The primary office stays in worksiteLocation.
+    worksites: [
+      {
+        name: { type: String, trim: true, required: true },
+        address: { type: String, trim: true, default: '' },
+        latitude: { type: Number, min: -90, max: 90, required: true },
+        longitude: { type: Number, min: -180, max: 180, required: true },
+        allowedRadiusMeters: { type: Number, min: 1, default: 150 },
+      },
+    ],
+
     settings: {
       workingHours: {
         start: {

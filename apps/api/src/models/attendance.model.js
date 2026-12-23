@@ -24,7 +24,7 @@ const attendanceRecordSchema = new Schema(
 
     checkInTime: {
       type: Date,
-      required: true,
+      default: null,
     },
 
     checkOutTime: {
@@ -103,6 +103,20 @@ const attendanceRecordSchema = new Schema(
     overtimeMinutes: {
       type: Number,
       default: 0,
+    },
+
+    // NONE until checkout finds overtime. New overtime stays PENDING until a manager or HR approves it.
+    // Older records without this field stay payable.
+    overtimeStatus: {
+      type: String,
+      enum: ['NONE', 'PENDING', 'APPROVED', 'REJECTED'],
+      default: 'NONE',
+      index: true,
+    },
+    overtimeReviewedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
     },
 
     totalWorkingMinutes: {

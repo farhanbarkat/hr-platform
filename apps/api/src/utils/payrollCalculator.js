@@ -131,9 +131,13 @@ export function calculatePayrollUnpaidDays({
     const todayKey = today ? dateKey(today) : null;
     const openPastPunch = record?.checkInTime && !record.checkOutTime && todayKey && key < todayKey;
     const rawStatus = record?.status === 'MISSING_CHECKOUT' || openPastPunch ? 'ABSENT' : record?.status;
-    const status = rawStatus;
+    const coveringLeave = leaveDaysByDate.get(key);
+    const fullDayLeave = coveringLeave && (coveringLeave.paid + coveringLeave.unpaid) >= 1;
+    // A punch on an approved full-day leave does not become a paid present day.
+    const status = fullDayLeave || rawStatus === 'ON_LEAVE' ? 'ON_LEAVE' : rawStatus;
     if (PRESENT_STATUSES.has(status)) presentDays += 1;
     else if (status === 'HALF_DAY') presentDays += 0.5;
+    if (status === 'ON_LEAVE') continue;
 
     let absentUnits = 0;
     if (!record || status === 'ABSENT') absentUnits = 1;

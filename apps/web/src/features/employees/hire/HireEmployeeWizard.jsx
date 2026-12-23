@@ -133,6 +133,7 @@ export default function HireEmployeeWizard({ isOpen, onClose, onSuccess }) {
       dateOfJoining: form.dateOfJoining,
       shiftId: form.shiftId || null,
       workMode: form.workMode || 'ON_SITE',
+      worksiteId: form.worksiteId || null,
       allowRemoteAttendance: Boolean(form.allowRemoteAttendance),
       remoteAccessUntil: form.remoteAccessUntil || null,
       basicSalary: Number(form.basicSalary),
