@@ -114,8 +114,8 @@ export default function SupportDesk() {
   const badgeStyles = {
     OPEN: 'bg-[#EE0000]/15 text-[#EE0000] border-[#EE0000]/30',
     IN_PROGRESS: 'bg-[#F5A623]/15 text-[#F5A623] border-[#F5A623]/30',
-    RESOLVED: 'bg-[#0070F3]/15 text-[#0070F3] border-[#0070F3]/30',
-    CLOSED: 'bg-[#4D4D4D]/15 text-[#4D4D4D] border-[#4D4D4D]/30',
+    RESOLVED: 'bg-[#1570EF]/15 text-[#1570EF] border-[#1570EF]/30',
+    CLOSED: 'bg-[#475467]/15 text-[#475467] border-[#475467]/30',
   };
 
   // Helper to hit updateSupportTicket backend controller
@@ -201,34 +201,34 @@ export default function SupportDesk() {
   return (
     <div className="space-y-6 max-w-[1380px] mx-auto select-none font-sans">
       {/* Page Header */}
-      <div className="border-b border-[#EBEBEB] pb-4 flex justify-between items-end">
+      <div className="border-b border-[#E4E7EC] pb-4 flex justify-between items-end">
         <div>
-          <h1 className="text-xl font-bold font-mono text-[#171717]">Support Desk</h1>
-          <p className="text-xs font-mono text-[#4D4D4D] mt-0.5">
+          <h1 className="text-xl font-bold font-mono text-[#101828]">Support Desk</h1>
+          <p className="text-xs font-mono text-[#475467] mt-0.5">
             Tenant issue escalation triage, audit correspondence & support SLAs
           </p>
         </div>
         {loading && (
-          <span className="text-xs font-mono text-[#0070F3] animate-pulse">
+          <span className="text-xs font-mono text-[#1570EF] animate-pulse">
             Syncing live tickets...
           </span>
         )}
       </div>
 
       {/* Two-Pane Container */}
-      <div className="flex flex-col lg:flex-row h-[680px] border border-[#EBEBEB] rounded-[8px] bg-white overflow-hidden shadow-2xs">
+      <div className="flex flex-col lg:flex-row h-[680px] border border-[#E4E7EC] rounded-[8px] bg-white overflow-hidden shadow-2xs">
         {/* Left Pane: Ticket Feed */}
-        <div className="w-full lg:w-96 border-b lg:border-b-0 lg:border-r border-[#EBEBEB] flex flex-col bg-[#FAFAFA]/40">
-          <div className="p-3.5 border-b border-[#EBEBEB] bg-[#FAFAFA] flex items-center justify-between">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#171717]">
+        <div className="w-full lg:w-96 border-b lg:border-b-0 lg:border-r border-[#E4E7EC] flex flex-col bg-[#F8FAFC]/40">
+          <div className="p-3.5 border-b border-[#E4E7EC] bg-[#F8FAFC] flex items-center justify-between">
+            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#101828]">
               Active Escalations ({tickets.length})
             </span>
-            <span className="text-[10px] font-mono text-[#4D4D4D]">Live Sync</span>
+            <span className="text-[10px] font-mono text-[#475467]">Live Sync</span>
           </div>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-[#EBEBEB]">
+          <div className="flex-1 overflow-y-auto divide-y divide-[#E4E7EC]">
             {tickets.length === 0 ? (
-              <div className="p-6 text-center text-xs font-mono text-[#4D4D4D]">
+              <div className="p-6 text-center text-xs font-mono text-[#475467]">
                 {loading ? 'Fetching escalations...' : 'No support tickets recorded in database.'}
               </div>
             ) : (
@@ -240,11 +240,11 @@ export default function SupportDesk() {
                     type="button"
                     onClick={() => setSelectedTicketId(t.id)}
                     className={`w-full p-4 text-left transition-colors cursor-pointer flex flex-col gap-2 ${
-                      isSelected ? 'bg-white border-l-4 border-l-[#0070F3]' : 'hover:bg-[#FAFAFA]'
+                      isSelected ? 'bg-white border-l-4 border-l-[#1570EF]' : 'hover:bg-[#F8FAFC]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] text-[#4D4D4D]">[{String(t.id).slice(-8)}]</span>
+                      <span className="font-mono text-[11px] text-[#475467]">[{String(t.id).slice(-8)}]</span>
                       <span
                         className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[9px] font-mono font-bold uppercase border ${
                           badgeStyles[t.status] || badgeStyles.OPEN
@@ -254,12 +254,12 @@ export default function SupportDesk() {
                       </span>
                     </div>
 
-                    <p className="text-xs font-semibold text-[#171717] line-clamp-2 leading-snug">
+                    <p className="text-xs font-semibold text-[#101828] line-clamp-2 leading-snug">
                       {t.subject}
                     </p>
 
-                    <div className="flex items-center justify-between text-[11px] font-mono text-[#4D4D4D] pt-1">
-                      <span className="truncate max-w-[160px] font-medium text-[#171717]">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-[#475467] pt-1">
+                      <span className="truncate max-w-[160px] font-medium text-[#101828]">
                         {t.company}
                       </span>
                       <span className="text-[10px]">{t.updatedAt}</span>
@@ -276,10 +276,10 @@ export default function SupportDesk() {
           {activeTicket ? (
             <>
               {/* Thread Header */}
-              <div className="p-4 border-b border-[#EBEBEB] bg-[#FAFAFA]/60 flex flex-wrap items-center justify-between gap-3">
+              <div className="p-4 border-b border-[#E4E7EC] bg-[#F8FAFC]/60 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-[#0070F3]">[{String(activeTicket.id).slice(-8)}]</span>
+                    <span className="text-xs font-mono font-bold text-[#1570EF]">[{String(activeTicket.id).slice(-8)}]</span>
                     <span
                       className={`px-2 py-0.5 rounded-[4px] text-[10px] font-mono font-bold border ${
                         badgeStyles[activeTicket.status] || badgeStyles.OPEN
@@ -287,19 +287,19 @@ export default function SupportDesk() {
                     >
                       {activeTicket.status}
                     </span>
-                    <span className="text-[10px] font-mono text-[#4D4D4D] px-2 py-0.5 bg-[#FAFAFA] rounded border border-[#EBEBEB]">
+                    <span className="text-[10px] font-mono text-[#475467] px-2 py-0.5 bg-[#F8FAFC] rounded border border-[#E4E7EC]">
                       Priority: {activeTicket.priority}
                     </span>
                   </div>
-                  <h2 className="text-sm font-bold text-[#171717] mt-1">{activeTicket.subject}</h2>
-                  <p className="text-xs font-mono text-[#4D4D4D] mt-0.5">
+                  <h2 className="text-sm font-bold text-[#101828] mt-1">{activeTicket.subject}</h2>
+                  <p className="text-xs font-mono text-[#475467] mt-0.5">
                     Requester: {activeTicket.requester} • Tenant: {activeTicket.company}
                   </p>
                 </div>
 
                 {/* Quick Status Setter */}
                 <div className="flex items-center gap-1.5 text-xs font-mono">
-                  <span className="text-[#4D4D4D] text-[11px]">Set Status:</span>
+                  <span className="text-[#475467] text-[11px]">Set Status:</span>
                   <button
                     type="button"
                     onClick={() => handleStatusChange('IN_PROGRESS')}
@@ -310,7 +310,7 @@ export default function SupportDesk() {
                   <button
                     type="button"
                     onClick={() => handleStatusChange('RESOLVED')}
-                    className="px-2 py-1 bg-[#0070F3]/10 hover:bg-[#0070F3]/20 text-[#0070F3] border border-[#0070F3]/30 rounded text-[11px] font-semibold cursor-pointer"
+                    className="px-2 py-1 bg-[#1570EF]/10 hover:bg-[#1570EF]/20 text-[#1570EF] border border-[#1570EF]/30 rounded text-[11px] font-semibold cursor-pointer"
                   >
                     Resolve
                   </button>
@@ -318,7 +318,7 @@ export default function SupportDesk() {
               </div>
 
               {/* Conversation Stream */}
-              <div className="flex-1 p-5 overflow-y-auto space-y-4 bg-[#FAFAFA]/20">
+              <div className="flex-1 p-5 overflow-y-auto space-y-4 bg-[#F8FAFC]/20">
                 {activeTicket.messages.map((m) => {
                   const isAdmin = m.role === 'admin';
 
@@ -330,16 +330,16 @@ export default function SupportDesk() {
                       }`}
                     >
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="text-[11px] font-mono font-semibold text-[#171717]">
+                        <span className="text-[11px] font-mono font-semibold text-[#101828]">
                           {m.sender}
                         </span>
-                        <span className="text-[10px] font-mono text-[#4D4D4D]">{m.time}</span>
+                        <span className="text-[10px] font-mono text-[#475467]">{m.time}</span>
                       </div>
                       <div
                         className={`p-3.5 rounded-[8px] text-xs leading-relaxed border ${
                           isAdmin
-                            ? 'bg-[#171717] text-[#FAFAFA] border-[#171717]'
-                            : 'bg-white text-[#171717] border-[#EBEBEB]'
+                            ? 'bg-[#101828] text-[#F8FAFC] border-[#101828]'
+                            : 'bg-white text-[#101828] border-[#E4E7EC]'
                         }`}
                       >
                         {m.text}
@@ -350,16 +350,16 @@ export default function SupportDesk() {
               </div>
 
               {/* Reply Box */}
-              <form onSubmit={handleSendReply} className="p-4 border-t border-[#EBEBEB] bg-white space-y-3">
+              <form onSubmit={handleSendReply} className="p-4 border-t border-[#E4E7EC] bg-white space-y-3">
                 <textarea
                   rows={3}
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder="Type response notes to update ticket on server..."
-                  className="w-full p-3 text-xs bg-[#FAFAFA]/50 border border-[#EBEBEB] rounded-[6px] text-[#171717] placeholder-[#888888] font-sans focus:outline-none focus:border-[#0070F3] focus:ring-1 focus:ring-[#0070F3] resize-none"
+                  className="w-full p-3 text-xs bg-[#F8FAFC]/50 border border-[#E4E7EC] rounded-[6px] text-[#101828] placeholder-[#667085] font-sans focus:outline-none focus:border-[#1570EF] focus:ring-1 focus:ring-[#1570EF] resize-none"
                 />
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono text-[#4D4D4D]">
+                  <span className="text-[11px] font-mono text-[#475467]">
                     Saving updates `adminNotes` and marks status as IN_PROGRESS in MongoDB.
                   </span>
                   <Button
@@ -374,7 +374,7 @@ export default function SupportDesk() {
               </form>
             </>
           ) : (
-            <div className="flex-1 flex items-center justify-center p-8 text-[#4D4D4D] font-mono text-xs">
+            <div className="flex-1 flex items-center justify-center p-8 text-[#475467] font-mono text-xs">
               Select an escalation to inspect correspondence
             </div>
           )}

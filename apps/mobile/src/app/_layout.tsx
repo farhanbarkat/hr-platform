@@ -29,6 +29,8 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: COLORS.paper } }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="login" />
+          <Stack.Screen name="change-password" />
+          <Stack.Screen name="complete-profile" />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="(tabs)" />
         </Stack>

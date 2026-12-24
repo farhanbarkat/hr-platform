@@ -92,8 +92,8 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   netPay: {
-    color: COLORS.success,
-    fontSize: 24,
+    color: COLORS.ink,
+    fontSize: 28,
     fontWeight: '700',
     marginTop: 14,
   },

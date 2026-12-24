@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiClient } from '../../../lib/apiClient.js';
+import { localTodayIso } from '../../../lib/localDate.js';
 import { useAuth } from '../../../context/AuthContext.jsx';
 import HireStepIdentity from './HireStepIdentity.jsx';
 import HireStepRole from './HireStepRole.jsx';
@@ -38,8 +39,8 @@ const emptyFromEmployee = (employee = {}, role = 'EMPLOYEE') => ({
   salaryTypeId: '',
   allowances: [],
   excludeFromPayroll: Boolean(employee.excludeFromPayroll),
-  salaryEffectiveFrom: new Date().toISOString().slice(0, 10),
-  shiftEffectiveFrom: new Date().toISOString().slice(0, 10),
+  salaryEffectiveFrom: localTodayIso(),
+  shiftEffectiveFrom: localTodayIso(),
   changePay: false,
 });
 
@@ -271,31 +272,31 @@ export default function EditPersonWizard({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="max-h-[92vh] w-full max-w-xl overflow-hidden rounded-lg border border-[#EBEBEB] bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#EBEBEB] bg-[#FAFAFA] px-6 py-4">
+      <div className="max-h-[92vh] w-full max-w-xl overflow-hidden rounded-lg border border-[#E4E7EC] bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[#E4E7EC] bg-[#F8FAFC] px-6 py-4">
           <div>
-            <span className="text-[9.5px] font-mono font-bold uppercase tracking-widest text-[#4D4D4D]">
+            <span className="text-[9.5px] font-mono font-bold uppercase tracking-widest text-[#475467]">
               WORKFORCE // EDIT PERSON
             </span>
-            <h2 className="mt-0.5 text-base font-serif font-bold text-[#171717]">
+            <h2 className="mt-0.5 text-base font-serif font-bold text-[#101828]">
               {employee.firstName} {employee.lastName}
             </h2>
           </div>
-          <button type="button" onClick={onClose} className="p-1 text-xl leading-none text-[#4D4D4D] hover:text-[#171717]">
+          <button type="button" onClick={onClose} className="p-1 text-xl leading-none text-[#475467] hover:text-[#101828]">
             &times;
           </button>
         </div>
 
-        <div className="flex gap-1 border-b border-[#EBEBEB] px-4 py-3">
+        <div className="flex gap-1 border-b border-[#E4E7EC] px-4 py-3">
           {steps.map((s, i) => (
             <div
               key={s.key}
               className={`flex-1 rounded px-1 py-1.5 text-center text-[9px] font-mono font-bold uppercase ${
                 i === step
-                  ? 'bg-[#0070F3] text-white'
+                  ? 'bg-[#1570EF] text-white'
                   : i < step
-                    ? 'bg-[#D3E5FF] text-[#0070F3]'
-                    : 'bg-[#FAFAFA] text-[#4D4D4D]'
+                    ? 'bg-[#EFF4FF] text-[#1570EF]'
+                    : 'bg-[#F8FAFC] text-[#475467]'
               }`}
             >
               {i + 1}. {s.label}
@@ -310,7 +311,7 @@ export default function EditPersonWizard({
             </div>
           ) : null}
           {successNote ? (
-            <div className="mb-3 rounded border border-[#D3E5FF] bg-[#D3E5FF] p-3 font-mono text-xs text-[#0070F3]">
+            <div className="mb-3 rounded border border-[#EFF4FF] bg-[#EFF4FF] p-3 font-mono text-xs text-[#1570EF]">
               {successNote}
             </div>
           ) : null}
@@ -391,17 +392,17 @@ export default function EditPersonWizard({
                 } : null}
               />
               {(form.shiftId !== initial.shiftId) ? (
-                <p className="text-[11px] text-[#4D4D4D]">
+                <p className="text-[11px] text-[#475467]">
                   Shift change effective {form.shiftEffectiveFrom || 'today'}. Past attendance stays on the previous shift.
                 </p>
               ) : null}
               {(form.managerId !== initial.managerId) ? (
-                <p className="text-[11px] text-[#4D4D4D]">
+                <p className="text-[11px] text-[#475467]">
                   Pending manager leave approvals will route to the new manager.
                 </p>
               ) : null}
               {(form.role !== initial.role) ? (
-                <p className="text-[11px] text-[#4D4D4D]">
+                <p className="text-[11px] text-[#475467]">
                   System role {initial.role} → {form.role}. Their permissions update on the next API request.
                 </p>
               ) : null}
@@ -409,12 +410,12 @@ export default function EditPersonWizard({
           ) : null}
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#EBEBEB] px-6 py-3">
+        <div className="flex items-center justify-between border-t border-[#E4E7EC] px-6 py-3">
           <button
             type="button"
             onClick={step === 0 ? onClose : goBack}
             disabled={submitting || checking}
-            className="rounded border border-[#EBEBEB] bg-white px-4 py-2 text-xs font-mono font-bold disabled:opacity-50"
+            className="rounded border border-[#E4E7EC] bg-white px-4 py-2 text-xs font-mono font-bold disabled:opacity-50"
           >
             {step === 0 ? 'CANCEL' : 'BACK'}
           </button>
@@ -423,7 +424,7 @@ export default function EditPersonWizard({
               type="button"
               onClick={goNext}
               disabled={submitting || checking}
-              className="rounded bg-[#0070F3] px-5 py-2 text-xs font-mono font-bold text-white hover:bg-[#0761D1] disabled:opacity-50"
+              className="rounded bg-[#1570EF] px-5 py-2 text-xs font-mono font-bold text-white hover:bg-[#175CD3] disabled:opacity-50"
             >
               {checking ? 'CHECKING…' : 'NEXT'}
             </button>
@@ -432,7 +433,7 @@ export default function EditPersonWizard({
               type="button"
               onClick={handleSave}
               disabled={submitting || checking}
-              className="rounded bg-[#0070F3] px-5 py-2 text-xs font-mono font-bold text-white hover:bg-[#0761D1] disabled:opacity-50"
+              className="rounded bg-[#1570EF] px-5 py-2 text-xs font-mono font-bold text-white hover:bg-[#175CD3] disabled:opacity-50"
             >
               {submitting ? 'SAVING…' : 'SAVE CHANGES'}
             </button>

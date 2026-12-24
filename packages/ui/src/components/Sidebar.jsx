@@ -42,29 +42,29 @@ export const Sidebar = ({
 
   const sidebarContent = (
     <aside
-      style={{ width: '256px', minWidth: '256px', backgroundColor: '#171717' }}
-      className={`w-64 min-w-[16rem] h-full flex flex-col justify-between bg-[#171717] text-[#FAFAFA] select-none border-r border-[#171717] ${className}`}
+      style={{ width: '260px', minWidth: '260px', backgroundColor: '#0B1220' }}
+      className={`w-[260px] min-w-[260px] h-full flex flex-col justify-between bg-[#0B1220] text-[#D0D5DD] select-none border-r border-[#1D2939] ${className}`}
     >
       {/* Top Section */}
       <div className="flex flex-col flex-1 overflow-y-auto">
         {/* Header Branding */}
-        <div className="p-5 border-b border-[#171717]/60 space-y-3">
+        <div className="p-5 border-b border-white/10 space-y-3">
           <div className="flex items-center gap-3">
             {logo ? (
               <div className="shrink-0 flex items-center justify-center">
                 {logo}
               </div>
             ) : (
-              <div className="w-8 h-8 rounded bg-[#0070F3]/20 text-[#0070F3] font-bold font-mono flex items-center justify-center border border-[#0070F3]/40 text-sm">
+              <div className="w-9 h-9 rounded-xl bg-[#1570EF] text-white font-semibold flex items-center justify-center text-sm">
                 {productName ? productName.charAt(0) : 'P'}
               </div>
             )}
             <div className="min-w-0 flex-1">
-              <h2 className="text-sm font-bold tracking-wider uppercase text-white truncate font-mono">
+              <h2 className="text-sm font-semibold text-white truncate">
                 {productName}
               </h2>
               {subtitle && (
-                <p className="text-[11px] text-[#4D4D4D] uppercase tracking-widest font-mono truncate">
+                <p className="text-xs text-[#98A2B3] truncate">
                   {subtitle}
                 </p>
               )}
@@ -74,7 +74,7 @@ export const Sidebar = ({
           {/* Pill Badge */}
           {badgeText && (
             <div>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-medium tracking-wide uppercase bg-[#0070F3]/15 text-[#0070F3] border border-[#0070F3]/30">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#1570EF]/15 text-[#84CAFF] border border-[#1570EF]/30">
                 {badgeText}
               </span>
             </div>
@@ -93,16 +93,16 @@ export const Sidebar = ({
                   if (item.onClick) item.onClick();
                   setMobileOpen(false);
                 }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[6px] text-xs font-medium tracking-normal transition-all duration-150 ${
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium tracking-normal transition-all duration-150 ${
                   isActive
-                    ? 'bg-[#171717] text-white shadow-sm'
-                    : 'text-[#888888] hover:text-white hover:bg-[#171717]/40'
+                    ? 'bg-[#1570EF] text-white shadow-sm'
+                    : 'text-[#D0D5DD] hover:text-white hover:bg-white/10'
                 }`}
               >
                 {/* Icon wrapper: active gets Timecard Brass accent */}
                 <span
                   className={`shrink-0 flex items-center justify-center w-5 h-5 transition-colors duration-150 ${
-                    isActive ? 'text-[#0070F3]' : 'text-[#4D4D4D]'
+                    isActive ? 'text-white' : 'text-[#98A2B3]'
                   }`}
                 >
                   {item.icon}
@@ -114,8 +114,8 @@ export const Sidebar = ({
                   <span
                     className={`ml-auto text-[10px] font-mono px-1.5 py-0.2 rounded border ${
                       isActive
-                        ? 'bg-[#0070F3]/20 text-[#0070F3] border-[#0070F3]/40'
-                        : 'bg-[#171717] text-[#888888] border-[#4D4D4D]/30'
+                        ? 'bg-white/15 text-white border-white/20'
+                        : 'bg-white/5 text-[#D0D5DD] border-white/10'
                     }`}
                   >
                     {item.badge}
@@ -128,17 +128,17 @@ export const Sidebar = ({
       </div>
 
       {/* Bottom Anchored User Section */}
-      <div className="p-4 border-t border-[#171717]/60 bg-[#171717] space-y-3">
+      <div className="p-4 border-t border-white/10 bg-[#0B1220] space-y-3">
         {user && (
           <div className="flex items-center gap-3 px-1">
             {user.avatarUrl ? (
               <img
                 src={user.avatarUrl}
                 alt={user.name || 'User'}
-                className="w-9 h-9 rounded-full object-cover border border-[#EBEBEB]/20"
+                className="w-9 h-9 rounded-full object-cover border border-[#E4E7EC]/20"
               />
             ) : (
-              <div className="w-9 h-9 rounded-full bg-[#171717] border border-[#4D4D4D]/30 text-[#FAFAFA] font-mono text-xs font-semibold flex items-center justify-center">
+              <div className="w-9 h-9 rounded-full bg-[#1570EF] text-white text-xs font-semibold flex items-center justify-center">
                 {user.initials ||
                   (user.name ? user.name.slice(0, 2).toUpperCase() : 'U')}
               </div>
@@ -147,7 +147,7 @@ export const Sidebar = ({
               <p className="text-xs font-medium text-white truncate">
                 {user.name}
               </p>
-              <p className="text-[11px] font-mono text-[#4D4D4D] truncate">
+              <p className="text-xs text-[#98A2B3] truncate">
                 {user.email}
               </p>
             </div>
@@ -185,14 +185,14 @@ export const Sidebar = ({
   return (
     <>
       {/* Mobile Drawer Trigger Bar */}
-      <div className="md:hidden flex items-center justify-between p-3 bg-[#171717] border-b border-[#171717]">
-        <span className="text-xs font-mono font-bold text-white uppercase">
+      <div className="md:hidden flex items-center justify-between p-3 bg-[#0B1220] border-b border-[#1D2939]">
+        <span className="text-sm font-semibold text-white">
           {productName}
         </span>
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          className="p-1.5 rounded text-[#888888] hover:text-white bg-[#171717]"
+          className="p-1.5 rounded-lg text-white bg-white/10"
           aria-label="Open navigation menu"
         >
           <svg

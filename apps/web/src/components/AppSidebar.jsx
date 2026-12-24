@@ -421,22 +421,22 @@ export default function AppSidebar() {
       to={path}
       onClick={() => setMobileOpen(false)}
       className={({ isActive }) =>
-        `flex items-center gap-2.5 px-3 py-[7px] text-[11px] font-sans transition-colors rounded-[3px] ${
+        `flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-colors ${
           isActive
-            ? 'bg-[#0070F3] text-white font-medium shadow-xs'
-            : 'text-[#888888] hover:text-[#D3E5FF] hover:bg-[#171717]'
+            ? 'bg-[#1570EF] font-medium text-white'
+            : 'text-[#D0D5DD] hover:bg-white/10 hover:text-white'
         }`
       }
     >
       {({ isActive }) => (
         <>
-          <span className={isActive ? 'text-white' : 'text-[#4D4D4D]'}>
+          <span className={isActive ? 'text-white' : 'text-[#98A2B3]'}>
             <Icon />
           </span>
           <span className="truncate">{label}</span>
           {moduleKey && !hasModule(moduleKey) && (
-            <span className="ml-auto text-[8px] font-mono rounded border border-[#0070F3]/40 px-1 py-0.5 text-[#0070F3]">
-              LOCK
+            <span className="ml-auto rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-[#D0D5DD]">
+              Lock
             </span>
           )}
         </>
@@ -445,23 +445,23 @@ export default function AppSidebar() {
   );
 
   const sidebarContent = (
-    <aside className="w-[230px] h-full shrink-0 bg-[#171717] text-[#888888] flex flex-col justify-between border-r border-[#171717] select-none font-sans">
-      <div>
-        <div className="p-3.5 pb-3 border-b border-[#171717]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-6 h-6 rounded bg-[#171717] text-[#F5A623] border border-[#171717] flex items-center justify-center font-serif font-bold text-xs">
+    <aside className="flex h-full w-[260px] shrink-0 flex-col justify-between border-r border-[#1D2939] bg-[#0B1220] text-[#D0D5DD] select-none">
+      <div className="min-h-0 overflow-y-auto">
+        <div className="border-b border-white/10 px-4 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1570EF] text-sm font-semibold text-white">
               {resolvedCompanyName.charAt(0).toUpperCase()}
             </div>
 
             <div className="overflow-hidden">
-              <h2 className="text-[11.5px] font-bold text-white tracking-wide truncate leading-tight">
+              <h2 className="truncate text-sm font-semibold leading-tight text-white">
                 {resolvedCompanyName}
               </h2>
 
-              <span className="inline-block px-1.5 py-[0.5px] bg-[#F5A623]/15 text-[#0070F3] border border-[#F5A623]/30 text-[8px] font-mono tracking-wider rounded-[2px] uppercase mt-0.5 truncate max-w-[170px]">
+              <span className="mt-1 inline-block max-w-[170px] truncate rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-[#D0D5DD]">
                 {user?.jobTitle ||
                   user?.designation ||
-                  (user?.role ? String(user.role).replace('_', ' ') : 'STAFF')}
+                  (user?.role ? String(user.role).replace('_', ' ') : 'Staff')}
               </span>
             </div>
           </div>
@@ -469,13 +469,13 @@ export default function AppSidebar() {
 
         {visibleOperations.length > 0 && (
           <>
-            <div className="px-3 pt-3.5 pb-1">
-              <span className="text-[8.5px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
-                OPERATIONS DIRECTORY
+            <div className="px-4 pb-1 pt-4">
+              <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#98A2B3]">
+                Workspace
               </span>
             </div>
 
-            <nav className="space-y-[1px] px-2">
+            <nav className="space-y-0.5 px-3">
               {visibleOperations.map(renderItem)}
             </nav>
           </>
@@ -483,37 +483,37 @@ export default function AppSidebar() {
 
         {visiblePlatform.length > 0 && (
           <>
-            <div className="px-3 pt-4 pb-1">
-              <span className="text-[8.5px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
-                PLATFORM ARCHITECTURE
+            <div className="px-4 pb-1 pt-4">
+              <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#98A2B3]">
+                Company
               </span>
             </div>
 
-            <nav className="space-y-[1px] px-2">
+            <nav className="space-y-0.5 px-3 pb-3">
               {visiblePlatform.map(renderItem)}
             </nav>
           </>
         )}
       </div>
 
-      <div className="p-3 border-t border-[#171717] bg-[#171717] space-y-2">
-        <div className="flex items-center justify-between px-0.5">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-[#171717] border border-[#171717] flex items-center justify-center text-[10.5px] font-bold text-white">
+      <div className="space-y-3 border-t border-white/10 px-4 py-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1570EF] text-xs font-semibold text-white">
               {user?.firstName?.charAt(0) ||
                 user?.email?.charAt(0).toUpperCase() ||
                 'A'}
             </div>
 
-            <div className="overflow-hidden">
-              <div className="text-[11px] font-bold text-white leading-tight truncate">
+            <div className="min-w-0 overflow-hidden">
+              <div className="truncate text-sm font-medium leading-tight text-white">
                 {user?.firstName
                   ? `${user.firstName} ${user.lastName || ''}`
                   : user?.email?.split('@')[0] || 'Admin'}
               </div>
 
-              <div className="text-[9px] text-[#4D4D4D] font-mono leading-tight truncate">
-                {user?.email || 'admin@cloudlogic.com'}
+              <div className="truncate text-xs leading-tight text-[#98A2B3]">
+                {user?.email || 'Signed in'}
               </div>
             </div>
           </div>
@@ -524,7 +524,7 @@ export default function AppSidebar() {
               navigate('/login');
             }}
             title="Sign Out"
-            className="text-[#4D4D4D] hover:text-[#EE0000] transition-colors p-1 cursor-pointer"
+            className="cursor-pointer rounded-lg p-1.5 text-[#98A2B3] transition-colors hover:bg-white/10 hover:text-white"
           >
             <Icons.SignOut />
           </button>
@@ -532,10 +532,10 @@ export default function AppSidebar() {
 
         <button
           onClick={() => navigate('/employee/dashboard')}
-          className="w-full py-1.5 px-2 bg-[#171717] hover:bg-[#171717] text-[9.5px] font-mono text-[#888888] rounded-[3px] flex items-center justify-between border border-[#171717] transition-all cursor-pointer"
+          className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-[#D0D5DD] transition-colors hover:bg-white/10 hover:text-white"
         >
-          <span>⇄ ESS Portal View</span>
-          <span className="text-[#F5A623] font-mono">&rarr;</span>
+          <span>Open employee portal</span>
+          <span>&rarr;</span>
         </button>
       </div>
     </aside>
@@ -543,15 +543,15 @@ export default function AppSidebar() {
 
   return (
     <>
-      <div className="md:hidden flex items-center justify-between p-3 bg-[#171717] border-b border-[#171717]">
-        <span className="text-xs font-mono font-bold text-white uppercase truncate">
+      <div className="flex items-center justify-between border-b border-[#1D2939] bg-[#0B1220] p-3 md:hidden">
+        <span className="truncate text-sm font-semibold text-white">
           {resolvedCompanyName}
         </span>
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
           aria-label="Open navigation menu"
-          className="p-1.5 rounded text-[#888888] hover:text-white bg-[#171717]"
+          className="rounded-lg bg-white/10 p-1.5 text-white"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />

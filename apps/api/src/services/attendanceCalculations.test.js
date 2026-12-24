@@ -1,4 +1,5 @@
 import {
+  attendanceDateForPunch,
   calculateCheckIn,
   calculateAttendanceRecord,
   evaluateCheckInWindow,
@@ -151,5 +152,40 @@ describe('TICKET-011: Attendance & Overtime Calculation Service', () => {
       config: { ...companyConfig, shiftStart: '22:00', shiftEnd: '06:00' },
     });
     expect(result.allowed).toBe(false);
+  });
+
+  it('stores an after-midnight overnight punch on the evening the shift started', () => {
+    expect(attendanceDateForPunch({
+      punchTime: '2026-08-22T01:15:00.000+05:00',
+      config: { ...companyConfig, shiftStart: '22:00', shiftEnd: '06:00' },
+    })).toBe('2026-08-21');
+    expect(attendanceDateForPunch({
+      punchTime: '2026-08-21T22:10:00.000+05:00',
+      config: { ...companyConfig, shiftStart: '22:00', shiftEnd: '06:00' },
+    })).toBe('2026-08-21');
+  });
+
+  it('counts lateness on an overnight shift from the evening start, including after midnight', () => {
+    const night = { ...companyConfig, shiftStart: '22:00', shiftEnd: '06:00' };
+    expect(calculateCheckIn({
+      checkInTime: '2026-08-21T22:10:00.000+05:00',
+      config: night,
+    }).status).toBe('PRESENT');
+    const afterMidnight = calculateCheckIn({
+      checkInTime: '2026-08-22T01:15:00.000+05:00',
+      config: night,
+    });
+    expect(afterMidnight.status).toBe('LATE');
+    expect(afterMidnight.lateMinutes).toBe(195);
+  });
+
+  it('ends an after-midnight overnight checkout on the same morning, not the next day', () => {
+    const result = calculateAttendanceRecord({
+      checkInTime: '2026-08-22T01:15:00.000+05:00',
+      checkOutTime: '2026-08-22T06:00:00.000+05:00',
+      config: { ...companyConfig, shiftStart: '22:00', shiftEnd: '06:00', standardShiftMinutes: 480 },
+    });
+    expect(result.earlyLeaveMinutes).toBe(0);
+    expect(result.totalWorkingMinutes).toBe(285);
   });
 });

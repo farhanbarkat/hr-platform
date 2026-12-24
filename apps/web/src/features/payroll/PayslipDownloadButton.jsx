@@ -26,7 +26,7 @@ export default function PayslipDownloadButton({ payslip, className = '' }) {
         type="button"
         onClick={downloadPayslip}
         disabled={loading}
-        className={`rounded border border-[#EBEBEB] bg-white px-2 py-1 text-[10px] font-mono font-bold text-[#0070F3] hover:bg-[#D3E5FF] disabled:opacity-50 ${className}`}
+        className={`rounded border border-[#E4E7EC] bg-white px-2 py-1 text-[10px] font-mono font-bold text-[#1570EF] hover:bg-[#EFF4FF] disabled:opacity-50 ${className}`}
       >
         {loading ? 'LOADING...' : 'DOWNLOAD PDF'}
       </button>

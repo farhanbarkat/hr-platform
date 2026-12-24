@@ -46,12 +46,12 @@ export default function ChangePassword() {
   };
 
   return (
-    <main className="min-h-screen bg-[#FAFAFA] px-4 py-10 font-sans">
-      <form onSubmit={submit} className="mx-auto w-full max-w-md space-y-5 rounded-lg border border-[#EBEBEB] bg-white p-6 shadow-sm">
+    <main className="auth-screen min-h-screen bg-[#F4F7FB] px-4 py-10 font-sans">
+      <form onSubmit={submit} className="mx-auto w-full max-w-md space-y-5 rounded-lg border border-[#E4E7EC] bg-white p-6 shadow-sm">
         <header>
-          <span className="text-[10px] font-mono uppercase tracking-widest text-[#4D4D4D]">Security</span>
-          <h1 className="text-xl font-bold text-[#171717]">Set a new password</h1>
-          <p className="mt-1 text-sm text-[#4D4D4D]">
+          <span className="text-[10px] font-mono uppercase tracking-widest text-[#475467]">Security</span>
+          <h1 className="text-xl font-bold text-[#101828]">Set a new password</h1>
+          <p className="mt-1 text-sm text-[#475467]">
             {user?.email
               ? `Your account (${user.email}) must use a personal password before continuing.`
               : 'Your account must use a personal password before continuing.'}
@@ -62,7 +62,7 @@ export default function ChangePassword() {
           <div className="rounded border border-[#F7D4D6] bg-[#F7D4D6] p-3 text-xs text-[#EE0000]">{error}</div>
         ) : null}
 
-        <label className="block text-xs font-mono font-bold uppercase text-[#4D4D4D]">
+        <label className="block text-xs font-mono font-bold uppercase text-[#475467]">
           Current password
           <input
             type="password"
@@ -70,11 +70,11 @@ export default function ChangePassword() {
             autoComplete="current-password"
             value={form.currentPassword}
             onChange={(e) => setForm({ ...form, currentPassword: e.target.value })}
-            className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-sm font-sans normal-case outline-none focus:border-[#0070F3]"
+            className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-sm font-sans normal-case outline-none focus:border-[#1570EF]"
           />
         </label>
 
-        <label className="block text-xs font-mono font-bold uppercase text-[#4D4D4D]">
+        <label className="block text-xs font-mono font-bold uppercase text-[#475467]">
           New password
           <input
             type="password"
@@ -83,11 +83,11 @@ export default function ChangePassword() {
             autoComplete="new-password"
             value={form.newPassword}
             onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
-            className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-sm font-sans normal-case outline-none focus:border-[#0070F3]"
+            className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-sm font-sans normal-case outline-none focus:border-[#1570EF]"
           />
         </label>
 
-        <label className="block text-xs font-mono font-bold uppercase text-[#4D4D4D]">
+        <label className="block text-xs font-mono font-bold uppercase text-[#475467]">
           Confirm new password
           <input
             type="password"
@@ -96,18 +96,18 @@ export default function ChangePassword() {
             autoComplete="new-password"
             value={form.confirmPassword}
             onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-            className="mt-1 w-full rounded border border-[#EBEBEB] px-3 py-2 text-sm font-sans normal-case outline-none focus:border-[#0070F3]"
+            className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-sm font-sans normal-case outline-none focus:border-[#1570EF]"
           />
         </label>
 
         <div className="flex items-center justify-between gap-3 pt-2">
-          <button type="button" onClick={logout} className="text-xs text-[#4D4D4D] underline">
+          <button type="button" onClick={logout} className="text-xs text-[#475467] underline">
             Sign out
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="rounded bg-[#0070F3] px-4 py-2 text-xs font-mono font-bold text-white disabled:opacity-50"
+            className="rounded bg-[#1570EF] px-4 py-2 text-xs font-mono font-bold text-white disabled:opacity-50"
           >
             {saving ? 'Saving...' : 'Update password'}
           </button>

@@ -192,20 +192,20 @@ export default function HireEmployeeWizard({ isOpen, onClose, onSuccess }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="max-h-[92vh] w-full max-w-xl overflow-hidden rounded-lg border border-[#EBEBEB] bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#EBEBEB] bg-[#FAFAFA] px-6 py-4">
+      <div className="max-h-[92vh] w-full max-w-xl overflow-hidden rounded-lg border border-[#E4E7EC] bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[#E4E7EC] bg-[#F8FAFC] px-6 py-4">
           <div>
-            <span className="text-[9.5px] font-mono font-bold uppercase tracking-widest text-[#4D4D4D]">
+            <span className="text-[9.5px] font-mono font-bold uppercase tracking-widest text-[#475467]">
               WORKFORCE // HIRE WIZARD
             </span>
-            <h2 className="mt-0.5 text-base font-serif font-bold text-[#171717]">
+            <h2 className="mt-0.5 text-base font-serif font-bold text-[#101828]">
               {created ? 'Employee hired' : 'Hire employee'}
             </h2>
           </div>
           <button
             type="button"
             onClick={handleClose}
-            className="p-1 text-xl leading-none text-[#4D4D4D] hover:text-[#171717]"
+            className="p-1 text-xl leading-none text-[#475467] hover:text-[#101828]"
           >
             &times;
           </button>
@@ -213,37 +213,37 @@ export default function HireEmployeeWizard({ isOpen, onClose, onSuccess }) {
 
         {created ? (
           <div className="space-y-5 p-6 select-text">
-            <div className="flex items-center gap-2 rounded border border-[#D3E5FF] bg-[#D3E5FF] p-3 text-xs font-mono text-[#0070F3]">
+            <div className="flex items-center gap-2 rounded border border-[#EFF4FF] bg-[#EFF4FF] p-3 text-xs font-mono text-[#1570EF]">
               <span>✓</span>
               <span>Employee, salary, leave balances, and shift are ready.</span>
             </div>
 
-            <div className="space-y-3 rounded-lg border border-[#EBEBEB] bg-[#FAFAFA] p-4 font-mono text-xs">
+            <div className="space-y-3 rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] p-4 font-mono text-xs">
               <div>
-                <span className="block text-[10px] font-bold uppercase text-[#4D4D4D]">Staff member</span>
-                <span className="text-sm font-bold text-[#171717]">{created.name}</span>
-                <span className="block text-[10px] text-[#0070F3]">Role: {created.role}</span>
+                <span className="block text-[10px] font-bold uppercase text-[#475467]">Staff member</span>
+                <span className="text-sm font-bold text-[#101828]">{created.name}</span>
+                <span className="block text-[10px] text-[#1570EF]">Role: {created.role}</span>
               </div>
-              <div className="border-t border-[#EBEBEB] pt-2">
-                <span className="block text-[10px] font-bold uppercase text-[#4D4D4D]">Login email</span>
-                <span className="mt-1 block select-all rounded border border-[#EBEBEB] bg-white px-2 py-1 font-bold">
+              <div className="border-t border-[#E4E7EC] pt-2">
+                <span className="block text-[10px] font-bold uppercase text-[#475467]">Login email</span>
+                <span className="mt-1 block select-all rounded border border-[#E4E7EC] bg-white px-2 py-1 font-bold">
                   {created.email}
                 </span>
               </div>
               <div
                 className={`flex items-center justify-between gap-3 rounded border-2 bg-white p-3 ${
-                  created.inviteEmailSent ? 'border-[#0070F3]/40' : 'border-amber-300'
+                  created.inviteEmailSent ? 'border-[#1570EF]/40' : 'border-amber-300'
                 }`}
               >
                 <div>
                   <span
                     className={`block text-[9.5px] font-bold uppercase ${
-                      created.inviteEmailSent ? 'text-[#0070F3]' : 'text-amber-700'
+                      created.inviteEmailSent ? 'text-[#1570EF]' : 'text-amber-700'
                     }`}
                   >
                     {created.inviteEmailSent ? 'Invite email sent' : 'Invite email not sent'}
                   </span>
-                  <span className="block font-sans text-[11px] text-[#171717]">
+                  <span className="block font-sans text-[11px] text-[#101828]">
                     {created.inviteEmailSent
                       ? 'They set their password from the email link (valid 72 hours).'
                       : 'Copy the invite link and share it directly, or use Resend invite on their profile.'}
@@ -252,13 +252,13 @@ export default function HireEmployeeWizard({ isOpen, onClose, onSuccess }) {
                 <button
                   type="button"
                   onClick={copyInviteLink}
-                  className="shrink-0 rounded bg-[#0070F3] px-3.5 py-1.5 text-[11px] font-mono font-bold text-white hover:bg-[#0761D1]"
+                  className="shrink-0 rounded bg-[#1570EF] px-3.5 py-1.5 text-[11px] font-mono font-bold text-white hover:bg-[#175CD3]"
                 >
                   {copied ? '✓ LINK COPIED' : 'COPY INVITE LINK'}
                 </button>
               </div>
               {created.hireNotes?.message ? (
-                <p className="font-sans text-[11px] text-[#4D4D4D]">{created.hireNotes.message}</p>
+                <p className="font-sans text-[11px] text-[#475467]">{created.hireNotes.message}</p>
               ) : null}
             </div>
 
@@ -268,11 +268,11 @@ export default function HireEmployeeWizard({ isOpen, onClose, onSuccess }) {
               </div>
             ) : null}
 
-            <div className="flex justify-end border-t border-[#EBEBEB] pt-2">
+            <div className="flex justify-end border-t border-[#E4E7EC] pt-2">
               <button
                 type="button"
                 onClick={handleClose}
-                className="rounded bg-[#171717] px-5 py-2 text-xs font-mono font-bold text-white"
+                className="rounded bg-[#101828] px-5 py-2 text-xs font-mono font-bold text-white"
               >
                 DONE
               </button>
@@ -280,16 +280,16 @@ export default function HireEmployeeWizard({ isOpen, onClose, onSuccess }) {
           </div>
         ) : (
           <>
-            <div className="flex gap-1 border-b border-[#EBEBEB] px-4 py-3">
+            <div className="flex gap-1 border-b border-[#E4E7EC] px-4 py-3">
               {STEPS.map((s, i) => (
                 <div
                   key={s.key}
                   className={`flex-1 rounded px-1 py-1.5 text-center text-[9px] font-mono font-bold uppercase ${
                     i === step
-                      ? 'bg-[#0070F3] text-white'
+                      ? 'bg-[#1570EF] text-white'
                       : i < step
-                        ? 'bg-[#D3E5FF] text-[#0070F3]'
-                        : 'bg-[#FAFAFA] text-[#4D4D4D]'
+                        ? 'bg-[#EFF4FF] text-[#1570EF]'
+                        : 'bg-[#F8FAFC] text-[#475467]'
                   }`}
                 >
                   {i + 1}. {s.label}
@@ -350,12 +350,12 @@ export default function HireEmployeeWizard({ isOpen, onClose, onSuccess }) {
               ) : null}
             </div>
 
-            <div className="flex items-center justify-between border-t border-[#EBEBEB] px-6 py-3">
+            <div className="flex items-center justify-between border-t border-[#E4E7EC] px-6 py-3">
               <button
                 type="button"
                 onClick={step === 0 ? handleClose : goBack}
                 disabled={submitting || checking}
-                className="rounded border border-[#EBEBEB] bg-white px-4 py-2 text-xs font-mono font-bold disabled:opacity-50"
+                className="rounded border border-[#E4E7EC] bg-white px-4 py-2 text-xs font-mono font-bold disabled:opacity-50"
               >
                 {step === 0 ? 'CANCEL' : 'BACK'}
               </button>
@@ -364,7 +364,7 @@ export default function HireEmployeeWizard({ isOpen, onClose, onSuccess }) {
                   type="button"
                   onClick={goNext}
                   disabled={submitting || checking}
-                  className="rounded bg-[#0070F3] px-5 py-2 text-xs font-mono font-bold text-white hover:bg-[#0761D1] disabled:opacity-50"
+                  className="rounded bg-[#1570EF] px-5 py-2 text-xs font-mono font-bold text-white hover:bg-[#175CD3] disabled:opacity-50"
                 >
                   {checking ? 'CHECKING…' : 'NEXT'}
                 </button>
@@ -373,7 +373,7 @@ export default function HireEmployeeWizard({ isOpen, onClose, onSuccess }) {
                   type="button"
                   onClick={handleSubmit}
                   disabled={submitting || checking}
-                  className="rounded bg-[#0070F3] px-5 py-2 text-xs font-mono font-bold text-white hover:bg-[#0761D1] disabled:opacity-50"
+                  className="rounded bg-[#1570EF] px-5 py-2 text-xs font-mono font-bold text-white hover:bg-[#175CD3] disabled:opacity-50"
                 >
                   {submitting ? 'HIRING…' : 'CONFIRM & SEND INVITE'}
                 </button>

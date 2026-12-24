@@ -15,16 +15,16 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: COLORS.link,
-        tabBarInactiveTintColor: COLORS.body,
+        tabBarInactiveTintColor: COLORS.muted,
         tabBarStyle: {
           backgroundColor: COLORS.white,
           borderTopColor: COLORS.hairline,
-          height: 58 + Math.max(insets.bottom, 5),
-          paddingTop: 6,
-          paddingBottom: Math.max(insets.bottom, 5),
+          height: 62 + Math.max(insets.bottom, 6),
+          paddingTop: 8,
+          paddingBottom: Math.max(insets.bottom, 6),
         },
         tabBarLabelStyle: {
-          fontSize: compact ? 9 : 10,
+          fontSize: compact ? 10 : 11,
           fontWeight: '600',
         },
       }}

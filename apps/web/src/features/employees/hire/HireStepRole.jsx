@@ -75,7 +75,7 @@ const HireStepRole = forwardRef(function HireStepRole(
       ) : null}
 
       <label className="block">
-        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Department *</span>
+        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Department *</span>
         <select
           disabled={disabled}
           value={value.departmentId}
@@ -86,7 +86,7 @@ const HireStepRole = forwardRef(function HireStepRole(
             }
             setField('departmentId', e.target.value);
           }}
-          className="w-full rounded border border-[#EBEBEB] bg-white px-3 py-1.5 outline-none focus:border-[#0070F3]"
+          className="w-full rounded border border-[#E4E7EC] bg-white px-3 py-1.5 outline-none focus:border-[#1570EF]"
         >
           <option value="">Select department…</option>
           {departments.map((d) => (
@@ -99,22 +99,22 @@ const HireStepRole = forwardRef(function HireStepRole(
       </label>
 
       {showNewDept ? (
-        <div className="space-y-2 rounded border border-[#D3E5FF] bg-[#F5F9FF] p-3">
-          <p className="text-[10px] font-mono font-bold uppercase text-[#0070F3]">Create department</p>
+        <div className="space-y-2 rounded border border-[#EFF4FF] bg-[#F5F9FF] p-3">
+          <p className="text-[10px] font-mono font-bold uppercase text-[#1570EF]">Create department</p>
           <div className="grid grid-cols-2 gap-2">
             <input
               disabled={creatingDept || disabled}
               placeholder="Name *"
               value={newDeptName}
               onChange={(e) => setNewDeptName(e.target.value)}
-              className="rounded border border-[#EBEBEB] bg-white px-3 py-1.5 outline-none focus:border-[#0070F3]"
+              className="rounded border border-[#E4E7EC] bg-white px-3 py-1.5 outline-none focus:border-[#1570EF]"
             />
             <input
               disabled={creatingDept || disabled}
               placeholder="Code (optional)"
               value={newDeptCode}
               onChange={(e) => setNewDeptCode(e.target.value)}
-              className="rounded border border-[#EBEBEB] bg-white px-3 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+              className="rounded border border-[#E4E7EC] bg-white px-3 py-1.5 font-mono outline-none focus:border-[#1570EF]"
             />
           </div>
           <div className="flex gap-2">
@@ -122,7 +122,7 @@ const HireStepRole = forwardRef(function HireStepRole(
               type="button"
               disabled={creatingDept || disabled}
               onClick={createDepartment}
-              className="rounded bg-[#0070F3] px-3 py-1.5 text-[10px] font-mono font-bold text-white disabled:opacity-50"
+              className="rounded bg-[#1570EF] px-3 py-1.5 text-[10px] font-mono font-bold text-white disabled:opacity-50"
             >
               {creatingDept ? 'SAVING…' : 'SAVE DEPARTMENT'}
             </button>
@@ -130,7 +130,7 @@ const HireStepRole = forwardRef(function HireStepRole(
               type="button"
               disabled={creatingDept}
               onClick={() => setShowNewDept(false)}
-              className="rounded border border-[#EBEBEB] bg-white px-3 py-1.5 text-[10px] font-mono font-bold"
+              className="rounded border border-[#E4E7EC] bg-white px-3 py-1.5 text-[10px] font-mono font-bold"
             >
               CANCEL
             </button>
@@ -139,23 +139,23 @@ const HireStepRole = forwardRef(function HireStepRole(
       ) : null}
 
       <label className="block">
-        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Designation *</span>
+        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Designation *</span>
         <input
           disabled={disabled}
           placeholder="e.g. Software Engineer"
           value={value.designation}
           onChange={(e) => setField('designation', e.target.value)}
-          className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 outline-none focus:border-[#0070F3]"
+          className="w-full rounded border border-[#E4E7EC] bg-[#F8FAFC]/40 px-3 py-1.5 outline-none focus:border-[#1570EF]"
         />
       </label>
 
       <label className="block">
-        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Reporting manager</span>
+        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Reporting manager</span>
         <select
           disabled={disabled}
           value={value.managerId || ''}
           onChange={(e) => setField('managerId', e.target.value)}
-          className="w-full rounded border border-[#EBEBEB] bg-white px-3 py-1.5 outline-none focus:border-[#0070F3]"
+          className="w-full rounded border border-[#E4E7EC] bg-white px-3 py-1.5 outline-none focus:border-[#1570EF]"
         >
           <option value="">None</option>
           {managers.map((m) => (
@@ -168,19 +168,19 @@ const HireStepRole = forwardRef(function HireStepRole(
       </label>
 
       <label className="block">
-        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">System role *</span>
+        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">System role *</span>
         <select
           disabled={disabled}
           value={value.role}
           onChange={(e) => setField('role', e.target.value)}
-          className="w-full rounded border border-[#EBEBEB] bg-white px-3 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+          className="w-full rounded border border-[#E4E7EC] bg-white px-3 py-1.5 font-mono outline-none focus:border-[#1570EF]"
         >
           <option value="EMPLOYEE">STANDARD EMPLOYEE</option>
           <option value="MANAGER">LINE MANAGER</option>
           <option value="HR">HR SPECIALIST</option>
           <option value="HELPDESK">HELP DESK SUPPORT</option>
         </select>
-        <p className="mt-1 text-[10px] text-[#4D4D4D]">
+        <p className="mt-1 text-[10px] text-[#475467]">
           Help Desk can manage tickets; HR/payroll data stays restricted.
         </p>
       </label>

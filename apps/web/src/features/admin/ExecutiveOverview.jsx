@@ -120,32 +120,26 @@ export default function ExecutiveOverview() {
   const designation = user?.jobTitle || user?.designation || 'Operational Staff';
 
   return (
-    <div className="space-y-6 max-w-[1440px] mx-auto select-none font-sans text-[#171717] pb-12">
+    <div className="space-y-6 max-w-[1440px] mx-auto select-none font-sans text-[#101828] pb-12">
     {error && <div className="border border-[#EE0000] bg-[#F7D4D6] px-4 py-3 text-sm text-[#C50000]">{error}</div>}
       <SetupChecklistBanner canManage={canReadEmployees && hasPermission(PERMISSIONS.COMPANY.READ)} />
       {/* 1. Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-[#EBEBEB] gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-[#E4E7EC] gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
-              OPERATIONAL WORKSPACE // {user?.companyName || 'TENANT HUB'}
-            </span>
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#0070F3]"></span>
-          </div>
-          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#171717] mt-0.5">
+          <span className="text-xs font-medium text-[#667085]">
+            {user?.companyName || 'Company workspace'}
+          </span>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[#101828]">
             Welcome back, {user?.firstName || user?.email?.split('@')[0] || 'Administrator'}
           </h1>
-          <p className="text-xs text-[#4D4D4D] mt-0.5">
-            Assigned Operational Capacity: <span className="font-mono font-semibold text-[#0070F3]">{designation}</span>
+          <p className="mt-1 text-sm text-[#475467]">
+            {designation}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 font-mono text-[11px]">
-          <div className="px-3 py-1.5 bg-white border border-[#EBEBEB] rounded shadow-2xs">
-            <span className="text-[#4D4D4D]">ROLE:</span> <span className="font-bold text-[#171717]">{user?.role || 'EMPLOYEE'}</span>
-          </div>
-          <div className="px-3 py-1.5 bg-[#D3E5FF] border border-[#EBEBEB] text-[#0070F3] rounded font-bold shadow-2xs">
-            DATABASE // CONNECTED
+        <div className="flex items-center gap-2 text-xs">
+          <div className="rounded-full border border-[#E4E7EC] bg-white px-3 py-1.5 text-[#475467]">
+            Role <span className="font-semibold text-[#101828]">{String(user?.role || 'Employee').replaceAll('_', ' ')}</span>
           </div>
         </div>
       </div>
@@ -155,29 +149,29 @@ export default function ExecutiveOverview() {
         {canReadEmployees && (
           <div
             onClick={() => navigate('/company-admin/employees')}
-            className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#0070F3] transition-all"
+            className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#1570EF] transition-all"
           >
-            <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">TOTAL ACTIVE HEADCOUNT</span>
-            <div className="text-xl font-bold font-mono text-[#171717] mt-1">
-              {loading ? '...' : totalEmployees} <span className="text-[10px] font-normal text-[#0070F3]">staff</span>
+            <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">TOTAL ACTIVE HEADCOUNT</span>
+            <div className="text-xl font-bold font-mono text-[#101828] mt-1">
+              {loading ? '...' : totalEmployees} <span className="text-[10px] font-normal text-[#1570EF]">staff</span>
             </div>
-            <div className="text-[10px] text-[#4D4D4D] mt-0.5">Workforce active records</div>
+            <div className="text-[10px] text-[#475467] mt-0.5">Workforce active records</div>
           </div>
         )}
 
         {canReadAttendance && (
           <div
             onClick={() => navigate('/company-admin/attendance')}
-            className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#0070F3] transition-all"
+            className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#1570EF] transition-all"
           >
-            <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">CURRENT SHIFT ATTENDANCE</span>
-            <div className="text-xl font-bold font-mono text-[#0070F3] mt-1">
+            <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">CURRENT SHIFT ATTENDANCE</span>
+            <div className="text-xl font-bold font-mono text-[#1570EF] mt-1">
               {loading ? '...' : `${attendanceStats.ratio}%`}
               <span className="text-[10px] text-[#EE0000] font-normal ml-1">
                 ({attendanceStats.onFloor} on-floor)
               </span>
             </div>
-            <div className="text-[10px] text-[#4D4D4D] mt-0.5">
+            <div className="text-[10px] text-[#475467] mt-0.5">
               {attendanceStats.absent} off-duty / absent
             </div>
           </div>
@@ -186,13 +180,13 @@ export default function ExecutiveOverview() {
         {canReadPendingLeaves && (
           <div
             onClick={() => navigate('/company-admin/leaves')}
-            className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#0070F3] transition-all"
+            className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#1570EF] transition-all"
           >
-            <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">PENDING APPROVAL QUEUE</span>
-            <div className="text-xl font-bold font-mono text-[#0070F3] mt-1">
-              {loading ? '...' : pendingLeaves} <span className="text-[10px] font-normal text-[#4D4D4D]">requests</span>
+            <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">PENDING APPROVAL QUEUE</span>
+            <div className="text-xl font-bold font-mono text-[#1570EF] mt-1">
+              {loading ? '...' : pendingLeaves} <span className="text-[10px] font-normal text-[#475467]">requests</span>
             </div>
-            <div className="text-[10px] text-[#0070F3] mt-0.5">
+            <div className="text-[10px] text-[#1570EF] mt-0.5">
               {pendingLeaves > 0 ? 'Requires attention' : 'Queue cleared'}
             </div>
           </div>
@@ -200,13 +194,13 @@ export default function ExecutiveOverview() {
 
         <div
           onClick={() => navigate('/company-admin/payroll')}
-          className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#0070F3] transition-all"
+          className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#1570EF] transition-all"
         >
-          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">PAYROLL CYCLE</span>
-          <div className="text-xl font-bold font-mono text-[#171717] mt-1">
+          <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">PAYROLL CYCLE</span>
+          <div className="text-xl font-bold font-mono text-[#101828] mt-1">
             {new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' }).toUpperCase()}
           </div>
-          <div className="text-[10px] text-[#0070F3] mt-0.5">Active Cycle</div>
+          <div className="text-[10px] text-[#1570EF] mt-0.5">Active Cycle</div>
         </div>
       </div>
 
@@ -232,8 +226,8 @@ export default function ExecutiveOverview() {
 
       {/* 4. Action Hubs */}
       <div>
-        <div className="pb-2 border-b border-[#F5F5F5] mb-4">
-          <span className="text-[9.5px] font-mono tracking-widest text-[#4D4D4D] uppercase font-bold">
+        <div className="pb-2 border-b border-[#F2F4F7] mb-4">
+          <span className="text-[9.5px] font-mono tracking-widest text-[#475467] uppercase font-bold">
             OPERATIONAL HUBS & ACTIONS
           </span>
         </div>
@@ -250,17 +244,17 @@ export default function ExecutiveOverview() {
           {can(PERMISSIONS.PAYROLL.READ) && <PayrollSummaryWidget />}
 
           {(isSuperAdmin || user?.role === 'COMPANY_ADMIN' || user?.role === 'ADMIN' || can(PERMISSIONS.COMPANY.CONFIGURE)) && (
-            <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-xs flex flex-col justify-between">
+            <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-xs flex flex-col justify-between">
               <div>
-                <span className="text-[9.5px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
+                <span className="text-[9.5px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
                   SECURITY & GOVERNANCE
                 </span>
-                <h3 className="text-sm font-bold text-[#171717] mt-1">Roles & Custom Delegation</h3>
-                <p className="text-xs text-[#4D4D4D] mt-0.5">Assign powers to Floor Managers, Senior HR, or Interns dynamically.</p>
+                <h3 className="text-sm font-bold text-[#101828] mt-1">Roles & Custom Delegation</h3>
+                <p className="text-xs text-[#475467] mt-0.5">Assign powers to Floor Managers, Senior HR, or Interns dynamically.</p>
               </div>
               <button
                 onClick={() => navigate('/company-admin/roles-capabilities')}
-                className="mt-4 w-full py-2 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-[#171717] hover:text-[#0070F3] text-xs font-mono font-bold rounded cursor-pointer transition-colors"
+                className="mt-4 w-full py-2 bg-[#F8FAFC] hover:bg-[#EFF4FF] border border-[#E4E7EC] text-[#101828] hover:text-[#1570EF] text-xs font-mono font-bold rounded cursor-pointer transition-colors"
               >
                 MANAGE DELEGATIONS &rarr;
               </button>
@@ -268,17 +262,17 @@ export default function ExecutiveOverview() {
           )}
 
           {(isSuperAdmin || user?.role === 'COMPANY_ADMIN' || user?.role === 'ADMIN' || can(PERMISSIONS.SETTINGS.READ)) && (
-            <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-xs flex flex-col justify-between">
+            <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-xs flex flex-col justify-between">
               <div>
-                <span className="text-[9.5px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
+                <span className="text-[9.5px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
                   CONFIGURATION DESK
                 </span>
-                <h3 className="text-sm font-bold text-[#171717] mt-1">Organization Settings</h3>
-                <p className="text-xs text-[#4D4D4D] mt-0.5">Configure tenant details, shift policies, and branding.</p>
+                <h3 className="text-sm font-bold text-[#101828] mt-1">Organization Settings</h3>
+                <p className="text-xs text-[#475467] mt-0.5">Configure tenant details, shift policies, and branding.</p>
               </div>
               <button
                 onClick={() => navigate('/company-admin/settings')}
-                className="mt-4 w-full py-2 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-[#171717] hover:text-[#0070F3] text-xs font-mono font-bold rounded cursor-pointer transition-colors"
+                className="mt-4 w-full py-2 bg-[#F8FAFC] hover:bg-[#EFF4FF] border border-[#E4E7EC] text-[#101828] hover:text-[#1570EF] text-xs font-mono font-bold rounded cursor-pointer transition-colors"
               >
                 SYSTEM PREFERENCES &rarr;
               </button>

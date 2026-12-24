@@ -4,14 +4,14 @@ import { tokenStorage } from '../lib/tokenStorage.js';
 
 export function AccessDenied({ permission }) {
   return (
-    <div className="min-h-[320px] flex items-center justify-center bg-[#FAFAFA] p-6">
+    <div className="min-h-[320px] flex items-center justify-center bg-[#F8FAFC] p-6">
       <div className="w-full max-w-lg rounded-lg border border-[#F7D4D6] bg-white p-6 text-center shadow-sm">
         <h1 className="text-lg font-bold text-[#EE0000]">You do not have permission to view this page.</h1>
-        <p className="mt-2 text-xs text-[#4D4D4D]">
+        <p className="mt-2 text-xs text-[#475467]">
           Contact your administrator if you believe access should be assigned.
         </p>
         {permission && (
-          <p className="mt-3 font-mono text-[11px] text-[#4D4D4D]">Required permission: {permission}</p>
+          <p className="mt-3 font-mono text-[11px] text-[#475467]">Required permission: {permission}</p>
         )}
       </div>
     </div>
@@ -39,9 +39,9 @@ export const ProtectedRoute = ({
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#FAFAFA] font-mono text-xs text-[#171717] space-y-2 select-none">
-        <div className="w-8 h-8 rounded-full border-2 border-[#0070F3] border-t-transparent animate-spin" />
-        <span className="text-[#0070F3] font-semibold">Authenticating Enclave Session...</span>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] font-mono text-xs text-[#101828] space-y-2 select-none">
+        <div className="w-8 h-8 rounded-full border-2 border-[#1570EF] border-t-transparent animate-spin" />
+        <span className="text-[#1570EF] font-semibold">Authenticating Enclave Session...</span>
       </div>
     );
   }

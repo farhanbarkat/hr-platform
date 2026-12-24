@@ -16,7 +16,7 @@ export default function ComponentShowcase() {
   ];
 
   return (
-    <div className="flex min-h-screen bg-[#FAFAFA] text-[#171717]">
+    <div className="flex min-h-screen bg-[#F8FAFC] text-[#101828]">
       <Sidebar
         productName="PLATFORM CORE"
         subtitle="SUPER ADMIN"

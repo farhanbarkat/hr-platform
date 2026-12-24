@@ -12,6 +12,9 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { excludeCompanyOwners } from '../utils/workforceScope.js';
 import { resolveReportDay, todayDateKey } from '../utils/attendanceReportWindow.js';
+import { Company } from '../models/company.model.js';
+import { companyTimeZone, companyTodayIso } from '../utils/companyCalendar.js';
+import { flagPastOpenPunches, holidaySetForRange, isOpenPastPunch } from '../services/attendanceDisplay.service.js';
 
 const activeStatuses = ['ACTIVE', 'PROBATION', 'ON_LEAVE'];
 const toNumber = (value) => (value == null ? 0 : Number(value.toString()));
@@ -53,7 +56,7 @@ const formatEmployee = (employee) => ({
   dateOfJoining: employee.dateOfJoining || employee.joiningDate || null,
 });
 
-const getEmployeeData = async ({ employee, companyId, bounds }) => {
+const getEmployeeData = async ({ employee, companyId, bounds, todayKey, holidays }) => {
   const employeeId = employee._id;
   const dateQuery = { $gte: bounds.startDate, $lte: bounds.endDate };
   const dateRangeQuery = {
@@ -94,7 +97,6 @@ const getEmployeeData = async ({ employee, companyId, bounds }) => {
   const dailyTimeline = [];
   let scheduledWorkingDays = 0;
   let weeklyOffDays = 0;
-  const todayKey = todayDateKey();
   for (let day = 1; day <= bounds.lastDay; day += 1) {
     const date = `${bounds.startDate.slice(0, 7)}-${String(day).padStart(2, '0')}`;
     const schedule = await resolveEmployeeScheduleForDate(employeeId, date, companyId);
@@ -105,6 +107,7 @@ const getEmployeeData = async ({ employee, companyId, bounds }) => {
       item.status === 'APPROVED'
     );
     const isWeeklyOff = Boolean(schedule?.isDayOff);
+    const fullLeave = Boolean(leave && (!leave.dayType || leave.dayType === 'FULL'));
     const resolved = resolveReportDay({
       date,
       joiningDate: employee.dateOfJoining || employee.joiningDate,
@@ -112,12 +115,17 @@ const getEmployeeData = async ({ employee, companyId, bounds }) => {
       todayKey,
       recordStatus: record?.status || null,
       isWeeklyOff,
-      hasLeave: Boolean(leave),
+      hasHoliday: holidays.has(date),
+      hasLeave: fullLeave || Boolean(leave && !record),
+      openPastPunch: isOpenPastPunch(record, date, todayKey),
     });
+    if (resolved.include && leave && leave.dayType && leave.dayType !== 'FULL' && !record && resolved.status === 'ON_LEAVE') {
+      resolved.status = 'HALF_DAY_LEAVE';
+    }
     if (!resolved.include) continue;
     const status = resolved.status;
     if (status === 'WEEKLY_OFF') weeklyOffDays += 1;
-    else scheduledWorkingDays += 1;
+    else if (status !== 'HOLIDAY') scheduledWorkingDays += 1;
     dailyTimeline.push({
       date,
       day: new Date(`${date}T00:00:00.000Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
@@ -177,6 +185,10 @@ export const getMonthlyTelemetry = asyncHandler(async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(companyId)) throw new ApiError(400, 'Company context is missing.');
 
   const bounds = monthBounds(month, year);
+  const company = await Company.findById(companyId);
+  const todayKey = todayDateKey(new Date(), companyTimeZone(company));
+  await flagPastOpenPunches(companyId, companyTodayIso(company));
+  const holidays = await holidaySetForRange(company, bounds.startDate, bounds.endDate);
   const scope = getScope(req);
   if (req.user?.role === 'MANAGER' && !req.user?.employeeId) {
     throw new ApiError(403, 'Manager account is not linked to an employee profile.');
@@ -206,7 +218,7 @@ export const getMonthlyTelemetry = asyncHandler(async (req, res) => {
     .lean();
   if (req.query.employeeId && !employees.length) throw new ApiError(404, 'Employee not found or outside your reporting scope.');
 
-  const reports = await Promise.all(employees.map((employee) => getEmployeeData({ employee, companyId, bounds })));
+  const reports = await Promise.all(employees.map((employee) => getEmployeeData({ employee, companyId, bounds, todayKey, holidays })));
   if (req.query.employeeId) {
     const report = reports[0];
     return res.status(200).json(new ApiResponse(200, {

@@ -39,11 +39,11 @@ export const AreaTrendChart = ({
 
   return (
     <div
-      className={`p-5 bg-white border border-[#EBEBEB] rounded-[8px] space-y-4 shadow-2xs ${className}`}
+      className={`p-5 bg-white border border-[#E4E7EC] rounded-[8px] space-y-4 shadow-2xs ${className}`}
     >
       <div className="flex items-center justify-between flex-wrap gap-3">
         {title && (
-          <h3 className="text-xs font-mono font-bold tracking-wider text-[#171717] uppercase">
+          <h3 className="text-xs font-mono font-bold tracking-wider text-[#101828] uppercase">
             {title}
           </h3>
         )}
@@ -56,7 +56,7 @@ export const AreaTrendChart = ({
                 className="w-2.5 h-2.5 rounded-full inline-block"
                 style={{ backgroundColor: s.color }}
               />
-              <span className="text-[#4D4D4D] font-medium text-[11px]">{s.name}</span>
+              <span className="text-[#475467] font-medium text-[11px]">{s.name}</span>
             </div>
           ))}
         </div>
@@ -81,28 +81,28 @@ export const AreaTrendChart = ({
               ))}
             </defs>
 
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EBEBEB" />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E4E7EC" />
             <XAxis
               dataKey="label"
               tickLine={false}
-              axisLine={{ stroke: '#EBEBEB' }}
-              tick={{ fill: '#4D4D4D', fontSize: 11, fontFamily: 'IBM Plex Mono' }}
+              axisLine={{ stroke: '#E4E7EC' }}
+              tick={{ fill: '#475467', fontSize: 11, fontFamily: 'IBM Plex Mono' }}
             />
             <YAxis
               tickLine={false}
-              axisLine={{ stroke: '#EBEBEB' }}
-              tick={{ fill: '#4D4D4D', fontSize: 11, fontFamily: 'IBM Plex Mono' }}
+              axisLine={{ stroke: '#E4E7EC' }}
+              tick={{ fill: '#475467', fontSize: 11, fontFamily: 'IBM Plex Mono' }}
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: '#171717',
-                borderColor: '#171717',
+                backgroundColor: '#101828',
+                borderColor: '#101828',
                 borderRadius: '6px',
-                color: '#FAFAFA',
+                color: '#F8FAFC',
                 fontSize: '11px',
                 fontFamily: 'IBM Plex Mono',
               }}
-              itemStyle={{ color: '#FAFAFA' }}
+              itemStyle={{ color: '#F8FAFC' }}
             />
             {series.map((s, idx) => (
               <Area

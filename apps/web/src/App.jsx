@@ -84,8 +84,8 @@ function PublicOnlyRoute({ children }) {
 
   if (loading) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#FAFAFA] font-mono text-xs text-[#0070F3]">
-        Verifying platform session...
+      <div className="flex h-screen w-screen items-center justify-center bg-[#F4F7FB] text-sm text-[#475467]">
+        Checking your session...
       </div>
     );
   }
@@ -101,7 +101,7 @@ function PublicOnlyRoute({ children }) {
 
 function CompanyAdminShell() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAFAFA] md:flex-row">
+    <div className="flex min-h-screen flex-col bg-[#F4F7FB] md:flex-row">
       <Suspense fallback={<RouteFallback />}>
         <AppSidebar />
       </Suspense>
@@ -112,7 +112,7 @@ function CompanyAdminShell() {
           showNotifications={false}
           actions={<NotificationCenter />}
         />
-        <main className="flex-1 overflow-y-auto p-6 lg:p-8">
+        <main className="workspace-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <Suspense fallback={<RouteFallback />}>
             <Outlet />
           </Suspense>
@@ -124,7 +124,7 @@ function CompanyAdminShell() {
 
 function EmployeeShell() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAFAFA] md:flex-row">
+    <div className="flex min-h-screen flex-col bg-[#F4F7FB] md:flex-row">
       <Suspense fallback={<RouteFallback />}>
         <AppSidebar />
       </Suspense>
@@ -135,7 +135,7 @@ function EmployeeShell() {
           showNotifications={false}
           actions={<NotificationCenter />}
         />
-        <main className="flex-1 overflow-y-auto p-6 lg:p-8">
+        <main className="workspace-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <Suspense fallback={<RouteFallback />}>
             <Outlet />
           </Suspense>
@@ -147,7 +147,7 @@ function EmployeeShell() {
 
 function HelpdeskShell() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAFAFA] md:flex-row">
+    <div className="flex min-h-screen flex-col bg-[#F4F7FB] md:flex-row">
       <Suspense fallback={<RouteFallback />}>
         <AppSidebar />
       </Suspense>
@@ -158,7 +158,7 @@ function HelpdeskShell() {
           showNotifications={false}
           actions={<NotificationCenter />}
         />
-        <main className="flex-1 overflow-y-auto p-6 lg:p-8">
+        <main className="workspace-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <Suspense fallback={<RouteFallback />}>
             <Outlet />
           </Suspense>
@@ -182,8 +182,8 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#FAFAFA] font-mono text-xs text-[#0070F3]">
-        Loading application enclave...
+      <div className="flex h-screen w-screen items-center justify-center bg-[#F4F7FB] text-sm text-[#475467]">
+        Loading OpsDeck...
       </div>
     );
   }

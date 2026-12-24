@@ -17,7 +17,7 @@ import {
 } from '../controllers/payroll.controller.js';
 import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
-import { requirePermission } from '../middlewares/rbac.middleware.js';
+import { requireAnyPermission, requirePermission } from '../middlewares/rbac.middleware.js';
 import { PERMISSIONS } from '../config/permissions.js';
 import { requireModule } from '../middlewares/entitlement.middleware.js';
 
@@ -28,7 +28,11 @@ router.use(tenantMiddleware);
 router.use(requireModule('PAYROLL'));
 
 // ESS View
-router.get('/my-payslips', requirePermission(PERMISSIONS.PAYROLL.VIEW_OWN_PAYSLIP), getMyPayslips);
+router.get(
+  '/my-payslips',
+  requireAnyPermission([PERMISSIONS.PAYROLL.VIEW_OWN_PAYSLIP, PERMISSIONS.PAYROLL.VIEW_PAYSLIPS]),
+  getMyPayslips
+);
 
 // Payroll Run Orchestration (HR / Admin)
 router.get('/runs', requirePermission(PERMISSIONS.PAYROLL.READ), getPayrollRuns);

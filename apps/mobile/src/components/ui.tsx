@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -42,7 +41,10 @@ export function Page({ title, subtitle, children, refreshing = false, onRefresh,
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Image source={require('../../assets/opsdeck-logo.png')} style={styles.brand} resizeMode="contain" />
+        <View style={styles.brandRow}>
+          <View style={styles.brandMark}><Text style={styles.brandMarkText}>OD</Text></View>
+          <Text style={styles.brandName}>OpsDeck</Text>
+        </View>
         <Text style={styles.pageTitle} maxFontSizeMultiplier={1.3}>{title}</Text>
         {subtitle ? <Text style={styles.pageSubtitle} maxFontSizeMultiplier={1.3}>{subtitle}</Text> : null}
         <View style={styles.pageBody}>{children}</View>
@@ -82,7 +84,7 @@ export function Button({
   style,
   labelStyle,
 }: ButtonProps) {
-  const backgroundColor = danger ? COLORS.error : secondary ? COLORS.paper : COLORS.ink;
+  const backgroundColor = danger ? COLORS.error : secondary ? COLORS.white : COLORS.link;
   const textColor = secondary ? COLORS.ink : COLORS.white;
 
   return (
@@ -93,6 +95,7 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        secondary ? styles.buttonSecondary : null,
         { backgroundColor, opacity: disabled ? 0.55 : pressed ? 0.84 : 1 },
         style,
       ]}
@@ -153,16 +156,35 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 34,
   },
-  brand: {
-    width: 112,
-    height: 30,
-    marginBottom: 14,
+  brandRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 16,
+  },
+  brandMark: {
+    alignItems: 'center',
+    backgroundColor: COLORS.link,
+    borderRadius: 9,
+    height: 28,
+    justifyContent: 'center',
+    width: 28,
+  },
+  brandMarkText: {
+    color: COLORS.white,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  brandName: {
+    color: COLORS.ink,
+    fontSize: 14,
+    fontWeight: '700',
   },
   pageTitle: {
     color: COLORS.ink,
-    fontSize: 27,
+    fontSize: 28,
     fontWeight: '700',
-    letterSpacing: -0.6,
+    letterSpacing: -0.7,
     flexShrink: 1,
   },
   pageSubtitle: {
@@ -182,10 +204,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 16,
     marginBottom: 12,
-    shadowColor: COLORS.ink,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.035,
-    shadowRadius: 8,
+    shadowColor: '#101828',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.04,
+    shadowRadius: 16,
     elevation: 1,
   },
   button: {
@@ -193,7 +215,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 50,
     paddingHorizontal: 18,
-    borderRadius: 14,
+    borderRadius: 12,
+  },
+  buttonSecondary: {
+    borderColor: COLORS.hairlineStrong,
+    borderWidth: 1,
   },
   buttonLabel: {
     fontSize: 15,

@@ -68,81 +68,81 @@ const HireStepIdentity = forwardRef(function HireStepIdentity(
 
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
-          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">First name *</span>
+          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">First name *</span>
           <input
             disabled={disabled}
             value={value.firstName}
             onChange={(e) => setField('firstName', e.target.value)}
-            className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 outline-none focus:border-[#0070F3]"
+            className="w-full rounded border border-[#E4E7EC] bg-[#F8FAFC]/40 px-3 py-1.5 outline-none focus:border-[#1570EF]"
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Last name *</span>
+          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Last name *</span>
           <input
             disabled={disabled}
             value={value.lastName}
             onChange={(e) => setField('lastName', e.target.value)}
-            className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 outline-none focus:border-[#0070F3]"
+            className="w-full rounded border border-[#E4E7EC] bg-[#F8FAFC]/40 px-3 py-1.5 outline-none focus:border-[#1570EF]"
           />
         </label>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
-          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Work email *</span>
+          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Work email *</span>
           <input
             type="email"
             disabled={disabled || emailLocked}
             value={value.email}
             onChange={(e) => setField('email', e.target.value)}
-            className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3] disabled:bg-[#F5F5F5]"
+            className="w-full rounded border border-[#E4E7EC] bg-[#F8FAFC]/40 px-3 py-1.5 font-mono outline-none focus:border-[#1570EF] disabled:bg-[#F2F4F7]"
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">CNIC *</span>
+          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">CNIC *</span>
           <input
             disabled={disabled}
             placeholder="35201-1234567-1"
             value={value.cnic}
             onChange={(e) => setField('cnic', e.target.value)}
-            className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3] disabled:bg-[#F5F5F5]"
+            className="w-full rounded border border-[#E4E7EC] bg-[#F8FAFC]/40 px-3 py-1.5 font-mono outline-none focus:border-[#1570EF] disabled:bg-[#F2F4F7]"
           />
         </label>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
-          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Phone</span>
+          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Phone</span>
           <input
             disabled={disabled}
             value={value.phone}
             onChange={(e) => setField('phone', e.target.value)}
-            className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+            className="w-full rounded border border-[#E4E7EC] bg-[#F8FAFC]/40 px-3 py-1.5 font-mono outline-none focus:border-[#1570EF]"
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Joining date *</span>
+          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Joining date *</span>
           <input
             type="date"
             disabled={disabled}
             value={value.dateOfJoining}
             onChange={(e) => setField('dateOfJoining', e.target.value)}
-            className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3] disabled:bg-[#F5F5F5]"
+            className="w-full rounded border border-[#E4E7EC] bg-[#F8FAFC]/40 px-3 py-1.5 font-mono outline-none focus:border-[#1570EF] disabled:bg-[#F2F4F7]"
           />
         </label>
       </div>
 
       <label className="block">
-        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Employee code</span>
+        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Employee code</span>
         <input
           disabled={disabled}
           value={value.employeeId}
           onChange={(e) => setField('employeeId', e.target.value)}
-          className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3] disabled:bg-[#F5F5F5]"
+          className="w-full rounded border border-[#E4E7EC] bg-[#F8FAFC]/40 px-3 py-1.5 font-mono outline-none focus:border-[#1570EF] disabled:bg-[#F2F4F7]"
         />
       </label>
       {isEdit ? (
-        <p className="text-[10px] text-[#4D4D4D]">
+        <p className="text-[10px] text-[#475467]">
           {allowEmailEdit
             ? 'Email can be updated while the invite is still pending. Name, CNIC, phone, joining date and employee code can be corrected here.'
             : 'Email stays locked after the invite is accepted. Name, CNIC, phone, joining date and employee code can still be edited.'}

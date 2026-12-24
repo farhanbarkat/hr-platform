@@ -6,7 +6,7 @@ import { calendarDateIso } from '../../lib/localDate.js';
 
 const EVENT_STYLES = {
   HOLIDAY: 'border-l-4 border-emerald-600 bg-emerald-50 text-emerald-900',
-  MEETING: 'border-l-4 border-[#0070F3] bg-[#D3E5FF] text-[#0070F3]',
+  MEETING: 'border-l-4 border-[#1570EF] bg-[#EFF4FF] text-[#1570EF]',
   TRAINING: 'border-l-4 border-sky-600 bg-sky-50 text-sky-900',
   DEADLINE: 'border-l-4 border-rose-600 bg-rose-50 text-rose-900',
   OTHER: 'border-l-4 border-slate-500 bg-slate-50 text-slate-800',
@@ -174,28 +174,28 @@ export default function CalendarDashboard() {
     : period.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-24">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#101828] pb-24">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-[#EBEBEB]">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-[#E4E7EC]">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
+          <span className="text-[10px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
             WORKSPACE // COMPANY CALENDAR & HOLIDAYS
           </span>
-          <h1 className="text-2xl font-serif font-bold text-[#171717] mt-0.5">
+          <h1 className="text-2xl font-serif font-bold text-[#101828] mt-0.5">
             Schedules & Events
           </h1>
-          <p className="text-xs text-[#4D4D4D] mt-0.5">
-            Timezone: <span className="font-mono font-bold text-[#0070F3]">{timezone}</span>
+          <p className="text-xs text-[#475467] mt-0.5">
+            Timezone: <span className="font-mono font-bold text-[#1570EF]">{timezone}</span>
           </p>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="flex items-center bg-[#FAFAFA] p-1 rounded border border-[#EBEBEB]">
+          <div className="flex items-center bg-[#F8FAFC] p-1 rounded border border-[#E4E7EC]">
             <button
               type="button"
               onClick={() => setView('month')}
               className={`px-3 py-1 rounded text-xs font-mono font-bold transition-all ${
-                view === 'month' ? 'bg-[#0070F3] text-white shadow-xs' : 'text-[#4D4D4D] hover:text-[#171717]'
+                view === 'month' ? 'bg-[#1570EF] text-white shadow-xs' : 'text-[#475467] hover:text-[#101828]'
               }`}
             >
               Month
@@ -204,7 +204,7 @@ export default function CalendarDashboard() {
               type="button"
               onClick={() => setView('week')}
               className={`px-3 py-1 rounded text-xs font-mono font-bold transition-all ${
-                view === 'week' ? 'bg-[#0070F3] text-white shadow-xs' : 'text-[#4D4D4D] hover:text-[#171717]'
+                view === 'week' ? 'bg-[#1570EF] text-white shadow-xs' : 'text-[#475467] hover:text-[#101828]'
               }`}
             >
               Week
@@ -213,7 +213,7 @@ export default function CalendarDashboard() {
 
           <button
             onClick={() => { setEditingEvent(null); setIsModalOpen(true); }}
-            className="px-4 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
+            className="px-4 py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
           >
             <span>+ Add Event</span>
           </button>
@@ -222,7 +222,7 @@ export default function CalendarDashboard() {
 
       {feedback.text && (
         <div className={`p-3 rounded-md text-xs font-mono border flex items-center justify-between ${
-          feedback.type === 'success' ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]' : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
+          feedback.type === 'success' ? 'bg-[#EFF4FF] border-[#EFF4FF] text-[#1570EF]' : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
         }`}>
           <span>{feedback.text}</span>
           <button onClick={() => setFeedback({ type: '', text: '' })} className="font-bold cursor-pointer px-1">&times;</button>
@@ -230,14 +230,14 @@ export default function CalendarDashboard() {
       )}
 
       {/* Calendar Navigation & Grid Container */}
-      <div className="bg-white border border-[#EBEBEB] rounded-xl overflow-hidden shadow-xs">
+      <div className="bg-white border border-[#E4E7EC] rounded-xl overflow-hidden shadow-xs">
         {/* Sub-header Controls */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#EBEBEB] bg-[#FAFAFA]">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[#E4E7EC] bg-[#F8FAFC]">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => movePeriod(-1)}
-              className="p-1.5 rounded border border-[#EBEBEB] bg-white text-xs font-mono hover:bg-[#F5F5F5] transition-colors cursor-pointer"
+              className="p-1.5 rounded border border-[#E4E7EC] bg-white text-xs font-mono hover:bg-[#F2F4F7] transition-colors cursor-pointer"
               title="Previous"
             >
               &larr;
@@ -245,29 +245,29 @@ export default function CalendarDashboard() {
             <button
               type="button"
               onClick={() => setPeriod(new Date())}
-              className="px-3 py-1.5 rounded border border-[#EBEBEB] bg-white text-xs font-mono font-bold hover:bg-[#F5F5F5] transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded border border-[#E4E7EC] bg-white text-xs font-mono font-bold hover:bg-[#F2F4F7] transition-colors cursor-pointer"
             >
               Today
             </button>
             <button
               type="button"
               onClick={() => movePeriod(1)}
-              className="p-1.5 rounded border border-[#EBEBEB] bg-white text-xs font-mono hover:bg-[#F5F5F5] transition-colors cursor-pointer"
+              className="p-1.5 rounded border border-[#E4E7EC] bg-white text-xs font-mono hover:bg-[#F2F4F7] transition-colors cursor-pointer"
               title="Next"
             >
               &rarr;
             </button>
-            <h2 className="ml-3 text-sm font-serif font-bold text-[#171717]">{periodLabel}</h2>
+            <h2 className="ml-3 text-sm font-serif font-bold text-[#101828]">{periodLabel}</h2>
           </div>
-          <span className="text-[11px] font-mono text-[#4D4D4D] font-semibold bg-white px-2.5 py-1 rounded border border-[#EBEBEB]">
+          <span className="text-[11px] font-mono text-[#475467] font-semibold bg-white px-2.5 py-1 rounded border border-[#E4E7EC]">
             {events.length} active events
           </span>
         </div>
 
         {/* Days of Week Header */}
-        <div className="grid grid-cols-7 border-b border-[#EBEBEB] bg-[#D3E5FF]/40">
+        <div className="grid grid-cols-7 border-b border-[#E4E7EC] bg-[#EFF4FF]/40">
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
-            <div key={day} className="py-2.5 text-center text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+            <div key={day} className="py-2.5 text-center text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
               {day}
             </div>
           ))}
@@ -275,11 +275,11 @@ export default function CalendarDashboard() {
 
         {/* Calendar Grid Body */}
         {loading ? (
-          <div className="py-20 text-center text-xs font-mono text-[#4D4D4D] animate-pulse">
+          <div className="py-20 text-center text-xs font-mono text-[#475467] animate-pulse">
             Loading calendar events...
           </div>
         ) : (
-          <div className="grid grid-cols-7 bg-[#EBEBEB] gap-[1px]">
+          <div className="grid grid-cols-7 bg-[#E4E7EC] gap-[1px]">
             {visibleDays.map((day) => {
               const outsideMonth = view === 'month' && day.getMonth() !== period.getMonth();
               const dayKey = timezoneDateKey(day, timezone);
@@ -291,17 +291,17 @@ export default function CalendarDashboard() {
                 <div
                   key={dayKey}
                   className={`min-h-[135px] p-2 flex flex-col transition-colors ${
-                    outsideMonth ? 'bg-[#FAFAFA]/60 text-[#888888]' : 'bg-white text-[#171717]'
+                    outsideMonth ? 'bg-[#F8FAFC]/60 text-[#667085]' : 'bg-white text-[#101828]'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
                     <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
-                      isToday ? 'bg-[#0070F3] text-white' : 'text-[#4D4D4D]'
+                      isToday ? 'bg-[#1570EF] text-white' : 'text-[#475467]'
                     }`}>
                       {dayNumber}
                     </span>
                     {dayEvents.length > 0 && (
-                      <span className="text-[9px] font-mono text-[#4D4D4D] bg-[#FAFAFA] px-1 rounded">
+                      <span className="text-[9px] font-mono text-[#475467] bg-[#F8FAFC] px-1 rounded">
                         {dayEvents.length}
                       </span>
                     )}

@@ -76,7 +76,7 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
       ) : null}
 
       <label className="block">
-        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Shift</span>
+        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Shift</span>
         <select
           disabled={disabled}
           value={value.shiftId || ''}
@@ -87,7 +87,7 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
             }
             setField('shiftId', e.target.value);
           }}
-          className="w-full rounded border border-[#EBEBEB] bg-white px-3 py-1.5 outline-none focus:border-[#0070F3]"
+          className="w-full rounded border border-[#E4E7EC] bg-white px-3 py-1.5 outline-none focus:border-[#1570EF]"
         >
           <option value="">Assign later</option>
           {shifts.map((s) => (
@@ -101,44 +101,44 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
       </label>
 
       {showNewShift ? (
-        <div className="space-y-2 rounded border border-[#D3E5FF] bg-[#F5F9FF] p-3">
-          <p className="text-[10px] font-mono font-bold uppercase text-[#0070F3]">Create shift template</p>
+        <div className="space-y-2 rounded border border-[#EFF4FF] bg-[#F5F9FF] p-3">
+          <p className="text-[10px] font-mono font-bold uppercase text-[#1570EF]">Create shift template</p>
           <input
             disabled={creatingShift || disabled}
             placeholder="Name *"
             value={shiftForm.name}
             onChange={(e) => setShiftForm({ ...shiftForm, name: e.target.value })}
-            className="w-full rounded border border-[#EBEBEB] bg-white px-3 py-1.5 outline-none focus:border-[#0070F3]"
+            className="w-full rounded border border-[#E4E7EC] bg-white px-3 py-1.5 outline-none focus:border-[#1570EF]"
           />
           <div className="grid grid-cols-3 gap-2">
             <label className="block">
-              <span className="mb-1 block text-[9px] font-mono uppercase text-[#4D4D4D]">Start</span>
+              <span className="mb-1 block text-[9px] font-mono uppercase text-[#475467]">Start</span>
               <input
                 type="time"
                 disabled={creatingShift || disabled}
                 value={shiftForm.startTime}
                 onChange={(e) => setShiftForm({ ...shiftForm, startTime: e.target.value })}
-                className="w-full rounded border border-[#EBEBEB] bg-white px-2 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+                className="w-full rounded border border-[#E4E7EC] bg-white px-2 py-1.5 font-mono outline-none focus:border-[#1570EF]"
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[9px] font-mono uppercase text-[#4D4D4D]">End</span>
+              <span className="mb-1 block text-[9px] font-mono uppercase text-[#475467]">End</span>
               <input
                 type="time"
                 disabled={creatingShift || disabled}
                 value={shiftForm.endTime}
                 onChange={(e) => setShiftForm({ ...shiftForm, endTime: e.target.value })}
-                className="w-full rounded border border-[#EBEBEB] bg-white px-2 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+                className="w-full rounded border border-[#E4E7EC] bg-white px-2 py-1.5 font-mono outline-none focus:border-[#1570EF]"
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[9px] font-mono uppercase text-[#4D4D4D]">Grace (min)</span>
+              <span className="mb-1 block text-[9px] font-mono uppercase text-[#475467]">Grace (min)</span>
               <input
                 type="number"
                 disabled={creatingShift || disabled}
                 value={shiftForm.gracePeriodOverride}
                 onChange={(e) => setShiftForm({ ...shiftForm, gracePeriodOverride: e.target.value })}
-                className="w-full rounded border border-[#EBEBEB] bg-white px-2 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+                className="w-full rounded border border-[#E4E7EC] bg-white px-2 py-1.5 font-mono outline-none focus:border-[#1570EF]"
               />
             </label>
           </div>
@@ -147,7 +147,7 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
               type="button"
               disabled={creatingShift || disabled}
               onClick={createShift}
-              className="rounded bg-[#0070F3] px-3 py-1.5 text-[10px] font-mono font-bold text-white disabled:opacity-50"
+              className="rounded bg-[#1570EF] px-3 py-1.5 text-[10px] font-mono font-bold text-white disabled:opacity-50"
             >
               {creatingShift ? 'SAVING…' : 'SAVE SHIFT'}
             </button>
@@ -155,7 +155,7 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
               type="button"
               disabled={creatingShift}
               onClick={() => setShowNewShift(false)}
-              className="rounded border border-[#EBEBEB] bg-white px-3 py-1.5 text-[10px] font-mono font-bold"
+              className="rounded border border-[#E4E7EC] bg-white px-3 py-1.5 text-[10px] font-mono font-bold"
             >
               CANCEL
             </button>
@@ -165,27 +165,27 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
 
       {isEdit ? (
         <label className="block">
-          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Shift effective from</span>
+          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Shift effective from</span>
           <input
             type="date"
             disabled={disabled}
             value={value.shiftEffectiveFrom || ''}
             onChange={(e) => setField('shiftEffectiveFrom', e.target.value)}
-            className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+            className="w-full rounded border border-[#E4E7EC] bg-[#F8FAFC]/40 px-3 py-1.5 font-mono outline-none focus:border-[#1570EF]"
           />
-          <span className="mt-1 block text-[10px] text-[#4D4D4D]">
+          <span className="mt-1 block text-[10px] text-[#475467]">
             Creates a dated shift assignment. Attendance before this date stays on the previous shift.
           </span>
         </label>
       ) : null}
 
       <label className="block">
-        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Work mode *</span>
+        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Work mode *</span>
         <select
           disabled={disabled}
           value={value.workMode || 'ON_SITE'}
           onChange={(e) => setField('workMode', e.target.value)}
-          className="w-full rounded border border-[#EBEBEB] bg-white px-3 py-1.5 outline-none focus:border-[#0070F3]"
+          className="w-full rounded border border-[#E4E7EC] bg-white px-3 py-1.5 outline-none focus:border-[#1570EF]"
         >
           <option value="ON_SITE">On-site</option>
           <option value="HYBRID">Hybrid</option>
@@ -194,12 +194,12 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
       </label>
 
       <label className="block">
-        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Office location</span>
+        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Office location</span>
         <select
           disabled={disabled}
           value={value.worksiteId || ''}
           onChange={(e) => setField('worksiteId', e.target.value)}
-          className="w-full rounded border border-[#EBEBEB] bg-white px-3 py-1.5 outline-none focus:border-[#0070F3]"
+          className="w-full rounded border border-[#E4E7EC] bg-white px-3 py-1.5 outline-none focus:border-[#1570EF]"
         >
           <option value="">Primary office</option>
           {worksites.map((site) => (
@@ -217,20 +217,20 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
           className="mt-0.5"
         />
         <span>
-          <span className="block font-medium text-[#171717]">Allow remote / WFH punch</span>
-          <span className="text-[10px] text-[#4D4D4D]">Bypasses office geofence when punching from outside.</span>
+          <span className="block font-medium text-[#101828]">Allow remote / WFH punch</span>
+          <span className="text-[10px] text-[#475467]">Bypasses office geofence when punching from outside.</span>
         </span>
       </label>
 
       {value.allowRemoteAttendance || value.workMode === 'REMOTE' || value.workMode === 'HYBRID' ? (
         <label className="block">
-          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Remote access until</span>
+          <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Remote access until</span>
           <input
             type="date"
             disabled={disabled}
             value={value.remoteAccessUntil || ''}
             onChange={(e) => setField('remoteAccessUntil', e.target.value)}
-            className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+            className="w-full rounded border border-[#E4E7EC] bg-[#F8FAFC]/40 px-3 py-1.5 font-mono outline-none focus:border-[#1570EF]"
           />
         </label>
       ) : null}

@@ -27,10 +27,10 @@ export default function LeaveApprovalQueueWidget({ count }) {
   }, [count]);
 
   return (
-    <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-xs flex flex-col justify-between">
+    <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-xs flex flex-col justify-between">
       <div>
         <div className="flex justify-between items-start">
-          <span className="text-[9.5px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
+          <span className="text-[9.5px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
             WORKFLOW APPROVALS
           </span>
           {pendingCount > 0 && (
@@ -39,14 +39,14 @@ export default function LeaveApprovalQueueWidget({ count }) {
             </span>
           )}
         </div>
-        <h3 className="text-sm font-bold text-[#171717] mt-1">Pending Leave Requests</h3>
-        <div className="mt-2 text-2xl font-bold font-mono text-[#171717]">{pendingCount}</div>
-        <p className="text-[11px] text-[#4D4D4D]">Requests waiting for line or managerial review.</p>
+        <h3 className="text-sm font-bold text-[#101828] mt-1">Pending Leave Requests</h3>
+        <div className="mt-2 text-2xl font-bold font-mono text-[#101828]">{pendingCount}</div>
+        <p className="text-[11px] text-[#475467]">Requests waiting for line or managerial review.</p>
       </div>
 
       <button
         onClick={() => navigate('/company-admin/leaves')}
-        className="mt-4 w-full py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors"
+        className="mt-4 w-full py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors"
       >
         REVIEW LEAVE QUEUE &rarr;
       </button>

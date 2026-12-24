@@ -125,29 +125,29 @@ export default function ShiftInchargeDashboard() {
 
   const getStatusBadge = (status) => {
     const badges = {
-      PENDING_PEER_ACCEPTANCE: 'bg-[#FFEFCF] text-[#0070F3] border-[#FFEFCF]',
-      PENDING_MANAGER_APPROVAL: 'bg-[#D3E5FF] text-[#0761D1] border-[#D3E5FF]',
-      APPROVED: 'bg-[#D3E5FF] text-[#0070F3] border-[#D3E5FF]',
+      PENDING_PEER_ACCEPTANCE: 'bg-[#FFEFCF] text-[#1570EF] border-[#FFEFCF]',
+      PENDING_MANAGER_APPROVAL: 'bg-[#EFF4FF] text-[#175CD3] border-[#EFF4FF]',
+      APPROVED: 'bg-[#EFF4FF] text-[#1570EF] border-[#EFF4FF]',
       PEER_REJECTED: 'bg-[#F7D4D6] text-[#EE0000] border-[#F7D4D6]',
       MANAGER_REJECTED: 'bg-[#F7D4D6] text-[#EE0000] border-[#F7D4D6]',
-      EXPIRED: 'bg-[#FAFAFA] text-[#4D4D4D] border-[#EBEBEB]',
+      EXPIRED: 'bg-[#F8FAFC] text-[#475467] border-[#E4E7EC]',
     };
     return badges[status] || 'bg-white text-gray-700 border-gray-200';
   };
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-16">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#101828] pb-16">
       
       {/* 1. Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EBEBEB] gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E4E7EC] gap-4">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
+          <span className="text-[10px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
             FLOOR SUPERVISION // LIVE SHIFT TELEMETRY
           </span>
-          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#171717] mt-0.5">
+          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#101828] mt-0.5">
             Shift Incharge Monitoring Desk
           </h1>
-          <p className="text-xs text-[#4D4D4D] mt-0.5">
+          <p className="text-xs text-[#475467] mt-0.5">
             Real-time floor presence, grace threshold breaches, and peer shift swap authorization.
           </p>
         </div>
@@ -155,7 +155,7 @@ export default function ShiftInchargeDashboard() {
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
             onClick={() => navigate('/company-admin/departments')}
-            className="px-3 py-1.5 bg-white border border-[#EBEBEB] hover:bg-[#FAFAFA] text-[#171717] text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
+            className="px-3 py-1.5 bg-white border border-[#E4E7EC] hover:bg-[#F8FAFC] text-[#101828] text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
           >
             + MANAGE ROSTER & INCHARGES
           </button>
@@ -164,7 +164,7 @@ export default function ShiftInchargeDashboard() {
               fetchInchargeData();
               fetchSwapRequests();
             }}
-            className="px-3.5 py-1.5 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-[#0070F3] text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
+            className="px-3.5 py-1.5 bg-[#F8FAFC] hover:bg-[#EFF4FF] border border-[#E4E7EC] text-[#1570EF] text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
           >
             ↻ REFRESH POOL
           </button>
@@ -180,31 +180,31 @@ export default function ShiftInchargeDashboard() {
 
       {/* 2. Real-Time Shift KPIs */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">SUPERVISED</span>
-          <div className="text-xl font-bold font-mono text-[#171717] mt-1">
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">SUPERVISED</span>
+          <div className="text-xl font-bold font-mono text-[#101828] mt-1">
             {shiftSummary?.totalAssigned ?? 0}
           </div>
-          <div className="text-[10px] text-[#4D4D4D] mt-0.5">Assigned to floor</div>
+          <div className="text-[10px] text-[#475467] mt-0.5">Assigned to floor</div>
         </div>
 
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#0070F3] uppercase tracking-wider block">ON FLOOR</span>
-          <div className="text-xl font-bold font-mono text-[#0070F3] mt-1">
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#1570EF] uppercase tracking-wider block">ON FLOOR</span>
+          <div className="text-xl font-bold font-mono text-[#1570EF] mt-1">
             {shiftSummary?.presentCount ?? 0}
           </div>
-          <div className="text-[10px] text-[#0070F3] mt-0.5">Punched in & active</div>
+          <div className="text-[10px] text-[#1570EF] mt-0.5">Punched in & active</div>
         </div>
 
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#0070F3] uppercase tracking-wider block">LATE ENTRIES</span>
-          <div className="text-xl font-bold font-mono text-[#0070F3] mt-1">
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#1570EF] uppercase tracking-wider block">LATE ENTRIES</span>
+          <div className="text-xl font-bold font-mono text-[#1570EF] mt-1">
             {shiftSummary?.lateCount ?? 0}
           </div>
-          <div className="text-[10px] text-[#0070F3] mt-0.5">Grace period elapsed</div>
+          <div className="text-[10px] text-[#1570EF] mt-0.5">Grace period elapsed</div>
         </div>
 
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
           <span className="text-[9px] font-mono text-[#EE0000] uppercase tracking-wider block">ABSENT</span>
           <div className="text-xl font-bold font-mono text-[#EE0000] mt-1">
             {shiftSummary?.absentCount ?? 0}
@@ -212,7 +212,7 @@ export default function ShiftInchargeDashboard() {
           <div className="text-[10px] text-[#EE0000] mt-0.5">No punch recorded</div>
         </div>
 
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
           <span className="text-[9px] font-mono text-[#7928CA] uppercase tracking-wider block">ON LEAVE</span>
           <div className="text-xl font-bold font-mono text-[#7928CA] mt-1">
             {shiftSummary?.onLeaveCount ?? 0}
@@ -222,13 +222,13 @@ export default function ShiftInchargeDashboard() {
       </div>
 
       {/* 3. Navigation Tabs */}
-      <div className="flex border-b border-[#EBEBEB] gap-6 text-xs font-mono font-bold">
+      <div className="flex border-b border-[#E4E7EC] gap-6 text-xs font-mono font-bold">
         <button
           onClick={() => setActiveTab('ROSTER')}
           className={`pb-2.5 cursor-pointer transition-colors relative ${
             activeTab === 'ROSTER'
-              ? 'text-[#0070F3] border-b-2 border-[#0070F3]'
-              : 'text-[#4D4D4D] hover:text-[#171717]'
+              ? 'text-[#1570EF] border-b-2 border-[#1570EF]'
+              : 'text-[#475467] hover:text-[#101828]'
           }`}
         >
           LIVE FLOOR ROSTER ({roster.length})
@@ -238,8 +238,8 @@ export default function ShiftInchargeDashboard() {
           onClick={() => setActiveTab('SWAPS')}
           className={`pb-2.5 cursor-pointer transition-colors relative flex items-center gap-1.5 ${
             activeTab === 'SWAPS'
-              ? 'text-[#0070F3] border-b-2 border-[#0070F3]'
-              : 'text-[#4D4D4D] hover:text-[#171717]'
+              ? 'text-[#1570EF] border-b-2 border-[#1570EF]'
+              : 'text-[#475467] hover:text-[#101828]'
           }`}
         >
           <span>SHIFT SWAP OPERATIONS</span>
@@ -255,23 +255,23 @@ export default function ShiftInchargeDashboard() {
       {activeTab === 'ROSTER' && (
         <div className="space-y-4">
           {/* Search & Filter Ribbon */}
-          <div className="bg-white border border-[#EBEBEB] rounded-lg p-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
+          <div className="bg-white border border-[#E4E7EC] rounded-lg p-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
             <div className="w-full sm:max-w-xs">
               <input
                 type="text"
                 placeholder="Search worker by name or code..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full px-3 py-1.5 border border-[#EBEBEB] rounded text-xs focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/40 font-sans"
+                className="w-full px-3 py-1.5 border border-[#E4E7EC] rounded text-xs focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/40 font-sans"
               />
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-              <span className="text-[10px] font-mono uppercase text-[#4D4D4D]">Floor Status:</span>
+              <span className="text-[10px] font-mono uppercase text-[#475467]">Floor Status:</span>
               <select
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
-                className="px-2.5 py-1.5 border border-[#EBEBEB] rounded text-xs font-mono focus:outline-none focus:border-[#0070F3] bg-white"
+                className="px-2.5 py-1.5 border border-[#E4E7EC] rounded text-xs font-mono focus:outline-none focus:border-[#1570EF] bg-white"
               >
                 <option value="ALL">ALL WORKERS</option>
                 <option value="CHECKED_IN">CHECKED IN (ON TIME)</option>
@@ -284,10 +284,10 @@ export default function ShiftInchargeDashboard() {
           </div>
 
           {/* Supervision Table */}
-          <div className="bg-white border border-[#EBEBEB] rounded-lg overflow-hidden shadow-2xs">
+          <div className="bg-white border border-[#E4E7EC] rounded-lg overflow-hidden shadow-2xs">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#EBEBEB] bg-[#FAFAFA] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">
+                <tr className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[10px] font-mono uppercase tracking-wider text-[#475467]">
                   <th className="py-3 px-4">Supervised Personnel</th>
                   <th className="py-3 px-4">Assigned Shift</th>
                   <th className="py-3 px-4">Punch-In Timestamp</th>
@@ -296,25 +296,25 @@ export default function ShiftInchargeDashboard() {
                   <th className="py-3 px-4 text-right">Floor Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F5F5F5] text-xs">
+              <tbody className="divide-y divide-[#F2F4F7] text-xs">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
+                    <td colSpan={6} className="py-8 text-center font-mono text-xs text-[#475467]">
                       Polling floor telemetry records...
                     </td>
                   </tr>
                 ) : filteredRoster.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-12 text-center select-none">
-                      <div className="font-mono text-xs text-[#4D4D4D]">
+                      <div className="font-mono text-xs text-[#475467]">
                         No active shift assignments found for today.
                       </div>
-                      <p className="text-[11px] text-[#888888] mt-1 max-w-md mx-auto">
+                      <p className="text-[11px] text-[#667085] mt-1 max-w-md mx-auto">
                         To monitor staff here, ensure employees have an active shift allocated with today's date in the roster.
                       </p>
                       <button
                         onClick={() => navigate('/company-admin/departments')}
-                        className="mt-3 px-3.5 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white font-mono text-xs font-bold rounded cursor-pointer transition-colors"
+                        className="mt-3 px-3.5 py-1.5 bg-[#1570EF] hover:bg-[#175CD3] text-white font-mono text-xs font-bold rounded cursor-pointer transition-colors"
                       >
                         Assign Staff in Roster &rarr;
                       </button>
@@ -327,42 +327,42 @@ export default function ShiftInchargeDashboard() {
                     const att = item.attendance;
 
                     const statusBgMap = {
-                      CHECKED_IN: 'bg-[#D3E5FF] text-[#0070F3] border-[#D3E5FF]',
-                      LATE: 'bg-[#D3E5FF] text-[#0070F3] border-[#EBEBEB]',
-                      EXPECTED: 'bg-[#D3E5FF] text-[#0761D1] border-[#D3E5FF]',
+                      CHECKED_IN: 'bg-[#EFF4FF] text-[#1570EF] border-[#EFF4FF]',
+                      LATE: 'bg-[#EFF4FF] text-[#1570EF] border-[#E4E7EC]',
+                      EXPECTED: 'bg-[#EFF4FF] text-[#175CD3] border-[#EFF4FF]',
                       ABSENT: 'bg-[#F7D4D6] text-[#EE0000] border-[#F7D4D6]',
                       ON_LEAVE: 'bg-[#D8CCF1] text-[#7928CA] border-[#D8CCF1]',
                     };
 
                     return (
-                      <tr key={item.assignmentId} className="hover:bg-[#FAFAFA]/60 transition-colors">
+                      <tr key={item.assignmentId} className="hover:bg-[#F8FAFC]/60 transition-colors">
                         <td className="py-3.5 px-4">
-                          <div className="font-bold text-[#171717]">
+                          <div className="font-bold text-[#101828]">
                             {emp?.name || 'Worker'}
                           </div>
-                          <div className="text-[10px] font-mono text-[#4D4D4D]">
+                          <div className="text-[10px] font-mono text-[#475467]">
                             {emp?.designation || 'Staff'} • {emp?.employeeCode || 'EMP'}
                           </div>
                         </td>
 
                         <td className="py-3.5 px-4">
-                          <div className="font-bold font-mono text-[#171717]">
+                          <div className="font-bold font-mono text-[#101828]">
                             {shift?.name}
                           </div>
-                          <div className="text-[10px] font-mono text-[#0070F3]">
+                          <div className="text-[10px] font-mono text-[#1570EF]">
                             {shift?.startTime} &rarr; {shift?.endTime}
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4 font-mono font-semibold text-[#171717]">
+                        <td className="py-3.5 px-4 font-mono font-semibold text-[#101828]">
                           {formatTime(att?.checkInTime)}
                         </td>
 
-                        <td className="py-3.5 px-4 font-mono text-[#4D4D4D]">
+                        <td className="py-3.5 px-4 font-mono text-[#475467]">
                           {formatTime(att?.checkOutTime)}
                         </td>
 
-                        <td className="py-3.5 px-4 font-mono text-[#4D4D4D]">
+                        <td className="py-3.5 px-4 font-mono text-[#475467]">
                           {shift?.gracePeriod || 15} mins
                         </td>
 
@@ -387,16 +387,16 @@ export default function ShiftInchargeDashboard() {
       {activeTab === 'SWAPS' && (
         <div className="space-y-4">
           {/* Swap Status Filter */}
-          <div className="bg-white border border-[#EBEBEB] rounded-lg p-3 flex justify-between items-center shadow-2xs">
-            <span className="text-xs font-serif font-bold text-[#171717]">
+          <div className="bg-white border border-[#E4E7EC] rounded-lg p-3 flex justify-between items-center shadow-2xs">
+            <span className="text-xs font-serif font-bold text-[#101828]">
               Shift Exchange Requests ({filteredSwaps.length})
             </span>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono uppercase text-[#4D4D4D]">Filter Status:</span>
+              <span className="text-[10px] font-mono uppercase text-[#475467]">Filter Status:</span>
               <select
                 value={swapFilter}
                 onChange={(e) => setSwapFilter(e.target.value)}
-                className="px-2.5 py-1 border border-[#EBEBEB] rounded text-xs font-mono focus:outline-none focus:border-[#0070F3] bg-white"
+                className="px-2.5 py-1 border border-[#E4E7EC] rounded text-xs font-mono focus:outline-none focus:border-[#1570EF] bg-white"
               >
                 <option value="ALL">ALL REQUESTS</option>
                 <option value="PENDING_MANAGER_APPROVAL">AWAITING APPROVAL</option>
@@ -409,11 +409,11 @@ export default function ShiftInchargeDashboard() {
           </div>
 
           {swapsLoading ? (
-            <div className="p-8 bg-white border border-[#EBEBEB] rounded-lg text-center text-xs font-mono text-[#4D4D4D]">
+            <div className="p-8 bg-white border border-[#E4E7EC] rounded-lg text-center text-xs font-mono text-[#475467]">
               Loading shift exchange pool...
             </div>
           ) : filteredSwaps.length === 0 ? (
-            <div className="p-8 bg-white border border-[#EBEBEB] rounded-lg text-center text-xs font-mono text-[#4D4D4D]">
+            <div className="p-8 bg-white border border-[#E4E7EC] rounded-lg text-center text-xs font-mono text-[#475467]">
               No shift swap requests found matching current filter.
             </div>
           ) : (
@@ -430,20 +430,20 @@ export default function ShiftInchargeDashboard() {
                 return (
                   <div
                     key={item._id}
-                    className="p-4 bg-white border border-[#EBEBEB] rounded-lg shadow-2xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
+                    className="p-4 bg-white border border-[#E4E7EC] rounded-lg shadow-2xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
                   >
                     <div className="space-y-1.5 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold text-[#171717]">
+                        <span className="text-xs font-bold text-[#101828]">
                           {reqEmp?.firstName} {reqEmp?.lastName}{' '}
-                          <span className="font-normal font-mono text-[10px] text-[#4D4D4D]">
+                          <span className="font-normal font-mono text-[10px] text-[#475467]">
                             ({reqShift?.name || 'Shift'} {reqShift?.startTime}-{reqShift?.endTime})
                           </span>
                         </span>
-                        <span className="text-[10px] font-mono text-[#0070F3] font-bold">⇄</span>
-                        <span className="text-xs font-bold text-[#171717]">
+                        <span className="text-[10px] font-mono text-[#1570EF] font-bold">⇄</span>
+                        <span className="text-xs font-bold text-[#101828]">
                           {targetEmp?.firstName} {targetEmp?.lastName}{' '}
-                          <span className="font-normal font-mono text-[10px] text-[#4D4D4D]">
+                          <span className="font-normal font-mono text-[10px] text-[#475467]">
                             ({targetShift?.name || 'Shift'} {targetShift?.startTime}-{targetShift?.endTime})
                           </span>
                         </span>
@@ -456,10 +456,10 @@ export default function ShiftInchargeDashboard() {
                         </span>
                       </div>
 
-                      <div className="text-[11px] text-[#4D4D4D] flex flex-wrap gap-x-4">
-                        <span>Swap Date: <strong className="text-[#171717] font-mono">{new Date(item.swapDate).toLocaleDateString()}</strong></span>
-                        {item.reason && <span>Reason: <em className="text-[#171717]">"{item.reason}"</em></span>}
-                        {item.managerComments && <span>Manager Note: <em className="text-[#0070F3]">"{item.managerComments}"</em></span>}
+                      <div className="text-[11px] text-[#475467] flex flex-wrap gap-x-4">
+                        <span>Swap Date: <strong className="text-[#101828] font-mono">{new Date(item.swapDate).toLocaleDateString()}</strong></span>
+                        {item.reason && <span>Reason: <em className="text-[#101828]">"{item.reason}"</em></span>}
+                        {item.managerComments && <span>Manager Note: <em className="text-[#1570EF]">"{item.managerComments}"</em></span>}
                       </div>
                     </div>
 
@@ -471,7 +471,7 @@ export default function ShiftInchargeDashboard() {
                           <button
                             onClick={() => handlePeerResponse(item._id, 'ACCEPT')}
                             disabled={actionLoadingId === item._id}
-                            className="px-3 py-1 bg-[#0070F3] hover:bg-[#0070F3] text-white text-[11px] font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
+                            className="px-3 py-1 bg-[#1570EF] hover:bg-[#1570EF] text-white text-[11px] font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
                           >
                             Accept Peer Swap
                           </button>
@@ -491,7 +491,7 @@ export default function ShiftInchargeDashboard() {
                           <button
                             onClick={() => handleManagerApproval(item._id, 'APPROVE')}
                             disabled={actionLoadingId === item._id}
-                            className="px-3.5 py-1.5 bg-[#0070F3] hover:bg-[#0070F3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-xs"
+                            className="px-3.5 py-1.5 bg-[#1570EF] hover:bg-[#1570EF] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-xs"
                           >
                             ✓ Authorize Shift Swap
                           </button>

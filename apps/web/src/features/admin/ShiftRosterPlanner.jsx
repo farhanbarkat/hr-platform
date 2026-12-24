@@ -137,50 +137,50 @@ export default function ShiftRosterPlanner() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 rounded-lg border border-[#EBEBEB] bg-white p-4 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 rounded-lg border border-[#E4E7EC] bg-white p-4 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <span className="text-[10px] font-mono uppercase tracking-widest text-[#4D4D4D]">ATTENDANCE & SHIFTS // RESOLVED ROSTER</span>
-          <h2 className="mt-1 text-xl font-serif font-bold text-[#171717]">Shift Roster Planner</h2>
+          <span className="text-[10px] font-mono uppercase tracking-widest text-[#475467]">ATTENDANCE & SHIFTS // RESOLVED ROSTER</span>
+          <h2 className="mt-1 text-xl font-serif font-bold text-[#101828]">Shift Roster Planner</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded border border-[#EBEBEB] bg-[#FAFAFA] p-1">
+          <div className="flex rounded border border-[#E4E7EC] bg-[#F8FAFC] p-1">
             {['WEEK', 'MONTH'].map((mode) => (
-              <button key={mode} type="button" onClick={() => setViewMode(mode)} className={`px-3 py-1.5 text-[10px] font-mono font-bold ${viewMode === mode ? 'bg-[#171717] text-white' : 'text-[#4D4D4D]'}`}>
+              <button key={mode} type="button" onClick={() => setViewMode(mode)} className={`px-3 py-1.5 text-[10px] font-mono font-bold ${viewMode === mode ? 'bg-[#101828] text-white' : 'text-[#475467]'}`}>
                 {mode === 'WEEK' ? 'WEEKLY VIEW (7 DAYS)' : 'MONTHLY VIEW (FULL MONTH)'}
               </button>
             ))}
           </div>
-          <button type="button" onClick={() => setAnchorDate(new Date())} className="rounded border border-[#EBEBEB] px-3 py-1.5 text-[10px] font-mono font-bold text-[#0070F3]">TODAY</button>
-          <button type="button" onClick={() => moveRange(-1)} className="rounded border border-[#EBEBEB] px-3 py-1.5 text-[10px] font-mono font-bold">&lt; PREV</button>
-          <button type="button" onClick={() => moveRange(1)} className="rounded border border-[#EBEBEB] px-3 py-1.5 text-[10px] font-mono font-bold">NEXT &gt;</button>
+          <button type="button" onClick={() => setAnchorDate(new Date())} className="rounded border border-[#E4E7EC] px-3 py-1.5 text-[10px] font-mono font-bold text-[#1570EF]">TODAY</button>
+          <button type="button" onClick={() => moveRange(-1)} className="rounded border border-[#E4E7EC] px-3 py-1.5 text-[10px] font-mono font-bold">&lt; PREV</button>
+          <button type="button" onClick={() => moveRange(1)} className="rounded border border-[#E4E7EC] px-3 py-1.5 text-[10px] font-mono font-bold">NEXT &gt;</button>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3">
-        <select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} className="rounded border border-[#EBEBEB] bg-white px-3 py-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#E4E7EC] bg-[#F8FAFC] p-3">
+        <select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} className="rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs">
           <option value="">All departments</option>
           {departments.map((department) => <option key={department._id} value={department._id}>{department.name}</option>)}
         </select>
         <div className="flex gap-2">
-          <button type="button" onClick={() => setBulkOpen(true)} className="rounded bg-[#0070F3] px-3 py-2 text-[10px] font-mono font-bold text-white">BULK ASSIGN ROSTER</button>
-          <button type="button" onClick={copyPreviousWeek} disabled={saving || viewMode !== 'WEEK'} className="rounded border border-[#EBEBEB] bg-white px-3 py-2 text-[10px] font-mono font-bold text-[#0070F3] disabled:opacity-50">COPY PREVIOUS WEEK</button>
+          <button type="button" onClick={() => setBulkOpen(true)} className="rounded bg-[#1570EF] px-3 py-2 text-[10px] font-mono font-bold text-white">BULK ASSIGN ROSTER</button>
+          <button type="button" onClick={copyPreviousWeek} disabled={saving || viewMode !== 'WEEK'} className="rounded border border-[#E4E7EC] bg-white px-3 py-2 text-[10px] font-mono font-bold text-[#1570EF] disabled:opacity-50">COPY PREVIOUS WEEK</button>
         </div>
       </div>
 
-      {feedback && <div className={`rounded border p-3 text-xs font-mono ${feedback.ok ? 'border-[#D3E5FF] bg-[#D3E5FF] text-[#0070F3]' : 'border-[#F7D4D6] bg-[#F7D4D6] text-[#EE0000]'}`}>{feedback.text}</div>}
+      {feedback && <div className={`rounded border p-3 text-xs font-mono ${feedback.ok ? 'border-[#EFF4FF] bg-[#EFF4FF] text-[#1570EF]' : 'border-[#F7D4D6] bg-[#F7D4D6] text-[#EE0000]'}`}>{feedback.text}</div>}
 
-      <div className="overflow-x-auto rounded-lg border border-[#EBEBEB] bg-white shadow-2xs">
+      <div className="overflow-x-auto rounded-lg border border-[#E4E7EC] bg-white shadow-2xs">
         <table className="min-w-full text-left text-xs">
-          <thead className="bg-[#FAFAFA] text-[10px] font-mono uppercase text-[#4D4D4D]">
-            <tr><th className="sticky left-0 z-10 min-w-48 border-r border-[#EBEBEB] bg-[#FAFAFA] px-3 py-3">Employee</th>{(roster.dates || []).map((date) => <th key={date} className="min-w-32 border-r border-[#EBEBEB] px-2 py-3 text-center">{new Date(`${date}T00:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric' })}</th>)}</tr>
+          <thead className="bg-[#F8FAFC] text-[10px] font-mono uppercase text-[#475467]">
+            <tr><th className="sticky left-0 z-10 min-w-48 border-r border-[#E4E7EC] bg-[#F8FAFC] px-3 py-3">Employee</th>{(roster.dates || []).map((date) => <th key={date} className="min-w-32 border-r border-[#E4E7EC] px-2 py-3 text-center">{new Date(`${date}T00:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric' })}</th>)}</tr>
           </thead>
-          <tbody className="divide-y divide-[#F5F5F5]">
-            {loading ? <tr><td colSpan={(roster.dates || []).length + 1} className="p-8 text-center font-mono text-[#4D4D4D]">Loading resolved schedules...</td></tr> : (roster.employees || []).map(({ employee, schedule }) => (
+          <tbody className="divide-y divide-[#F2F4F7]">
+            {loading ? <tr><td colSpan={(roster.dates || []).length + 1} className="p-8 text-center font-mono text-[#475467]">Loading resolved schedules...</td></tr> : (roster.employees || []).map(({ employee, schedule }) => (
               <tr key={employee._id}>
-                <td className="sticky left-0 z-10 border-r border-[#EBEBEB] bg-white px-3 py-3"><strong>{employeeName(employee)}</strong><span className="block text-[10px] text-[#4D4D4D]">{employee.designation || employee.employeeId}</span></td>
+                <td className="sticky left-0 z-10 border-r border-[#E4E7EC] bg-white px-3 py-3"><strong>{employeeName(employee)}</strong><span className="block text-[10px] text-[#475467]">{employee.designation || employee.employeeId}</span></td>
                 {(roster.dates || []).map((date) => {
                   const value = schedule[date] || {};
-                  return <td key={date} className="border-r border-[#F5F5F5] p-1.5"><button type="button" onClick={() => setCell({ employeeId: employee._id, date, shiftId: value.shiftId || '', isDayOff: value.isDayOff || false, customStartTime: value.startTime || '', customEndTime: value.endTime || '', notes: value.notes || '' })} className={`min-h-16 w-full rounded border p-2 text-left ${value.isDayOff ? 'border-[#EBEBEB] bg-[#FAFAFA] text-[#4D4D4D]' : value.source === 'ROSTER' ? 'border-[#D3E5FF] bg-[#D3E5FF] text-[#0070F3]' : 'border-[#D3E5FF] bg-[#D3E5FF] text-[#0761D1]'}`}><span className="block text-[9px] font-mono font-bold">{value.isDayOff ? 'OFF' : value.shiftName || 'UNASSIGNED'}</span><span className="block text-[9px] font-mono">{value.isDayOff ? 'Chutti' : `${value.startTime || '--:--'}-${value.endTime || '--:--'}`}</span>{value.source === 'ROSTER' && <span className="mt-1 block text-[8px] uppercase">Override</span>}</button></td>;
+                  return <td key={date} className="border-r border-[#F2F4F7] p-1.5"><button type="button" onClick={() => setCell({ employeeId: employee._id, date, shiftId: value.shiftId || '', isDayOff: value.isDayOff || false, customStartTime: value.startTime || '', customEndTime: value.endTime || '', notes: value.notes || '' })} className={`min-h-16 w-full rounded border p-2 text-left ${value.isDayOff ? 'border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]' : value.source === 'ROSTER' ? 'border-[#EFF4FF] bg-[#EFF4FF] text-[#1570EF]' : 'border-[#EFF4FF] bg-[#EFF4FF] text-[#175CD3]'}`}><span className="block text-[9px] font-mono font-bold">{value.isDayOff ? 'OFF' : value.shiftName || 'UNASSIGNED'}</span><span className="block text-[9px] font-mono">{value.isDayOff ? 'Chutti' : `${value.startTime || '--:--'}-${value.endTime || '--:--'}`}</span>{value.source === 'ROSTER' && <span className="mt-1 block text-[8px] uppercase">Override</span>}</button></td>;
                 })}
               </tr>
             ))}
@@ -190,24 +190,24 @@ export default function ShiftRosterPlanner() {
 
       {cell && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <form onSubmit={saveCell} className="w-full max-w-md space-y-4 rounded-lg border border-[#EBEBEB] bg-white p-5 shadow-2xl">
-            <div className="flex items-center justify-between"><h3 className="font-serif font-bold text-[#171717]">Override {cell.date}</h3><button type="button" onClick={() => setCell(null)} className="text-xl text-[#4D4D4D]">&times;</button></div>
+          <form onSubmit={saveCell} className="w-full max-w-md space-y-4 rounded-lg border border-[#E4E7EC] bg-white p-5 shadow-2xl">
+            <div className="flex items-center justify-between"><h3 className="font-serif font-bold text-[#101828]">Override {cell.date}</h3><button type="button" onClick={() => setCell(null)} className="text-xl text-[#475467]">&times;</button></div>
             <label className="flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={cell.isDayOff} onChange={(event) => setCell({ ...cell, isDayOff: event.target.checked })} /> Day Off (Chutti)</label>
-            {!cell.isDayOff && <><select value={cell.shiftId} onChange={(event) => setCell({ ...cell, shiftId: event.target.value })} className="w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs"><option value="">Use custom/default timing</option>{shifts.map((shift) => <option key={shift._id} value={shift._id}>{shift.name} ({shift.startTime}-{shift.endTime})</option>)}</select><div className="grid grid-cols-2 gap-3"><input type="time" value={cell.customStartTime} onChange={(event) => setCell({ ...cell, customStartTime: event.target.value })} className="rounded border border-[#EBEBEB] px-3 py-2 font-mono text-xs" /><input type="time" value={cell.customEndTime} onChange={(event) => setCell({ ...cell, customEndTime: event.target.value })} className="rounded border border-[#EBEBEB] px-3 py-2 font-mono text-xs" /></div></>}
-            <input value={cell.notes} onChange={(event) => setCell({ ...cell, notes: event.target.value })} placeholder="Notes (optional)" className="w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs" />
-            <button type="submit" disabled={saving} className="w-full rounded bg-[#0070F3] px-4 py-2 font-mono text-xs font-bold text-white disabled:opacity-50">SAVE OVERRIDE</button>
+            {!cell.isDayOff && <><select value={cell.shiftId} onChange={(event) => setCell({ ...cell, shiftId: event.target.value })} className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs"><option value="">Use custom/default timing</option>{shifts.map((shift) => <option key={shift._id} value={shift._id}>{shift.name} ({shift.startTime}-{shift.endTime})</option>)}</select><div className="grid grid-cols-2 gap-3"><input type="time" value={cell.customStartTime} onChange={(event) => setCell({ ...cell, customStartTime: event.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 font-mono text-xs" /><input type="time" value={cell.customEndTime} onChange={(event) => setCell({ ...cell, customEndTime: event.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 font-mono text-xs" /></div></>}
+            <input value={cell.notes} onChange={(event) => setCell({ ...cell, notes: event.target.value })} placeholder="Notes (optional)" className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs" />
+            <button type="submit" disabled={saving} className="w-full rounded bg-[#1570EF] px-4 py-2 font-mono text-xs font-bold text-white disabled:opacity-50">SAVE OVERRIDE</button>
           </form>
         </div>
       )}
 
       {bulkOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <form onSubmit={bulkAssign} className="w-full max-w-md space-y-4 rounded-lg border border-[#EBEBEB] bg-white p-5 shadow-2xl">
-            <h3 className="font-serif font-bold text-[#171717]">Bulk Assign {rangeStart} to {rangeEnd}</h3>
-            <select value={bulkShiftId} disabled={bulkDayOff} onChange={(event) => setBulkShiftId(event.target.value)} className="w-full rounded border border-[#EBEBEB] px-3 py-2 text-xs"><option value="">Select shift...</option>{shifts.map((shift) => <option key={shift._id} value={shift._id}>{shift.name}</option>)}</select>
+          <form onSubmit={bulkAssign} className="w-full max-w-md space-y-4 rounded-lg border border-[#E4E7EC] bg-white p-5 shadow-2xl">
+            <h3 className="font-serif font-bold text-[#101828]">Bulk Assign {rangeStart} to {rangeEnd}</h3>
+            <select value={bulkShiftId} disabled={bulkDayOff} onChange={(event) => setBulkShiftId(event.target.value)} className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs"><option value="">Select shift...</option>{shifts.map((shift) => <option key={shift._id} value={shift._id}>{shift.name}</option>)}</select>
             <label className="flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={bulkDayOff} onChange={(event) => setBulkDayOff(event.target.checked)} /> Mark selected employees OFF</label>
-            <div className="max-h-40 overflow-y-auto rounded border border-[#EBEBEB]">{(roster.employees || []).map(({ employee }) => <label key={employee._id} className="flex gap-2 border-b border-[#F5F5F5] px-3 py-2 text-xs"><input type="checkbox" checked={selectedEmployeeIds.includes(employee._id)} onChange={() => setSelectedEmployeeIds((current) => current.includes(employee._id) ? current.filter((id) => id !== employee._id) : [...current, employee._id])} />{employeeName(employee)}</label>)}</div>
-            <div className="flex justify-end gap-2"><button type="button" onClick={() => setBulkOpen(false)} className="rounded border border-[#EBEBEB] px-4 py-2 text-xs">CANCEL</button><button type="submit" disabled={saving || selectedEmployeeIds.length === 0 || (!bulkShiftId && !bulkDayOff)} className="rounded bg-[#0070F3] px-4 py-2 font-mono text-xs font-bold text-white disabled:opacity-50">ASSIGN ROSTER</button></div>
+            <div className="max-h-40 overflow-y-auto rounded border border-[#E4E7EC]">{(roster.employees || []).map(({ employee }) => <label key={employee._id} className="flex gap-2 border-b border-[#F2F4F7] px-3 py-2 text-xs"><input type="checkbox" checked={selectedEmployeeIds.includes(employee._id)} onChange={() => setSelectedEmployeeIds((current) => current.includes(employee._id) ? current.filter((id) => id !== employee._id) : [...current, employee._id])} />{employeeName(employee)}</label>)}</div>
+            <div className="flex justify-end gap-2"><button type="button" onClick={() => setBulkOpen(false)} className="rounded border border-[#E4E7EC] px-4 py-2 text-xs">CANCEL</button><button type="submit" disabled={saving || selectedEmployeeIds.length === 0 || (!bulkShiftId && !bulkDayOff)} className="rounded bg-[#1570EF] px-4 py-2 font-mono text-xs font-bold text-white disabled:opacity-50">ASSIGN ROSTER</button></div>
           </form>
         </div>
       )}

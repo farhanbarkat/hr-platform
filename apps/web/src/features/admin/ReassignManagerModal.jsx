@@ -83,20 +83,20 @@ export default function ReassignManagerModal({ employees, initialOldManagerId = 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-[#EBEBEB] bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#EBEBEB] bg-[#FAFAFA] px-6 py-4">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-[#E4E7EC] bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[#E4E7EC] bg-[#F8FAFC] px-6 py-4">
           <div>
-            <span className="text-[10px] font-mono uppercase tracking-widest text-[#4D4D4D]">ORG CONTROL // HIERARCHY TRANSFER</span>
-            <h2 className="mt-1 text-lg font-serif font-bold text-[#171717]">Reassign Manager</h2>
+            <span className="text-[10px] font-mono uppercase tracking-widest text-[#475467]">ORG CONTROL // HIERARCHY TRANSFER</span>
+            <h2 className="mt-1 text-lg font-serif font-bold text-[#101828]">Reassign Manager</h2>
           </div>
-          <button type="button" onClick={onClose} className="p-1 text-xl text-[#4D4D4D] hover:text-[#171717]">&times;</button>
+          <button type="button" onClick={onClose} className="p-1 text-xl text-[#475467] hover:text-[#101828]">&times;</button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5 p-6 text-xs">
           {error && <div className="rounded border border-[#F7D4D6] bg-[#F7D4D6] p-3 font-mono text-[#EE0000]">{error}</div>}
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="font-mono text-[10px] font-bold uppercase text-[#4D4D4D]">
+            <label className="font-mono text-[10px] font-bold uppercase text-[#475467]">
               Source (old manager)
               <select
                 value={oldManagerId}
@@ -106,18 +106,18 @@ export default function ReassignManagerModal({ employees, initialOldManagerId = 
                   setReports([]);
                   setSelectedIds([]);
                 }}
-                className="mt-1 w-full rounded border border-[#EBEBEB] bg-white px-3 py-2 text-xs font-sans normal-case text-[#171717]"
+                className="mt-1 w-full rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-sans normal-case text-[#101828]"
               >
                 <option value="">Select current manager...</option>
                 {managers.map((manager) => <option key={manager._id} value={manager._id}>{employeeName(manager)}</option>)}
               </select>
             </label>
-            <label className="font-mono text-[10px] font-bold uppercase text-[#4D4D4D]">
+            <label className="font-mono text-[10px] font-bold uppercase text-[#475467]">
               Target (new manager)
               <select
                 value={newManagerId}
                 onChange={(event) => setNewManagerId(event.target.value)}
-                className="mt-1 w-full rounded border border-[#EBEBEB] bg-white px-3 py-2 text-xs font-sans normal-case text-[#171717]"
+                className="mt-1 w-full rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-sans normal-case text-[#101828]"
               >
                 <option value="">Select replacement manager...</option>
                 {managers.filter((manager) => manager._id !== oldManagerId).map((manager) => (
@@ -127,43 +127,43 @@ export default function ReassignManagerModal({ employees, initialOldManagerId = 
             </label>
           </div>
 
-          <div className="rounded-lg border border-[#D3E5FF] bg-[#D3E5FF] p-4">
+          <div className="rounded-lg border border-[#EFF4FF] bg-[#EFF4FF] p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="font-bold text-[#171717]">
+                <p className="font-bold text-[#101828]">
                   {transferCount} Direct Reports will be transferred
                 </p>
-                <p className="mt-1 text-[11px] text-[#4D4D4D]">
+                <p className="mt-1 text-[11px] text-[#475467]">
                   Select individual employees below or transfer the complete preview.
                 </p>
               </div>
-              <span className="rounded-full bg-[#0070F3] px-2.5 py-1 font-mono text-[10px] font-bold text-white">{reports.length}</span>
+              <span className="rounded-full bg-[#1570EF] px-2.5 py-1 font-mono text-[10px] font-bold text-white">{reports.length}</span>
             </div>
           </div>
 
-          <div className="max-h-56 overflow-y-auto rounded border border-[#EBEBEB]">
+          <div className="max-h-56 overflow-y-auto rounded border border-[#E4E7EC]">
             {loadingReports ? (
-              <p className="p-5 text-center font-mono text-[#4D4D4D]">Loading direct reports...</p>
+              <p className="p-5 text-center font-mono text-[#475467]">Loading direct reports...</p>
             ) : reports.length === 0 ? (
-              <p className="p-5 text-center font-mono text-[#4D4D4D]">No active direct reports found.</p>
+              <p className="p-5 text-center font-mono text-[#475467]">No active direct reports found.</p>
             ) : reports.map((employee) => (
-              <label key={employee._id} className="flex cursor-pointer items-center gap-3 border-b border-[#F5F5F5] px-4 py-2.5 last:border-0 hover:bg-[#FAFAFA]">
+              <label key={employee._id} className="flex cursor-pointer items-center gap-3 border-b border-[#F2F4F7] px-4 py-2.5 last:border-0 hover:bg-[#F8FAFC]">
                 <input type="checkbox" checked={selectedIds.includes(employee._id)} onChange={() => toggleEmployee(employee._id)} />
                 <span className="flex-1">
-                  <span className="block font-bold text-[#171717]">{employeeName(employee)}</span>
-                  <span className="text-[10px] text-[#4D4D4D]">{employee.designation || 'Employee'} · {employee.employeeCode || 'No code'}</span>
+                  <span className="block font-bold text-[#101828]">{employeeName(employee)}</span>
+                  <span className="text-[10px] text-[#475467]">{employee.designation || 'Employee'} · {employee.employeeCode || 'No code'}</span>
                 </span>
               </label>
             ))}
           </div>
 
-          <div className="rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3 font-mono text-xs text-[#171717]">
+          <div className="rounded border border-[#E4E7EC] bg-[#F8FAFC] p-3 font-mono text-xs text-[#101828]">
             Transferring <strong>{transferCount} employees</strong> from <strong>{oldManager ? employeeName(oldManager) : '—'}</strong> to <strong>{newManager ? employeeName(newManager) : '—'}</strong>.
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-[#EBEBEB] pt-4">
-            <button type="button" onClick={onClose} className="rounded border border-[#EBEBEB] bg-white px-4 py-2 font-mono text-xs font-bold text-[#171717]">CANCEL</button>
-            <button type="submit" disabled={submitting || loadingReports || reports.length === 0} className="rounded bg-[#0070F3] px-4 py-2 font-mono text-xs font-bold text-white disabled:opacity-50">
+          <div className="flex justify-end gap-2 border-t border-[#E4E7EC] pt-4">
+            <button type="button" onClick={onClose} className="rounded border border-[#E4E7EC] bg-white px-4 py-2 font-mono text-xs font-bold text-[#101828]">CANCEL</button>
+            <button type="submit" disabled={submitting || loadingReports || reports.length === 0} className="rounded bg-[#1570EF] px-4 py-2 font-mono text-xs font-bold text-white disabled:opacity-50">
               {submitting ? 'TRANSFERRING...' : 'CONFIRM TRANSFER'}
             </button>
           </div>

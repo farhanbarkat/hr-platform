@@ -18,13 +18,13 @@ export default function PlatformTelemetry() {
     activeIncidents: '0 Critical Incidents',
     months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
     trendSeries: [
-      { name: 'Active Companies', color: '#0070F3', data: [15, 18, 22, 26, 30, 34, 38, 41, 44, 46, 47, 48] },
-      { name: 'Total Headcount', color: '#171717', data: [800, 950, 1200, 1500, 1900, 2300, 2700, 3100, 3400, 3650, 3750, 3842] },
+      { name: 'Active Companies', color: '#1570EF', data: [15, 18, 22, 26, 30, 34, 38, 41, 44, 46, 47, 48] },
+      { name: 'Total Headcount', color: '#101828', data: [800, 950, 1200, 1500, 1900, 2300, 2700, 3100, 3400, 3650, 3750, 3842] },
     ],
     planDistribution: [
-      { label: 'Starter', value: 25, percent: '25%', color: '#4D4D4D' },
-      { label: 'Business Pro', value: 55, percent: '55%', color: '#0070F3' },
-      { label: 'Custom Enterprise', value: 20, percent: '20%', color: '#171717' },
+      { label: 'Starter', value: 25, percent: '25%', color: '#475467' },
+      { label: 'Business Pro', value: 55, percent: '55%', color: '#1570EF' },
+      { label: 'Custom Enterprise', value: 20, percent: '20%', color: '#101828' },
     ],
     auditLogs: [],
   });
@@ -109,7 +109,7 @@ export default function PlatformTelemetry() {
       key: 'timestamp',
       label: 'TIMESTAMP',
       render: (val) => (
-        <span className="font-mono text-[11px] text-[#171717] tracking-tight">
+        <span className="font-mono text-[11px] text-[#101828] tracking-tight">
           [{val}]
         </span>
       ),
@@ -119,10 +119,10 @@ export default function PlatformTelemetry() {
       label: 'ACTOR',
       render: (_, row) => (
         <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded-full bg-[#171717] text-[#FAFAFA] font-mono text-[9px] font-bold flex items-center justify-center">
+          <div className="w-6 h-6 rounded-full bg-[#101828] text-[#F8FAFC] font-mono text-[9px] font-bold flex items-center justify-center">
             {row.actorInitials}
           </div>
-          <span className="font-sans text-xs text-[#171717] font-medium">
+          <span className="font-sans text-xs text-[#101828] font-medium">
             {row.actorName}
           </span>
         </div>
@@ -131,7 +131,7 @@ export default function PlatformTelemetry() {
     {
       key: 'tenant',
       label: 'TENANT NAME',
-      render: (val) => <span className="text-xs text-[#171717]">{val}</span>,
+      render: (val) => <span className="text-xs text-[#101828]">{val}</span>,
     },
     {
       key: 'event',
@@ -146,7 +146,7 @@ export default function PlatformTelemetry() {
         <button
           type="button"
           onClick={() => navigate('/super-admin/tenants')}
-          className="text-xs font-mono font-medium text-[#0070F3] hover:text-[#0761D1] hover:underline cursor-pointer"
+          className="text-xs font-mono font-medium text-[#1570EF] hover:text-[#175CD3] hover:underline cursor-pointer"
         >
           View Tenant
         </button>
@@ -172,21 +172,21 @@ export default function PlatformTelemetry() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-[26px] font-bold tracking-tight text-[#171717]">
+            <h1 className="text-[26px] font-bold tracking-tight text-[#101828]">
               Platform Telemetry & Overview
             </h1>
             {loading && (
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FFEFCF] border border-[#FFEFCF] text-[#0761D1] animate-pulse">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FFEFCF] border border-[#FFEFCF] text-[#175CD3] animate-pulse">
                 SYNCING...
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2 text-xs font-mono text-[#4D4D4D] mt-1">
-            <svg className="w-3.5 h-3.5 text-[#4D4D4D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="flex items-center gap-2 text-xs font-mono text-[#475467] mt-1">
+            <svg className="w-3.5 h-3.5 text-[#475467]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <span>UTC: {clock.utc}</span>
-            <span className="text-[#EBEBEB]">|</span>
+            <span className="text-[#E4E7EC]">|</span>
             <span>PKT: {clock.pkt}</span>
           </div>
         </div>
@@ -195,7 +195,7 @@ export default function PlatformTelemetry() {
         <button
           type="button"
           onClick={() => navigate('/super-admin/tenants', { state: { openOnboardModal: true } })}
-          className="inline-flex items-center gap-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-medium px-4 py-2.5 rounded-[4px] shadow-2xs transition-all cursor-pointer"
+          className="inline-flex items-center gap-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-medium px-4 py-2.5 rounded-[4px] shadow-2xs transition-all cursor-pointer"
         >
           <span className="text-sm font-bold leading-none">+</span>
           <span>Onboard New Company</span>
@@ -207,34 +207,34 @@ export default function PlatformTelemetry() {
         {/* Card 1: Active Tenants */}
         <div
           style={notchStyle}
-          className="p-5 bg-white border border-[#EBEBEB] rounded-[2px] shadow-2xs flex flex-col justify-between h-[126px]"
+          className="p-5 bg-white border border-[#E4E7EC] rounded-[2px] shadow-2xs flex flex-col justify-between h-[126px]"
         >
-          <span className="text-[11px] font-mono tracking-wider uppercase text-[#4D4D4D]">
+          <span className="text-[11px] font-mono tracking-wider uppercase text-[#475467]">
             Total Active Tenants
           </span>
           <div className="flex items-center gap-3">
-            <span className="text-3xl font-bold font-mono text-[#171717] tracking-tight">
+            <span className="text-3xl font-bold font-mono text-[#101828] tracking-tight">
               {metrics.totalActiveTenants}
             </span>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-[3px] text-[10px] font-mono font-medium bg-[#0070F3]/10 text-[#0070F3] border border-[#0070F3]/30">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-[3px] text-[10px] font-mono font-medium bg-[#1570EF]/10 text-[#1570EF] border border-[#1570EF]/30">
               {metrics.tenantGrowth}
             </span>
           </div>
-          <span className="text-[10px] text-[#4D4D4D] font-sans">Live Database Sync</span>
+          <span className="text-[10px] text-[#475467] font-sans">Live Database Sync</span>
         </div>
 
         {/* Card 2: Aggregate Headcount */}
         <div
           style={notchStyle}
-          className="p-5 bg-white border border-[#EBEBEB] rounded-[2px] shadow-2xs flex flex-col justify-between h-[126px]"
+          className="p-5 bg-white border border-[#E4E7EC] rounded-[2px] shadow-2xs flex flex-col justify-between h-[126px]"
         >
-          <span className="text-[11px] font-mono tracking-wider uppercase text-[#4D4D4D]">
+          <span className="text-[11px] font-mono tracking-wider uppercase text-[#475467]">
             Aggregate Platform Headcount
           </span>
-          <span className="text-3xl font-bold font-mono text-[#171717] tracking-tight">
+          <span className="text-3xl font-bold font-mono text-[#101828] tracking-tight">
             {Number(metrics.totalHeadcount).toLocaleString()}
           </span>
-          <span className="text-[11px] text-[#4D4D4D] font-sans truncate">
+          <span className="text-[11px] text-[#475467] font-sans truncate">
             Active across all organizations
           </span>
         </div>
@@ -242,36 +242,36 @@ export default function PlatformTelemetry() {
         {/* Card 3: Monthly Run-Rate */}
         <div
           style={notchStyle}
-          className="p-5 bg-white border border-[#EBEBEB] rounded-[2px] shadow-2xs flex flex-col justify-between h-[126px]"
+          className="p-5 bg-white border border-[#E4E7EC] rounded-[2px] shadow-2xs flex flex-col justify-between h-[126px]"
         >
-          <span className="text-[11px] font-mono tracking-wider uppercase text-[#4D4D4D]">
+          <span className="text-[11px] font-mono tracking-wider uppercase text-[#475467]">
             Gross Monthly Invoiced Run-Rate
           </span>
           <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold font-mono text-[#171717] tracking-tight">
+            <span className="text-2xl font-bold font-mono text-[#101828] tracking-tight">
               {metrics.grossRunRate}
             </span>
           </div>
-          <span className="text-[11px] text-[#4D4D4D] font-sans">Current billing cycle</span>
+          <span className="text-[11px] text-[#475467] font-sans">Current billing cycle</span>
         </div>
 
         {/* Card 4: Platform Health */}
         <div
           style={notchStyle}
-          className="p-5 bg-white border border-[#EBEBEB] rounded-[2px] shadow-2xs flex flex-col justify-between h-[126px]"
+          className="p-5 bg-white border border-[#E4E7EC] rounded-[2px] shadow-2xs flex flex-col justify-between h-[126px]"
         >
-          <span className="text-[11px] font-mono tracking-wider uppercase text-[#4D4D4D]">
+          <span className="text-[11px] font-mono tracking-wider uppercase text-[#475467]">
             Platform Health
           </span>
           <div className="flex items-center gap-3">
-            <span className="text-3xl font-bold font-mono text-[#171717] tracking-tight">
+            <span className="text-3xl font-bold font-mono text-[#101828] tracking-tight">
               {metrics.platformHealth}
             </span>
             <span className="inline-flex items-center px-2 py-0.5 rounded-[3px] text-[10px] font-mono font-medium bg-[#EE0000]/10 text-[#EE0000] border border-[#EE0000]/30 text-center leading-tight">
               {metrics.activeIncidents}
             </span>
           </div>
-          <span className="text-[10px] text-[#4D4D4D] font-sans">Target SLA 99.90%</span>
+          <span className="text-[10px] text-[#475467] font-sans">Target SLA 99.90%</span>
         </div>
       </div>
 
@@ -294,7 +294,7 @@ export default function PlatformTelemetry() {
 
       {/* Recent Critical Audit Activity Table */}
       <div className="space-y-3 pt-2">
-        <h3 className="text-xs font-mono font-bold tracking-wider text-[#171717] uppercase">
+        <h3 className="text-xs font-mono font-bold tracking-wider text-[#101828] uppercase">
           Recent Critical Audit Activity
         </h3>
         <DataTable

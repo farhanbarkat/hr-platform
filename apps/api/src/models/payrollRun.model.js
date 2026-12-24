@@ -81,6 +81,12 @@ const payrollRunSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Company-local instant is not stored; approval requires this timestamp to
+    // fall on a day after the payroll month has ended.
+    calculatedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

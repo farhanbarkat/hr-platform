@@ -56,8 +56,8 @@ export default function LoginScreen() {
             setCipherSuite(res.data.tlsStandard);
           }
         } else if (isMounted) {
-          setIsSystemOperational(true);
-          setNodeRegion('NODE-PRIMARY-01');
+          setIsSystemOperational(false);
+          setNodeRegion('Unavailable');
         }
       } catch {
         if (isMounted) {
@@ -223,71 +223,69 @@ export default function LoginScreen() {
   };
 
   return (
-    <div className="min-h-screen w-screen bg-[#FAFAFA] flex flex-col items-center justify-center p-4 font-sans text-[#171717] selection:bg-[#0070F3]/20">
-      {/* Login Card */}
-      <div className="w-full max-w-[460px] bg-white rounded-lg border border-[#EBEBEB] shadow-sm overflow-hidden relative">
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#171717] via-[#0070F3] to-[#171717]" />
+    <div className="auth-screen min-h-screen bg-[#F4F7FB] text-[#101828] lg:grid lg:grid-cols-[minmax(320px,0.92fr)_minmax(420px,1.08fr)]">
+      <aside className="hidden lg:flex flex-col justify-between bg-[#0B1220] px-12 py-12 text-white">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1570EF] text-sm font-semibold">OD</div>
+            <div>
+              <p className="text-sm font-semibold tracking-tight">OpsDeck</p>
+              <p className="text-xs text-[#98A2B3]">People, time, and pay</p>
+            </div>
+          </div>
+          <h2 className="mt-16 max-w-md text-4xl font-semibold leading-tight tracking-tight">
+            One workspace for attendance, leave, and payroll.
+          </h2>
+          <p className="mt-4 max-w-sm text-sm leading-6 text-[#D0D5DD]">
+            Sign in with your company account. Your role decides which desks you can open.
+          </p>
+        </div>
+        <div className="space-y-3 text-sm text-[#D0D5DD]">
+          <p>Attendance stays tied to the company day.</p>
+          <p>Leave and expenses follow manager, then HR.</p>
+          <p>Payslips open only after payroll is approved.</p>
+        </div>
+      </aside>
 
-        <div className="p-8 sm:p-10 space-y-6">
-          {/* Header */}
-          <div className="flex items-center justify-between">
+      <div className="flex min-h-screen items-center justify-center px-4 py-8 sm:px-8">
+      <div className="w-full max-w-[440px] rounded-2xl border border-[#E4E7EC] bg-white p-6 shadow-[0_18px_50px_rgba(16,24,40,0.08)] sm:p-8">
+        <div className="space-y-5">
+          <div className="flex items-center justify-between lg:hidden">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded bg-[#171717] text-white flex items-center justify-center shadow-xs">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M12 1L2 6v2h20V6L12 1zm-7 9v8h2v-8H5zm5 0v8h2v-8h-2zm5 0v8h2v-8h-2zm5 0v8h2v-8h-2zM2 20v2h20v-2H2z" />
-                </svg>
-              </div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1570EF] text-sm font-semibold text-white">OD</div>
               <div>
-                <h2 className="text-xs font-bold tracking-wider font-mono uppercase text-[#171717] leading-none">
-                  OPSDECK
-                </h2>
-                <span className="text-[10px] font-mono text-[#4D4D4D] uppercase tracking-wider block mt-1">
-                  PEOPLE / TIME / PAY
-                </span>
+                <p className="text-sm font-semibold">OpsDeck</p>
+                <p className="text-xs text-[#667085]">People, time, and pay</p>
               </div>
             </div>
-
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#FAFAFA] border border-[#F5F5F5] text-[11px] font-mono text-[#4D4D4D]">
-              <svg className="w-3.5 h-3.5 text-[#0070F3]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-              <span>{step === 'OTP' ? '// 2FA CHALLENGE' : '// SECURE AUTH'}</span>
-            </div>
           </div>
 
-          {/* Title Area */}
-          <div className="space-y-1 pt-1">
-            <h1 className="text-2xl font-bold tracking-tight text-[#171717]">
-              {step === 'OTP' ? 'Enter Security Code' : 'Sign In to Workspace'}
+          <div>
+            <h1 className="text-[28px] font-semibold tracking-tight text-[#101828]">
+              {step === 'OTP' ? 'Enter security code' : 'Sign in'}
             </h1>
-            <p className="text-xs text-[#4D4D4D] leading-relaxed">
+            <p className="mt-2 text-sm leading-6 text-[#475467]">
               {step === 'OTP'
-                ? `Enter the 6-digit authentication token from your authenticator app for ${email}.`
-                : 'Enter your registered organization email and password to access your portal.'}
+                ? `Enter the 6-digit code from your authenticator app for ${email}.`
+                : 'Use your organization email and password.'}
             </p>
           </div>
 
-          {/* MFA Informational Notice */}
-          <div className="p-3.5 bg-[#FFFFFF] border border-[#FFEFCF] rounded-md flex items-start gap-3">
-            <svg className="w-4 h-4 text-[#0070F3] shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-            </svg>
-            <p className="text-[11px] font-mono text-[#AB570A] leading-snug">
-              {step === 'OTP'
-                ? 'Time-sensitive token. Code updates every 30 seconds for security compliance.'
-                : 'Multi-factor challenge may be prompted for external network sessions.'}
-            </p>
+          <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-3.5 py-3 text-sm leading-5 text-[#475467]">
+            {step === 'OTP'
+              ? 'The code refreshes every 30 seconds.'
+              : 'A second verification step may appear after your password.'}
           </div>
 
           {notice && !errorMessage && (
-            <div role="status" className="p-3 bg-[#0070F3]/10 border border-[#0070F3]/30 rounded text-xs text-[#0050B3]">
+            <div role="status" className="p-3 bg-[#1570EF]/10 border border-[#1570EF]/30 rounded text-xs text-[#175CD3]">
               {notice}
             </div>
           )}
 
           {errorMessage && (
-            <div className="p-3 bg-[#EE0000]/10 border border-[#EE0000]/30 rounded text-xs font-mono text-[#EE0000]">
-              ⚠️ {errorMessage}
+            <div className="rounded-xl border border-[#FECDCA] bg-[#FEF3F2] p-3 text-sm text-[#B42318]">
+              {errorMessage}
             </div>
           )}
 
@@ -295,11 +293,11 @@ export default function LoginScreen() {
           {step === 'CREDENTIALS' && (
             <form onSubmit={handleCredentialsSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-mono font-semibold uppercase text-[#4D4D4D]">
-                  WORK EMAIL
+                <label className="block text-sm font-medium text-[#344054]">
+                  Work email
                 </label>
                 <div className="relative flex items-center">
-                  <span className="absolute left-3.5 text-[#4D4D4D]">
+                  <span className="absolute left-3.5 text-[#475467]">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                     </svg>
@@ -310,26 +308,26 @@ export default function LoginScreen() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@organization.com"
-                    className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-[#EBEBEB] rounded-md text-xs text-[#171717] placeholder-[#888888] focus:outline-none focus:border-[#0070F3] focus:ring-1 focus:ring-[#0070F3] transition-all font-mono"
+                    className="w-full rounded-xl border border-[#D0D5DD] bg-white py-3 pl-10 pr-3.5 text-sm text-[#101828] placeholder-[#98A2B3] outline-none transition focus:border-[#1570EF] focus:ring-4 focus:ring-[#1570EF]/15"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-[11px] font-mono font-semibold uppercase text-[#4D4D4D]">
-                    PASSWORD
+                  <label className="block text-sm font-medium text-[#344054]">
+                    Password
                   </label>
                   <button
                     type="button"
                     onClick={() => navigate('/forgot-password')}
-                    className="text-xs font-medium text-[#0070F3] hover:underline cursor-pointer"
+                    className="text-xs font-medium text-[#1570EF] hover:underline cursor-pointer"
                   >
                     Forgot password?
                   </button>
                 </div>
                 <div className="relative flex items-center">
-                  <span className="absolute left-3.5 text-[#4D4D4D]">
+                  <span className="absolute left-3.5 text-[#475467]">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
                     </svg>
@@ -340,12 +338,12 @@ export default function LoginScreen() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="w-full pl-10 pr-10 py-2.5 bg-white border border-[#EBEBEB] rounded-md text-xs text-[#171717] placeholder-[#888888] focus:outline-none focus:border-[#0070F3] focus:ring-1 focus:ring-[#0070F3] transition-all font-mono"
+                    className="w-full rounded-xl border border-[#D0D5DD] bg-white py-3 pl-10 pr-10 text-sm text-[#101828] placeholder-[#98A2B3] outline-none transition focus:border-[#1570EF] focus:ring-4 focus:ring-[#1570EF]/15"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 text-[#4D4D4D] hover:text-[#171717] cursor-pointer"
+                    className="absolute right-3.5 text-[#475467] hover:text-[#101828] cursor-pointer"
                   >
                     {showPassword ? (
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -367,9 +365,9 @@ export default function LoginScreen() {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded border-[#EBEBEB] text-[#0070F3] focus:ring-[#0070F3] cursor-pointer"
+                  className="w-4 h-4 rounded border-[#E4E7EC] text-[#1570EF] focus:ring-[#1570EF] cursor-pointer"
                 />
-                <label htmlFor="remember" className="text-xs text-[#4D4D4D] cursor-pointer select-none">
+                <label htmlFor="remember" className="text-xs text-[#475467] cursor-pointer select-none">
                   Keep me signed in on this device (30 days)
                 </label>
               </div>
@@ -377,17 +375,16 @@ export default function LoginScreen() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-2 py-3 px-4 bg-[#0070F3] hover:bg-[#0761D1] active:scale-[0.99] text-white text-xs font-mono font-semibold rounded-md shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="mt-2 flex w-full cursor-pointer items-center justify-center rounded-xl bg-[#1570EF] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#175CD3] disabled:opacity-60"
               >
-                <span>{loading ? 'Authenticating Enclave...' : 'Sign In'}</span>
-                {!loading && <span>&rarr;</span>}
+                {loading ? 'Signing in...' : 'Sign in'}
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/signup')}
-                className="mt-2 w-full rounded-md border border-[#EBEBEB] bg-[#FAFAFA] px-4 py-3 text-xs font-mono font-semibold text-[#0070F3] hover:bg-[#D3E5FF]"
+                className="mt-2 w-full rounded-xl border border-[#D0D5DD] bg-white px-4 py-3 text-sm font-semibold text-[#344054] hover:bg-[#F8FAFC]"
               >
-                Start 14-Day Free Trial
+                Start 14-day free trial
               </button>
             </form>
           )}
@@ -396,8 +393,8 @@ export default function LoginScreen() {
           {step === 'OTP' && (
             <form onSubmit={handleVerifyOtp} className="space-y-6">
               <div>
-                <label className="block text-[11px] font-mono font-semibold uppercase text-[#4D4D4D] mb-2 text-center">
-                  {isEnrolled ? 'AUTHENTICATION CODE (2FA)' : 'CONFIRM AUTHENTICATOR SETUP'}
+                <label className="mb-3 block text-center text-sm font-medium text-[#344054]">
+                  {isEnrolled ? 'Authentication code' : 'Confirm authenticator setup'}
                 </label>
                 {!isEnrolled && (
                   <div className="mb-4 space-y-3 rounded-md border border-[#FFEFCF] bg-[#FFFFFF] p-3 text-[11px] font-mono text-[#AB570A]">
@@ -415,7 +412,7 @@ export default function LoginScreen() {
                         <p className="mt-1 break-words">{setupData.recoveryCodes.join('  ')}</p>
                       </div>
                     )}
-                    <button type="button" onClick={regenerateSetup} disabled={setupLoading} className="text-[#0070F3] underline">
+                    <button type="button" onClick={regenerateSetup} disabled={setupLoading} className="text-[#1570EF] underline">
                       Regenerate QR code
                     </button>
                   </div>
@@ -435,7 +432,7 @@ export default function LoginScreen() {
                         value={digit}
                         onChange={(e) => handleOtpChange(idx, e.target.value)}
                         onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                        className="w-11 h-12 text-center text-lg font-mono font-bold text-[#171717] bg-white border border-[#EBEBEB] rounded-md focus:border-[#0070F3] focus:ring-1 focus:ring-[#0070F3] focus:outline-none"
+                        className="w-11 h-12 text-center text-lg font-mono font-bold text-[#101828] bg-white border border-[#E4E7EC] rounded-md focus:border-[#1570EF] focus:ring-1 focus:ring-[#1570EF] focus:outline-none"
                       />
                     ))}
                   </div>
@@ -445,7 +442,7 @@ export default function LoginScreen() {
                     value={recoveryCode}
                     onChange={(e) => setRecoveryCode(e.target.value)}
                     placeholder="One-time recovery code"
-                    className="w-full rounded-md border border-[#EBEBEB] bg-white px-3 py-3 text-sm font-mono text-[#171717] outline-none focus:border-[#0070F3]"
+                    className="w-full rounded-md border border-[#E4E7EC] bg-white px-3 py-3 text-sm font-mono text-[#101828] outline-none focus:border-[#1570EF]"
                   />
                 )}
                 {isEnrolled ? (
@@ -455,7 +452,7 @@ export default function LoginScreen() {
                       setUseRecoveryCode((prev) => !prev);
                       setErrorMessage('');
                     }}
-                    className="mt-3 w-full text-center text-[11px] font-mono text-[#0070F3] underline"
+                    className="mt-3 w-full text-center text-[11px] font-mono text-[#1570EF] underline"
                   >
                     {useRecoveryCode ? 'Use authenticator code instead' : 'Lost phone? Use a recovery code'}
                   </button>
@@ -470,10 +467,9 @@ export default function LoginScreen() {
                     || setupLoading
                     || (useRecoveryCode ? !recoveryCode.trim() : otpCode.some((d) => !d))
                   }
-                  className="w-full py-3 px-4 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-semibold rounded-md shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="flex w-full cursor-pointer items-center justify-center rounded-xl bg-[#1570EF] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#175CD3] disabled:opacity-50"
                 >
-                  <span>{loading ? 'Verifying Credentials...' : isEnrolled ? 'Verify & Access Workspace' : 'Enable 2FA & Access Workspace'}</span>
-                  {!loading && <span>&rarr;</span>}
+                  <span>{loading ? 'Verifying...' : isEnrolled ? 'Verify and continue' : 'Enable 2FA and continue'}</span>
                 </button>
 
                 <button
@@ -485,49 +481,23 @@ export default function LoginScreen() {
                     setUseRecoveryCode(false);
                     setErrorMessage('');
                   }}
-                  className="w-full py-2 text-xs font-mono text-[#4D4D4D] hover:text-[#171717] cursor-pointer"
+                  className="w-full cursor-pointer py-2 text-sm font-medium text-[#475467] hover:text-[#101828]"
                 >
-                  &larr; Back to login
+                  Back to sign in
                 </button>
               </div>
             </form>
           )}
         </div>
 
-        {/* Footer Auth Node & Cipher Strip */}
-        <div className="px-8 py-3.5 bg-[#FAFAFA] border-t border-[#F5F5F5] flex items-center justify-between text-[11px] font-mono text-[#4D4D4D]">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#0070F3] animate-pulse" />
-            <span>
-              Auth Node: <strong className="text-[#171717] font-semibold">{nodeRegion}</strong>
-            </span>
-          </div>
-          <span>{cipherSuite}</span>
+        <div className="mt-6 flex items-center justify-between border-t border-[#F2F4F7] pt-4 text-xs text-[#667085]">
+          <span className="flex items-center gap-2">
+            <span className={`h-2 w-2 rounded-full ${isSystemOperational ? 'bg-[#12B76A]' : 'bg-[#F04438]'}`} />
+            {isSystemOperational ? 'System operational' : 'Service unavailable'}
+          </span>
+          <span>{nodeRegion}</span>
         </div>
       </div>
-
-      {/* Real Telemetry Status & Guardian Footer */}
-      <div className="mt-6 text-center space-y-2 max-w-[480px]">
-        <div className="flex items-center justify-center gap-2 text-xs font-mono text-[#4D4D4D]">
-          <span className="flex items-center gap-1.5">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                isSystemOperational ? 'bg-[#0070F3]' : 'bg-[#EE0000]'
-              }`}
-            />
-            <strong className="text-[#171717]">
-              {isSystemOperational ? 'System Operational' : 'Cluster Degraded'}
-            </strong>
-          </span>
-          <span className="text-[#EBEBEB]">•</span>
-          <span>256-bit Encrypted Session</span>
-          <span className="text-[#EBEBEB]">•</span>
-          <span className="text-[#4D4D4D]">Strict RBAC Enforced</span>
-        </div>
-
-        <p className="text-[10.5px] font-mono text-[#888888] leading-relaxed">
-          OpsDeck access is governed by your workspace permissions.
-        </p>
       </div>
     </div>
   );

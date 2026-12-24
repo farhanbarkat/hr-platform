@@ -24,6 +24,8 @@ export default function WorkforceDirectory() {
   const [savingEmployee, setSavingEmployee] = useState(false);
   const [editForm, setEditForm] = useState(null);
   const [isHireOpen, setIsHireOpen] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importFeedback, setImportFeedback] = useState('');
   const [editPersonEmployee, setEditPersonEmployee] = useState(null);
   const [resendingInvite, setResendingInvite] = useState(false);
   const [inviteFeedback, setInviteFeedback] = useState('');
@@ -301,19 +303,19 @@ export default function WorkforceDirectory() {
   });
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-12">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#101828] pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EBEBEB] gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E4E7EC] gap-4">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
-            PERSONNEL MANAGEMENT // WORKFORCE REPOSITORY
+          <span className="text-xs font-medium text-[#667085]">
+            People
           </span>
-          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#171717] mt-0.5">
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[#101828]">
             Workforce Directory
           </h1>
-          <p className="text-xs text-[#4D4D4D] mt-0.5">
+          <p className="text-xs text-[#475467] mt-0.5">
             Employees, HR and managers.{' '}
-            <span className="font-mono font-bold text-[#0070F3]">
+            <span className="font-mono font-bold text-[#1570EF]">
               {employees.length}
             </span>{' '}
             people. Company owners stay out of this list.
@@ -325,14 +327,61 @@ export default function WorkforceDirectory() {
             {canReassignManager && (
               <button
                 onClick={() => setReassignModal({ oldManagerId: '' })}
-                className="rounded border border-[#EBEBEB] bg-[#FAFAFA] px-4 py-2 text-xs font-mono font-bold text-[#0070F3] transition-colors hover:bg-[#D3E5FF]"
+                className="rounded border border-[#E4E7EC] bg-[#F8FAFC] px-4 py-2 text-xs font-mono font-bold text-[#1570EF] transition-colors hover:bg-[#EFF4FF]"
               >
                 REASSIGN MANAGER
               </button>
             )}
             <button
+              type="button"
+              onClick={async () => {
+                const response = await apiClient.get('/employees/bulk-import/template', { responseType: 'blob' });
+                const url = URL.createObjectURL(response.data);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'employees-template.xlsx';
+                link.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="rounded border border-[#E4E7EC] bg-[#F8FAFC] px-4 py-2 text-xs font-mono font-bold text-[#1570EF] transition-colors hover:bg-[#EFF4FF]"
+            >
+              DOWNLOAD IMPORT TEMPLATE
+            </button>
+            <label className="rounded border border-[#E4E7EC] bg-white px-4 py-2 text-xs font-mono font-bold text-[#101828] cursor-pointer">
+              {importBusy ? 'IMPORTING…' : 'IMPORT EMPLOYEES'}
+              <input
+                type="file"
+                accept=".csv,.xlsx"
+                className="hidden"
+                disabled={importBusy}
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (!file) return;
+                  setImportBusy(true);
+                  setImportFeedback('');
+                  try {
+                    const form = new FormData();
+                    form.append('file', file);
+                    const response = await apiClient.post('/employees/bulk-import', form);
+                    const payload = response.data?.data || {};
+                    if (payload.isBackgroundJob && payload.jobId) {
+                      setImportFeedback(`Import started for ${payload.totalRows} rows. Refresh in a minute.`);
+                    } else {
+                      setImportFeedback(response.data?.message || `Imported ${payload.summary?.successfulCount || 0} employees.`);
+                      fetchEmployees();
+                    }
+                  } catch (importError) {
+                    setImportFeedback(importError.response?.data?.message || 'Employee import failed.');
+                  } finally {
+                    setImportBusy(false);
+                  }
+                }}
+              />
+            </label>
+            <button
               onClick={() => setIsHireOpen(true)}
-              className="rounded bg-[#0070F3] px-4 py-2 text-xs font-mono font-bold text-white transition-colors hover:bg-[#0761D1]"
+              className="rounded bg-[#1570EF] px-4 py-2 text-xs font-mono font-bold text-white transition-colors hover:bg-[#175CD3]"
             >
               + HIRE EMPLOYEE
             </button>
@@ -340,27 +389,33 @@ export default function WorkforceDirectory() {
         )}
       </div>
 
+      {importFeedback && (
+        <div className="rounded border border-[#EFF4FF] bg-[#EFF4FF] p-3 text-xs font-mono text-[#1570EF]">
+          {importFeedback}
+        </div>
+      )}
+
       {reassignFeedback && (
-        <div className="rounded border border-[#D3E5FF] bg-[#D3E5FF] p-3 text-xs font-mono text-[#0070F3]">
+        <div className="rounded border border-[#EFF4FF] bg-[#EFF4FF] p-3 text-xs font-mono text-[#1570EF]">
           {reassignFeedback}
         </div>
       )}
 
       {/* Filter Ribbon */}
-      <div className="bg-white border border-[#EBEBEB] rounded-lg p-3 flex items-center justify-between gap-4 shadow-2xs">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg p-3 flex items-center justify-between gap-4 shadow-2xs">
         <div className="flex-1 max-w-md">
           <input
             type="text"
             placeholder="Search by name, corporate email, or designation..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full px-3 py-1.5 border border-[#EBEBEB] rounded text-xs focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/50 font-sans"
+            className="w-full px-3 py-1.5 border border-[#E4E7EC] rounded text-xs focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/50 font-sans"
           />
         </div>
         <select
           value={departmentFilter}
           onChange={(event) => setDepartmentFilter(event.target.value)}
-          className="min-w-44 px-3 py-1.5 border border-[#EBEBEB] rounded text-xs bg-white text-[#171717] focus:outline-none focus:border-[#0070F3]"
+          className="min-w-44 px-3 py-1.5 border border-[#E4E7EC] rounded text-xs bg-white text-[#101828] focus:outline-none focus:border-[#1570EF]"
           aria-label="Filter employees by department"
         >
           <option value="ALL">All departments</option>
@@ -373,16 +428,16 @@ export default function WorkforceDirectory() {
             </option>
           ))}
         </select>
-        <span className="text-[11px] font-mono text-[#4D4D4D]">
+        <span className="text-[11px] font-mono text-[#475467]">
           Showing {filteredEmployees.length} of {employees.length}
         </span>
       </div>
 
       {/* Directory Table */}
-      <div className="bg-white border border-[#EBEBEB] rounded-lg overflow-hidden shadow-2xs">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg overflow-hidden shadow-2xs">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-[#EBEBEB] bg-[#FAFAFA] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">
+            <tr className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[10px] font-mono uppercase tracking-wider text-[#475467]">
               <th className="py-3 px-4">Staff Member</th>
               <th className="py-3 px-4">Designation / Role</th>
               <th className="py-3 px-4">Department</th>
@@ -390,12 +445,12 @@ export default function WorkforceDirectory() {
               <th className="py-3 px-4 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#F5F5F5] text-xs">
+          <tbody className="divide-y divide-[#F2F4F7] text-xs">
             {loading ? (
               <tr>
                 <td
                   colSpan={5}
-                  className="py-8 text-center font-mono text-xs text-[#4D4D4D]"
+                  className="py-8 text-center font-mono text-xs text-[#475467]"
                 >
                   Querying workforce directory...
                 </td>
@@ -404,7 +459,7 @@ export default function WorkforceDirectory() {
               <tr>
                 <td
                   colSpan={5}
-                  className="py-8 text-center font-mono text-xs text-[#4D4D4D]"
+                  className="py-8 text-center font-mono text-xs text-[#475467]"
                 >
                   No workforce records found.
                 </td>
@@ -413,32 +468,32 @@ export default function WorkforceDirectory() {
               filteredEmployees.map((emp) => (
                 <tr
                   key={emp._id}
-                  className="hover:bg-[#FAFAFA]/60 transition-colors cursor-pointer"
+                  className="hover:bg-[#F8FAFC]/60 transition-colors cursor-pointer"
                   onClick={() => openEmployee(emp)}
                 >
                   <td className="py-3.5 px-4">
-                    <div className="font-bold text-[#171717]">
+                    <div className="font-bold text-[#101828]">
                       {emp.firstName} {emp.lastName}
                     </div>
-                    <div className="text-[10px] font-mono text-[#4D4D4D]">
+                    <div className="text-[10px] font-mono text-[#475467]">
                       {emp.email}
                     </div>
                   </td>
                   <td className="py-3.5 px-4">
-                    <span className="font-medium text-[#171717]">
+                    <span className="font-medium text-[#101828]">
                       {emp.designation || emp.jobTitle || 'Operational Staff'}
                     </span>
-                    <span className="block text-[9px] font-mono text-[#0070F3]">
+                    <span className="block text-[9px] font-mono text-[#1570EF]">
                       Role: {emp.userId?.role || emp.role || 'EMPLOYEE'}
                     </span>
                   </td>
-                  <td className="py-3.5 px-4 text-[#4D4D4D]">
+                  <td className="py-3.5 px-4 text-[#475467]">
                     {emp.department?.name ||
                       emp.departmentId?.name ||
                       'General Operations'}
                   </td>
                   <td className="py-3.5 px-4">
-                    <span className="inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF]">
+                    <span className="inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold bg-[#EFF4FF] text-[#1570EF] border border-[#EFF4FF]">
                       {emp.employmentStatus || 'ACTIVE'}
                     </span>
                     {(emp.allowRemoteAttendance
@@ -474,7 +529,7 @@ export default function WorkforceDirectory() {
                         event.stopPropagation();
                         openEmployee(emp);
                       }}
-                      className="px-2.5 py-1 bg-[#171717] hover:bg-[#171717] text-white text-[10px] font-mono font-bold rounded cursor-pointer transition-colors"
+                      className="px-2.5 py-1 bg-[#101828] hover:bg-[#101828] text-white text-[10px] font-mono font-bold rounded cursor-pointer transition-colors"
                     >
                       VIEW PROFILE
                     </button>
@@ -483,7 +538,7 @@ export default function WorkforceDirectory() {
                         event.stopPropagation();
                         setDocumentsEmployee(emp);
                       }}
-                      className="px-2.5 py-1 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-[#0070F3] text-[10px] font-mono font-bold rounded cursor-pointer transition-colors"
+                      className="px-2.5 py-1 bg-[#F8FAFC] hover:bg-[#EFF4FF] border border-[#E4E7EC] text-[#1570EF] text-[10px] font-mono font-bold rounded cursor-pointer transition-colors"
                       title="Manage employee documents"
                     >
                       DOCUMENTS
@@ -492,7 +547,7 @@ export default function WorkforceDirectory() {
                       onClick={() =>
                         navigate('/company-admin/roles-capabilities')
                       }
-                      className="px-2.5 py-1 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-[#0070F3] text-[10px] font-mono font-bold rounded cursor-pointer transition-colors"
+                      className="px-2.5 py-1 bg-[#F8FAFC] hover:bg-[#EFF4FF] border border-[#E4E7EC] text-[#1570EF] text-[10px] font-mono font-bold rounded cursor-pointer transition-colors"
                       title="Delegate custom powers"
                     >
                       DELEGATE POWERS &rarr;
@@ -528,13 +583,13 @@ export default function WorkforceDirectory() {
 
       {selectedEmployee && editForm && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4">
-          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-lg border border-[#EBEBEB] bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#EBEBEB] bg-[#FAFAFA] px-6 py-4">
+          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-lg border border-[#E4E7EC] bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#E4E7EC] bg-[#F8FAFC] px-6 py-4">
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#475467]">
                   Employee Profile // {selectedEmployee.employeeId || 'PROFILE'}
                 </span>
-                <h2 className="mt-1 text-xl font-serif font-bold text-[#171717]">
+                <h2 className="mt-1 text-xl font-serif font-bold text-[#101828]">
                   {selectedEmployee.firstName} {selectedEmployee.lastName}
                 </h2>
               </div>
@@ -543,7 +598,7 @@ export default function WorkforceDirectory() {
                   <button
                     type="button"
                     onClick={() => setEditPersonEmployee(selectedEmployee)}
-                    className="rounded bg-[#0070F3] px-3 py-1.5 text-[10px] font-mono font-bold text-white hover:bg-[#0761D1]"
+                    className="rounded bg-[#1570EF] px-3 py-1.5 text-[10px] font-mono font-bold text-white hover:bg-[#175CD3]"
                   >
                     EDIT PERSON
                   </button>
@@ -563,7 +618,7 @@ export default function WorkforceDirectory() {
                     type="button"
                     disabled={resetting2FA}
                     onClick={() => { void handleAdminReset2FA(); }}
-                    className="rounded border border-[#EBEBEB] bg-white px-3 py-1.5 text-[10px] font-mono font-bold text-[#171717] hover:bg-[#FAFAFA] disabled:opacity-50"
+                    className="rounded border border-[#E4E7EC] bg-white px-3 py-1.5 text-[10px] font-mono font-bold text-[#101828] hover:bg-[#F8FAFC] disabled:opacity-50"
                   >
                     {resetting2FA ? 'RESETTING…' : 'RESET 2FA'}
                   </button>
@@ -571,7 +626,7 @@ export default function WorkforceDirectory() {
                 <button
                   type="button"
                   onClick={closeEmployee}
-                  className="p-1 text-xl text-[#4D4D4D] hover:text-[#171717]"
+                  className="p-1 text-xl text-[#475467] hover:text-[#101828]"
                 >
                   &times;
                 </button>
@@ -579,7 +634,7 @@ export default function WorkforceDirectory() {
             </div>
 
             {detailLoading ? (
-              <div className="p-10 text-center text-xs font-mono text-[#4D4D4D]">
+              <div className="p-10 text-center text-xs font-mono text-[#475467]">
                 Loading employee profile...
               </div>
             ) : (
@@ -590,30 +645,30 @@ export default function WorkforceDirectory() {
                   </div>
                 )}
                 {inviteFeedback && (
-                  <div className="rounded border border-[#D3E5FF] bg-[#D3E5FF] p-3 text-xs font-mono text-[#0070F3]">
+                  <div className="rounded border border-[#EFF4FF] bg-[#EFF4FF] p-3 text-xs font-mono text-[#1570EF]">
                     {inviteFeedback}
                   </div>
                 )}
 
                 {/* 👈 Active Salary Section Inside Employee Profile Modal */}
-                <div className="rounded-lg border border-[#D3E5FF] bg-[#D3E5FF] p-4 flex items-center justify-between">
+                <div className="rounded-lg border border-[#EFF4FF] bg-[#EFF4FF] p-4 flex items-center justify-between">
                   <div>
-                    <span className="text-[10px] font-mono font-bold text-[#0070F3] uppercase tracking-wider block">
+                    <span className="text-[10px] font-mono font-bold text-[#1570EF] uppercase tracking-wider block">
                       CURRENT ACTIVE SALARY & STRUCTURE
                     </span>
                     {salaryLoading ? (
-                      <span className="text-xs font-mono text-[#4D4D4D] mt-1 block">
+                      <span className="text-xs font-mono text-[#475467] mt-1 block">
                         Loading salary info...
                       </span>
                     ) : employeeSalaryInfo ? (
-                      <div className="mt-1 text-xs text-[#171717]">
-                        <span className="font-bold font-mono text-sm text-[#0070F3]">
+                      <div className="mt-1 text-xs text-[#101828]">
+                        <span className="font-bold font-mono text-sm text-[#1570EF]">
                           Basic Pay: {employeeSalaryInfo.currency || 'PKR'}{' '}
                           {employeeSalaryInfo.basicPay?.$numberDecimal ||
                             employeeSalaryInfo.basicPay ||
                             '—'}
                         </span>
-                        <div className="text-[11px] text-[#4D4D4D] mt-0.5">
+                        <div className="text-[11px] text-[#475467] mt-0.5">
                           Allowances:{' '}
                           {(employeeSalaryInfo.allowances || [])
                             .map(
@@ -624,7 +679,7 @@ export default function WorkforceDirectory() {
                         </div>
                       </div>
                     ) : (
-                      <span className="text-xs text-[#4D4D4D] mt-1 block">
+                      <span className="text-xs text-[#475467] mt-1 block">
                         No active salary structure assigned yet.
                       </span>
                     )}
@@ -638,7 +693,7 @@ export default function WorkforceDirectory() {
                       
                       navigate('/company-admin/salary-structures');
                     }}
-                    className="px-3 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white text-[10px] font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
+                    className="px-3 py-1.5 bg-[#1570EF] hover:bg-[#175CD3] text-white text-[10px] font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
                   >
                     MANAGE SALARY &rarr;
                   </button>
@@ -657,7 +712,7 @@ export default function WorkforceDirectory() {
                     ].map(([field, label]) => (
                       <label
                         key={field}
-                        className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]"
+                        className="text-[10px] font-mono font-bold uppercase text-[#475467]"
                       >
                         {label}
                         <input
@@ -679,11 +734,11 @@ export default function WorkforceDirectory() {
                               [field]: event.target.value,
                             }))
                           }
-                          className="mt-1 w-full rounded border border-[#EBEBEB] bg-white px-3 py-2 text-xs font-sans normal-case text-[#171717] outline-none focus:border-[#0070F3] disabled:bg-[#F5F5F5] disabled:text-[#4D4D4D]"
+                          className="mt-1 w-full rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-sans normal-case text-[#101828] outline-none focus:border-[#1570EF] disabled:bg-[#F2F4F7] disabled:text-[#475467]"
                         />
                       </label>
                     ))}
-                    <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">
+                    <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">
                       Department
                       <select
                         value={editForm.departmentId}
@@ -694,7 +749,7 @@ export default function WorkforceDirectory() {
                             departmentId: event.target.value,
                           }))
                         }
-                        className="mt-1 w-full rounded border border-[#EBEBEB] bg-white px-3 py-2 text-xs font-sans normal-case text-[#171717] outline-none focus:border-[#0070F3] disabled:bg-[#F5F5F5] disabled:text-[#4D4D4D]"
+                        className="mt-1 w-full rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-sans normal-case text-[#101828] outline-none focus:border-[#1570EF] disabled:bg-[#F2F4F7] disabled:text-[#475467]"
                       >
                         <option value="">Unassigned</option>
                         {departments.map((department) => (
@@ -707,7 +762,7 @@ export default function WorkforceDirectory() {
                         ))}
                       </select>
                     </label>
-                    <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">
+                    <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">
                       {isTopLevelAdmin ? 'Reporting manager (optional)' : 'Manager'}
                       <select
                         value={editForm.managerId}
@@ -718,7 +773,7 @@ export default function WorkforceDirectory() {
                             managerId: event.target.value,
                           }))
                         }
-                        className="mt-1 w-full rounded border border-[#EBEBEB] bg-white px-3 py-2 text-xs font-sans normal-case text-[#171717] outline-none focus:border-[#0070F3] disabled:bg-[#F5F5F5] disabled:text-[#4D4D4D]"
+                        className="mt-1 w-full rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-sans normal-case text-[#101828] outline-none focus:border-[#1570EF] disabled:bg-[#F2F4F7] disabled:text-[#475467]"
                       >
                         <option value="">
                           {isTopLevelAdmin ? 'None (Top-Level Company Admin)' : 'No manager'}
@@ -737,7 +792,7 @@ export default function WorkforceDirectory() {
                           ))}
                       </select>
                     </label>
-                    <label className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">
+                    <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">
                       Employment status
                       <select
                         value={editForm.employmentStatus}
@@ -748,7 +803,7 @@ export default function WorkforceDirectory() {
                             employmentStatus: event.target.value,
                           }))
                         }
-                        className="mt-1 w-full rounded border border-[#EBEBEB] bg-white px-3 py-2 text-xs font-sans normal-case text-[#171717] outline-none focus:border-[#0070F3] disabled:bg-[#F5F5F5] disabled:text-[#4D4D4D]"
+                        className="mt-1 w-full rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-sans normal-case text-[#101828] outline-none focus:border-[#1570EF] disabled:bg-[#F2F4F7] disabled:text-[#475467]"
                       >
                         {[
                           'ACTIVE',
@@ -763,7 +818,7 @@ export default function WorkforceDirectory() {
                         ))}
                       </select>
                     </label>
-                    <label className="flex items-start gap-2 rounded border border-[#EBEBEB] bg-white p-3 text-xs text-[#171717]">
+                    <label className="flex items-start gap-2 rounded border border-[#E4E7EC] bg-white p-3 text-xs text-[#101828]">
                       <input
                         type="checkbox"
                         className="mt-0.5"
@@ -778,16 +833,16 @@ export default function WorkforceDirectory() {
                       />
                       <span>
                         <span className="block font-semibold">Exclude from payroll</span>
-                        <span className="block text-[11px] text-[#4D4D4D]">
+                        <span className="block text-[11px] text-[#475467]">
                           No payslip is generated and a missing salary will not block payroll (e.g. owner or external contractor). Attendance and leave still work.
                         </span>
                       </span>
                     </label>
-                    <div className="rounded border border-[#D3E5FF] bg-[#F8FBFF] p-3 space-y-3">
-                      <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#0070F3]">
+                    <div className="rounded border border-[#EFF4FF] bg-[#F8FBFF] p-3 space-y-3">
+                      <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#1570EF]">
                         Remote / Work From Anywhere
                       </p>
-                      <label className="flex items-start gap-2 text-xs text-[#171717]">
+                      <label className="flex items-start gap-2 text-xs text-[#101828]">
                         <input
                           type="checkbox"
                           className="mt-0.5"
@@ -802,12 +857,12 @@ export default function WorkforceDirectory() {
                         />
                         <span>
                           <span className="block font-semibold">Allow remote attendance</span>
-                          <span className="block text-[11px] text-[#4D4D4D]">
+                          <span className="block text-[11px] text-[#475467]">
                             Permanent geofence bypass — employee can punch from any location.
                           </span>
                         </span>
                       </label>
-                      <label className="block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">
+                      <label className="block text-[10px] font-mono font-bold uppercase text-[#475467]">
                         Work mode
                         <select
                           value={editForm.workMode || 'ON_SITE'}
@@ -818,14 +873,14 @@ export default function WorkforceDirectory() {
                               workMode: event.target.value,
                             }))
                           }
-                          className="mt-1 w-full rounded border border-[#EBEBEB] bg-white px-3 py-2 text-xs font-sans normal-case text-[#171717] outline-none focus:border-[#0070F3] disabled:bg-[#F5F5F5]"
+                          className="mt-1 w-full rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-sans normal-case text-[#101828] outline-none focus:border-[#1570EF] disabled:bg-[#F2F4F7]"
                         >
                           <option value="ON_SITE">On-Site</option>
                           <option value="HYBRID">Hybrid</option>
                           <option value="REMOTE">Remote</option>
                         </select>
                       </label>
-                      <label className="block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">
+                      <label className="block text-[10px] font-mono font-bold uppercase text-[#475467]">
                         Allow remote until (optional)
                         <input
                           type="date"
@@ -837,9 +892,9 @@ export default function WorkforceDirectory() {
                               remoteAccessUntil: event.target.value,
                             }))
                           }
-                          className="mt-1 w-full rounded border border-[#EBEBEB] bg-white px-3 py-2 text-xs font-sans normal-case text-[#171717] outline-none focus:border-[#0070F3] disabled:bg-[#F5F5F5]"
+                          className="mt-1 w-full rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-sans normal-case text-[#101828] outline-none focus:border-[#1570EF] disabled:bg-[#F2F4F7]"
                         />
-                        <span className="mt-1 block text-[11px] font-sans normal-case font-normal text-[#4D4D4D]">
+                        <span className="mt-1 block text-[11px] font-sans normal-case font-normal text-[#475467]">
                           Temporary WFH/field access. Leave blank for none. Permanent toggle above still applies after this date.
                         </span>
                       </label>
@@ -853,29 +908,29 @@ export default function WorkforceDirectory() {
                           className="w-full rounded border border-[#F7D4D6] bg-white px-3 py-2 text-left text-xs font-semibold text-[#EE0000] hover:bg-[#FDF2F3]"
                         >
                           Initiate exit / offboarding →
-                          <span className="block text-[11px] font-normal text-[#4D4D4D]">
+                          <span className="block text-[11px] font-normal text-[#475467]">
                             Start a resignation or termination with clearance and a Full & Final payslip.
                           </span>
                         </button>
                       )}
                   </div>
-                  <aside className="rounded-lg border border-[#EBEBEB] bg-[#FAFAFA] p-4">
-                    <h3 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+                  <aside className="rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] p-4">
+                    <h3 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
                       Org relationship
                     </h3>
-                    <p className="mt-3 text-xs text-[#4D4D4D]">Manager</p>
-                    <p className="font-bold text-[#171717]">
+                    <p className="mt-3 text-xs text-[#475467]">Manager</p>
+                    <p className="font-bold text-[#101828]">
                       {selectedEmployee.managerId
                         ? `${selectedEmployee.managerId.firstName || ''} ${selectedEmployee.managerId.lastName || ''}`
                         : 'No manager assigned'}
                     </p>
-                    <p className="mt-4 text-xs text-[#4D4D4D]">
+                    <p className="mt-4 text-xs text-[#475467]">
                       Direct reports
                     </p>
-                    <p className="font-mono text-2xl font-bold text-[#0070F3]">
+                    <p className="font-mono text-2xl font-bold text-[#1570EF]">
                       {selectedEmployee.directReports.length}
                     </p>
-                    <div className="mt-3 space-y-1 text-xs text-[#4D4D4D]">
+                    <div className="mt-3 space-y-1 text-xs text-[#475467]">
                       {selectedEmployee.directReports
                         .slice(0, 5)
                         .map((report) => (
@@ -886,11 +941,11 @@ export default function WorkforceDirectory() {
                     </div>
                   </aside>
                 </div>
-                <div className="flex justify-end gap-2 border-t border-[#EBEBEB] pt-4">
+                <div className="flex justify-end gap-2 border-t border-[#E4E7EC] pt-4">
                   <button
                     type="button"
                     onClick={closeEmployee}
-                    className="rounded border border-[#EBEBEB] bg-white px-4 py-2 text-xs font-mono font-bold text-[#171717]"
+                    className="rounded border border-[#E4E7EC] bg-white px-4 py-2 text-xs font-mono font-bold text-[#101828]"
                   >
                     CLOSE
                   </button>
@@ -898,7 +953,7 @@ export default function WorkforceDirectory() {
                     <button
                       type="submit"
                       disabled={savingEmployee}
-                      className="rounded bg-[#0070F3] px-4 py-2 text-xs font-mono font-bold text-white disabled:opacity-50"
+                      className="rounded bg-[#1570EF] px-4 py-2 text-xs font-mono font-bold text-white disabled:opacity-50"
                     >
                       {savingEmployee ? 'SAVING...' : 'SAVE PROFILE'}
                     </button>

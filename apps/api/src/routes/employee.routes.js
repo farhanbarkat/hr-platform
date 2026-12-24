@@ -23,6 +23,7 @@ import { enforceReadOnlyImpersonation } from '../middlewares/readOnly.middleware
 import { uploadCsv } from '../middlewares/upload.middleware.js';
 import {
   bulkImportEmployees,
+  downloadEmployeeTemplate,
   getImportJobStatus,
 } from '../controllers/bulkImport.controller.js';
 import { inviteRateLimit } from '../middlewares/rateLimit.middleware.js';
@@ -168,6 +169,12 @@ router.put('/me/complete-profile', completeMyProfile);
  *       403:
  *         description: Forbidden
  */
+router.get(
+  '/bulk-import/template',
+  requirePermission(PERMISSIONS.EMPLOYEE.CREATE),
+  downloadEmployeeTemplate
+);
+
 router.post(
   '/bulk-import',
   requirePermission(PERMISSIONS.EMPLOYEE.CREATE),

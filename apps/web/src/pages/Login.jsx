@@ -79,32 +79,32 @@ export default function LoginScreen() {
   };
 
   return (
-    <div className="min-h-screen w-screen bg-[#FAFAFA] flex items-center justify-center p-4 font-sans text-[#171717] selection:bg-[#0070F3]/20">
-      <div className="w-full max-w-[460px] bg-white rounded-lg border border-[#EBEBEB] shadow-sm overflow-hidden relative">
+    <div className="min-h-screen w-screen bg-[#F8FAFC] flex items-center justify-center p-4 font-sans text-[#101828] selection:bg-[#1570EF]/20">
+      <div className="w-full max-w-[460px] bg-white rounded-lg border border-[#E4E7EC] shadow-sm overflow-hidden relative">
         {/* Top Metallic Border Accent */}
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#171717] via-[#0070F3] to-[#171717]" />
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#101828] via-[#1570EF] to-[#101828]" />
 
         <div className="p-8 sm:p-10 space-y-6">
           {/* Header & Secure Lock Badge */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded bg-[#171717] text-white flex items-center justify-center shadow-xs">
+              <div className="w-9 h-9 rounded bg-[#101828] text-white flex items-center justify-center shadow-xs">
                 <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M12 1L2 6v2h20V6L12 1zm-7 9v8h2v-8H5zm5 0v8h2v-8h-2zm5 0v8h2v-8h-2zm5 0v8h2v-8h-2zM2 20v2h20v-2H2z" />
                 </svg>
               </div>
               <div>
-                <h2 className="text-xs font-bold tracking-wider font-mono uppercase text-[#171717] leading-none">
+                <h2 className="text-xs font-bold tracking-wider font-mono uppercase text-[#101828] leading-none">
                   OPSDECK
                 </h2>
-                <span className="text-[10px] font-mono text-[#4D4D4D] uppercase tracking-wider block mt-1">
+                <span className="text-[10px] font-mono text-[#475467] uppercase tracking-wider block mt-1">
                   PEOPLE / TIME / PAY
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#FAFAFA] border border-[#F5F5F5] text-[11px] font-mono text-[#4D4D4D]">
-              <svg className="w-3.5 h-3.5 text-[#0070F3]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#F8FAFC] border border-[#F2F4F7] text-[11px] font-mono text-[#475467]">
+              <svg className="w-3.5 h-3.5 text-[#1570EF]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
               </svg>
               <span>// SECURE AUTH</span>
@@ -113,10 +113,10 @@ export default function LoginScreen() {
 
           {/* Page Title & Subtitle */}
           <div className="space-y-1 pt-1">
-            <h1 className="text-2xl font-bold tracking-tight text-[#171717]">
+            <h1 className="text-2xl font-bold tracking-tight text-[#101828]">
               {is2FAChallenge ? 'Two-Factor Verification' : 'Sign In to Workspace'}
             </h1>
-            <p className="text-xs text-[#4D4D4D] leading-relaxed">
+            <p className="text-xs text-[#475467] leading-relaxed">
               {is2FAChallenge
                 ? 'Enter the 6-digit TOTP verification code from your authenticator app.'
                 : 'Enter your registered organization email and password to access your portal.'}
@@ -125,7 +125,7 @@ export default function LoginScreen() {
 
           {/* Informational Notice */}
           <div className="p-3.5 bg-[#FFFFFF] border border-[#FFEFCF] rounded-md flex items-start gap-3">
-            <svg className="w-4 h-4 text-[#0070F3] shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 text-[#1570EF] shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
             </svg>
             <p className="text-[11px] font-mono text-[#AB570A] leading-snug">
@@ -145,11 +145,11 @@ export default function LoginScreen() {
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Work Email */}
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-mono font-semibold uppercase text-[#4D4D4D]">
+                <label className="block text-[11px] font-mono font-semibold uppercase text-[#475467]">
                   WORK EMAIL
                 </label>
                 <div className="relative flex items-center">
-                  <span className="absolute left-3.5 text-[#4D4D4D]">
+                  <span className="absolute left-3.5 text-[#475467]">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                     </svg>
@@ -160,7 +160,7 @@ export default function LoginScreen() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@organization.com"
-                    className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-[#EBEBEB] rounded-md text-xs text-[#171717] placeholder-[#888888] focus:outline-none focus:border-[#0070F3] focus:ring-1 focus:ring-[#0070F3] transition-all font-mono"
+                    className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-[#E4E7EC] rounded-md text-xs text-[#101828] placeholder-[#667085] focus:outline-none focus:border-[#1570EF] focus:ring-1 focus:ring-[#1570EF] transition-all font-mono"
                   />
                 </div>
               </div>
@@ -168,19 +168,19 @@ export default function LoginScreen() {
               {/* Password */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-[11px] font-mono font-semibold uppercase text-[#4D4D4D]">
+                  <label className="block text-[11px] font-mono font-semibold uppercase text-[#475467]">
                     PASSWORD
                   </label>
                   <button
                     type="button"
                     onClick={() => alert('Password reset verification email will be dispatched.')}
-                    className="text-xs font-medium text-[#0070F3] hover:underline cursor-pointer"
+                    className="text-xs font-medium text-[#1570EF] hover:underline cursor-pointer"
                   >
                     Forgot password?
                   </button>
                 </div>
                 <div className="relative flex items-center">
-                  <span className="absolute left-3.5 text-[#4D4D4D]">
+                  <span className="absolute left-3.5 text-[#475467]">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
                     </svg>
@@ -191,12 +191,12 @@ export default function LoginScreen() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="w-full pl-10 pr-10 py-2.5 bg-white border border-[#EBEBEB] rounded-md text-xs text-[#171717] placeholder-[#888888] focus:outline-none focus:border-[#0070F3] focus:ring-1 focus:ring-[#0070F3] transition-all font-mono"
+                    className="w-full pl-10 pr-10 py-2.5 bg-white border border-[#E4E7EC] rounded-md text-xs text-[#101828] placeholder-[#667085] focus:outline-none focus:border-[#1570EF] focus:ring-1 focus:ring-[#1570EF] transition-all font-mono"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 text-[#4D4D4D] hover:text-[#171717] cursor-pointer"
+                    className="absolute right-3.5 text-[#475467] hover:text-[#101828] cursor-pointer"
                   >
                     {showPassword ? (
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -219,9 +219,9 @@ export default function LoginScreen() {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded border-[#EBEBEB] text-[#0070F3] focus:ring-[#0070F3] cursor-pointer"
+                  className="w-4 h-4 rounded border-[#E4E7EC] text-[#1570EF] focus:ring-[#1570EF] cursor-pointer"
                 />
-                <label htmlFor="remember" className="text-xs text-[#4D4D4D] cursor-pointer select-none">
+                <label htmlFor="remember" className="text-xs text-[#475467] cursor-pointer select-none">
                   Keep me signed in on this device (30 days)
                 </label>
               </div>
@@ -230,7 +230,7 @@ export default function LoginScreen() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-2 py-3 px-4 bg-[#0070F3] hover:bg-[#0761D1] active:scale-[0.99] text-white text-xs font-mono font-semibold rounded-md shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full mt-2 py-3 px-4 bg-[#1570EF] hover:bg-[#175CD3] active:scale-[0.99] text-white text-xs font-mono font-semibold rounded-md shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 <span>{loading ? 'Authenticating Enclave...' : 'Sign In'}</span>
                 {!loading && <span>&rarr;</span>}
@@ -240,7 +240,7 @@ export default function LoginScreen() {
             /* Stage B: 2FA Challenge Form */
             <form onSubmit={handleVerify2FA} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-mono font-semibold uppercase text-[#4D4D4D]">
+                <label className="block text-[11px] font-mono font-semibold uppercase text-[#475467]">
                   AUTHENTICATOR TOTP CODE (6-DIGIT)
                 </label>
                 <input
@@ -251,7 +251,7 @@ export default function LoginScreen() {
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
                   placeholder="000000"
-                  className="w-full text-center tracking-[0.5em] py-3 bg-[#FAFAFA] border border-[#EBEBEB] rounded-md text-lg font-mono font-bold text-[#171717] focus:outline-none focus:border-[#0070F3]"
+                  className="w-full text-center tracking-[0.5em] py-3 bg-[#F8FAFC] border border-[#E4E7EC] rounded-md text-lg font-mono font-bold text-[#101828] focus:outline-none focus:border-[#1570EF]"
                 />
               </div>
 
@@ -263,14 +263,14 @@ export default function LoginScreen() {
                     setTotpCode('');
                     setErrorMessage('');
                   }}
-                  className="w-1/3 py-2.5 px-3 bg-[#FAFAFA] border border-[#EBEBEB] text-xs font-mono text-[#4D4D4D] rounded-md hover:bg-[#F5F5F5] cursor-pointer"
+                  className="w-1/3 py-2.5 px-3 bg-[#F8FAFC] border border-[#E4E7EC] text-xs font-mono text-[#475467] rounded-md hover:bg-[#F2F4F7] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={loading || totpCode.length < 6}
-                  className="w-2/3 py-2.5 px-3 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-semibold rounded-md shadow-sm cursor-pointer disabled:opacity-60"
+                  className="w-2/3 py-2.5 px-3 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-semibold rounded-md shadow-sm cursor-pointer disabled:opacity-60"
                 >
                   {loading ? 'Verifying...' : 'Verify & Continue'}
                 </button>

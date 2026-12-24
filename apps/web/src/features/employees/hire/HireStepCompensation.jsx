@@ -54,17 +54,17 @@ const HireStepCompensation = forwardRef(function HireStepCompensation(
       ) : null}
 
       {isEdit ? (
-        <div className="rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3">
-          <p className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Current active pay</p>
-          <p className="mt-1 font-mono text-sm font-bold text-[#0070F3]">
+        <div className="rounded border border-[#E4E7EC] bg-[#F8FAFC] p-3">
+          <p className="text-[10px] font-mono font-bold uppercase text-[#475467]">Current active pay</p>
+          <p className="mt-1 font-mono text-sm font-bold text-[#1570EF]">
             {currentBasic != null ? `PKR ${Number(currentBasic).toLocaleString()}` : 'No active structure'}
           </p>
           {minEffectiveFrom ? (
-            <p className="mt-1 text-[10px] text-[#4D4D4D]">
+            <p className="mt-1 text-[10px] text-[#475467]">
               Earliest allowed effective date: <span className="font-mono">{minEffectiveFrom}</span>
             </p>
           ) : (
-            <p className="mt-1 text-[10px] text-[#4D4D4D]">No locked payroll yet — any effective date is allowed.</p>
+            <p className="mt-1 text-[10px] text-[#475467]">No locked payroll yet — any effective date is allowed.</p>
           )}
           <label className="mt-3 flex items-start gap-2">
             <input
@@ -74,7 +74,7 @@ const HireStepCompensation = forwardRef(function HireStepCompensation(
               onChange={(e) => setField('changePay', e.target.checked)}
               className="mt-0.5"
             />
-            <span className="font-medium text-[#171717]">Create a new salary revision</span>
+            <span className="font-medium text-[#101828]">Create a new salary revision</span>
           </label>
         </div>
       ) : null}
@@ -82,7 +82,7 @@ const HireStepCompensation = forwardRef(function HireStepCompensation(
       {(!isEdit || value.changePay) ? (
         <>
           <label className="block">
-            <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Basic salary (PKR) *</span>
+            <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Basic salary (PKR) *</span>
             <input
               type="number"
               min="1"
@@ -92,44 +92,44 @@ const HireStepCompensation = forwardRef(function HireStepCompensation(
               placeholder="Enter basic salary"
               value={value.basicSalary}
               onChange={(e) => setField('basicSalary', e.target.value)}
-              className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+              className="w-full rounded border border-[#E4E7EC] bg-[#F8FAFC]/40 px-3 py-1.5 font-mono outline-none focus:border-[#1570EF]"
             />
           </label>
 
           {isEdit ? (
             <label className="block">
-              <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Effective from *</span>
+              <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Effective from *</span>
               <input
                 type="date"
                 disabled={disabled}
                 min={minEffectiveFrom || undefined}
                 value={value.salaryEffectiveFrom || ''}
                 onChange={(e) => setField('salaryEffectiveFrom', e.target.value)}
-                className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA]/40 px-3 py-1.5 font-mono outline-none focus:border-[#0070F3]"
+                className="w-full rounded border border-[#E4E7EC] bg-[#F8FAFC]/40 px-3 py-1.5 font-mono outline-none focus:border-[#1570EF]"
               />
-              <span className="mt-1 block text-[10px] text-[#4D4D4D]">
+              <span className="mt-1 block text-[10px] text-[#475467]">
                 Mid-month change: payroll pays the old rate for earlier days and the new rate from this date. Locked months are never rewritten.
               </span>
             </label>
           ) : null}
 
-          <div className="rounded border border-[#EBEBEB] p-3">
+          <div className="rounded border border-[#E4E7EC] p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Allowances (optional)</span>
+              <span className="text-[10px] font-mono font-bold uppercase text-[#475467]">Allowances (optional)</span>
               <button
                 type="button"
                 disabled={disabled}
                 onClick={() => setField('allowances', [...(value.allowances || []), { name: '', amount: '', isTaxable: true }])}
-                className="text-[10px] font-mono font-bold text-[#0070F3]"
+                className="text-[10px] font-mono font-bold text-[#1570EF]"
               >
                 + Add allowance
               </button>
             </div>
-            <p className="mb-2 text-[10px] text-[#4D4D4D]">
+            <p className="mb-2 text-[10px] text-[#475467]">
               Leave this empty if this person gets only basic salary. Nothing is added automatically.
             </p>
             {(value.allowances || []).length === 0 ? (
-              <p className="text-[11px] text-[#4D4D4D]">No allowances for this employee.</p>
+              <p className="text-[11px] text-[#475467]">No allowances for this employee.</p>
             ) : (
               <div className="space-y-2">
                 {(value.allowances || []).map((allowance, index) => (
@@ -139,7 +139,7 @@ const HireStepCompensation = forwardRef(function HireStepCompensation(
                       value={allowance.name}
                       placeholder="e.g. Fuel"
                       onChange={(e) => setField('allowances', value.allowances.map((item, i) => (i === index ? { ...item, name: e.target.value } : item)))}
-                      className="rounded border border-[#EBEBEB] px-3 py-1.5"
+                      className="rounded border border-[#E4E7EC] px-3 py-1.5"
                     />
                     <input
                       disabled={disabled}
@@ -148,13 +148,13 @@ const HireStepCompensation = forwardRef(function HireStepCompensation(
                       value={allowance.amount}
                       placeholder="Amount"
                       onChange={(e) => setField('allowances', value.allowances.map((item, i) => (i === index ? { ...item, amount: e.target.value } : item)))}
-                      className="rounded border border-[#EBEBEB] px-3 py-1.5 font-mono"
+                      className="rounded border border-[#E4E7EC] px-3 py-1.5 font-mono"
                     />
                     <button
                       type="button"
                       disabled={disabled}
                       onClick={() => setField('allowances', value.allowances.filter((_, i) => i !== index))}
-                      className="rounded border border-[#EBEBEB] px-2 text-[#EE0000]"
+                      className="rounded border border-[#E4E7EC] px-2 text-[#EE0000]"
                     >
                       Remove
                     </button>
@@ -165,12 +165,12 @@ const HireStepCompensation = forwardRef(function HireStepCompensation(
           </div>
 
           <label className="block">
-            <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Salary type</span>
+            <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Salary type</span>
             <select
               disabled={disabled}
               value={value.salaryTypeId || ''}
               onChange={(e) => setField('salaryTypeId', e.target.value)}
-              className="w-full rounded border border-[#EBEBEB] bg-white px-3 py-1.5 outline-none focus:border-[#0070F3]"
+              className="w-full rounded border border-[#E4E7EC] bg-white px-3 py-1.5 outline-none focus:border-[#1570EF]"
             >
               <option value="">Company default</option>
               {salaryTypes.map((t) => (
@@ -193,15 +193,15 @@ const HireStepCompensation = forwardRef(function HireStepCompensation(
           className="mt-0.5"
         />
         <span>
-          <span className="block font-medium text-[#171717]">Exclude from payroll</span>
-          <span className="text-[10px] text-[#4D4D4D]">Skip this person in the next payroll run.</span>
+          <span className="block font-medium text-[#101828]">Exclude from payroll</span>
+          <span className="text-[10px] text-[#475467]">Skip this person in the next payroll run.</span>
         </span>
       </label>
 
       {isEdit && Array.isArray(salaryHistory) && salaryHistory.length > 0 ? (
-        <div className="rounded border border-[#EBEBEB] p-3">
-          <p className="mb-2 text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Salary history</p>
-          <ul className="space-y-1 text-[11px] text-[#171717]">
+        <div className="rounded border border-[#E4E7EC] p-3">
+          <p className="mb-2 text-[10px] font-mono font-bold uppercase text-[#475467]">Salary history</p>
+          <ul className="space-y-1 text-[11px] text-[#101828]">
             {salaryHistory.slice(0, 5).map((row) => (
               <li key={row._id} className="font-mono">
                 {String(row.effectiveFrom).slice(0, 10)} — PKR{' '}

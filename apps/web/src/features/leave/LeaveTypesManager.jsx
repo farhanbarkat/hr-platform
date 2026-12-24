@@ -120,15 +120,15 @@ export default function LeaveTypesManager() {
     );
   };
 
-  const inputClass = 'rounded border border-[#EBEBEB] bg-white px-2 py-1.5 text-xs text-[#171717] focus:border-[#0070F3] focus:outline-none';
+  const inputClass = 'rounded border border-[#E4E7EC] bg-white px-2 py-1.5 text-xs text-[#101828] focus:border-[#1570EF] focus:outline-none';
 
   return (
-    <div className="bg-white border border-[#EBEBEB] rounded-lg overflow-hidden shadow-2xs">
-      <div className="px-4 py-3 border-b border-[#EBEBEB] bg-[#FAFAFA]">
-        <span className="text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold">
+    <div className="bg-white border border-[#E4E7EC] rounded-lg overflow-hidden shadow-2xs">
+      <div className="px-4 py-3 border-b border-[#E4E7EC] bg-[#F8FAFC]">
+        <span className="text-[10px] font-mono uppercase tracking-wider text-[#475467] font-bold">
           Leave types &amp; yearly quotas
         </span>
-        <p className="text-[11px] text-[#4D4D4D] mt-0.5">
+        <p className="text-[11px] text-[#475467] mt-0.5">
           Every employee gets each active type&apos;s quota for the year. Unused days carry into the next year, up to the
           carry-forward limit. Approved leave is deducted from the balance.
         </p>
@@ -136,14 +136,14 @@ export default function LeaveTypesManager() {
 
       {message && (
         <div className={`mx-4 mt-3 p-2.5 text-xs font-mono rounded border ${
-          message.ok ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]' : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
+          message.ok ? 'bg-[#EFF4FF] border-[#EFF4FF] text-[#1570EF]' : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
         }`}>
           {message.text}
         </div>
       )}
 
-      <form onSubmit={create} className="flex flex-wrap items-end gap-2 px-4 py-3 border-b border-[#F5F5F5]">
-        <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold">
+      <form onSubmit={create} className="flex flex-wrap items-end gap-2 px-4 py-3 border-b border-[#F2F4F7]">
+        <label className="text-[10px] font-mono uppercase text-[#475467] font-semibold">
           Name
           <input
             className={`${inputClass} mt-1 block w-48`}
@@ -152,7 +152,7 @@ export default function LeaveTypesManager() {
             placeholder="e.g. Maternity Leave"
           />
         </label>
-        <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold">
+        <label className="text-[10px] font-mono uppercase text-[#475467] font-semibold">
           Days per year
           <input
             className={`${inputClass} mt-1 block w-24`}
@@ -164,7 +164,7 @@ export default function LeaveTypesManager() {
             onChange={(e) => setForm({ ...form, defaultAllotment: e.target.value })}
           />
         </label>
-        <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold">
+        <label className="text-[10px] font-mono uppercase text-[#475467] font-semibold">
           Carry forward max
           <input
             className={`${inputClass} mt-1 block w-24`}
@@ -176,14 +176,14 @@ export default function LeaveTypesManager() {
             onChange={(e) => setForm({ ...form, carryForwardMax: e.target.value })}
           />
         </label>
-        <label className="flex items-center gap-1.5 pb-2 text-xs text-[#171717]">
+        <label className="flex items-center gap-1.5 pb-2 text-xs text-[#101828]">
           <input type="checkbox" checked={form.isPaid} onChange={(e) => setForm({ ...form, isPaid: e.target.checked })} />
           Paid leave
         </label>
         <button
           type="submit"
           disabled={saving}
-          className="px-3 py-1.5 bg-[#171717] text-white text-[11px] font-mono font-bold rounded cursor-pointer disabled:opacity-50"
+          className="px-3 py-1.5 bg-[#101828] text-white text-[11px] font-mono font-bold rounded cursor-pointer disabled:opacity-50"
         >
           + ADD LEAVE TYPE
         </button>
@@ -191,7 +191,7 @@ export default function LeaveTypesManager() {
 
       <table className="w-full text-left border-collapse">
         <thead>
-          <tr className="border-b border-[#EBEBEB] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D] bg-[#FAFAFA]/50">
+          <tr className="border-b border-[#E4E7EC] text-[10px] font-mono uppercase tracking-wider text-[#475467] bg-[#F8FAFC]/50">
             <th className="py-2.5 px-4">Leave type</th>
             <th className="py-2.5 px-4">Quota / year</th>
             <th className="py-2.5 px-4">Carry forward</th>
@@ -200,11 +200,11 @@ export default function LeaveTypesManager() {
             <th className="py-2.5 px-4 text-right">Actions</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[#F5F5F5] text-xs">
+        <tbody className="divide-y divide-[#F2F4F7] text-xs">
           {loading ? (
-            <tr><td colSpan={6} className="py-6 text-center font-mono text-[#4D4D4D]">Loading leave types...</td></tr>
+            <tr><td colSpan={6} className="py-6 text-center font-mono text-[#475467]">Loading leave types...</td></tr>
           ) : types.length === 0 ? (
-            <tr><td colSpan={6} className="py-6 text-center font-mono text-[#4D4D4D]">No leave types yet. Add one above.</td></tr>
+            <tr><td colSpan={6} className="py-6 text-center font-mono text-[#475467]">No leave types yet. Add one above.</td></tr>
           ) : (
             types.map((type) => {
               const active = type.isActive !== false;
@@ -216,8 +216,8 @@ export default function LeaveTypesManager() {
                       <input className={inputClass} value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
                     ) : (
                       <>
-                        <div className="font-bold text-[#171717]">{type.name}</div>
-                        <div className="text-[10px] font-mono text-[#4D4D4D]">{type.code}</div>
+                        <div className="font-bold text-[#101828]">{type.name}</div>
+                        <div className="text-[10px] font-mono text-[#475467]">{type.code}</div>
                       </>
                     )}
                   </td>
@@ -233,7 +233,7 @@ export default function LeaveTypesManager() {
                         onChange={(e) => setEditForm({ ...editForm, defaultAllotment: e.target.value })}
                       />
                     ) : (
-                      <span className="font-bold text-[#0070F3]">{type.defaultAllotment} days</span>
+                      <span className="font-bold text-[#1570EF]">{type.defaultAllotment} days</span>
                     )}
                   </td>
                   <td className="py-2.5 px-4 font-mono">
@@ -260,8 +260,8 @@ export default function LeaveTypesManager() {
                     ) : type.isPaid === false ? 'Unpaid' : 'Paid'}
                   </td>
                   <td className="py-2.5 px-4">
-                    <span className={`inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold uppercase border border-[#EBEBEB] ${
-                      active ? 'bg-[#D3E5FF] text-[#0070F3]' : 'bg-[#FAFAFA] text-[#4D4D4D]'
+                    <span className={`inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold uppercase border border-[#E4E7EC] ${
+                      active ? 'bg-[#EFF4FF] text-[#1570EF]' : 'bg-[#F8FAFC] text-[#475467]'
                     }`}>
                       {active ? 'Active' : 'Off'}
                     </span>
@@ -269,17 +269,17 @@ export default function LeaveTypesManager() {
                   <td className="py-2.5 px-4 text-right space-x-2 whitespace-nowrap">
                     {editing ? (
                       <>
-                        <button type="button" onClick={() => setEditingId(null)} className="px-2.5 py-1 border border-[#EBEBEB] text-[10px] font-mono font-bold rounded">CANCEL</button>
-                        <button type="button" disabled={saving} onClick={() => saveEdit(type)} className="px-2.5 py-1 bg-[#0070F3] text-white text-[10px] font-mono font-bold rounded disabled:opacity-50">SAVE</button>
+                        <button type="button" onClick={() => setEditingId(null)} className="px-2.5 py-1 border border-[#E4E7EC] text-[10px] font-mono font-bold rounded">CANCEL</button>
+                        <button type="button" disabled={saving} onClick={() => saveEdit(type)} className="px-2.5 py-1 bg-[#1570EF] text-white text-[10px] font-mono font-bold rounded disabled:opacity-50">SAVE</button>
                       </>
                     ) : (
                       <>
-                        <button type="button" onClick={() => startEdit(type)} className="px-2.5 py-1 bg-[#171717] text-white text-[10px] font-mono font-bold rounded">EDIT</button>
+                        <button type="button" onClick={() => startEdit(type)} className="px-2.5 py-1 bg-[#101828] text-white text-[10px] font-mono font-bold rounded">EDIT</button>
                         <button
                           type="button"
                           disabled={saving}
                           onClick={() => update(type, { isActive: !active }, `${type.name} ${active ? 'turned off: employees can no longer apply for it' : 'turned on for all employees'}.`)}
-                          className="px-2.5 py-1 border border-[#EBEBEB] text-[10px] font-mono font-bold rounded disabled:opacity-50"
+                          className="px-2.5 py-1 border border-[#E4E7EC] text-[10px] font-mono font-bold rounded disabled:opacity-50"
                         >
                           {active ? 'TURN OFF' : 'TURN ON'}
                         </button>

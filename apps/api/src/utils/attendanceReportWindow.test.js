@@ -1,4 +1,4 @@
-import { resolveReportDay } from './attendanceReportWindow.js';
+import { resolveReportDay, todayDateKey } from './attendanceReportWindow.js';
 
 describe('resolveReportDay', () => {
   const base = {
@@ -26,6 +26,10 @@ describe('resolveReportDay', () => {
       include: true,
       status: 'PRESENT',
     });
+    expect(resolveReportDay({ ...base, date: '2026-12-21' })).toEqual({
+      include: true,
+      status: 'NOT_MARKED',
+    });
   });
 
   test('hides future days instead of marking them absent', () => {
@@ -40,5 +44,30 @@ describe('resolveReportDay', () => {
       include: true,
       status: 'WEEKLY_OFF',
     });
+  });
+
+  test('shows a holiday instead of absent when there is no punch', () => {
+    expect(resolveReportDay({ ...base, date: '2026-12-18', hasHoliday: true })).toEqual({
+      include: true,
+      status: 'HOLIDAY',
+    });
+  });
+
+  test('treats a past open punch as absent', () => {
+    expect(resolveReportDay({
+      ...base,
+      date: '2026-12-18',
+      recordStatus: 'PRESENT',
+      openPastPunch: true,
+    })).toEqual({
+      include: true,
+      status: 'ABSENT',
+    });
+  });
+});
+
+describe('todayDateKey', () => {
+  test('uses the company timezone instead of UTC', () => {
+    expect(todayDateKey(new Date('2026-12-21T20:30:00.000Z'), 'Asia/Karachi')).toBe('2026-12-22');
   });
 });

@@ -184,10 +184,10 @@ export default function SystemSettings() {
   }, [matrixFeatures, moduleFilter]);
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-24">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#101828] pb-24">
       {/* Top Banner Notifications */}
       {saveNotice && (
-        <div className="p-3 bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] text-xs font-mono rounded flex items-center justify-between">
+        <div className="p-3 bg-[#EFF4FF] border border-[#EFF4FF] text-[#1570EF] text-xs font-mono rounded flex items-center justify-between">
           <span>✓ {saveNotice}</span>
           <button onClick={() => setSaveNotice('')} className="cursor-pointer text-sm">✕</button>
         </div>
@@ -203,13 +203,13 @@ export default function SystemSettings() {
       {/* Main Screen Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
+          <span className="text-[10px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
             SUPER ADMIN ZONE // ROOT CONFIG
           </span>
-          <h1 className="text-[26px] font-serif font-bold tracking-tight text-[#171717] mt-0.5">
+          <h1 className="text-[26px] font-serif font-bold tracking-tight text-[#101828] mt-0.5">
             Global Platform Configuration & Flags
           </h1>
-          <p className="text-xs text-[#4D4D4D] mt-0.5 max-w-2xl leading-relaxed">
+          <p className="text-xs text-[#475467] mt-0.5 max-w-2xl leading-relaxed">
             Manage platform operational modes, tier entitlement matrices, and system-wide regional defaults. Changes applied here affect all sub-tenants globally.
           </p>
         </div>
@@ -218,20 +218,20 @@ export default function SystemSettings() {
           type="button"
           onClick={handleSaveAll}
           disabled={saving}
-          className="inline-flex items-center gap-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold px-4 py-2.5 rounded-[4px] shadow-sm transition-all cursor-pointer w-fit uppercase disabled:opacity-50"
+          className="inline-flex items-center gap-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold px-4 py-2.5 rounded-[4px] shadow-sm transition-all cursor-pointer w-fit uppercase disabled:opacity-50"
         >
           <span>{saving ? 'SAVING...' : 'SAVE GLOBAL CHANGES'}</span>
         </button>
       </div>
 
       {/* 3 Navigational Sub-Tabs */}
-      <div className="flex items-center gap-8 border-b border-[#EBEBEB] text-xs font-mono font-bold">
+      <div className="flex items-center gap-8 border-b border-[#E4E7EC] text-xs font-mono font-bold">
         <button
           onClick={() => setActiveTab('operational')}
           className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-colors ${
             activeTab === 'operational'
-              ? 'border-b-2 border-[#0070F3] text-[#171717]'
-              : 'text-[#4D4D4D] hover:text-[#171717]'
+              ? 'border-b-2 border-[#1570EF] text-[#101828]'
+              : 'text-[#475467] hover:text-[#101828]'
           }`}
         >
           <span>☷</span>
@@ -241,8 +241,8 @@ export default function SystemSettings() {
           onClick={() => setActiveTab('matrix')}
           className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-colors ${
             activeTab === 'matrix'
-              ? 'border-b-2 border-[#0070F3] text-[#171717]'
-              : 'text-[#4D4D4D] hover:text-[#171717]'
+              ? 'border-b-2 border-[#1570EF] text-[#101828]'
+              : 'text-[#475467] hover:text-[#101828]'
           }`}
         >
           <span>⊞</span>
@@ -252,8 +252,8 @@ export default function SystemSettings() {
           onClick={() => setActiveTab('regional')}
           className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-colors ${
             activeTab === 'regional'
-              ? 'border-b-2 border-[#0070F3] text-[#171717]'
-              : 'text-[#4D4D4D] hover:text-[#171717]'
+              ? 'border-b-2 border-[#1570EF] text-[#101828]'
+              : 'text-[#475467] hover:text-[#101828]'
           }`}
         >
           <span>🌐</span>
@@ -267,11 +267,11 @@ export default function SystemSettings() {
       {activeTab === 'operational' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: System States */}
-          <div className="lg:col-span-5 bg-white rounded-lg border border-[#EBEBEB] p-6 shadow-xs space-y-6">
+          <div className="lg:col-span-5 bg-white rounded-lg border border-[#E4E7EC] p-6 shadow-xs space-y-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-[#171717]">System States</h2>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#FAFAFA] border border-[#EBEBEB] text-[#4D4D4D]">
+                <h2 className="text-sm font-bold text-[#101828]">System States</h2>
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F8FAFC] border border-[#E4E7EC] text-[#475467]">
                   NODE_SYS_01
                 </span>
               </div>
@@ -279,11 +279,11 @@ export default function SystemSettings() {
             </div>
 
             {/* Global Maintenance Box */}
-            <div className="p-4 bg-[#FAFAFA] border-l-2 border-[#EE0000] rounded space-y-3">
+            <div className="p-4 bg-[#F8FAFC] border-l-2 border-[#EE0000] rounded space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="font-bold text-xs text-[#171717] block">Global Maintenance Mode</span>
-                  <span className="text-[11px] text-[#4D4D4D]">Halt all non-root tenant traffic</span>
+                  <span className="font-bold text-xs text-[#101828] block">Global Maintenance Mode</span>
+                  <span className="text-[11px] text-[#475467]">Halt all non-root tenant traffic</span>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input
@@ -295,12 +295,12 @@ export default function SystemSettings() {
                     }}
                     className="sr-only peer"
                   />
-                  <div className="w-8 h-4 bg-[#EBEBEB] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#EE0000]"></div>
+                  <div className="w-8 h-4 bg-[#E4E7EC] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#EE0000]"></div>
                 </label>
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block">
+                <label className="text-[10px] font-mono uppercase text-[#475467] font-bold block">
                   NOTICE MESSAGE
                 </label>
                 <textarea
@@ -310,17 +310,17 @@ export default function SystemSettings() {
                     setSystemStates({ ...systemStates, maintenanceNotice: e.target.value });
                     setHasUnsavedChanges(true);
                   }}
-                  className="w-full p-2.5 text-xs font-sans bg-white border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3] resize-none"
+                  className="w-full p-2.5 text-xs font-sans bg-white border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF] resize-none"
                 />
               </div>
             </div>
 
             {/* Self-Service Registration Box */}
-            <div className="p-4 bg-[#FAFAFA] border border-[#F5F5F5] rounded space-y-3">
+            <div className="p-4 bg-[#F8FAFC] border border-[#F2F4F7] rounded space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="font-bold text-xs text-[#171717] block">Self-Service Registration</span>
-                  <span className="text-[11px] text-[#4D4D4D]">Allow public tenant creation</span>
+                  <span className="font-bold text-xs text-[#101828] block">Self-Service Registration</span>
+                  <span className="text-[11px] text-[#475467]">Allow public tenant creation</span>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input
@@ -332,16 +332,16 @@ export default function SystemSettings() {
                     }}
                     className="sr-only peer"
                   />
-                  <div className="w-8 h-4 bg-[#EBEBEB] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#0070F3]"></div>
+                  <div className="w-8 h-4 bg-[#E4E7EC] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#1570EF]"></div>
                 </label>
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <div>
-                  <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block mb-1">
+                  <label className="text-[10px] font-mono uppercase text-[#475467] font-bold block mb-1">
                     DEFAULT TRIAL
                   </label>
-                  <div className="flex items-center bg-white border border-[#EBEBEB] rounded px-2.5 py-1.5 text-xs">
+                  <div className="flex items-center bg-white border border-[#E4E7EC] rounded px-2.5 py-1.5 text-xs">
                     <input
                       type="number"
                       value={systemStates.defaultTrialDays}
@@ -351,12 +351,12 @@ export default function SystemSettings() {
                       }}
                       className="w-10 font-mono outline-none font-bold"
                     />
-                    <span className="text-[#4D4D4D] font-mono text-[11px] ml-auto">days</span>
+                    <span className="text-[#475467] font-mono text-[11px] ml-auto">days</span>
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-mono uppercase text-[#4D4D4D] font-bold block mb-1">
+                  <label className="text-[10px] font-mono uppercase text-[#475467] font-bold block mb-1">
                     DEFAULT TIER
                   </label>
                   <select
@@ -365,7 +365,7 @@ export default function SystemSettings() {
                       setSystemStates({ ...systemStates, defaultTier: e.target.value });
                       setHasUnsavedChanges(true);
                     }}
-                    className="w-full bg-white border border-[#EBEBEB] rounded px-2 py-1.5 text-xs font-mono outline-none cursor-pointer"
+                    className="w-full bg-white border border-[#E4E7EC] rounded px-2 py-1.5 text-xs font-mono outline-none cursor-pointer"
                   >
                     <option value="Starter Tier">Starter Tier</option>
                     <option value="Business Pro">Business Pro</option>
@@ -376,10 +376,10 @@ export default function SystemSettings() {
             </div>
 
             {/* Gateway Telemetry Footer Strip */}
-            <div className="p-3 bg-[#FAFAFA] border border-[#EBEBEB] rounded space-y-1.5 text-[11px] font-mono text-[#4D4D4D]">
-              <div className="flex items-center justify-between text-[#171717]">
+            <div className="p-3 bg-[#F8FAFC] border border-[#E4E7EC] rounded space-y-1.5 text-[11px] font-mono text-[#475467]">
+              <div className="flex items-center justify-between text-[#101828]">
                 <span className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#0070F3]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#1570EF]" />
                   <span>API Gateway Active</span>
                 </span>
                 <span>Latency: 28ms</span>
@@ -393,17 +393,17 @@ export default function SystemSettings() {
           {/* Right Column: Live Entitlement Status Summary & Active Regional Presets */}
           <div className="lg:col-span-7 space-y-6">
             {/* Card 1: Live Entitlement Status Summary */}
-            <div className="bg-white rounded-lg border border-[#EBEBEB] p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-[#F5F5F5]">
+            <div className="bg-white rounded-lg border border-[#E4E7EC] p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-[#F2F4F7]">
                 <div>
-                  <h2 className="text-sm font-bold text-[#171717]">Live Entitlement Status Summary</h2>
-                  <p className="text-[11px] text-[#4D4D4D]">
+                  <h2 className="text-sm font-bold text-[#101828]">Live Entitlement Status Summary</h2>
+                  <p className="text-[11px] text-[#475467]">
                     Quick overview of operational feature tiers. Switch tabs for full granular overrides.
                   </p>
                 </div>
                 <button
                   onClick={() => setActiveTab('matrix')}
-                  className="text-xs font-mono font-semibold text-[#0070F3] hover:underline cursor-pointer flex items-center gap-1"
+                  className="text-xs font-mono font-semibold text-[#1570EF] hover:underline cursor-pointer flex items-center gap-1"
                 >
                   <span>OPEN FULL MATRIX</span>
                   <span>&rarr;</span>
@@ -412,50 +412,50 @@ export default function SystemSettings() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 {/* Starter */}
-                <div className="p-3.5 rounded border border-[#EBEBEB] bg-[#FAFAFA] space-y-2">
+                <div className="p-3.5 rounded border border-[#E4E7EC] bg-[#F8FAFC] space-y-2">
                   <div className="flex justify-between items-center text-[10px] font-mono">
-                    <span className="font-bold uppercase text-[#4D4D4D]">STARTER TIER</span>
-                    <span className="px-1.5 py-0.5 rounded bg-white border border-[#EBEBEB]">
+                    <span className="font-bold uppercase text-[#475467]">STARTER TIER</span>
+                    <span className="px-1.5 py-0.5 rounded bg-white border border-[#E4E7EC]">
                       {entitlementSummary.starter.modules} Modules
                     </span>
                   </div>
-                  <div className="text-2xl font-mono font-bold text-[#171717]">
+                  <div className="text-2xl font-mono font-bold text-[#101828]">
                     {entitlementSummary.starter.count}{' '}
-                    <span className="text-xs font-sans text-[#4D4D4D] font-normal">Tenants</span>
+                    <span className="text-xs font-sans text-[#475467] font-normal">Tenants</span>
                   </div>
-                  <div className="text-[10.5px] text-[#4D4D4D] flex items-center gap-1">
-                    <span className="text-[#0070F3]">✓</span> Basic Payroll & Check-In
+                  <div className="text-[10.5px] text-[#475467] flex items-center gap-1">
+                    <span className="text-[#1570EF]">✓</span> Basic Payroll & Check-In
                   </div>
                 </div>
 
                 {/* Business Pro */}
-                <div className="p-3.5 rounded border-2 border-[#0070F3] bg-white space-y-2 shadow-xs">
+                <div className="p-3.5 rounded border-2 border-[#1570EF] bg-white space-y-2 shadow-xs">
                   <div className="flex justify-between items-center text-[10px] font-mono">
-                    <span className="font-bold uppercase text-[#0070F3]">BUSINESS PRO</span>
-                    <span className="px-1.5 py-0.5 rounded bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3]">
+                    <span className="font-bold uppercase text-[#1570EF]">BUSINESS PRO</span>
+                    <span className="px-1.5 py-0.5 rounded bg-[#EFF4FF] border border-[#EFF4FF] text-[#1570EF]">
                       {entitlementSummary.business.modules} Modules
                     </span>
                   </div>
-                  <div className="text-2xl font-mono font-bold text-[#171717]">
+                  <div className="text-2xl font-mono font-bold text-[#101828]">
                     {entitlementSummary.business.count}{' '}
-                    <span className="text-xs font-sans text-[#4D4D4D] font-normal">Tenants</span>
+                    <span className="text-xs font-sans text-[#475467] font-normal">Tenants</span>
                   </div>
-                  <div className="text-[10.5px] text-[#4D4D4D] flex items-center gap-1">
-                    <span className="text-[#0070F3]">⚙</span> Shift Swapping & Approvals
+                  <div className="text-[10.5px] text-[#475467] flex items-center gap-1">
+                    <span className="text-[#1570EF]">⚙</span> Shift Swapping & Approvals
                   </div>
                 </div>
 
                 {/* Enterprise */}
-                <div className="p-3.5 rounded border border-[#EBEBEB] bg-[#FAFAFA] space-y-2">
+                <div className="p-3.5 rounded border border-[#E4E7EC] bg-[#F8FAFC] space-y-2">
                   <div className="flex justify-between items-center text-[10px] font-mono">
-                    <span className="font-bold uppercase text-[#4D4D4D]">ENTERPRISE</span>
-                    <span className="px-1.5 py-0.5 rounded bg-white border border-[#EBEBEB]">All Modules</span>
+                    <span className="font-bold uppercase text-[#475467]">ENTERPRISE</span>
+                    <span className="px-1.5 py-0.5 rounded bg-white border border-[#E4E7EC]">All Modules</span>
                   </div>
-                  <div className="text-2xl font-mono font-bold text-[#0070F3]">
+                  <div className="text-2xl font-mono font-bold text-[#1570EF]">
                     {entitlementSummary.enterprise.count}{' '}
-                    <span className="text-xs font-sans text-[#4D4D4D] font-normal">Tenants</span>
+                    <span className="text-xs font-sans text-[#475467] font-normal">Tenants</span>
                   </div>
-                  <div className="text-[10.5px] text-[#4D4D4D] flex items-center gap-1">
+                  <div className="text-[10.5px] text-[#475467] flex items-center gap-1">
                     <span>⚡</span> Full API & Dedicated DB
                   </div>
                 </div>
@@ -463,15 +463,15 @@ export default function SystemSettings() {
             </div>
 
             {/* Card 2: Active Regional Presets Summary */}
-            <div className="bg-white rounded-lg border border-[#EBEBEB] p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-[#F5F5F5]">
+            <div className="bg-white rounded-lg border border-[#E4E7EC] p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-[#F2F4F7]">
                 <div>
-                  <h2 className="text-sm font-bold text-[#171717]">Active Regional Presets</h2>
-                  <p className="text-[11px] text-[#4D4D4D]">Primary regulatory definitions loaded in runtime cache.</p>
+                  <h2 className="text-sm font-bold text-[#101828]">Active Regional Presets</h2>
+                  <p className="text-[11px] text-[#475467]">Primary regulatory definitions loaded in runtime cache.</p>
                 </div>
                 <button
                   onClick={() => setActiveTab('regional')}
-                  className="text-xs font-mono font-semibold text-[#0070F3] hover:underline cursor-pointer flex items-center gap-1"
+                  className="text-xs font-mono font-semibold text-[#1570EF] hover:underline cursor-pointer flex items-center gap-1"
                 >
                   <span>CONFIGURE REGIONAL</span>
                   <span>&rarr;</span>
@@ -479,28 +479,28 @@ export default function SystemSettings() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                <div className="p-3.5 rounded border border-[#EBEBEB] bg-[#FAFAFA] space-y-1">
-                  <span className="text-[10px] font-mono text-[#4D4D4D] uppercase block">TAX ENGINE</span>
-                  <div className="font-bold text-xs text-[#171717]">
+                <div className="p-3.5 rounded border border-[#E4E7EC] bg-[#F8FAFC] space-y-1">
+                  <span className="text-[10px] font-mono text-[#475467] uppercase block">TAX ENGINE</span>
+                  <div className="font-bold text-xs text-[#101828]">
                     {regionalPresets.taxRegime}
                   </div>
-                  <span className="text-[10px] text-[#4D4D4D] block">Default regime for new tenant payroll.</span>
+                  <span className="text-[10px] text-[#475467] block">Default regime for new tenant payroll.</span>
                 </div>
 
-                <div className="p-3.5 rounded border border-[#EBEBEB] bg-[#FAFAFA] space-y-1">
-                  <span className="text-[10px] font-mono text-[#4D4D4D] uppercase block">DEFAULT CURRENCY</span>
-                  <div className="font-bold text-xs text-[#171717]">
+                <div className="p-3.5 rounded border border-[#E4E7EC] bg-[#F8FAFC] space-y-1">
+                  <span className="text-[10px] font-mono text-[#475467] uppercase block">DEFAULT CURRENCY</span>
+                  <div className="font-bold text-xs text-[#101828]">
                     {regionalPresets.currency}
                   </div>
-                  <span className="text-[10px] text-[#4D4D4D] block">Applied when a company has no currency set.</span>
+                  <span className="text-[10px] text-[#475467] block">Applied when a company has no currency set.</span>
                 </div>
 
-                <div className="p-3.5 rounded border border-[#EBEBEB] bg-[#FAFAFA] space-y-1">
-                  <span className="text-[10px] font-mono text-[#4D4D4D] uppercase block">SYSTEM TIMEZONE</span>
-                  <div className="font-bold text-xs text-[#171717]">
+                <div className="p-3.5 rounded border border-[#E4E7EC] bg-[#F8FAFC] space-y-1">
+                  <span className="text-[10px] font-mono text-[#475467] uppercase block">SYSTEM TIMEZONE</span>
+                  <div className="font-bold text-xs text-[#101828]">
                     {regionalPresets.timezone}
                   </div>
-                  <span className="text-[10px] text-[#4D4D4D] block">Platform-wide dates and audit timestamps.</span>
+                  <span className="text-[10px] text-[#475467] block">Platform-wide dates and audit timestamps.</span>
                 </div>
               </div>
             </div>
@@ -512,17 +512,17 @@ export default function SystemSettings() {
       {/* TAB 2: TIER FEATURE MATRIX (IMAGE 2 REPLICA)                              */}
       {/* ========================================================================= */}
       {activeTab === 'matrix' && (
-        <div className="bg-white rounded-lg border border-[#EBEBEB] p-6 shadow-xs space-y-5">
+        <div className="bg-white rounded-lg border border-[#E4E7EC] p-6 shadow-xs space-y-5">
           {/* Header & Controls Bar */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-[#F5F5F5]">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-[#F2F4F7]">
             <div>
               <div className="flex items-center gap-3">
-                <h2 className="text-base font-bold text-[#171717]">Tier Entitlement Matrix</h2>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FAFAFA] border border-[#EBEBEB] text-[#4D4D4D]">
+                <h2 className="text-base font-bold text-[#101828]">Tier Entitlement Matrix</h2>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#F8FAFC] border border-[#E4E7EC] text-[#475467]">
                   v2.1.0-matrix-def
                 </span>
               </div>
-              <p className="text-[11px] text-[#4D4D4D] mt-1">
+              <p className="text-[11px] text-[#475467] mt-1">
                 Toggle which product capabilities each subscription tier includes. Saved settings apply to new entitlement checks.
               </p>
             </div>
@@ -535,9 +535,9 @@ export default function SystemSettings() {
                   placeholder="Filter modules..."
                   value={moduleFilter}
                   onChange={(e) => setModuleFilter(e.target.value)}
-                  className="pl-8 pr-3 py-1.5 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono text-[#171717] outline-none w-52 focus:border-[#0070F3]"
+                  className="pl-8 pr-3 py-1.5 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono text-[#101828] outline-none w-52 focus:border-[#1570EF]"
                 />
-                <span className="absolute left-2.5 top-2 text-[#4D4D4D] text-xs">🔍</span>
+                <span className="absolute left-2.5 top-2 text-[#475467] text-xs">🔍</span>
               </div>
 
               {/* JSON Export */}
@@ -551,7 +551,7 @@ export default function SystemSettings() {
                   a.download = `matrix-entitlements-${new Date().toISOString().slice(0, 10)}.json`;
                   a.click();
                 }}
-                className="px-3 py-1.5 bg-[#FAFAFA] border border-[#EBEBEB] text-xs font-mono text-[#171717] rounded flex items-center gap-1.5 hover:bg-[#F5F5F5] cursor-pointer"
+                className="px-3 py-1.5 bg-[#F8FAFC] border border-[#E4E7EC] text-xs font-mono text-[#101828] rounded flex items-center gap-1.5 hover:bg-[#F2F4F7] cursor-pointer"
               >
                 <span>📥</span>
                 <span>JSON</span>
@@ -561,7 +561,7 @@ export default function SystemSettings() {
               <button
                 type="button"
                 onClick={() => setShowAddFlagModal(true)}
-                className="px-3.5 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded flex items-center gap-1 cursor-pointer shadow-xs uppercase tracking-wider"
+                className="px-3.5 py-1.5 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded flex items-center gap-1 cursor-pointer shadow-xs uppercase tracking-wider"
               >
                 <span>+</span>
                 <span>ADD FLAG</span>
@@ -573,32 +573,32 @@ export default function SystemSettings() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#FAFAFA] border-b border-[#EBEBEB] text-[10px] font-mono uppercase tracking-wider">
-                  <th className="py-3 px-5 text-[#4D4D4D]">FEATURE / MODULE FLAG</th>
-                  <th className="py-3 px-4 text-center w-36 text-[#4D4D4D]">
+                <tr className="bg-[#F8FAFC] border-b border-[#E4E7EC] text-[10px] font-mono uppercase tracking-wider">
+                  <th className="py-3 px-5 text-[#475467]">FEATURE / MODULE FLAG</th>
+                  <th className="py-3 px-4 text-center w-36 text-[#475467]">
                     <div>STARTER</div>
-                    <div className="text-[8.5px] font-normal normal-case text-[#888888]">Baseline tenant</div>
+                    <div className="text-[8.5px] font-normal normal-case text-[#667085]">Baseline tenant</div>
                   </th>
-                  <th className="py-3 px-4 text-center w-40 bg-[#D3E5FF]/60 text-[#0070F3] border-x border-[#D3E5FF]">
+                  <th className="py-3 px-4 text-center w-40 bg-[#EFF4FF]/60 text-[#1570EF] border-x border-[#EFF4FF]">
                     <div>BUSINESS PRO</div>
-                    <div className="text-[8.5px] font-normal normal-case text-[#0070F3]/80">Medium enterprise</div>
+                    <div className="text-[8.5px] font-normal normal-case text-[#1570EF]/80">Medium enterprise</div>
                   </th>
-                  <th className="py-3 px-4 text-center w-36 text-[#0070F3]">
+                  <th className="py-3 px-4 text-center w-36 text-[#1570EF]">
                     <div>ENTERPRISE</div>
-                    <div className="text-[8.5px] font-normal normal-case text-[#888888]">Unrestricted suite</div>
+                    <div className="text-[8.5px] font-normal normal-case text-[#667085]">Unrestricted suite</div>
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F5F5F5] text-xs">
+              <tbody className="divide-y divide-[#F2F4F7] text-xs">
                 {filteredMatrix.map((item) => (
-                  <tr key={item.id} className="hover:bg-[#FAFAFA]/60 transition-colors">
+                  <tr key={item.id} className="hover:bg-[#F8FAFC]/60 transition-colors">
                     {/* Feature Title & ID */}
                     <td className="py-3.5 px-5">
-                      <div className="font-bold text-[#171717]">{item.name}</div>
+                      <div className="font-bold text-[#101828]">{item.name}</div>
                       {item.description ? (
-                        <p className="text-[11px] text-[#4D4D4D] mt-0.5 leading-snug">{item.description}</p>
+                        <p className="text-[11px] text-[#475467] mt-0.5 leading-snug">{item.description}</p>
                       ) : null}
-                      <div className="text-[10px] font-mono text-[#888888] mt-0.5">{item.id}</div>
+                      <div className="text-[10px] font-mono text-[#667085] mt-0.5">{item.id}</div>
                     </td>
 
                     {/* Starter Toggle */}
@@ -609,11 +609,11 @@ export default function SystemSettings() {
                         className="cursor-pointer"
                       >
                         {item.starter ? (
-                          <span className="inline-flex w-5 h-5 rounded-full border border-[#0070F3] text-[#0070F3] items-center justify-center text-xs font-bold bg-[#D3E5FF]">
+                          <span className="inline-flex w-5 h-5 rounded-full border border-[#1570EF] text-[#1570EF] items-center justify-center text-xs font-bold bg-[#EFF4FF]">
                             ✓
                           </span>
                         ) : (
-                          <span className="inline-flex w-5 h-5 rounded-full border border-[#EBEBEB] text-[#888888] items-center justify-center text-xs">
+                          <span className="inline-flex w-5 h-5 rounded-full border border-[#E4E7EC] text-[#667085] items-center justify-center text-xs">
                             ✕
                           </span>
                         )}
@@ -621,18 +621,18 @@ export default function SystemSettings() {
                     </td>
 
                     {/* Business Pro Toggle (Highlighted Column) */}
-                    <td className="py-3.5 px-4 text-center bg-[#D3E5FF]/30 border-x border-[#F5F5F5]">
+                    <td className="py-3.5 px-4 text-center bg-[#EFF4FF]/30 border-x border-[#F2F4F7]">
                       <button
                         type="button"
                         onClick={() => handleToggleMatrix(item.id, 'pro')}
                         className="cursor-pointer"
                       >
                         {item.pro ? (
-                          <span className="inline-flex w-5 h-5 rounded-full border border-[#0070F3] text-[#0070F3] items-center justify-center text-xs font-bold bg-[#D3E5FF]">
+                          <span className="inline-flex w-5 h-5 rounded-full border border-[#1570EF] text-[#1570EF] items-center justify-center text-xs font-bold bg-[#EFF4FF]">
                             ✓
                           </span>
                         ) : (
-                          <span className="inline-flex w-5 h-5 rounded-full border border-[#EBEBEB] text-[#888888] items-center justify-center text-xs">
+                          <span className="inline-flex w-5 h-5 rounded-full border border-[#E4E7EC] text-[#667085] items-center justify-center text-xs">
                             ✕
                           </span>
                         )}
@@ -647,11 +647,11 @@ export default function SystemSettings() {
                         className="cursor-pointer"
                       >
                         {item.enterprise ? (
-                          <span className="inline-flex w-5 h-5 rounded-full border border-[#0070F3] text-[#0070F3] items-center justify-center text-xs font-bold bg-[#D3E5FF]">
+                          <span className="inline-flex w-5 h-5 rounded-full border border-[#1570EF] text-[#1570EF] items-center justify-center text-xs font-bold bg-[#EFF4FF]">
                             ✓
                           </span>
                         ) : (
-                          <span className="inline-flex w-5 h-5 rounded-full border border-[#EBEBEB] text-[#888888] items-center justify-center text-xs">
+                          <span className="inline-flex w-5 h-5 rounded-full border border-[#E4E7EC] text-[#667085] items-center justify-center text-xs">
                             ✕
                           </span>
                         )}
@@ -664,7 +664,7 @@ export default function SystemSettings() {
           </div>
 
           {/* Table Footer Helper */}
-          <div className="pt-3 border-t border-[#F5F5F5] flex items-center justify-between text-[11px] font-mono text-[#4D4D4D]">
+          <div className="pt-3 border-t border-[#F2F4F7] flex items-center justify-between text-[11px] font-mono text-[#475467]">
             <span>Tip: Click on any icon cell to toggle feature entitlement per tier.</span>
             <span>Total Flags Configured: {matrixFeatures.length} Core Modules</span>
           </div>
@@ -676,12 +676,12 @@ export default function SystemSettings() {
       {/* ========================================================================= */}
       {activeTab === 'regional' && (
         <div className="space-y-6">
-          <div className="bg-white rounded-lg border border-[#EBEBEB] p-6 shadow-xs space-y-6">
+          <div className="bg-white rounded-lg border border-[#E4E7EC] p-6 shadow-xs space-y-6">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-[#F5F5F5]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-[#F2F4F7]">
               <div>
-                <h2 className="text-sm font-bold text-[#171717]">Regional Presets, Tax Regimes & Thresholds</h2>
-                <p className="text-[11.5px] text-[#4D4D4D] mt-0.5">
+                <h2 className="text-sm font-bold text-[#101828]">Regional Presets, Tax Regimes & Thresholds</h2>
+                <p className="text-[11.5px] text-[#475467] mt-0.5">
                   Control global baseline tax formulas, default currencies, work-week schedules, and hardware tolerance thresholds.
                 </p>
               </div>
@@ -690,7 +690,7 @@ export default function SystemSettings() {
                 <button
                   type="button"
                   onClick={() => alert('Pinging Central Fx/Tax API gateway... Status: Operational (Latency 14ms)')}
-                  className="px-3.5 py-1.5 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono text-[#171717] flex items-center gap-1.5 hover:bg-[#F5F5F5] cursor-pointer"
+                  className="px-3.5 py-1.5 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono text-[#101828] flex items-center gap-1.5 hover:bg-[#F2F4F7] cursor-pointer"
                 >
                   <span>🎮</span>
                   <span>Test Fx/Tax API</span>
@@ -709,7 +709,7 @@ export default function SystemSettings() {
                     });
                     setHasUnsavedChanges(true);
                   }}
-                  className="px-3 py-1.5 text-xs font-mono text-[#4D4D4D] hover:text-[#171717] flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 text-xs font-mono text-[#475467] hover:text-[#101828] flex items-center gap-1 cursor-pointer"
                 >
                   <span>↻</span>
                   <span>RESET DEFAULTS</span>
@@ -722,10 +722,10 @@ export default function SystemSettings() {
               {/* Built-in Tax Regime */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-mono uppercase font-bold text-[#4D4D4D]">
+                  <label className="text-[10px] font-mono uppercase font-bold text-[#475467]">
                     BUILT-IN TAX REGIME
                   </label>
-                  <span className="px-1.5 py-0.5 rounded bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] text-[9px] font-mono font-semibold">
+                  <span className="px-1.5 py-0.5 rounded bg-[#EFF4FF] border border-[#EFF4FF] text-[#1570EF] text-[9px] font-mono font-semibold">
                     FBR-V24 Verified
                   </span>
                 </div>
@@ -736,9 +736,9 @@ export default function SystemSettings() {
                     setRegionalPresets({ ...regionalPresets, taxRegime: e.target.value });
                     setHasUnsavedChanges(true);
                   }}
-                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
+                  className="w-full bg-[#F8FAFC] border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#101828] outline-none focus:border-[#1570EF]"
                 />
-                <p className="text-[10px] text-[#4D4D4D] leading-tight">
+                <p className="text-[10px] text-[#475467] leading-tight">
                   Includes Slabs 1-7, 2.5% super-tax threshold & salary tax exemptions.
                 </p>
               </div>
@@ -746,10 +746,10 @@ export default function SystemSettings() {
               {/* Default Base Currency */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-mono uppercase font-bold text-[#4D4D4D]">
+                  <label className="text-[10px] font-mono uppercase font-bold text-[#475467]">
                     DEFAULT BASE CURRENCY
                   </label>
-                  <span className="px-1.5 py-0.5 rounded bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] text-[9px] font-mono font-semibold">
+                  <span className="px-1.5 py-0.5 rounded bg-[#EFF4FF] border border-[#EFF4FF] text-[#1570EF] text-[9px] font-mono font-semibold">
                     1 USD = 278.4 PKR
                   </span>
                 </div>
@@ -759,14 +759,14 @@ export default function SystemSettings() {
                     setRegionalPresets({ ...regionalPresets, currency: e.target.value });
                     setHasUnsavedChanges(true);
                   }}
-                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none cursor-pointer focus:border-[#0070F3]"
+                  className="w-full bg-[#F8FAFC] border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#101828] outline-none cursor-pointer focus:border-[#1570EF]"
                 >
                   <option value="PKR">PKR - Pakistani Rupee (₨)</option>
                   <option value="USD">USD - United States Dollar ($)</option>
                   <option value="EUR">EUR - Euro (€)</option>
                   <option value="AED">AED - UAE Dirham (د.إ)</option>
                 </select>
-                <p className="text-[10px] text-[#4D4D4D] leading-tight">
+                <p className="text-[10px] text-[#475467] leading-tight">
                   Central bank interbank rate synchronization runs every 6 hours.
                 </p>
               </div>
@@ -774,10 +774,10 @@ export default function SystemSettings() {
               {/* Default Platform Timezone */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-mono uppercase font-bold text-[#4D4D4D]">
+                  <label className="text-[10px] font-mono uppercase font-bold text-[#475467]">
                     DEFAULT PLATFORM TIMEZONE
                   </label>
-                  <span className="text-[9.5px] font-mono text-[#4D4D4D]">UTC Offset: +05:00</span>
+                  <span className="text-[9.5px] font-mono text-[#475467]">UTC Offset: +05:00</span>
                 </div>
                 <select
                   value={regionalPresets.timezone}
@@ -785,14 +785,14 @@ export default function SystemSettings() {
                     setRegionalPresets({ ...regionalPresets, timezone: e.target.value });
                     setHasUnsavedChanges(true);
                   }}
-                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none cursor-pointer focus:border-[#0070F3]"
+                  className="w-full bg-[#F8FAFC] border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#101828] outline-none cursor-pointer focus:border-[#1570EF]"
                 >
                   <option value="Asia/Karachi (UTC+05:00 - PKT)">Asia/Karachi (UTC+05:00 - PKT)</option>
                   <option value="America/New_York (UTC-05:00 - EST)">America/New_York (UTC-05:00 - EST)</option>
                   <option value="Europe/London (UTC+00:00 - GMT)">Europe/London (UTC+00:00 - GMT)</option>
                   <option value="Asia/Dubai (UTC+04:00 - GST)">Asia/Dubai (UTC+04:00 - GST)</option>
                 </select>
-                <p className="text-[10px] text-[#4D4D4D] leading-tight">
+                <p className="text-[10px] text-[#475467] leading-tight">
                   Applied to master audit stamps, daily attendance rollouts, and cutoff triggers.
                 </p>
               </div>
@@ -802,7 +802,7 @@ export default function SystemSettings() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
               {/* Standard Work Week */}
               <div className="space-y-1.5">
-                <label className="text-[10px] font-mono uppercase font-bold text-[#4D4D4D]">
+                <label className="text-[10px] font-mono uppercase font-bold text-[#475467]">
                   STANDARD WORK WEEK
                 </label>
                 <input
@@ -812,9 +812,9 @@ export default function SystemSettings() {
                     setRegionalPresets({ ...regionalPresets, workWeek: e.target.value });
                     setHasUnsavedChanges(true);
                   }}
-                  className="w-full bg-[#FAFAFA] border border-[#EBEBEB] rounded px-3 py-2 text-xs font-mono text-[#171717] outline-none"
+                  className="w-full bg-[#F8FAFC] border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#101828] outline-none"
                 />
-                <p className="text-[10px] text-[#4D4D4D] leading-tight">
+                <p className="text-[10px] text-[#475467] leading-tight">
                   Influences automatic OT and weekend payroll calculation factors.
                 </p>
               </div>
@@ -822,8 +822,8 @@ export default function SystemSettings() {
               {/* Attendance Grace Period Slider */}
               <div className="space-y-2">
                 <div className="flex justify-between items-center text-[10px] font-mono">
-                  <label className="uppercase font-bold text-[#4D4D4D]">ATTENDANCE GRACE PERIOD</label>
-                  <span className="font-bold text-[#171717]">{regionalPresets.gracePeriodMins} mins</span>
+                  <label className="uppercase font-bold text-[#475467]">ATTENDANCE GRACE PERIOD</label>
+                  <span className="font-bold text-[#101828]">{regionalPresets.gracePeriodMins} mins</span>
                 </div>
                 <input
                   type="range"
@@ -834,9 +834,9 @@ export default function SystemSettings() {
                     setRegionalPresets({ ...regionalPresets, gracePeriodMins: Number(e.target.value) });
                     setHasUnsavedChanges(true);
                   }}
-                  className="w-full accent-[#0070F3] cursor-pointer"
+                  className="w-full accent-[#1570EF] cursor-pointer"
                 />
-                <div className="flex justify-between text-[9px] font-mono text-[#4D4D4D]">
+                <div className="flex justify-between text-[9px] font-mono text-[#475467]">
                   <span>0m (Strict)</span>
                   <span>30m</span>
                   <span>60m (Lenient)</span>
@@ -846,8 +846,8 @@ export default function SystemSettings() {
               {/* Biometric Drift Tolerance Slider */}
               <div className="space-y-2">
                 <div className="flex justify-between items-center text-[10px] font-mono">
-                  <label className="uppercase font-bold text-[#4D4D4D]">BIOMETRIC DEVICE DRIFT TOLERANCE</label>
-                  <span className="font-bold text-[#171717]">{regionalPresets.driftToleranceSecs} secs</span>
+                  <label className="uppercase font-bold text-[#475467]">BIOMETRIC DEVICE DRIFT TOLERANCE</label>
+                  <span className="font-bold text-[#101828]">{regionalPresets.driftToleranceSecs} secs</span>
                 </div>
                 <input
                   type="range"
@@ -858,9 +858,9 @@ export default function SystemSettings() {
                     setRegionalPresets({ ...regionalPresets, driftToleranceSecs: Number(e.target.value) });
                     setHasUnsavedChanges(true);
                   }}
-                  className="w-full accent-[#0070F3] cursor-pointer"
+                  className="w-full accent-[#1570EF] cursor-pointer"
                 />
-                <div className="flex justify-between text-[9px] font-mono text-[#4D4D4D]">
+                <div className="flex justify-between text-[9px] font-mono text-[#475467]">
                   <span>10s</span>
                   <span>150s</span>
                   <span>300s</span>
@@ -869,17 +869,17 @@ export default function SystemSettings() {
             </div>
 
             {/* Row 3: Notification Failure Alert Threshold & Statutory Deductions */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-[#F5F5F5]">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-[#F2F4F7]">
               {/* Threshold Counter */}
-              <div className="p-4 bg-[#FAFAFA] border border-[#EBEBEB] rounded space-y-2">
-                <label className="text-[10px] font-mono uppercase font-bold text-[#4D4D4D] block">
+              <div className="p-4 bg-[#F8FAFC] border border-[#E4E7EC] rounded space-y-2">
+                <label className="text-[10px] font-mono uppercase font-bold text-[#475467] block">
                   NOTIFICATION FAILURE ALERT THRESHOLD
                 </label>
-                <p className="text-[11px] text-[#4D4D4D]">
+                <p className="text-[11px] text-[#475467]">
                   Trigger root pager incident if SMS/Email gateway drops successive alerts:
                 </p>
                 <div className="flex items-center gap-3 pt-1">
-                  <div className="flex items-center bg-white border border-[#EBEBEB] rounded overflow-hidden">
+                  <div className="flex items-center bg-white border border-[#E4E7EC] rounded overflow-hidden">
                     <button
                       type="button"
                       onClick={() => {
@@ -889,11 +889,11 @@ export default function SystemSettings() {
                         });
                         setHasUnsavedChanges(true);
                       }}
-                      className="px-2.5 py-1 text-sm hover:bg-[#FAFAFA] cursor-pointer"
+                      className="px-2.5 py-1 text-sm hover:bg-[#F8FAFC] cursor-pointer"
                     >
                       -
                     </button>
-                    <span className="px-3 py-1 font-mono font-bold text-xs text-[#171717]">
+                    <span className="px-3 py-1 font-mono font-bold text-xs text-[#101828]">
                       {regionalPresets.notificationThreshold}
                     </span>
                     <button
@@ -905,35 +905,35 @@ export default function SystemSettings() {
                         });
                         setHasUnsavedChanges(true);
                       }}
-                      className="px-2.5 py-1 text-sm hover:bg-[#FAFAFA] cursor-pointer"
+                      className="px-2.5 py-1 text-sm hover:bg-[#F8FAFC] cursor-pointer"
                     >
                       +
                     </button>
                   </div>
-                  <span className="text-xs font-mono text-[#4D4D4D]">dropped events</span>
+                  <span className="text-xs font-mono text-[#475467]">dropped events</span>
                 </div>
               </div>
 
               {/* Statutory Deductions Badges */}
-              <div className="p-4 bg-[#FAFAFA] border border-[#EBEBEB] rounded space-y-2">
-                <span className="text-[10px] font-mono uppercase font-bold text-[#4D4D4D] block">
+              <div className="p-4 bg-[#F8FAFC] border border-[#E4E7EC] rounded space-y-2">
+                <span className="text-[10px] font-mono uppercase font-bold text-[#475467] block">
                   STATUTORY DEDUCTIONS & LEVIES ACTIVE
                 </span>
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] text-[10.5px] font-mono font-bold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#0070F3]" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#EFF4FF] border border-[#EFF4FF] text-[#1570EF] text-[10.5px] font-mono font-bold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1570EF]" />
                     EOBI (Pakistan)
                   </span>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] text-[10.5px] font-mono font-bold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#0070F3]" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#EFF4FF] border border-[#EFF4FF] text-[#1570EF] text-[10.5px] font-mono font-bold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1570EF]" />
                     Social Security (PESSI/SESSI)
                   </span>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] text-[10.5px] font-mono font-bold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#0070F3]" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#EFF4FF] border border-[#EFF4FF] text-[#1570EF] text-[10.5px] font-mono font-bold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1570EF]" />
                     WHT Sec 149
                   </span>
                 </div>
-                <p className="text-[10px] text-[#4D4D4D] pt-1">
+                <p className="text-[10px] text-[#475467] pt-1">
                   Preset updates dynamically when built-in Tax Regime shifts.
                 </p>
               </div>
@@ -946,23 +946,23 @@ export default function SystemSettings() {
       {/* FLOATING DEPLOYMENT BAR                                                   */}
       {/* ========================================================================= */}
       {hasUnsavedChanges && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-4xl bg-[#171717] border border-[#171717] rounded-lg p-3 px-6 shadow-2xl flex items-center justify-between text-xs font-mono text-white animate-fade-in z-50">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-4xl bg-[#101828] border border-[#101828] rounded-lg p-3 px-6 shadow-2xl flex items-center justify-between text-xs font-mono text-white animate-fade-in z-50">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#0070F3] animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-[#1570EF] animate-pulse" />
             <span>You have unsaved platform configuration adjustments</span>
           </div>
 
           <div className="flex items-center gap-4">
             <button
               onClick={handleDiscard}
-              className="text-[#888888] hover:text-white uppercase tracking-wider text-[11px] cursor-pointer"
+              className="text-[#667085] hover:text-white uppercase tracking-wider text-[11px] cursor-pointer"
             >
               DISCARD
             </button>
             <button
               onClick={handleSaveAll}
               disabled={saving}
-              className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white font-bold rounded text-[11px] tracking-wider uppercase cursor-pointer transition-all disabled:opacity-50"
+              className="px-4 py-1.5 bg-[#1570EF] hover:bg-[#175CD3] text-white font-bold rounded text-[11px] tracking-wider uppercase cursor-pointer transition-all disabled:opacity-50"
             >
               {saving ? 'DEPLOYING...' : 'DEPLOY UPDATES'}
             </button>
@@ -975,49 +975,49 @@ export default function SystemSettings() {
       {/* ========================================================================= */}
       {showAddFlagModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-lg border border-[#EBEBEB] shadow-2xl w-full max-w-md overflow-hidden">
-            <div className="p-4 px-5 border-b border-[#F5F5F5] bg-[#FAFAFA] flex justify-between items-center">
-              <h2 className="text-sm font-bold text-[#171717]">Add New Feature Module Flag</h2>
+          <div className="bg-white rounded-lg border border-[#E4E7EC] shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="p-4 px-5 border-b border-[#F2F4F7] bg-[#F8FAFC] flex justify-between items-center">
+              <h2 className="text-sm font-bold text-[#101828]">Add New Feature Module Flag</h2>
               <button
                 onClick={() => setShowAddFlagModal(false)}
-                className="text-xs text-[#4D4D4D] hover:text-[#171717] cursor-pointer"
+                className="text-xs text-[#475467] hover:text-[#101828] cursor-pointer"
               >
                 ✕
               </button>
             </div>
             <form onSubmit={handleAddCustomFlag} className="p-5 space-y-4 text-xs font-sans">
               <div className="space-y-1">
-                <label className="font-mono text-[10px] uppercase font-bold text-[#4D4D4D]">FLAG NAME *</label>
+                <label className="font-mono text-[10px] uppercase font-bold text-[#475467]">FLAG NAME *</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Dynamic Shift Swapper"
                   value={newFlagForm.name}
                   onChange={(e) => setNewFlagForm({ ...newFlagForm, name: e.target.value })}
-                  className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs outline-none focus:border-[#0070F3]"
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs outline-none focus:border-[#1570EF]"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-mono text-[10px] uppercase font-bold text-[#4D4D4D]">MODULE ID (KEY)</label>
+                <label className="font-mono text-[10px] uppercase font-bold text-[#475467]">MODULE ID (KEY)</label>
                 <input
                   type="text"
                   placeholder="mod_custom_flag"
                   value={newFlagForm.id}
                   onChange={(e) => setNewFlagForm({ ...newFlagForm, id: e.target.value })}
-                  className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono outline-none focus:border-[#0070F3]"
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono outline-none focus:border-[#1570EF]"
                 />
               </div>
 
               <div className="space-y-1.5 pt-1">
-                <label className="font-mono text-[10px] uppercase font-bold text-[#4D4D4D]">DEFAULT TIER ACCESS</label>
+                <label className="font-mono text-[10px] uppercase font-bold text-[#475467]">DEFAULT TIER ACCESS</label>
                 <div className="flex gap-4">
                   <label className="flex items-center gap-1.5 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={newFlagForm.starter}
                       onChange={(e) => setNewFlagForm({ ...newFlagForm, starter: e.target.checked })}
-                      className="accent-[#0070F3]"
+                      className="accent-[#1570EF]"
                     />
                     <span>Starter</span>
                   </label>
@@ -1026,7 +1026,7 @@ export default function SystemSettings() {
                       type="checkbox"
                       checked={newFlagForm.pro}
                       onChange={(e) => setNewFlagForm({ ...newFlagForm, pro: e.target.checked })}
-                      className="accent-[#0070F3]"
+                      className="accent-[#1570EF]"
                     />
                     <span>Business Pro</span>
                   </label>
@@ -1035,24 +1035,24 @@ export default function SystemSettings() {
                       type="checkbox"
                       checked={newFlagForm.enterprise}
                       onChange={(e) => setNewFlagForm({ ...newFlagForm, enterprise: e.target.checked })}
-                      className="accent-[#0070F3]"
+                      className="accent-[#1570EF]"
                     />
                     <span>Enterprise</span>
                   </label>
                 </div>
               </div>
 
-              <div className="pt-3 flex justify-end gap-2 border-t border-[#F5F5F5]">
+              <div className="pt-3 flex justify-end gap-2 border-t border-[#F2F4F7]">
                 <button
                   type="button"
                   onClick={() => setShowAddFlagModal(false)}
-                  className="px-4 py-2 bg-white border border-[#EBEBEB] text-xs font-mono text-[#4D4D4D] rounded hover:bg-[#FAFAFA]"
+                  className="px-4 py-2 bg-white border border-[#E4E7EC] text-xs font-mono text-[#475467] rounded hover:bg-[#F8FAFC]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded shadow-xs"
+                  className="px-4 py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded shadow-xs"
                 >
                   Add Capability Flag
                 </button>

@@ -25,23 +25,34 @@ export const formatDateKey = (value: string | Date, timeZone = 'Asia/Karachi') =
   return `${values.year}-${values.month}-${values.day}`;
 };
 
-export const formatDisplayDate = (value: string | Date) => {
+export const formatDisplayDate = (value: string | Date, timeZone?: string) => {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const date = new Date(`${value}T12:00:00.000Z`);
+    return new Intl.DateTimeFormat('en-PK', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(date);
+  }
   const date = value instanceof Date ? value : new Date(value);
   if (!Number.isFinite(date.getTime())) return 'Date unavailable';
   return new Intl.DateTimeFormat('en-PK', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    ...(timeZone ? { timeZone } : {}),
   }).format(date);
 };
 
-export const formatTime = (value?: string | null) => {
+export const formatTime = (value?: string | null, timeZone?: string) => {
   if (!value) return '—';
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return '—';
   return new Intl.DateTimeFormat('en-PK', {
     hour: 'numeric',
     minute: '2-digit',
+    ...(timeZone ? { timeZone } : {}),
   }).format(date);
 };
 
@@ -53,11 +64,19 @@ export const formatPeriod = (period?: { year?: number; month?: number }, fallbac
     .format(new Date(year, month - 1, 1));
 };
 
-export const formatApiDate = (value: Date) => {
+export const formatApiDate = (value: Date, timeZone?: string) => {
+  if (timeZone) return formatDateKey(value, timeZone);
   const year = value.getFullYear();
   const month = String(value.getMonth() + 1).padStart(2, '0');
   const day = String(value.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+};
+
+export const previousDateKey = (dateKey: string) => {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
 };
 
 export const readableStatus = (value?: string) => {

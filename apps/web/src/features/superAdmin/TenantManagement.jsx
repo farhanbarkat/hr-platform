@@ -290,10 +290,10 @@ export default function TenantManagement() {
   const entitlementDiscount = getPlanDiscount(entitlementForm);
 
   return (
-    <div className="space-y-5 max-w-[1380px] mx-auto select-none font-sans text-[#171717]">
+    <div className="space-y-5 max-w-[1380px] mx-auto select-none font-sans text-[#101828]">
       {/* Top Banner Notice */}
       {successNotice && (
-        <div className="p-3.5 bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3] text-xs font-mono rounded flex justify-between items-center animate-fade-in">
+        <div className="p-3.5 bg-[#EFF4FF] border border-[#EFF4FF] text-[#1570EF] text-xs font-mono rounded flex justify-between items-center animate-fade-in">
           <span>✓ {successNotice}</span>
           <button onClick={() => setSuccessNotice('')} className="cursor-pointer text-sm">✕</button>
         </div>
@@ -302,10 +302,10 @@ export default function TenantManagement() {
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-[#171717]">
+          <h1 className="text-[24px] font-bold tracking-tight text-[#101828]">
             Tenant Management
           </h1>
-          <p className="text-xs text-[#4D4D4D] mt-0.5">
+          <p className="text-xs text-[#475467] mt-0.5">
             Provision isolated tenant enclaves, configure platform subscriptions, and enforce lifecycle controls.
           </p>
         </div>
@@ -316,7 +316,7 @@ export default function TenantManagement() {
             setFormError('');
             setShowProvisionModal(true);
           }}
-          className="inline-flex items-center gap-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-medium px-4 py-2.5 rounded-[4px] shadow-2xs transition-all cursor-pointer w-fit"
+          className="inline-flex items-center gap-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-medium px-4 py-2.5 rounded-[4px] shadow-2xs transition-all cursor-pointer w-fit"
         >
           <span className="text-sm font-bold leading-none">+</span>
           <span>Provision New Tenant</span>
@@ -324,23 +324,23 @@ export default function TenantManagement() {
       </div>
 
       {/* Filter & Controls Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3.5 rounded border border-[#EBEBEB]">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3.5 rounded border border-[#E4E7EC]">
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <input
             type="text"
             placeholder="Filter by company name, slug or admin..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="px-3.5 py-1.5 text-xs font-mono bg-[#FAFAFA] border border-[#EBEBEB] rounded w-full sm:w-80 outline-none focus:border-[#0070F3]"
+            className="px-3.5 py-1.5 text-xs font-mono bg-[#F8FAFC] border border-[#E4E7EC] rounded w-full sm:w-80 outline-none focus:border-[#1570EF]"
           />
         </div>
 
         <div className="flex items-center gap-2 text-xs font-mono w-full sm:w-auto justify-end">
-          <span className="text-[#4D4D4D]">STATUS:</span>
+          <span className="text-[#475467]">STATUS:</span>
           <button
             onClick={() => setStatusFilter('ALL')}
             className={`px-2.5 py-1 rounded cursor-pointer ${
-              statusFilter === 'ALL' ? 'bg-[#171717] text-white font-bold' : 'bg-[#FAFAFA] text-[#4D4D4D]'
+              statusFilter === 'ALL' ? 'bg-[#101828] text-white font-bold' : 'bg-[#F8FAFC] text-[#475467]'
             }`}
           >
             ALL
@@ -348,7 +348,7 @@ export default function TenantManagement() {
           <button
             onClick={() => setStatusFilter('ACTIVE')}
             className={`px-2.5 py-1 rounded cursor-pointer ${
-              statusFilter === 'ACTIVE' ? 'bg-[#0070F3] text-white font-bold' : 'bg-[#FAFAFA] text-[#4D4D4D]'
+              statusFilter === 'ACTIVE' ? 'bg-[#1570EF] text-white font-bold' : 'bg-[#F8FAFC] text-[#475467]'
             }`}
           >
             ACTIVE
@@ -356,7 +356,7 @@ export default function TenantManagement() {
           <button
             onClick={() => setStatusFilter('SUSPENDED')}
             className={`px-2.5 py-1 rounded cursor-pointer ${
-              statusFilter === 'SUSPENDED' ? 'bg-[#EE0000] text-white font-bold' : 'bg-[#FAFAFA] text-[#4D4D4D]'
+              statusFilter === 'SUSPENDED' ? 'bg-[#EE0000] text-white font-bold' : 'bg-[#F8FAFC] text-[#475467]'
             }`}
           >
             SUSPENDED
@@ -365,11 +365,11 @@ export default function TenantManagement() {
       </div>
 
       {/* Tenants Table */}
-      <div className="bg-white rounded border border-[#EBEBEB] overflow-hidden shadow-2xs">
+      <div className="bg-white rounded border border-[#E4E7EC] overflow-hidden shadow-2xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#FAFAFA] border-b border-[#EBEBEB] text-[10px] font-mono uppercase text-[#4D4D4D] tracking-wider">
+              <tr className="bg-[#F8FAFC] border-b border-[#E4E7EC] text-[10px] font-mono uppercase text-[#475467] tracking-wider">
                 <th className="py-3 px-4">Organization Name</th>
                 <th className="py-3 px-4">Tenant Slug</th>
                 <th className="py-3 px-4">Base Currency</th>
@@ -379,16 +379,16 @@ export default function TenantManagement() {
                 <th className="py-3 px-4 text-right">Status / Access</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F5F5F5] text-xs font-sans">
+            <tbody className="divide-y divide-[#F2F4F7] text-xs font-sans">
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="py-10 text-center font-mono text-xs text-[#4D4D4D]">
+                  <td colSpan="7" className="py-10 text-center font-mono text-xs text-[#475467]">
                     Hydrating platform tenant registry...
                   </td>
                 </tr>
               ) : filteredTenants.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="py-10 text-center font-mono text-xs text-[#4D4D4D]">
+                  <td colSpan="7" className="py-10 text-center font-mono text-xs text-[#475467]">
                     No matching tenants provisioned. Click "+ Provision New Tenant" to start.
                   </td>
                 </tr>
@@ -396,33 +396,33 @@ export default function TenantManagement() {
                 filteredTenants.map((t) => {
                   const isActive = t.isActive ?? t.status === 'ACTIVE';
                   return (
-                    <tr key={t._id} className={`${isActive ? 'hover:bg-[#FAFAFA]/80' : 'bg-[#F7D4D6]/60 opacity-80'} transition-colors`}>
+                    <tr key={t._id} className={`${isActive ? 'hover:bg-[#F8FAFC]/80' : 'bg-[#F7D4D6]/60 opacity-80'} transition-colors`}>
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-[#171717]">{t.name}</div>
-                        <div className="text-[10px] font-mono text-[#4D4D4D]">
+                        <div className="font-bold text-[#101828]">{t.name}</div>
+                        <div className="text-[10px] font-mono text-[#475467]">
                           {t.contactEmail || t.adminEmail || 'admin@organization.com'}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-[11px] text-[#4D4D4D]">
+                      <td className="py-3.5 px-4 font-mono text-[11px] text-[#475467]">
                         /{t.slug || 'tenant'}
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-[11px] text-[#171717]">
+                      <td className="py-3.5 px-4 font-mono text-[11px] text-[#101828]">
                         {t.currency || 'USD'}
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-[11px] text-[#4D4D4D]">
+                      <td className="py-3.5 px-4 font-mono text-[11px] text-[#475467]">
                         {t.defaultTimezone || t.timezone || 'America/New_York'}
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-[11px] text-[#171717]">
+                      <td className="py-3.5 px-4 font-mono text-[11px] text-[#101828]">
                         {t.employeeCount ?? t.headcount ?? 0}
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="px-2 py-0.5 rounded bg-[#FFEFCF] border border-[#FFEFCF] text-[#0070F3] font-mono text-[10px] font-bold uppercase">
+                        <span className="px-2 py-0.5 rounded bg-[#FFEFCF] border border-[#FFEFCF] text-[#1570EF] font-mono text-[10px] font-bold uppercase">
                           {t.subscriptionPlan || t.plan || t.tier || 'STARTER'}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-3">
-                          <span className={`text-[9px] font-mono font-bold ${isActive ? 'text-[#0070F3]' : 'text-[#EE0000]'}`}>
+                          <span className={`text-[9px] font-mono font-bold ${isActive ? 'text-[#1570EF]' : 'text-[#EE0000]'}`}>
                             {isActive ? 'ACTIVE' : 'SUSPENDED'}
                           </span>
                           <label className="relative inline-flex items-center cursor-pointer">
@@ -432,12 +432,12 @@ export default function TenantManagement() {
                               onChange={() => handleToggleStatus(t._id, isActive)}
                               className="sr-only peer"
                             />
-                            <div className="w-8 h-4 bg-[#EBEBEB] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#EBEBEB] after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#0070F3]"></div>
+                            <div className="w-8 h-4 bg-[#E4E7EC] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#E4E7EC] after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#1570EF]"></div>
                           </label>
                           <button
                             type="button"
                             onClick={() => openEntitlements(t)}
-                            className="text-[10px] font-mono font-bold text-[#171717] hover:underline"
+                            className="text-[10px] font-mono font-bold text-[#101828] hover:underline"
                           >
                             ENTITLEMENTS
                           </button>
@@ -449,7 +449,7 @@ export default function TenantManagement() {
                               setShowImpersonationModal(true);
                             }}
                             disabled={!isActive}
-                            className="text-[10px] font-mono font-bold text-[#0070F3] hover:underline disabled:text-[#888888] disabled:no-underline"
+                            className="text-[10px] font-mono font-bold text-[#1570EF] hover:underline disabled:text-[#667085] disabled:no-underline"
                           >
                             IMPERSONATE
                           </button>
@@ -467,17 +467,17 @@ export default function TenantManagement() {
       {/* MODAL: PROVISION NEW TENANT ORGANIZATION */}
       {showProvisionModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-lg border border-[#EBEBEB] shadow-2xl w-full max-w-[560px] overflow-hidden">
-            <div className="p-5 px-6 border-b border-[#F5F5F5] bg-[#FAFAFA] flex justify-between items-center">
+          <div className="bg-white rounded-lg border border-[#E4E7EC] shadow-2xl w-full max-w-[560px] overflow-hidden">
+            <div className="p-5 px-6 border-b border-[#F2F4F7] bg-[#F8FAFC] flex justify-between items-center">
               <div className="flex items-center gap-2.5">
                 <span className="text-base">🏢</span>
-                <h2 className="text-base font-bold text-[#171717]">
+                <h2 className="text-base font-bold text-[#101828]">
                   Provision New Tenant Organization
                 </h2>
               </div>
               <button
                 onClick={() => setShowProvisionModal(false)}
-                className="text-sm text-[#4D4D4D] hover:text-[#171717] cursor-pointer"
+                className="text-sm text-[#475467] hover:text-[#101828] cursor-pointer"
               >
                 ✕
               </button>
@@ -492,7 +492,7 @@ export default function TenantManagement() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+                  <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
                     LEGAL COMPANY NAME
                   </label>
                   <input
@@ -501,26 +501,26 @@ export default function TenantManagement() {
                     placeholder="e.g. Al-Noor Traders (Pvt) Ltd"
                     value={formData.legalName}
                     onChange={handleNameChange}
-                    className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs text-[#171717] outline-none focus:border-[#0070F3]"
+                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs text-[#101828] outline-none focus:border-[#1570EF]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <div className="flex justify-between items-center">
-                    <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+                    <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
                       TENANT SLUG
                     </label>
-                    <span className="text-[9px] font-mono text-[#888888]">auto-derived</span>
+                    <span className="text-[9px] font-mono text-[#667085]">auto-derived</span>
                   </div>
                   <div className="relative flex items-center">
-                    <span className="absolute left-2.5 text-[#888888] text-xs">🔗</span>
+                    <span className="absolute left-2.5 text-[#667085] text-xs">🔗</span>
                     <input
                       type="text"
                       required
                       placeholder="al-noor-traders"
                       value={formData.slug}
                       onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                      className="w-full pl-8 pr-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded font-mono text-xs text-[#4D4D4D] outline-none focus:border-[#0070F3]"
+                      className="w-full pl-8 pr-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded font-mono text-xs text-[#475467] outline-none focus:border-[#1570EF]"
                     />
                   </div>
                 </div>
@@ -528,13 +528,13 @@ export default function TenantManagement() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+                  <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
                     BASE CURRENCY
                   </label>
                   <select
                     value={formData.baseCurrency}
                     onChange={(e) => setFormData({ ...formData, baseCurrency: e.target.value })}
-                    className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono text-[#171717] outline-none cursor-pointer"
+                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono text-[#101828] outline-none cursor-pointer"
                   >
                     <option value="USD">USD - US Dollar</option>
                     <option value="PKR">PKR - Pakistani Rupee</option>
@@ -545,13 +545,13 @@ export default function TenantManagement() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+                  <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
                     DEFAULT TIMEZONE
                   </label>
                   <select
                     value={formData.defaultTimezone}
                     onChange={(e) => setFormData({ ...formData, defaultTimezone: e.target.value })}
-                    className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono text-[#171717] outline-none cursor-pointer"
+                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono text-[#101828] outline-none cursor-pointer"
                   >
                     <option value="America/New_York">America/New_York</option>
                     <option value="Asia/Karachi">Asia/Karachi (PKT)</option>
@@ -565,7 +565,7 @@ export default function TenantManagement() {
               {/* Updated Admin First Name & Last Name inputs matching backend */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+                  <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
                     ADMIN FIRST NAME
                   </label>
                   <input
@@ -574,12 +574,12 @@ export default function TenantManagement() {
                     placeholder="e.g. Ahmed"
                     value={formData.adminFirstName}
                     onChange={(e) => setFormData({ ...formData, adminFirstName: e.target.value })}
-                    className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs text-[#171717] outline-none focus:border-[#0070F3]"
+                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs text-[#101828] outline-none focus:border-[#1570EF]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+                  <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
                     ADMIN LAST NAME
                   </label>
                   <input
@@ -588,13 +588,13 @@ export default function TenantManagement() {
                     placeholder="e.g. Khan"
                     value={formData.adminLastName}
                     onChange={(e) => setFormData({ ...formData, adminLastName: e.target.value })}
-                    className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs text-[#171717] outline-none focus:border-[#0070F3]"
+                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs text-[#101828] outline-none focus:border-[#1570EF]"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+                <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
                   ADMIN EMAIL ADDRESS
                 </label>
                 <input
@@ -603,18 +603,18 @@ export default function TenantManagement() {
                   placeholder="e.g. admin@alnoor.pk"
                   value={formData.adminEmail}
                   onChange={(e) => setFormData({ ...formData, adminEmail: e.target.value })}
-                  className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono text-[#171717] outline-none focus:border-[#0070F3]"
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono text-[#101828] outline-none focus:border-[#1570EF]"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+                <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
                   SUBSCRIPTION TIER
                 </label>
                 <select
                   value={formData.subscriptionTier}
                   onChange={(e) => setFormData({ ...formData, subscriptionTier: e.target.value })}
-                  className="w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono text-[#171717] outline-none cursor-pointer"
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono text-[#101828] outline-none cursor-pointer"
                 >
                   {Object.entries(planCatalog).map(([plan, config]) => {
                     const perEmployee = config.pricePerEmployeePkr
@@ -636,7 +636,7 @@ export default function TenantManagement() {
 
               {formData.subscriptionTier === 'CUSTOM' && (
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]" htmlFor="custom-provision-seats">
+                  <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]" htmlFor="custom-provision-seats">
                     CUSTOM EMPLOYEE SEATS
                   </label>
                   <input
@@ -647,26 +647,26 @@ export default function TenantManagement() {
                     required
                     value={formData.customSeatCount}
                     onChange={(e) => setFormData({ ...formData, customSeatCount: e.target.value })}
-                    className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA] px-3 py-2 text-xs text-[#171717]"
+                    className="w-full rounded border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2 text-xs text-[#101828]"
                   />
-                  <p className="text-[10px] text-[#4D4D4D]">
+                  <p className="text-[10px] text-[#475467]">
                     PKR {CUSTOM_PRICE_PER_EMPLOYEE_PKR} × {Number(formData.customSeatCount || 0).toLocaleString()} seats = PKR {(Number(formData.customSeatCount || 0) * CUSTOM_PRICE_PER_EMPLOYEE_PKR).toLocaleString()} / month
                   </p>
                 </div>
               )}
 
-              <div className="pt-4 flex justify-end gap-3 border-t border-[#F5F5F5]">
+              <div className="pt-4 flex justify-end gap-3 border-t border-[#F2F4F7]">
                 <button
                   type="button"
                   onClick={() => setShowProvisionModal(false)}
-                  className="px-4 py-2 bg-white border border-[#EBEBEB] text-xs font-mono text-[#4D4D4D] rounded hover:bg-[#FAFAFA] cursor-pointer"
+                  className="px-4 py-2 bg-white border border-[#E4E7EC] text-xs font-mono text-[#475467] rounded hover:bg-[#F8FAFC] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded text-xs font-mono font-semibold flex items-center gap-2 cursor-pointer shadow-xs transition-all disabled:opacity-60"
+                  className="px-5 py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white rounded text-xs font-mono font-semibold flex items-center gap-2 cursor-pointer shadow-xs transition-all disabled:opacity-60"
                 >
                   <span>{submitting ? 'Provisioning...' : 'Provision Company'}</span>
                   <span>&rarr;</span>
@@ -679,17 +679,17 @@ export default function TenantManagement() {
 
       {showEntitlementsModal && selectedTenant && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-[#EBEBEB] bg-white shadow-2xl">
-            <div className="flex justify-between border-b border-[#F5F5F5] bg-[#FAFAFA] p-5">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-[#E4E7EC] bg-white shadow-2xl">
+            <div className="flex justify-between border-b border-[#F2F4F7] bg-[#F8FAFC] p-5">
               <div>
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#0070F3]">Subscription & Feature Modules</span>
-                <h2 className="mt-1 text-base font-bold text-[#171717]">{selectedTenant.name}</h2>
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#1570EF]">Subscription & Feature Modules</span>
+                <h2 className="mt-1 text-base font-bold text-[#101828]">{selectedTenant.name}</h2>
               </div>
-              <button type="button" onClick={() => setShowEntitlementsModal(false)} className="text-[#4D4D4D]">✕</button>
+              <button type="button" onClick={() => setShowEntitlementsModal(false)} className="text-[#475467]">✕</button>
             </div>
             <div className="space-y-5 p-5">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">PLAN
+                <label className="text-[10px] font-mono font-bold text-[#475467]">PLAN
                   <select
                     value={entitlementForm.subscriptionPlan}
                     onChange={(event) => {
@@ -706,7 +706,7 @@ export default function TenantManagement() {
                           }),
                       }));
                     }}
-                    className="mt-1 w-full rounded border border-[#EBEBEB] p-2"
+                    className="mt-1 w-full rounded border border-[#E4E7EC] p-2"
                   >
                     <option value="STARTER">Starter</option>
                     <option value="BUSINESS_PRO">Business Pro</option>
@@ -714,15 +714,15 @@ export default function TenantManagement() {
                     <option value="CUSTOM">Custom</option>
                   </select>
                 </label>
-                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">STATUS
-                  <select value={entitlementForm.subscriptionStatus} onChange={(event) => setEntitlementForm({ ...entitlementForm, subscriptionStatus: event.target.value })} className="mt-1 w-full rounded border border-[#EBEBEB] p-2">
+                <label className="text-[10px] font-mono font-bold text-[#475467]">STATUS
+                  <select value={entitlementForm.subscriptionStatus} onChange={(event) => setEntitlementForm({ ...entitlementForm, subscriptionStatus: event.target.value })} className="mt-1 w-full rounded border border-[#E4E7EC] p-2">
                     <option value="TRIAL">Trial</option>
                     <option value="ACTIVE">Active</option>
                     <option value="PAST_DUE">Past Due</option>
                     <option value="SUSPENDED">Suspended</option>
                   </select>
                 </label>
-                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">MAX SEATS
+                <label className="text-[10px] font-mono font-bold text-[#475467]">MAX SEATS
                   <input
                     type="number"
                     min="1"
@@ -745,17 +745,17 @@ export default function TenantManagement() {
                         };
                       });
                     }}
-                    className="mt-1 w-full rounded border border-[#EBEBEB] p-2"
+                    className="mt-1 w-full rounded border border-[#E4E7EC] p-2"
                   />
                 </label>
               </div>
-              <label className="block text-[10px] font-mono font-bold text-[#4D4D4D]">
+              <label className="block text-[10px] font-mono font-bold text-[#475467]">
                 {entitlementForm.subscriptionPlan === 'CUSTOM' ? 'CUSTOM MONTHLY TOTAL (PKR)' : 'MONTHLY PRICE AFTER DISCOUNT (PKR)'}
                 <input
                   type="number"
                   value={entitlementForm.monthlyPricePkr ?? 0}
                   readOnly
-                  className="mt-1 w-full rounded border border-[#EBEBEB] p-2"
+                  className="mt-1 w-full rounded border border-[#E4E7EC] p-2"
                 />
                 <span className="mt-1 block font-normal normal-case">
                   {entitlementForm.subscriptionPlan === 'CUSTOM'
@@ -767,8 +767,8 @@ export default function TenantManagement() {
               </label>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {MODULE_KEYS.map((key) => (
-                  <label key={key} className="flex items-center justify-between rounded border border-[#EBEBEB] p-2.5 text-xs">
-                    <span className="font-mono font-bold text-[#171717]">{key}</span>
+                  <label key={key} className="flex items-center justify-between rounded border border-[#E4E7EC] p-2.5 text-xs">
+                    <span className="font-mono font-bold text-[#101828]">{key}</span>
                     <input
                       type="checkbox"
                       checked={entitlementForm.enabledModules.includes(key)}
@@ -781,15 +781,15 @@ export default function TenantManagement() {
                           ? [...new Set(['CORE_HR', ...current.enabledModules, key])]
                           : ['CORE_HR', ...current.enabledModules.filter((item) => item !== key)],
                       }))}
-                      className="accent-[#0070F3]"
+                      className="accent-[#1570EF]"
                     />
                   </label>
                 ))}
               </div>
               {formError && <div className="rounded border border-[#EE0000]/30 bg-[#EE0000]/10 p-2 text-xs text-[#EE0000]">{formError}</div>}
-              <div className="flex justify-end gap-2 border-t border-[#F5F5F5] pt-4">
-                <button type="button" onClick={() => setShowEntitlementsModal(false)} className="rounded border border-[#EBEBEB] px-3 py-2 text-xs">Cancel</button>
-                <button type="button" disabled={submitting} onClick={saveEntitlements} className="rounded bg-[#0070F3] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+              <div className="flex justify-end gap-2 border-t border-[#F2F4F7] pt-4">
+                <button type="button" onClick={() => setShowEntitlementsModal(false)} className="rounded border border-[#E4E7EC] px-3 py-2 text-xs">Cancel</button>
+                <button type="button" disabled={submitting} onClick={saveEntitlements} className="rounded bg-[#1570EF] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
                   {submitting ? 'Saving...' : 'Save Entitlements'}
                 </button>
               </div>
@@ -800,22 +800,22 @@ export default function TenantManagement() {
 
       {showImpersonationModal && selectedTenant && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg border border-[#EBEBEB] shadow-2xl w-full max-w-[520px] overflow-hidden">
-            <div className="p-5 border-b border-[#F5F5F5] bg-[#FAFAFA] flex justify-between items-start gap-4">
+          <div className="bg-white rounded-lg border border-[#E4E7EC] shadow-2xl w-full max-w-[520px] overflow-hidden">
+            <div className="p-5 border-b border-[#F2F4F7] bg-[#F8FAFC] flex justify-between items-start gap-4">
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#0070F3] font-bold">SECURE SUPPORT ACCESS</span>
-                <h2 className="text-base font-bold text-[#171717] mt-1">Impersonate {selectedTenant.name}</h2>
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#1570EF] font-bold">SECURE SUPPORT ACCESS</span>
+                <h2 className="text-base font-bold text-[#101828] mt-1">Impersonate {selectedTenant.name}</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setShowImpersonationModal(false)}
-                className="text-sm text-[#4D4D4D] hover:text-[#171717] cursor-pointer"
+                className="text-sm text-[#475467] hover:text-[#101828] cursor-pointer"
               >
                 ✕
               </button>
             </div>
             <form onSubmit={handleStartImpersonation} className="p-6 space-y-4 text-xs">
-              <p className="text-[#4D4D4D] leading-relaxed">
+              <p className="text-[#475467] leading-relaxed">
                 This creates a temporary read-only tenant session and records your reason in the audit log.
               </p>
               {formError && (
@@ -823,7 +823,7 @@ export default function TenantManagement() {
                   {formError}
                 </div>
               )}
-              <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+              <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
                 Reason for impersonation *
                 <textarea
                   required
@@ -832,21 +832,21 @@ export default function TenantManagement() {
                   value={impersonationReason}
                   onChange={(e) => setImpersonationReason(e.target.value)}
                   placeholder="Describe the support or investigation reason..."
-                  className="mt-1 w-full px-3 py-2 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-sans text-[#171717] outline-none focus:border-[#0070F3]"
+                  className="mt-1 w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-sans text-[#101828] outline-none focus:border-[#1570EF]"
                 />
               </label>
-              <div className="pt-4 flex justify-end gap-3 border-t border-[#F5F5F5]">
+              <div className="pt-4 flex justify-end gap-3 border-t border-[#F2F4F7]">
                 <button
                   type="button"
                   onClick={() => setShowImpersonationModal(false)}
-                  className="px-4 py-2 bg-white border border-[#EBEBEB] text-xs font-mono text-[#4D4D4D] rounded hover:bg-[#FAFAFA] cursor-pointer"
+                  className="px-4 py-2 bg-white border border-[#E4E7EC] text-xs font-mono text-[#475467] rounded hover:bg-[#F8FAFC] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting || impersonationReason.trim().length < 10}
-                  className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white rounded text-xs font-mono font-semibold cursor-pointer disabled:opacity-60"
+                  className="px-5 py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white rounded text-xs font-mono font-semibold cursor-pointer disabled:opacity-60"
                 >
                   {submitting ? 'Starting...' : 'Start Read-only Session'}
                 </button>

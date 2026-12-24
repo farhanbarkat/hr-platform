@@ -11,6 +11,22 @@ import { companyTimeZone } from '../utils/companyCalendar.js';
 import { mergeHolidayLists } from '../utils/payrollHolidays.js';
 import { CalendarEvent } from '../models/calendarEvent.model.js';
 import { canActForManager, managerStageDecision } from './approvalDelegation.service.js';
+import { assertPayrollRangeUnlocked } from './payrollLock.service.js';
+import { freezeOpenRequestsIfPastLastWorkingDay } from './exitFreeze.service.js';
+
+const reloadOpenLeave = async (requestId, companyId, allowed) => {
+  const request = await LeaveRequest.findOne({ _id: requestId, companyId });
+  if (!request) throw new ApiError(404, 'Leave request not found.');
+  const company = await Company.findById(companyId);
+  const employee = await Employee.findById(request.employeeId);
+  await freezeOpenRequestsIfPastLastWorkingDay(employee, company);
+  const fresh = await LeaveRequest.findOne({ _id: requestId, companyId });
+  if (!fresh || !allowed.includes(fresh.status)) {
+    throw new ApiError(400, 'This leave request is no longer waiting for approval.');
+  }
+  await assertPayrollRangeUnlocked(companyId, fresh.startDate, fresh.endDate);
+  return fresh;
+};
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -131,6 +147,7 @@ export const submitLeaveRequest = async ({
   const { guardEmployeeCanRequest } = await import('./employmentGate.service.js');
   const companyForGate = await Company.findById(companyId).select('defaultTimezone timezone').lean();
   await guardEmployeeCanRequest(employee, companyForGate);
+  await assertPayrollRangeUnlocked(companyId, startDate, endDate);
 
   const company = await Company.findById(companyId).select('settings defaultTimezone timezone').lean();
   const weeklyOffDays = await getCompanyWeeklyOffDays(companyId);
@@ -229,11 +246,7 @@ export const approveByManager = async ({
   managerNotes = '',
   companyId,
 }) => {
-  const request = await LeaveRequest.findOne({ _id: requestId, companyId });
-
-  if (!request) {
-    throw new ApiError(404, 'Leave request not found.');
-  }
+  const request = await reloadOpenLeave(requestId, companyId, ['PENDING_MANAGER']);
 
   if (request.status !== 'PENDING_MANAGER') {
     throw new ApiError(400, `Cannot perform manager approval. Current status is ${request.status}.`);
@@ -273,6 +286,7 @@ export const approveByHr = async ({
   session.startTransaction();
 
   try {
+    await reloadOpenLeave(requestId, companyId, ['PENDING_HR']);
     const request = await LeaveRequest.findOne({ _id: requestId, companyId }).session(session);
 
     if (!request) {
@@ -368,11 +382,7 @@ export const rejectLeaveRequest = async ({
   companyId,
   asHr = false,
 }) => {
-  const request = await LeaveRequest.findOne({ _id: requestId, companyId });
-
-  if (!request) {
-    throw new ApiError(404, 'Leave request not found.');
-  }
+  const request = await reloadOpenLeave(requestId, companyId, ['PENDING_MANAGER', 'PENDING_HR']);
 
   if (!['PENDING_MANAGER', 'PENDING_HR'].includes(request.status)) {
     throw new ApiError(400, `Cannot reject leave in status '${request.status}'.`);
@@ -413,6 +423,45 @@ export const cancelLeaveRequest = async ({ requestId, employeeId, companyId }) =
   }
   await releaseReservedQuota(request);
   request.status = 'CANCELLED';
+  await request.save();
+  return request;
+};
+
+export const cancelApprovedLeave = async ({ requestId, companyId, actorEmployeeId, asHr = false }) => {
+  const request = await LeaveRequest.findOne({ _id: requestId, companyId });
+  if (!request) throw new ApiError(404, 'Leave request not found.');
+  if (request.status !== 'APPROVED') {
+    throw new ApiError(400, 'Only approved leave can be cancelled this way.');
+  }
+  const company = await Company.findById(companyId);
+  const { companyTodayIso } = await import('../utils/companyCalendar.js');
+  const today = companyTodayIso(company);
+  const startKey = new Date(request.startDate).toISOString().slice(0, 10);
+  if (!asHr) {
+    if (String(request.employeeId) !== String(actorEmployeeId)) {
+      throw new ApiError(403, 'You can cancel only your own approved leave.');
+    }
+    if (startKey < today) {
+      throw new ApiError(400, 'Approved leave that has already started can be cancelled only by HR.');
+    }
+  }
+  await assertPayrollRangeUnlocked(companyId, request.startDate, request.endDate);
+  if (!request.isUnpaidOverride) {
+    const year = new Date(request.startDate).getUTCFullYear();
+    await LeaveBalance.updateOne(
+      {
+        companyId,
+        employeeId: request.employeeId,
+        leaveTypeId: request.leaveTypeId,
+        year,
+      },
+      { $inc: { used: -request.totalDays, remaining: request.totalDays } }
+    );
+  }
+  const { unmarkApprovedLeaveAttendance } = await import('./leaveAttendance.service.js');
+  await unmarkApprovedLeaveAttendance(request);
+  request.status = 'CANCELLED';
+  request.quotaReserved = false;
   await request.save();
   return request;
 };

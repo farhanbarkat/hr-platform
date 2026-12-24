@@ -8,10 +8,18 @@ export function lastWorkingDateKey(employee) {
   return calendarDateKey(employee?.lastWorkingDate);
 }
 
+export function joiningDateKey(employee) {
+  return calendarDateKey(employee?.dateOfJoining || employee?.joiningDate);
+}
+
 export function assertEmployeeCanPunch(employee, dateStr) {
   if (!employee) throw new ApiError(404, 'Employee record not found.');
   if (LEFT.has(String(employee.employmentStatus || '').toUpperCase())) {
     throw new ApiError(400, 'This employee is no longer active for attendance.');
+  }
+  const joinKey = joiningDateKey(employee);
+  if (joinKey && dateStr && dateStr < joinKey) {
+    throw new ApiError(400, `Attendance is closed before the joining date (${joinKey}).`);
   }
   const exitKey = lastWorkingDateKey(employee);
   if (exitKey && dateStr && dateStr > exitKey) {

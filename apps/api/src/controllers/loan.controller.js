@@ -278,6 +278,7 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Decision must be either 'APPROVED' or 'REJECTED'.");
   }
 
+  await freezeCompanyPastLastWorkingDay(req.companyId);
   const loan = await Loan.findOne({
     _id: new mongoose.Types.ObjectId(loanId),
     companyId: new mongoose.Types.ObjectId(req.companyId),
@@ -315,7 +316,15 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
     );
   }
 
-  if (loan.status === 'PENDING_MANAGER' && !hrReviewer) {
+  if (loan.status === 'PENDING_MANAGER') {
+    const applicantEmployee = loan.employeeId?._id
+      ? await Employee.findById(loan.employeeId._id)
+      : await Employee.findById(loan.employeeId);
+    const actor = await resolveActorEmployee(req);
+    const allowed = await canApproveForEmployee(req.companyId, actor, applicantEmployee);
+    if (!allowed) {
+      throw new ApiError(403, 'Manager approval is still required. HR cannot skip the manager stage.');
+    }
     loan.status = 'PENDING_HR';
     loan.managerApprovedBy = req.user._id;
     await loan.save();
@@ -325,8 +334,11 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
     );
   }
 
-  if (!FINAL_LOAN_STATUSES.includes(loan.status) && !(loan.status === 'PENDING_MANAGER' && hrReviewer)) {
+  if (!FINAL_LOAN_STATUSES.includes(loan.status)) {
     throw new ApiError(400, `Cannot give final approval while the loan is '${loan.status}'.`);
+  }
+  if (!hrReviewer) {
+    throw new ApiError(403, 'HR approval is required for this loan.');
   }
 
   const now = new Date();

@@ -3,6 +3,7 @@ import { LeaveBalance } from '../models/leaveBalance.model.js';
 import { ExpenseClaim } from '../models/expenseClaim.model.js';
 import { Loan } from '../models/loan.model.js';
 import { AttendanceCorrection } from '../models/attendanceCorrection.model.js';
+import { AttendanceRecord } from '../models/attendance.model.js';
 import { ShiftSwapRequest } from '../models/shiftSwapRequest.model.js';
 import { Employee } from '../models/employee.model.js';
 import { Company } from '../models/company.model.js';
@@ -62,6 +63,11 @@ export async function freezePendingRequestsForExit(companyId, employeeId, reason
         reviewedAt: new Date(),
       },
     }
+  );
+
+  await AttendanceRecord.updateMany(
+    { companyId, employeeId, overtimeStatus: 'PENDING', overtimeMinutes: { $gt: 0 } },
+    { $set: { overtimeStatus: 'REJECTED' } }
   );
 
   await ShiftSwapRequest.updateMany(

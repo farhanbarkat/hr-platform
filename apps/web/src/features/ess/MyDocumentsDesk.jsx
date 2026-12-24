@@ -24,20 +24,20 @@ export default function MyDocumentsDesk() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-serif text-2xl font-bold text-[#171717]">My documents</h1>
-        <p className="mt-1 text-xs text-[#4D4D4D]">Contracts, identity files, and letters stored on your employee record.</p>
+        <h1 className="font-serif text-2xl font-bold text-[#101828]">My documents</h1>
+        <p className="mt-1 text-xs text-[#475467]">Contracts, identity files, and letters stored on your employee record.</p>
       </div>
       {error ? <p className="text-xs text-[#EE0000]">{error}</p> : null}
-      <div className="rounded-lg border border-[#EBEBEB] bg-white">
+      <div className="rounded-lg border border-[#E4E7EC] bg-white">
         {documents.length === 0 ? (
-          <p className="p-4 text-xs text-[#4D4D4D]">No documents are stored on your profile yet.</p>
+          <p className="p-4 text-xs text-[#475467]">No documents are stored on your profile yet.</p>
         ) : documents.map((doc) => (
-          <div key={doc._id} className="flex items-center justify-between border-b border-[#F5F5F5] px-4 py-3 text-xs">
+          <div key={doc._id} className="flex items-center justify-between border-b border-[#F2F4F7] px-4 py-3 text-xs">
             <div>
-              <p className="font-bold text-[#171717]">{doc.fileName || doc.documentType}</p>
-              <p className="text-[#4D4D4D]">{doc.documentType} · {doc.status}</p>
+              <p className="font-bold text-[#101828]">{doc.fileName || doc.documentType}</p>
+              <p className="text-[#475467]">{doc.documentType} · {doc.status}</p>
             </div>
-            <button type="button" onClick={() => download(doc._id)} className="rounded bg-[#0070F3] px-3 py-1.5 font-bold text-white">
+            <button type="button" onClick={() => download(doc._id)} className="rounded bg-[#1570EF] px-3 py-1.5 font-bold text-white">
               Download
             </button>
           </div>

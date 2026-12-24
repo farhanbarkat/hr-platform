@@ -163,6 +163,7 @@ export const reviewExpenseClaim = asyncHandler(async (req, res) => {
   if (!['APPROVE', 'REJECT'].includes(action)) {
     throw new ApiError(400, 'Action must be either APPROVE or REJECT.');
   }
+  await freezeCompanyPastLastWorkingDay(companyId);
   const claim = await ExpenseClaim.findOne({ _id: id, companyId }).populate('employeeId');
   if (!claim) {
     throw new ApiError(404, 'Expense claim not found.');
@@ -175,9 +176,11 @@ export const reviewExpenseClaim = asyncHandler(async (req, res) => {
   const actor = await resolveActorEmployee(req);
   const hrReviewer = isHrOrAdmin(req.user);
   const waitingOnManager = claim.status === 'PENDING_MANAGER';
-  if (waitingOnManager && !hrReviewer) {
+  if (waitingOnManager) {
     const allowed = await canApproveForEmployee(companyId, actor, claim.employeeId);
-    if (!allowed) throw new ApiError(403, 'You can approve expenses only for your team, or while covering that manager.');
+    if (!allowed && !(action === 'REJECT' && hrReviewer)) {
+      throw new ApiError(403, 'Manager approval is still required. HR cannot skip the manager stage.');
+    }
   }
   if (!waitingOnManager && !hrReviewer && claim.status !== 'PENDING') {
     throw new ApiError(403, 'HR approval is required for this expense claim.');
@@ -200,13 +203,13 @@ export const reviewExpenseClaim = asyncHandler(async (req, res) => {
 
   if (
     action === 'APPROVE' &&
-    !(waitingOnManager && !hrReviewer) &&
+    !waitingOnManager &&
     !['INSTANT_PAYOUT', 'PAYROLL_ADJUSTMENT'].includes(reimbursementMode)
   ) {
     throw new ApiError(400, 'A valid reimbursement mode is required when approving a claim.');
   }
 
-  if (action === 'APPROVE' && waitingOnManager && !hrReviewer) {
+  if (action === 'APPROVE' && waitingOnManager) {
     claim.status = 'PENDING_HR';
     claim.managerApprovedBy = req.user._id;
     claim.actionDate = new Date();

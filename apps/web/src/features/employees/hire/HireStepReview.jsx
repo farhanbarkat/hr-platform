@@ -38,16 +38,16 @@ export default function HireStepReview({
 
   return (
     <div className="space-y-3.5 text-xs font-sans">
-      <p className="text-[11px] text-[#4D4D4D]">
+      <p className="text-[11px] text-[#475467]">
         Confirm the hire details. An invite email will be sent after the account is created so they can set a password and punch.
       </p>
 
-      <div className="overflow-hidden rounded border border-[#EBEBEB]">
-        <dl className="divide-y divide-[#F5F5F5]">
+      <div className="overflow-hidden rounded border border-[#E4E7EC]">
+        <dl className="divide-y divide-[#F2F4F7]">
           {rows.map(([label, val]) => (
             <div key={label} className="grid grid-cols-[140px_1fr] gap-3 px-3 py-2">
-              <dt className="font-mono text-[10px] font-bold uppercase text-[#4D4D4D]">{label}</dt>
-              <dd className="font-medium text-[#171717]">{val || '—'}</dd>
+              <dt className="font-mono text-[10px] font-bold uppercase text-[#475467]">{label}</dt>
+              <dd className="font-medium text-[#101828]">{val || '—'}</dd>
             </div>
           ))}
         </dl>
@@ -62,7 +62,7 @@ export default function HireStepReview({
           </p>
         </div>
       ) : (
-        <div className="rounded border border-[#D3E5FF] bg-[#F5F9FF] p-3 text-[11px] text-[#0070F3]">
+        <div className="rounded border border-[#EFF4FF] bg-[#F5F9FF] p-3 text-[11px] text-[#1570EF]">
           Leave balances and salary structure will be ready for punch, leave, and the next payroll run.
         </div>
       )}

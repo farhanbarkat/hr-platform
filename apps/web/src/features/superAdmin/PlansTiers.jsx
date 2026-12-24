@@ -234,9 +234,9 @@ export default function PlansTiers() {
   };
 
   return (
-    <div className="mx-auto max-w-[1380px] space-y-8 pb-12 font-sans text-[#171717]">
+    <div className="mx-auto max-w-[1380px] space-y-8 pb-12 font-sans text-[#101828]">
       {successNotice && (
-        <div className="flex items-center justify-between rounded border border-[#D3E5FF] bg-[#D3E5FF] p-3.5 text-xs text-[#0070F3]">
+        <div className="flex items-center justify-between rounded border border-[#EFF4FF] bg-[#EFF4FF] p-3.5 text-xs text-[#1570EF]">
           <span>✓ {successNotice}</span>
           <button type="button" onClick={() => setSuccessNotice('')} aria-label="Dismiss success message">✕</button>
         </div>
@@ -250,47 +250,47 @@ export default function PlansTiers() {
 
       <header>
         <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-[#0070F3]" />
-          <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#0070F3]">Global Entitlements</span>
+          <span className="h-2 w-2 rounded-full bg-[#1570EF]" />
+          <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#1570EF]">Global Entitlements</span>
         </div>
         <h1 className="mt-0.5 text-[26px] font-serif font-bold tracking-tight">Plans & Tiers</h1>
-        <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-[#4D4D4D]">
+        <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-[#475467]">
           Same plans as the public landing page — full module set on every tier, with seats and per-employee PKR price as the only differences.
           Assign these to tenants below (Custom Quote for 100+).
         </p>
       </header>
 
       {pendingRequests.length > 0 && (
-        <section className="rounded-lg border border-[#D3E5FF] bg-[#D3E5FF] p-4" aria-label="Pending upgrade requests">
+        <section className="rounded-lg border border-[#EFF4FF] bg-[#EFF4FF] p-4" aria-label="Pending upgrade requests">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-bold">Pending Upgrade Requests</h2>
-            <span className="rounded-full bg-[#0070F3] px-2 py-0.5 text-[9px] font-bold text-white">{pendingRequests.length}</span>
+            <span className="rounded-full bg-[#1570EF] px-2 py-0.5 text-[9px] font-bold text-white">{pendingRequests.length}</span>
           </div>
           <div className="space-y-2">
             {pendingRequests.map((request) => (
-              <div key={request._id} className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#D3E5FF] bg-white p-3">
+              <div key={request._id} className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#EFF4FF] bg-white p-3">
                 <div className="text-xs">
                   <strong>{request.companyId?.name || 'Tenant'}</strong>
-                  <span className="ml-2 font-mono text-[10px] text-[#4D4D4D]">
+                  <span className="ml-2 font-mono text-[10px] text-[#475467]">
                     {request.currentPlan} → {request.requestedPlan}
                   </span>
-                  {request.requestedSeats && <span className="ml-2 text-[10px] text-[#4D4D4D]">{request.requestedSeats} seats</span>}
+                  {request.requestedSeats && <span className="ml-2 text-[10px] text-[#475467]">{request.requestedSeats} seats</span>}
                   {request.requestedBy && (
-                    <span className="ml-2 text-[10px] text-[#4D4D4D]">
+                    <span className="ml-2 text-[10px] text-[#475467]">
                       by {request.requestedBy.firstName} {request.requestedBy.lastName}
                     </span>
                   )}
                   {request.requestedModules?.length > 0 && (
-                    <div className="mt-1 text-[10px] text-[#4D4D4D]">{request.requestedModules.join(', ')}</div>
+                    <div className="mt-1 text-[10px] text-[#475467]">{request.requestedModules.join(', ')}</div>
                   )}
-                  {request.note && <div className="mt-1 text-[10px] text-[#4D4D4D]">{request.note}</div>}
+                  {request.note && <div className="mt-1 text-[10px] text-[#475467]">{request.note}</div>}
                 </div>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     disabled={actionLoading}
                     onClick={() => resolveRequest(request._id, 'APPROVE')}
-                    className="rounded bg-[#0070F3] px-3 py-1.5 text-[10px] font-bold text-white disabled:opacity-50"
+                    className="rounded bg-[#1570EF] px-3 py-1.5 text-[10px] font-bold text-white disabled:opacity-50"
                   >
                     Approve & Unlock
                   </button>
@@ -320,11 +320,11 @@ export default function PlansTiers() {
           return (
             <article
               key={planKey}
-              className={`rounded-lg border p-4 ${planKey === 'BUSINESS_PRO' ? 'border-[#171717] bg-[#171717] text-white' : 'border-[#EBEBEB] bg-white text-[#171717]'}`}
+              className={`rounded-lg border p-4 ${planKey === 'BUSINESS_PRO' ? 'border-[#101828] bg-[#101828] text-white' : 'border-[#E4E7EC] bg-white text-[#101828]'}`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className={`text-[9px] font-mono uppercase tracking-widest ${planKey === 'BUSINESS_PRO' ? 'text-[#A1A1A1]' : 'text-[#4D4D4D]'}`}>
+                  <span className={`text-[9px] font-mono uppercase tracking-widest ${planKey === 'BUSINESS_PRO' ? 'text-[#A1A1A1]' : 'text-[#475467]'}`}>
                     {planKey === 'BUSINESS_PRO' ? 'Most popular' : 'Landing plan'}
                   </span>
                   <h2 className="text-base font-bold">{PLAN_LABELS[planKey]}</h2>
@@ -332,7 +332,7 @@ export default function PlansTiers() {
                 <button
                   type="button"
                   onClick={() => openPlanEditor(planKey)}
-                  className={`rounded border px-2 py-1 text-[10px] font-bold ${planKey === 'BUSINESS_PRO' ? 'border-white/30 text-white' : 'border-[#EBEBEB] text-[#0070F3]'}`}
+                  className={`rounded border px-2 py-1 text-[10px] font-bold ${planKey === 'BUSINESS_PRO' ? 'border-white/30 text-white' : 'border-[#E4E7EC] text-[#1570EF]'}`}
                 >
                   Edit Plan
                 </button>
@@ -340,35 +340,35 @@ export default function PlansTiers() {
 
               <div className="mt-3">
                 <div className="flex flex-wrap items-baseline gap-1.5">
-                  <span className={`text-sm ${planKey === 'BUSINESS_PRO' ? 'text-[#C4C4C4]' : 'text-[#4D4D4D]'}`}>PKR</span>
+                  <span className={`text-sm ${planKey === 'BUSINESS_PRO' ? 'text-[#C4C4C4]' : 'text-[#475467]'}`}>PKR</span>
                   <strong className="text-3xl font-semibold tracking-tight">{Number(pricePerEmployee || 0).toLocaleString()}</strong>
-                  <small className={`text-xs ${planKey === 'BUSINESS_PRO' ? 'text-[#C4C4C4]' : 'text-[#4D4D4D]'}`}>/ employee / month</small>
+                  <small className={`text-xs ${planKey === 'BUSINESS_PRO' ? 'text-[#C4C4C4]' : 'text-[#475467]'}`}>/ employee / month</small>
                 </div>
                 {discount && (
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-mono font-bold ${planKey === 'BUSINESS_PRO' ? 'bg-white/15 text-white' : 'bg-[#D3E5FF] text-[#0070F3]'}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-mono font-bold ${planKey === 'BUSINESS_PRO' ? 'bg-white/15 text-white' : 'bg-[#EFF4FF] text-[#1570EF]'}`}>
                       ↓ {discount.percentOff}% OFF
                     </span>
-                    <span className={`text-[10px] ${planKey === 'BUSINESS_PRO' ? 'text-[#C4C4C4]' : 'text-[#4D4D4D]'}`}>
+                    <span className={`text-[10px] ${planKey === 'BUSINESS_PRO' ? 'text-[#C4C4C4]' : 'text-[#475467]'}`}>
                       Save PKR {discount.perEmployeeSave.toLocaleString()} / employee · PKR {discount.discountAmount.toLocaleString()} / month
                     </span>
                   </div>
                 )}
               </div>
 
-              <div className={`mt-3 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold ${planKey === 'BUSINESS_PRO' ? 'border-white/20 bg-white/10' : 'border-[#EBEBEB] bg-[#F5F9FF]'}`}>
+              <div className={`mt-3 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold ${planKey === 'BUSINESS_PRO' ? 'border-white/20 bg-white/10' : 'border-[#E4E7EC] bg-[#F5F9FF]'}`}>
                 {Number(config.maxEmployees || 0).toLocaleString()} Employee Seats
               </div>
 
-              <div className={`my-3 h-px ${planKey === 'BUSINESS_PRO' ? 'bg-white/15' : 'bg-[#EBEBEB]'}`} />
-              <span className={`text-[9px] font-mono font-bold uppercase tracking-widest ${planKey === 'BUSINESS_PRO' ? 'text-[#A1A1A1]' : 'text-[#4D4D4D]'}`}>
+              <div className={`my-3 h-px ${planKey === 'BUSINESS_PRO' ? 'bg-white/15' : 'bg-[#E4E7EC]'}`} />
+              <span className={`text-[9px] font-mono font-bold uppercase tracking-widest ${planKey === 'BUSINESS_PRO' ? 'text-[#A1A1A1]' : 'text-[#475467]'}`}>
                 Included in this plan
               </span>
               <ul className="mt-2 space-y-2">
                 {modules.map((module) => (
                   <li key={module.key} className="text-[11px]">
                     <div className="font-semibold">{module.name}</div>
-                    <div className={planKey === 'BUSINESS_PRO' ? 'text-[#A1A1A1]' : 'text-[#4D4D4D]'}>{module.blurb}</div>
+                    <div className={planKey === 'BUSINESS_PRO' ? 'text-[#A1A1A1]' : 'text-[#475467]'}>{module.blurb}</div>
                   </li>
                 ))}
               </ul>
@@ -376,43 +376,43 @@ export default function PlansTiers() {
           );
         })}
 
-        <article className="rounded-lg border border-dashed border-[#EBEBEB] bg-[#FAFAFA] p-4">
-          <span className="text-[9px] font-mono uppercase tracking-widest text-[#4D4D4D]">Landing plan</span>
+        <article className="rounded-lg border border-dashed border-[#E4E7EC] bg-[#F8FAFC] p-4">
+          <span className="text-[9px] font-mono uppercase tracking-widest text-[#475467]">Landing plan</span>
           <h2 className="text-base font-bold">Custom Quote</h2>
-          <p className="mt-1 text-xs text-[#4D4D4D]">For companies with 100+ employees. Assign as Custom and set seats/modules per tenant.</p>
+          <p className="mt-1 text-xs text-[#475467]">For companies with 100+ employees. Assign as Custom and set seats/modules per tenant.</p>
           <div className="mt-3">
             <strong className="text-2xl font-semibold">Custom Quote</strong>
-            <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#EBEBEB] bg-white px-3 py-1.5 text-xs font-bold">
+            <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#E4E7EC] bg-white px-3 py-1.5 text-xs font-bold">
               100+ Employees
             </div>
           </div>
-          <div className="my-3 h-px bg-[#EBEBEB]" />
-          <span className="text-[9px] font-mono font-bold uppercase tracking-widest text-[#4D4D4D]">All modules available</span>
-          <p className="mt-2 text-[11px] text-[#4D4D4D]">
+          <div className="my-3 h-px bg-[#E4E7EC]" />
+          <span className="text-[9px] font-mono font-bold uppercase tracking-widest text-[#475467]">All modules available</span>
+          <p className="mt-2 text-[11px] text-[#475467]">
             PKR {CUSTOM_PRICE_PER_EMPLOYEE_PKR.toLocaleString()} list / employee as a starting estimate. Final quote is set when you assign the tenant.
           </p>
         </article>
       </section>
 
-      <section className="space-y-4 rounded-lg border border-[#EBEBEB] bg-white p-6 shadow-xs">
-        <div className="flex flex-col justify-between gap-3 border-b border-[#F5F5F5] pb-3 sm:flex-row sm:items-center">
+      <section className="space-y-4 rounded-lg border border-[#E4E7EC] bg-white p-6 shadow-xs">
+        <div className="flex flex-col justify-between gap-3 border-b border-[#F2F4F7] pb-3 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
             <span className="text-base">📑</span>
-            <h2 className="text-sm font-bold text-[#171717]">Tenant Plan Assignments</h2>
+            <h2 className="text-sm font-bold text-[#101828]">Tenant Plan Assignments</h2>
           </div>
           <input
             type="search"
             placeholder="Search tenants..."
             value={searchTenant}
             onChange={(event) => setSearchTenant(event.target.value)}
-            className="w-full rounded border border-[#EBEBEB] bg-[#FAFAFA] px-3 py-1.5 text-xs outline-none focus:border-[#0070F3] sm:w-56"
+            className="w-full rounded border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-1.5 text-xs outline-none focus:border-[#1570EF] sm:w-56"
           />
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-[#EBEBEB] text-[10px] font-mono uppercase text-[#4D4D4D]">
+              <tr className="border-b border-[#E4E7EC] text-[10px] font-mono uppercase text-[#475467]">
                 <th className="px-3 py-2.5">Company</th>
                 <th className="px-4 py-2.5">Assigned Plan</th>
                 <th className="px-4 py-2.5">Employee Seats</th>
@@ -420,47 +420,47 @@ export default function PlansTiers() {
                 <th className="px-3 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F5F5F5] text-xs">
+            <tbody className="divide-y divide-[#F2F4F7] text-xs">
               {loading ? (
-                <tr><td colSpan="5" className="py-8 text-center text-[#4D4D4D]">Loading plan catalog and tenants...</td></tr>
+                <tr><td colSpan="5" className="py-8 text-center text-[#475467]">Loading plan catalog and tenants...</td></tr>
               ) : filteredAssignments.length === 0 ? (
-                <tr><td colSpan="5" className="py-8 text-center text-[#4D4D4D]">No tenant assignments found.</td></tr>
+                <tr><td colSpan="5" className="py-8 text-center text-[#475467]">No tenant assignments found.</td></tr>
               ) : filteredAssignments.map((tenant) => (
-                <tr key={tenant.id} className="hover:bg-[#FAFAFA]/80">
+                <tr key={tenant.id} className="hover:bg-[#F8FAFC]/80">
                   <td className="px-3 py-3.5">
-                    <div className="font-bold text-[#171717]">{tenant.name}</div>
-                    <div className="font-mono text-[10px] text-[#4D4D4D]">{tenant.slug}</div>
+                    <div className="font-bold text-[#101828]">{tenant.name}</div>
+                    <div className="font-mono text-[10px] text-[#475467]">{tenant.slug}</div>
                   </td>
                   <td className="px-4 py-3.5">
-                    <span className="rounded border border-[#D3E5FF] bg-[#D3E5FF] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#0070F3]">
+                    <span className="rounded border border-[#EFF4FF] bg-[#EFF4FF] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1570EF]">
                       {PLAN_LABELS[tenant.subscriptionPlan] || tenant.subscriptionPlan}
                     </span>
-                    <div className="mt-1 text-[10px] text-[#4D4D4D]">{tenant.subscriptionStatus}</div>
+                    <div className="mt-1 text-[10px] text-[#475467]">{tenant.subscriptionStatus}</div>
                   </td>
                   <td className="min-w-[200px] px-4 py-3.5">
                     <div className="mb-1 flex justify-between font-mono text-[11px]">
                       <span>{tenant.headcount} / {tenant.seatLimit}</span>
-                      <span className="font-bold text-[#4D4D4D]">{tenant.utilization}%</span>
+                      <span className="font-bold text-[#475467]">{tenant.utilization}%</span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded bg-[#F5F5F5]">
+                    <div className="h-1.5 w-full overflow-hidden rounded bg-[#F2F4F7]">
                       <div
-                        className={`h-full rounded ${tenant.utilization > 90 ? 'bg-[#EE0000]' : 'bg-[#0070F3]'}`}
+                        className={`h-full rounded ${tenant.utilization > 90 ? 'bg-[#EE0000]' : 'bg-[#1570EF]'}`}
                         style={{ width: `${tenant.utilization}%` }}
                       />
                     </div>
                   </td>
                   <td className="px-4 py-3.5">
-                    <div className="font-mono font-bold text-[#171717]">PKR {tenant.monthlyPricePkr.toLocaleString()}/mo</div>
-                    <div className="text-[10px] text-[#4D4D4D]">
+                    <div className="font-mono font-bold text-[#101828]">PKR {tenant.monthlyPricePkr.toLocaleString()}/mo</div>
+                    <div className="text-[10px] text-[#475467]">
                       ~PKR {Math.round(Number(tenant.monthlyPricePkr || 0) / Math.max(1, Number(tenant.seatLimit || 1))).toLocaleString()} / employee
                     </div>
-                    <div className="text-[10px] text-[#4D4D4D]">Renews: {tenant.renewalDate || 'Not set'}</div>
+                    <div className="text-[10px] text-[#475467]">Renews: {tenant.renewalDate || 'Not set'}</div>
                   </td>
                   <td className="px-3 py-3.5 text-right">
                     <button
                       type="button"
                       onClick={() => openEntitlementDrawer(tenant)}
-                      className="font-mono text-xs font-medium text-[#0070F3] hover:underline"
+                      className="font-mono text-xs font-medium text-[#1570EF] hover:underline"
                     >
                       Manage Plan & Seats →
                     </button>
@@ -475,20 +475,20 @@ export default function PlansTiers() {
       {drawerCompany && drawerForm && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/40" role="dialog" aria-modal="true" aria-label={`Entitlements for ${drawerCompany.name}`}>
           <div className="h-full w-full max-w-[480px] overflow-y-auto bg-white shadow-2xl">
-            <div className="sticky top-0 flex items-center justify-between border-b border-[#EBEBEB] bg-[#FAFAFA] p-5">
+            <div className="sticky top-0 flex items-center justify-between border-b border-[#E4E7EC] bg-[#F8FAFC] p-5">
               <div>
-                <span className="text-[9px] font-mono uppercase text-[#4D4D4D]">Tenant Entitlements</span>
+                <span className="text-[9px] font-mono uppercase text-[#475467]">Tenant Entitlements</span>
                 <h2 className="text-base font-bold">{drawerCompany.name}</h2>
               </div>
-              <button type="button" onClick={closeDrawer} aria-label="Close entitlements" className="text-lg text-[#4D4D4D]">×</button>
+              <button type="button" onClick={closeDrawer} aria-label="Close entitlements" className="text-lg text-[#475467]">×</button>
             </div>
             <div className="space-y-5 p-5">
-              <label className="block text-[10px] font-mono font-bold text-[#4D4D4D]">
+              <label className="block text-[10px] font-mono font-bold text-[#475467]">
                 PLAN
                 <select
                   value={drawerForm.subscriptionPlan}
                   onChange={(event) => selectPreset(event.target.value)}
-                  className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
+                  className="mt-1 w-full rounded border border-[#E4E7EC] p-2 text-xs"
                 >
                   {PLAN_ORDER.map((planKey) => {
                     const config = planCatalog[planKey] || PLAN_CONFIG[planKey];
@@ -504,7 +504,7 @@ export default function PlansTiers() {
               </label>
 
               <div className="grid grid-cols-2 gap-3">
-                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">
+                <label className="text-[10px] font-mono font-bold text-[#475467]">
                   MAX EMPLOYEE SEATS
                   <input
                     type="number"
@@ -512,16 +512,16 @@ export default function PlansTiers() {
                     max="10000"
                     value={drawerForm.maxEmployees}
                     onChange={(event) => updateDrawerField('maxEmployees', Number(event.target.value))}
-                    className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
+                    className="mt-1 w-full rounded border border-[#E4E7EC] p-2 text-xs"
                   />
                   <span className="mt-1 block font-normal normal-case">{drawerCompany.headcount} currently active</span>
                 </label>
-                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">
+                <label className="text-[10px] font-mono font-bold text-[#475467]">
                   SUBSCRIPTION STATUS
                   <select
                     value={drawerForm.subscriptionStatus}
                     onChange={(event) => updateDrawerField('subscriptionStatus', event.target.value)}
-                    className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
+                    className="mt-1 w-full rounded border border-[#E4E7EC] p-2 text-xs"
                   >
                     {['TRIAL', 'ACTIVE', 'PAST_DUE', 'SUSPENDED'].map((status) => <option key={status}>{status}</option>)}
                   </select>
@@ -529,13 +529,13 @@ export default function PlansTiers() {
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">
+                <label className="text-[10px] font-mono font-bold text-[#475467]">
                   {drawerForm.subscriptionPlan === 'CUSTOM' ? 'CUSTOM MONTHLY TOTAL (PKR)' : 'MONTHLY RATE (PKR)'}
                   <input
                     type="number"
                     value={drawerForm.monthlyPricePkr}
                     readOnly
-                    className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
+                    className="mt-1 w-full rounded border border-[#E4E7EC] p-2 text-xs"
                   />
                   <span className="mt-1 block font-normal normal-case">
                     {drawerForm.subscriptionPlan === 'CUSTOM'
@@ -543,25 +543,25 @@ export default function PlansTiers() {
                       : `Matches landing: PKR ${getPlanPricePerEmployee(planCatalog[drawerForm.subscriptionPlan] || PLAN_CONFIG[drawerForm.subscriptionPlan] || {}) || 0}/employee`}
                   </span>
                 </label>
-                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">
+                <label className="text-[10px] font-mono font-bold text-[#475467]">
                   RENEWAL DATE
                   <input
                     type="date"
                     value={drawerForm.renewsAt}
                     onChange={(event) => updateDrawerField('renewsAt', event.target.value)}
-                    className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
+                    className="mt-1 w-full rounded border border-[#E4E7EC] p-2 text-xs"
                   />
                 </label>
               </div>
 
               <div>
-                <span className="text-[10px] font-mono font-bold text-[#4D4D4D]">MODULE ENTITLEMENTS</span>
+                <span className="text-[10px] font-mono font-bold text-[#475467]">MODULE ENTITLEMENTS</span>
                 <div className="mt-2 grid grid-cols-1 gap-2">
                   {MODULE_KEYS.map((module) => (
-                    <label key={module} className="flex items-start justify-between gap-3 rounded border border-[#EBEBEB] p-2.5 text-xs">
+                    <label key={module} className="flex items-start justify-between gap-3 rounded border border-[#E4E7EC] p-2.5 text-xs">
                       <span>
                         <span className="block font-bold">{MODULE_META[module]?.name || module}</span>
-                        <span className="mt-0.5 block text-[10px] text-[#4D4D4D]">{MODULE_META[module]?.blurb || module}</span>
+                        <span className="mt-0.5 block text-[10px] text-[#475467]">{MODULE_META[module]?.blurb || module}</span>
                       </span>
                       <input
                         type="checkbox"
@@ -574,20 +574,20 @@ export default function PlansTiers() {
                             ? [...new Set([...current.enabledModules, module])]
                             : current.enabledModules.filter((item) => item !== module),
                         }))}
-                        className="mt-0.5 accent-[#0070F3]"
+                        className="mt-0.5 accent-[#1570EF]"
                       />
                     </label>
                   ))}
                 </div>
               </div>
               {formError && <div className="rounded border border-red-200 bg-red-50 p-2 text-xs text-red-700">{formError}</div>}
-              <div className="flex justify-end gap-2 border-t border-[#EBEBEB] pt-4">
-                <button type="button" onClick={closeDrawer} className="rounded border border-[#EBEBEB] px-3 py-2 text-xs">Cancel</button>
+              <div className="flex justify-end gap-2 border-t border-[#E4E7EC] pt-4">
+                <button type="button" onClick={closeDrawer} className="rounded border border-[#E4E7EC] px-3 py-2 text-xs">Cancel</button>
                 <button
                   type="button"
                   disabled={actionLoading}
                   onClick={saveEntitlementDrawer}
-                  className="rounded bg-[#0070F3] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+                  className="rounded bg-[#1570EF] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
                 >
                   {actionLoading ? 'Saving...' : 'Save Changes'}
                 </button>
@@ -600,16 +600,16 @@ export default function PlansTiers() {
       {editingPlan && planForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={`Edit ${PLAN_LABELS[editingPlan]} plan`}>
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#EBEBEB] bg-[#FAFAFA] p-5">
+            <div className="flex items-center justify-between border-b border-[#E4E7EC] bg-[#F8FAFC] p-5">
               <div>
-                <span className="text-[9px] font-mono uppercase text-[#4D4D4D]">Canonical Plan Settings</span>
+                <span className="text-[9px] font-mono uppercase text-[#475467]">Canonical Plan Settings</span>
                 <h2 className="text-base font-bold">{PLAN_LABELS[editingPlan]}</h2>
               </div>
               <button type="button" onClick={() => { setEditingPlan(null); setPlanForm(null); }} aria-label="Close plan editor">×</button>
             </div>
             <div className="space-y-5 p-5">
               <div className="grid grid-cols-2 gap-3">
-                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">
+                <label className="text-[10px] font-mono font-bold text-[#475467]">
                   MAX EMPLOYEE SEATS
                   <input
                     type="number"
@@ -625,10 +625,10 @@ export default function PlansTiers() {
                         monthlyPricePkr: Number(maxEmployees) * pricePerEmployeePkr,
                       };
                     })}
-                    className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
+                    className="mt-1 w-full rounded border border-[#E4E7EC] p-2 text-xs"
                   />
                 </label>
-                <label className="text-[10px] font-mono font-bold text-[#4D4D4D]">
+                <label className="text-[10px] font-mono font-bold text-[#475467]">
                   PRICE / EMPLOYEE / MONTH (PKR)
                   <input
                     type="number"
@@ -643,7 +643,7 @@ export default function PlansTiers() {
                         monthlyPricePkr: seats * Number(pricePerEmployeePkr || 0),
                       };
                     })}
-                    className="mt-1 w-full rounded border border-[#EBEBEB] p-2 text-xs"
+                    className="mt-1 w-full rounded border border-[#E4E7EC] p-2 text-xs"
                   />
                 </label>
               </div>
@@ -656,8 +656,8 @@ export default function PlansTiers() {
                   monthlyPricePkr: seats * perEmployee,
                 });
                 return (
-                  <div className="space-y-2 rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3 text-[10px] text-[#4D4D4D]">
-                    <p>Package total: <strong className="text-[#171717]">PKR {(seats * perEmployee).toLocaleString()}/month</strong> ({seats} × {perEmployee})</p>
+                  <div className="space-y-2 rounded border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-[10px] text-[#475467]">
+                    <p>Package total: <strong className="text-[#101828]">PKR {(seats * perEmployee).toLocaleString()}/month</strong> ({seats} × {perEmployee})</p>
                     {discount ? (
                       <p className="text-emerald-800">
                         ↓ {discount.percentOff}% OFF · Save PKR {discount.perEmployeeSave.toLocaleString()}/employee · PKR {discount.discountAmount.toLocaleString()}/month
@@ -667,25 +667,25 @@ export default function PlansTiers() {
                 );
               })()}
               <div>
-                <span className="text-[10px] font-mono font-bold text-[#4D4D4D]">MODULES (SAME AS LANDING)</span>
-                <p className="mt-1 text-[10px] text-[#4D4D4D]">
+                <span className="text-[10px] font-mono font-bold text-[#475467]">MODULES (SAME AS LANDING)</span>
+                <p className="mt-1 text-[10px] text-[#475467]">
                   Every canonical plan includes the full module set. Edit seats and per-employee PKR only — product features stay identical across Starter / Business Pro / Enterprise.
                 </p>
                 <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {MODULE_KEYS.map((module) => (
-                    <li key={module} className="rounded border border-[#EBEBEB] bg-[#FAFAFA] p-2.5 text-xs">
+                    <li key={module} className="rounded border border-[#E4E7EC] bg-[#F8FAFC] p-2.5 text-xs">
                       <span className="block font-bold">{MODULE_META[module]?.name || module}</span>
-                      <span className="mt-0.5 block text-[10px] text-[#4D4D4D]">{MODULE_META[module]?.blurb || ''}</span>
+                      <span className="mt-0.5 block text-[10px] text-[#475467]">{MODULE_META[module]?.blurb || ''}</span>
                     </li>
                   ))}
                 </ul>
               </div>
               {formError && <div className="rounded border border-red-200 bg-red-50 p-2 text-xs text-red-700">{formError}</div>}
-              <div className="flex justify-end gap-2 border-t border-[#EBEBEB] pt-4">
+              <div className="flex justify-end gap-2 border-t border-[#E4E7EC] pt-4">
                 <button
                   type="button"
                   onClick={() => { setEditingPlan(null); setPlanForm(null); setFormError(''); }}
-                  className="rounded border border-[#EBEBEB] px-3 py-2 text-xs"
+                  className="rounded border border-[#E4E7EC] px-3 py-2 text-xs"
                 >
                   Cancel
                 </button>
@@ -693,7 +693,7 @@ export default function PlansTiers() {
                   type="button"
                   disabled={actionLoading}
                   onClick={savePlan}
-                  className="rounded bg-[#0070F3] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+                  className="rounded bg-[#1570EF] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
                 >
                   {actionLoading ? 'Saving...' : 'Save Plan'}
                 </button>
