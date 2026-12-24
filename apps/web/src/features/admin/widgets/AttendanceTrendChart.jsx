@@ -22,15 +22,15 @@ export default function AttendanceTrendChart({ data = [], loading = false }) {
   ];
 
   return (
-    <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-xs flex flex-col justify-between">
-      <div className="flex items-center justify-between pb-3 border-b border-[#F5F5F5]">
+    <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-xs flex flex-col justify-between">
+      <div className="flex items-center justify-between pb-3 border-b border-[#F2F4F7]">
         <div>
-          <span className="text-[9.5px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
+          <span className="text-[9.5px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
             WORKFORCE TELEMETRY
           </span>
-          <h3 className="text-sm font-bold text-[#171717] mt-0.5">7-Day Attendance Velocity</h3>
+          <h3 className="text-sm font-bold text-[#101828] mt-0.5">7-Day Attendance Velocity</h3>
         </div>
-        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FAFAFA] border border-[#EBEBEB] text-[#0070F3]">
+        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#F8FAFC] border border-[#E4E7EC] text-[#1570EF]">
           {loading ? 'SYNCING...' : 'LIVE SYNC ACTIVE'}
         </span>
       </div>
@@ -44,17 +44,17 @@ export default function AttendanceTrendChart({ data = [], loading = false }) {
                 <stop offset="95%" stopColor="#F5A623" stopOpacity={0.0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#F5F5F5" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#F2F4F7" vertical={false} />
             <XAxis
               dataKey="day"
-              stroke="#888888"
+              stroke="#667085"
               fontSize={10}
               tickLine={false}
               axisLine={false}
               fontFamily="monospace"
             />
             <YAxis
-              stroke="#888888"
+              stroke="#667085"
               fontSize={10}
               tickLine={false}
               axisLine={false}
@@ -63,8 +63,8 @@ export default function AttendanceTrendChart({ data = [], loading = false }) {
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: '#171717',
-                borderColor: '#171717',
+                backgroundColor: '#101828',
+                borderColor: '#101828',
                 borderRadius: '4px',
                 color: '#FFFFFF',
                 fontSize: '11px',

@@ -233,7 +233,8 @@ export async function generateFinalSettlement({
       if (['PRESENT', 'LATE', 'HALF_DAY'].includes(record.status)) {
         lateMinutes += record.lateMinutes || 0;
         earlyMinutes += record.earlyLeaveMinutes || 0;
-        overtimeMinutes += record.overtimeMinutes || 0;
+        const overtimePayable = !record.overtimeStatus || record.overtimeStatus === 'APPROVED';
+        if (overtimePayable) overtimeMinutes += record.overtimeMinutes || 0;
       }
     }
     const shiftHours = company?.settings?.workingHoursPerDay || 8;

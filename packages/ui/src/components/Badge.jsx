@@ -7,10 +7,10 @@ export const Badge = ({
   className = '',
 }) => {
   const variants = {
-    success: 'bg-[#0070F3]/15 text-[#0070F3] border-[#0070F3]/30',
+    success: 'bg-[#1570EF]/15 text-[#1570EF] border-[#1570EF]/30',
     warning: 'bg-[#F5A623]/15 text-[#F5A623] border-[#F5A623]/30',
     error: 'bg-[#EE0000]/15 text-[#EE0000] border-[#EE0000]/30',
-    info: 'bg-[#0070F3]/15 text-[#0070F3] border-[#0070F3]/30',
+    info: 'bg-[#1570EF]/15 text-[#1570EF] border-[#1570EF]/30',
   };
 
   return (

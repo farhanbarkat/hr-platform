@@ -119,30 +119,30 @@ export default function SetupChecklistBanner({ canManage = true }) {
   };
 
   return (
-    <section className="rounded-lg border border-[#D3E5FF] bg-[#F0F7FF] p-4" aria-label="Next steps">
+    <section className="rounded-lg border border-[#EFF4FF] bg-[#F0F7FF] p-4" aria-label="Next steps">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <span className="text-[10px] font-mono font-bold uppercase text-[#0070F3]">Next steps</span>
-          <h3 className="text-sm font-bold text-[#171717]">
+          <span className="text-[10px] font-mono font-bold uppercase text-[#1570EF]">Next steps</span>
+          <h3 className="text-sm font-bold text-[#101828]">
             {items.length} thing{items.length === 1 ? '' : 's'} to finish before your workspace is fully running
           </h3>
         </div>
-        <button type="button" onClick={dismiss} className="text-xs text-[#4D4D4D] underline">Hide for now</button>
+        <button type="button" onClick={dismiss} className="text-xs text-[#475467] underline">Hide for now</button>
       </div>
       <ul className="mt-3 grid gap-2 md:grid-cols-2">
         {items.map((item) => (
-          <li key={item.key} className="flex items-start justify-between gap-3 rounded border border-[#EBEBEB] bg-white p-3">
+          <li key={item.key} className="flex items-start justify-between gap-3 rounded border border-[#E4E7EC] bg-white p-3">
             <div>
-              <p className="text-sm font-semibold text-[#171717]">
+              <p className="text-sm font-semibold text-[#101828]">
                 <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${item.tone === 'blocking' ? 'bg-red-500' : 'bg-amber-500'}`} />
                 {item.title}
               </p>
-              <p className="mt-0.5 text-xs text-[#4D4D4D]">{item.detail}</p>
+              <p className="mt-0.5 text-xs text-[#475467]">{item.detail}</p>
             </div>
             <button
               type="button"
               onClick={() => navigate(item.to)}
-              className="shrink-0 rounded bg-[#171717] px-2.5 py-1.5 text-[11px] font-semibold text-white"
+              className="shrink-0 rounded bg-[#101828] px-2.5 py-1.5 text-[11px] font-semibold text-white"
             >
               {item.cta} →
             </button>

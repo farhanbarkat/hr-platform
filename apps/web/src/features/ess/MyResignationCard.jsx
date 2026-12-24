@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatAmount } from '../../lib/money.js';
+import { localPlusDaysIso, localTodayIso } from '../../lib/localDate.js';
 
 const STATUS_TEXT = {
   submitted: 'Pending HR review',
@@ -12,9 +13,9 @@ const STATUS_TEXT = {
   exited: 'Exit completed',
 };
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
-const isoDay = (value) => (value ? new Date(value).toISOString().slice(0, 10) : '');
-const plusDays = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+const todayIso = () => localTodayIso();
+const isoDay = (value) => (value ? String(value).slice(0, 10) : '');
+const plusDays = (days) => localPlusDaysIso(days);
 
 /**
  * Employee self-service: submit a resignation (proposed last working day +
@@ -93,42 +94,42 @@ export default function MyResignationCard() {
   };
 
   return (
-    <section className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-2xs">
+    <section className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-2xs">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <span className="text-[9px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold">Employment</span>
-          <h3 className="text-sm font-bold text-[#171717] mt-1">{active ? 'Your resignation' : 'Resignation'}</h3>
+          <span className="text-[9px] font-mono uppercase tracking-wider text-[#475467] font-bold">Employment</span>
+          <h3 className="text-sm font-bold text-[#101828] mt-1">{active ? 'Your resignation' : 'Resignation'}</h3>
         </div>
         {!active && !formOpen && (
           <button
             type="button"
             onClick={() => { setFormOpen(true); setError(''); setNotice(''); }}
-            className="px-3 py-1.5 border border-[#EBEBEB] text-[#171717] hover:border-[#EE0000] hover:text-[#EE0000] text-[11px] font-mono font-bold rounded cursor-pointer"
+            className="px-3 py-1.5 border border-[#E4E7EC] text-[#101828] hover:border-[#EE0000] hover:text-[#EE0000] text-[11px] font-mono font-bold rounded cursor-pointer"
           >
             SUBMIT RESIGNATION
           </button>
         )}
       </div>
 
-      {notice && <p className="mt-3 rounded bg-[#D3E5FF] p-2.5 text-xs text-[#0070F3]">{notice}</p>}
+      {notice && <p className="mt-3 rounded bg-[#EFF4FF] p-2.5 text-xs text-[#1570EF]">{notice}</p>}
       {error && <p className="mt-3 rounded bg-[#F7D4D6] p-2.5 text-xs text-[#EE0000]">{error}</p>}
 
       {active ? (
         <div className="mt-3 space-y-2 text-xs">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div><span className="block text-[10px] font-mono uppercase text-[#4D4D4D]">Status</span><b>{STATUS_TEXT[active.status] || active.status}</b></div>
-            <div><span className="block text-[10px] font-mono uppercase text-[#4D4D4D]">Last working day</span><b>{isoDay(active.lastWorkingDate)}</b></div>
-            <div><span className="block text-[10px] font-mono uppercase text-[#4D4D4D]">Submitted</span><b>{isoDay(active.resignationDate)}</b></div>
+            <div><span className="block text-[10px] font-mono uppercase text-[#475467]">Status</span><b>{STATUS_TEXT[active.status] || active.status}</b></div>
+            <div><span className="block text-[10px] font-mono uppercase text-[#475467]">Last working day</span><b>{isoDay(active.lastWorkingDate)}</b></div>
+            <div><span className="block text-[10px] font-mono uppercase text-[#475467]">Submitted</span><b>{isoDay(active.resignationDate)}</b></div>
           </div>
           {active.settlementDetails?.settledAt && (
-            <p className="text-[#4D4D4D]">
-              Final settlement: <b className="text-[#171717]">{formatAmount(active.settlementDetails.netSettlementAmount)} PKR</b> (details were emailed to you).
+            <p className="text-[#475467]">
+              Final settlement: <b className="text-[#101828]">{formatAmount(active.settlementDetails.netSettlementAmount)} PKR</b> (details were emailed to you).
             </p>
           )}
           {active.status === 'submitted' && (
             <div className="flex items-center justify-between gap-3 pt-1">
-              <p className="text-[11px] text-[#4D4D4D]">HR will review your resignation and confirm your last working day.</p>
-              <button type="button" disabled={busy} onClick={withdraw} className="px-3 py-1.5 border border-[#EBEBEB] text-[11px] font-mono font-bold rounded disabled:opacity-50">
+              <p className="text-[11px] text-[#475467]">HR will review your resignation and confirm your last working day.</p>
+              <button type="button" disabled={busy} onClick={withdraw} className="px-3 py-1.5 border border-[#E4E7EC] text-[11px] font-mono font-bold rounded disabled:opacity-50">
                 WITHDRAW
               </button>
             </div>
@@ -136,7 +137,7 @@ export default function MyResignationCard() {
         </div>
       ) : formOpen ? (
         <form onSubmit={submit} className="mt-3 space-y-3 text-xs">
-          <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold">
+          <label className="block text-[10px] font-mono uppercase text-[#475467] font-semibold">
             Proposed last working day *
             <input
               type="date"
@@ -144,10 +145,10 @@ export default function MyResignationCard() {
               min={todayIso()}
               value={form.lastWorkingDate}
               onChange={(e) => setForm({ ...form, lastWorkingDate: e.target.value })}
-              className="mt-1 w-full px-3 py-2 border border-[#EBEBEB] rounded text-xs font-sans normal-case"
+              className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded text-xs font-sans normal-case"
             />
           </label>
-          <label className="block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold">
+          <label className="block text-[10px] font-mono uppercase text-[#475467] font-semibold">
             Reason *
             <textarea
               rows={3}
@@ -155,18 +156,18 @@ export default function MyResignationCard() {
               value={form.reason}
               onChange={(e) => setForm({ ...form, reason: e.target.value })}
               placeholder="e.g. Relocating to another city"
-              className="mt-1 w-full px-3 py-2 border border-[#EBEBEB] rounded text-xs font-sans normal-case"
+              className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded text-xs font-sans normal-case"
             />
           </label>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setFormOpen(false)} className="px-3 py-1.5 border border-[#EBEBEB] text-[11px] font-mono font-bold rounded">CANCEL</button>
+            <button type="button" onClick={() => setFormOpen(false)} className="px-3 py-1.5 border border-[#E4E7EC] text-[11px] font-mono font-bold rounded">CANCEL</button>
             <button type="submit" disabled={busy} className="px-3 py-1.5 bg-[#EE0000] text-white text-[11px] font-mono font-bold rounded disabled:opacity-50">
               {busy ? 'SUBMITTING…' : 'SUBMIT RESIGNATION'}
             </button>
           </div>
         </form>
       ) : (
-        <p className="mt-2 text-[11px] text-[#4D4D4D]">
+        <p className="mt-2 text-[11px] text-[#475467]">
           Planning to leave? Submit your resignation here. HR will confirm your last working day and process your final settlement.
         </p>
       )}

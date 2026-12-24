@@ -46,13 +46,27 @@ export const calculateCheckIn = ({ checkInTime, config = {} }) => {
 
   const dateStr = checkInZoned.toFormat('yyyy-MM-dd');
   const [startHour, startMin] = shiftStart.split(':').map(Number);
+  const shiftEndClock = parseClock(config.shiftEnd, DEFAULT_ATTENDANCE_SETTINGS.shiftEnd);
 
-  const shiftStartDateTime = checkInZoned.set({
+  let shiftStartDateTime = checkInZoned.set({
     hour: startHour,
     minute: startMin,
     second: 0,
     millisecond: 0,
   });
+  const overnight = Boolean(shiftEndClock)
+    && (shiftEndClock.hour * 60 + shiftEndClock.minute) < (startHour * 60 + startMin)
+    && !config.isFlexibleTiming;
+  if (overnight) {
+    const endAt = checkInZoned.set({
+      hour: shiftEndClock.hour,
+      minute: shiftEndClock.minute,
+      second: 0,
+      millisecond: 0,
+    });
+    // A punch after midnight still belongs to the shift that started the previous evening.
+    if (checkInZoned < endAt) shiftStartDateTime = shiftStartDateTime.minus({ days: 1 });
+  }
 
   // Grace Period boundary calculation
   const graceThreshold = shiftStartDateTime.plus({ minutes: gracePeriodMinutes });
@@ -75,6 +89,35 @@ export const calculateCheckIn = ({ checkInTime, config = {} }) => {
     isLate,
     status,
   };
+};
+
+/**
+ * Night shifts that end after midnight belong to the evening they started.
+ * A 01:00 punch on a 22:00-06:00 shift is stored on the previous company day.
+ */
+export const attendanceDateForPunch = ({ punchTime, config = {} }) => {
+  const checkIn = calculateCheckIn({ punchTime, checkInTime: punchTime, config });
+  if (!punchTime || !checkIn.dateStr) return checkIn.dateStr;
+
+  const timezone = config.timezone || DEFAULT_ATTENDANCE_SETTINGS.timezone;
+  const shiftStart = parseClock(config.shiftStart, DEFAULT_ATTENDANCE_SETTINGS.shiftStart);
+  const shiftEnd = parseClock(config.shiftEnd, DEFAULT_ATTENDANCE_SETTINGS.shiftEnd);
+  if (!shiftStart || !shiftEnd) return checkIn.dateStr;
+
+  const overnight = (shiftEnd.hour * 60 + shiftEnd.minute) < (shiftStart.hour * 60 + shiftStart.minute);
+  if (!overnight || config.isFlexibleTiming) return checkIn.dateStr;
+
+  const zoned = (
+    punchTime instanceof Date ? DateTime.fromJSDate(punchTime) : DateTime.fromISO(String(punchTime))
+  ).setZone(timezone);
+  const endAt = zoned.set({
+    hour: shiftEnd.hour,
+    minute: shiftEnd.minute,
+    second: 0,
+    millisecond: 0,
+  });
+  if (zoned < endAt) return zoned.minus({ days: 1 }).toFormat('yyyy-MM-dd');
+  return checkIn.dateStr;
 };
 
 const parseClock = (value, fallback) => {
@@ -232,7 +275,12 @@ export const calculateAttendanceRecord = ({ checkInTime, checkOutTime, config = 
     second: 0,
     millisecond: 0,
   });
-  if (overnight) shiftEndDateTime = shiftEndDateTime.plus({ days: 1 });
+  if (overnight) {
+    const checkInMinutes = checkInZoned.hour * 60 + checkInZoned.minute;
+    const endMinutes = endHour * 60 + endMin;
+    // Evening check-in ends the next morning. After-midnight check-in ends later that same morning.
+    if (checkInMinutes >= endMinutes) shiftEndDateTime = shiftEndDateTime.plus({ days: 1 });
+  }
 
   // Calculate total duration worked
   const totalWorkingMinutes = Math.max(

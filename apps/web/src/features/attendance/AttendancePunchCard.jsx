@@ -163,18 +163,18 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
       ? 'CHECKED OUT'
       : 'CHECKED IN';
   const statusClass = !isCheckedIn
-    ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]'
+    ? 'bg-[#EFF4FF] border-[#EFF4FF] text-[#1570EF]'
     : isCheckedOut
-      ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]'
-      : 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]';
+      ? 'bg-[#EFF4FF] border-[#EFF4FF] text-[#1570EF]'
+      : 'bg-[#EFF4FF] border-[#EFF4FF] text-[#1570EF]';
 
   return (
-    <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-xs font-mono text-xs select-none">
-      <div className="flex items-center justify-between pb-3 border-b border-[#F5F5F5]">
-        <span className="text-[10px] uppercase font-bold text-[#4D4D4D] tracking-widest">
+    <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-xs font-mono text-xs select-none">
+      <div className="flex items-center justify-between pb-3 border-b border-[#F2F4F7]">
+        <span className="text-[10px] uppercase font-bold text-[#475467] tracking-widest">
           LIVE WORKSTATION PUNCH CLOCK
         </span>
-        <span className="text-[10px] px-2 py-0.5 rounded bg-[#FAFAFA] border border-[#EBEBEB] text-[#0070F3] font-bold">
+        <span className="text-[10px] px-2 py-0.5 rounded bg-[#F8FAFC] border border-[#E4E7EC] text-[#1570EF] font-bold">
           {coords ? '📍 GPS Locked' : '⚠️ Manual / No GPS'}
         </span>
       </div>
@@ -202,7 +202,7 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
         <div
           className={`mt-3 p-2.5 rounded text-[11px] ${
             feedback.type === 'success'
-              ? 'bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3]'
+              ? 'bg-[#EFF4FF] border border-[#EFF4FF] text-[#1570EF]'
               : 'bg-[#F7D4D6] border border-[#F7D4D6] text-[#EE0000]'
           }`}
         >
@@ -211,10 +211,10 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
       )}
 
       <div className="my-5 text-center">
-        <div className="text-2xl font-bold text-[#171717] tracking-wider">
+        <div className="text-2xl font-bold text-[#101828] tracking-wider">
           {currentTime.toLocaleTimeString()}
         </div>
-        <div className="text-[11px] text-[#4D4D4D] mt-0.5">
+        <div className="text-[11px] text-[#475467] mt-0.5">
           {currentTime.toLocaleDateString(undefined, {
             weekday: 'long',
             year: 'numeric',
@@ -231,30 +231,30 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
 
       {/* Record Metrics if checked in */}
       {isCheckedIn && (
-        <div className="grid grid-cols-2 gap-2 my-4 p-3 bg-[#FAFAFA] rounded border border-[#EBEBEB] text-[11px]">
+        <div className="grid grid-cols-2 gap-2 my-4 p-3 bg-[#F8FAFC] rounded border border-[#E4E7EC] text-[11px]">
           <div>
-            <span className="text-[#4D4D4D] block text-[9.5px] uppercase">Punched In:</span>
-            <span className="font-bold text-[#171717]">
+            <span className="text-[#475467] block text-[9.5px] uppercase">Punched In:</span>
+            <span className="font-bold text-[#101828]">
               {new Date(todayRecord.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
           <div>
-            <span className="text-[#4D4D4D] block text-[9.5px] uppercase">Status:</span>
-            <span className={`font-bold ${todayRecord.lateMinutes > 0 ? 'text-[#EE0000]' : 'text-[#0070F3]'}`}>
+            <span className="text-[#475467] block text-[9.5px] uppercase">Status:</span>
+            <span className={`font-bold ${todayRecord.lateMinutes > 0 ? 'text-[#EE0000]' : 'text-[#1570EF]'}`}>
               {todayRecord.status} {todayRecord.lateMinutes > 0 ? `(${todayRecord.lateMinutes}m Late)` : ''}
             </span>
           </div>
           {isCheckedOut && (
             <>
               <div>
-                <span className="text-[#4D4D4D] block text-[9.5px] uppercase">Punched Out:</span>
-                <span className="font-bold text-[#171717]">
+                <span className="text-[#475467] block text-[9.5px] uppercase">Punched Out:</span>
+                <span className="font-bold text-[#101828]">
                   {new Date(todayRecord.checkOutTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>
               <div>
-                <span className="text-[#4D4D4D] block text-[9.5px] uppercase">Working Time:</span>
-                <span className="font-bold text-[#0070F3]">
+                <span className="text-[#475467] block text-[9.5px] uppercase">Working Time:</span>
+                <span className="font-bold text-[#1570EF]">
                   {Math.floor(todayRecord.totalWorkingMinutes / 60)}h {todayRecord.totalWorkingMinutes % 60}m
                 </span>
               </div>
@@ -269,7 +269,7 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
           <button
             onClick={handleCheckIn}
             disabled={loading}
-            className="w-full py-2.5 bg-[#0070F3] hover:bg-[#0761D1] text-white font-bold rounded shadow-xs cursor-pointer transition-all disabled:opacity-50 tracking-wider"
+            className="w-full py-2.5 bg-[#1570EF] hover:bg-[#175CD3] text-white font-bold rounded shadow-xs cursor-pointer transition-all disabled:opacity-50 tracking-wider"
           >
             {loading ? 'PUNCHING IN...' : 'PUNCH IN (START WORK)'}
           </button>
@@ -277,12 +277,12 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
           <button
             onClick={handleCheckOut}
             disabled={loading}
-            className="w-full py-2.5 bg-[#171717] hover:bg-[#171717] text-white font-bold rounded shadow-xs cursor-pointer transition-all disabled:opacity-50 tracking-wider"
+            className="w-full py-2.5 bg-[#101828] hover:bg-[#101828] text-white font-bold rounded shadow-xs cursor-pointer transition-all disabled:opacity-50 tracking-wider"
           >
             {loading ? 'PUNCHING OUT...' : 'PUNCH OUT (END WORK)'}
           </button>
         ) : (
-          <div className="text-center p-2.5 bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF] rounded font-bold">
+          <div className="text-center p-2.5 bg-[#EFF4FF] text-[#1570EF] border border-[#EFF4FF] rounded font-bold">
             ✓ Shifts Concluded for Today
           </div>
         )}

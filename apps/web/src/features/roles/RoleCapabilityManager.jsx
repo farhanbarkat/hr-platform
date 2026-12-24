@@ -351,13 +351,13 @@ export default function RoleCapabilityManager() {
   }, [employees, searchQuery]);
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-24">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#101828] pb-24">
       {/* Feedback Banner */}
       {feedback.text && (
         <div
           className={`p-3 rounded text-xs font-mono flex items-center justify-between ${
             feedback.type === 'success'
-              ? 'bg-[#D3E5FF] border border-[#D3E5FF] text-[#0070F3]'
+              ? 'bg-[#EFF4FF] border border-[#EFF4FF] text-[#1570EF]'
               : 'bg-[#F7D4D6] border border-[#F7D4D6] text-[#EE0000]'
           }`}
         >
@@ -368,22 +368,22 @@ export default function RoleCapabilityManager() {
 
       {/* Screen Header */}
       <div>
-        <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
+        <span className="text-[10px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
           TENANT GOVERNANCE // DELEGATION ENGINE
         </span>
-        <h1 className="text-2xl font-serif font-bold tracking-tight text-[#171717] mt-0.5">
+        <h1 className="text-2xl font-serif font-bold tracking-tight text-[#101828] mt-0.5">
           Employee Roles & Custom Capability Powers
         </h1>
-        <p className="text-xs text-[#4D4D4D] mt-0.5 max-w-2xl">
+        <p className="text-xs text-[#475467] mt-0.5 max-w-2xl">
           Inspect inherited base role powers, grant custom capabilities, or revoke permissions dynamically per employee.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Staff Directory */}
-        <div className="lg:col-span-4 bg-white rounded-lg border border-[#EBEBEB] p-4 shadow-xs space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-[#F5F5F5]">
-            <h2 className="text-xs font-bold text-[#171717] uppercase tracking-wider font-mono">
+        <div className="lg:col-span-4 bg-white rounded-lg border border-[#E4E7EC] p-4 shadow-xs space-y-3">
+          <div className="flex items-center justify-between pb-2 border-b border-[#F2F4F7]">
+            <h2 className="text-xs font-bold text-[#101828] uppercase tracking-wider font-mono">
               STAFF DIRECTORY ({filteredEmployees.length})
             </h2>
           </div>
@@ -393,16 +393,16 @@ export default function RoleCapabilityManager() {
             placeholder="Search by name, email, code..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full px-3 py-1.5 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono outline-none focus:border-[#0070F3]"
+            className="w-full px-3 py-1.5 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono outline-none focus:border-[#1570EF]"
           />
 
-          <div className="divide-y divide-[#F5F5F5] max-h-[580px] overflow-y-auto pr-1">
+          <div className="divide-y divide-[#F2F4F7] max-h-[580px] overflow-y-auto pr-1">
             {loading ? (
-              <div className="py-8 text-center text-xs font-mono text-[#4D4D4D]">
+              <div className="py-8 text-center text-xs font-mono text-[#475467]">
                 Loading staff directory...
               </div>
             ) : filteredEmployees.length === 0 ? (
-              <div className="py-8 text-center text-xs font-mono text-[#4D4D4D]">
+              <div className="py-8 text-center text-xs font-mono text-[#475467]">
                 No personnel found matching search.
               </div>
             ) : (
@@ -417,17 +417,17 @@ export default function RoleCapabilityManager() {
                     onClick={() => selectUser(emp)}
                     className={`p-3 rounded cursor-pointer transition-all ${
                       isSelected
-                        ? 'bg-[#D3E5FF] border-l-4 border-[#0070F3]'
-                        : 'hover:bg-[#FAFAFA]'
+                        ? 'bg-[#EFF4FF] border-l-4 border-[#1570EF]'
+                        : 'hover:bg-[#F8FAFC]'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#171717]">
+                      <span className="text-xs font-bold text-[#101828]">
                         {emp.firstName} {emp.lastName}
                       </span>
                       <div className="flex items-center gap-1">
                         {grantedCount > 0 && (
-                          <span className="text-[9px] font-mono px-1.5 py-0.5 bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF] rounded font-bold">
+                          <span className="text-[9px] font-mono px-1.5 py-0.5 bg-[#EFF4FF] text-[#1570EF] border border-[#EFF4FF] rounded font-bold">
                             +{grantedCount} Powers
                           </span>
                         )}
@@ -438,10 +438,10 @@ export default function RoleCapabilityManager() {
                         )}
                       </div>
                     </div>
-                    <div className="text-[11px] text-[#4D4D4D] truncate">{emp.email}</div>
-                    <div className="text-[10px] font-mono text-[#0070F3] mt-1 flex justify-between">
+                    <div className="text-[11px] text-[#475467] truncate">{emp.email}</div>
+                    <div className="text-[10px] font-mono text-[#1570EF] mt-1 flex justify-between">
                       <span className="truncate">{emp.jobTitle || emp.override?.jobTitle || emp.designation || 'Staff'}</span>
-                      <span className="text-[#4D4D4D] shrink-0">{emp.role || 'EMPLOYEE'}</span>
+                      <span className="text-[#475467] shrink-0">{emp.role || 'EMPLOYEE'}</span>
                     </div>
                   </div>
                 );
@@ -451,25 +451,25 @@ export default function RoleCapabilityManager() {
         </div>
 
         {/* Right Column: Permission Matrix */}
-        <div className="lg:col-span-8 bg-white rounded-lg border border-[#EBEBEB] p-6 shadow-xs space-y-6">
+        <div className="lg:col-span-8 bg-white rounded-lg border border-[#E4E7EC] p-6 shadow-xs space-y-6">
           {selectedEmployee ? (
             <>
               {/* Selected User Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#F5F5F5] gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#F2F4F7] gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-base font-bold text-[#171717]">
+                    <h2 className="text-base font-bold text-[#101828]">
                       {selectedEmployee.firstName} {selectedEmployee.lastName}
                     </h2>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FAFAFA] border border-[#EBEBEB] text-[#4D4D4D] uppercase font-semibold">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#F8FAFC] border border-[#E4E7EC] text-[#475467] uppercase font-semibold">
                       Base Role: {selectedEmployee.role || selectedEmployee.userId?.role || 'EMPLOYEE'}
                     </span>
                   </div>
                   <div className="flex items-center gap-3 mt-1.5 text-[11px] font-mono">
-                    <span className="text-[#171717]">
+                    <span className="text-[#101828]">
                       Active Powers: <b>{PERMISSION_CATALOG.flatMap((g) => g.permissions).filter((p) => isPermissionActive(p.key)).length}</b>
                     </span>
-                    <span className="text-[#0070F3]">
+                    <span className="text-[#1570EF]">
                       Extra Granted: <b>+{grantedPermissions.size}</b>
                     </span>
                     <span className="text-[#EE0000]">
@@ -484,7 +484,7 @@ export default function RoleCapabilityManager() {
                       type="button"
                       onClick={handleResetDefaults}
                       disabled={saving}
-                      className="px-3 py-2 border border-[#EBEBEB] hover:bg-[#FAFAFA] text-[#4D4D4D] text-xs font-mono rounded cursor-pointer transition-colors"
+                      className="px-3 py-2 border border-[#E4E7EC] hover:bg-[#F8FAFC] text-[#475467] text-xs font-mono rounded cursor-pointer transition-colors"
                     >
                       Reset Defaults
                     </button>
@@ -493,7 +493,7 @@ export default function RoleCapabilityManager() {
                     type="button"
                     onClick={handleSaveOverrides}
                     disabled={saving}
-                    className="px-4 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded shadow-xs uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                    className="px-4 py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded shadow-xs uppercase tracking-wider cursor-pointer disabled:opacity-50"
                   >
                     {saving ? 'SAVING POWERS...' : 'SAVE CAPABILITIES'}
                   </button>
@@ -501,9 +501,9 @@ export default function RoleCapabilityManager() {
               </div>
 
               {/* Title & Reason Customization */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-[#FAFAFA] rounded border border-[#EBEBEB]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-[#F8FAFC] rounded border border-[#E4E7EC]">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-mono uppercase font-bold text-[#4D4D4D]">
+                  <label className="text-[10px] font-mono uppercase font-bold text-[#475467]">
                     CUSTOM DESIGNATION / BADGE TITLE
                   </label>
                   <input
@@ -511,24 +511,24 @@ export default function RoleCapabilityManager() {
                     placeholder="e.g. Shift Incharge / Senior Floor Lead"
                     value={jobTitle}
                     onChange={(e) => setJobTitle(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-white border border-[#EBEBEB] rounded text-xs font-mono outline-none focus:border-[#0070F3]"
+                    className="w-full px-3 py-1.5 bg-white border border-[#E4E7EC] rounded text-xs font-mono outline-none focus:border-[#1570EF]"
                   />
-                  <span className="text-[9.5px] text-[#4D4D4D] block">
+                  <span className="text-[9.5px] text-[#475467] block">
                     Displays on floor rosters and telemetry monitoring desks.
                   </span>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] font-mono uppercase font-bold text-[#4D4D4D]">
+                  <label className="text-[10px] font-mono uppercase font-bold text-[#475467]">
                     DELEGATION REASON / AUDIT NOTE
                   </label>
                   <input
                     type="text"
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-white border border-[#EBEBEB] rounded text-xs outline-none focus:border-[#0070F3]"
+                    className="w-full px-3 py-1.5 bg-white border border-[#E4E7EC] rounded text-xs outline-none focus:border-[#1570EF]"
                   />
-                  <span className="text-[9.5px] text-[#4D4D4D] block">
+                  <span className="text-[9.5px] text-[#475467] block">
                     Saved in internal audit ledger for compliance records.
                   </span>
                 </div>
@@ -537,15 +537,15 @@ export default function RoleCapabilityManager() {
               {/* Capabilities Checklist Catalog */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+                  <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#475467]">
                     POWER & PERMISSIONS MATRIX
                   </h3>
                   <div className="flex items-center gap-4 text-[10.5px] font-mono">
                     <span className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[#4D4D4D]"></span> Base Role
+                      <span className="w-2 h-2 rounded-full bg-[#475467]"></span> Base Role
                     </span>
-                    <span className="flex items-center gap-1.5 text-[#0070F3]">
-                      <span className="w-2 h-2 rounded-full bg-[#0070F3]"></span> Custom Added
+                    <span className="flex items-center gap-1.5 text-[#1570EF]">
+                      <span className="w-2 h-2 rounded-full bg-[#1570EF]"></span> Custom Added
                     </span>
                     <span className="flex items-center gap-1.5 text-[#EE0000]">
                       <span className="w-2 h-2 rounded-full bg-[#EE0000]"></span> Revoked
@@ -560,15 +560,15 @@ export default function RoleCapabilityManager() {
                     const isAllSelected = activeCount === allKeys.length;
 
                     return (
-                      <div key={group.category} className="p-4 rounded border border-[#F5F5F5] bg-[#FAFAFA] space-y-3 shadow-2xs">
-                        <div className="flex items-center justify-between pb-1 border-b border-[#EBEBEB]">
-                          <span className="text-xs font-bold text-[#171717]">
+                      <div key={group.category} className="p-4 rounded border border-[#F2F4F7] bg-[#F8FAFC] space-y-3 shadow-2xs">
+                        <div className="flex items-center justify-between pb-1 border-b border-[#E4E7EC]">
+                          <span className="text-xs font-bold text-[#101828]">
                             {group.category}
                           </span>
                           <button
                             type="button"
                             onClick={() => handleToggleGroup(group.permissions)}
-                            className="text-[9.5px] font-mono text-[#0070F3] hover:underline cursor-pointer"
+                            className="text-[9.5px] font-mono text-[#1570EF] hover:underline cursor-pointer"
                           >
                             {isAllSelected ? 'Deselect All' : 'Select All'} ({activeCount}/{allKeys.length})
                           </button>
@@ -587,8 +587,8 @@ export default function RoleCapabilityManager() {
                                 className={`flex items-start gap-2.5 p-2 rounded border transition-colors cursor-pointer ${
                                   isChecked
                                     ? isCustomGranted
-                                      ? 'bg-[#D3E5FF]/60 border-[#D3E5FF]'
-                                      : 'bg-white border-[#EBEBEB]'
+                                      ? 'bg-[#EFF4FF]/60 border-[#EFF4FF]'
+                                      : 'bg-white border-[#E4E7EC]'
                                     : isRevoked
                                     ? 'bg-[#F7D4D6]/40 border-[#F7D4D6]'
                                     : 'bg-transparent border-transparent opacity-60'
@@ -598,11 +598,11 @@ export default function RoleCapabilityManager() {
                                   type="checkbox"
                                   checked={isChecked}
                                   onChange={() => handleTogglePermission(perm.key)}
-                                  className="mt-0.5 accent-[#0070F3] cursor-pointer"
+                                  className="mt-0.5 accent-[#1570EF] cursor-pointer"
                                 />
                                 <div className="leading-tight flex-1">
                                   <div className="flex items-center justify-between">
-                                    <span className="font-medium text-xs text-[#171717]">
+                                    <span className="font-medium text-xs text-[#101828]">
                                       {perm.label}
                                     </span>
 
@@ -612,16 +612,16 @@ export default function RoleCapabilityManager() {
                                         REVOKED
                                       </span>
                                     ) : isCustomGranted ? (
-                                      <span className="text-[8.5px] font-mono px-1.5 py-0.2 rounded bg-[#D3E5FF] text-[#0070F3] font-bold">
+                                      <span className="text-[8.5px] font-mono px-1.5 py-0.2 rounded bg-[#EFF4FF] text-[#1570EF] font-bold">
                                         +GRANTED
                                       </span>
                                     ) : baseHasIt ? (
-                                      <span className="text-[8.5px] font-mono px-1.5 py-0.2 rounded bg-[#FAFAFA] border border-[#EBEBEB] text-[#4D4D4D]">
+                                      <span className="text-[8.5px] font-mono px-1.5 py-0.2 rounded bg-[#F8FAFC] border border-[#E4E7EC] text-[#475467]">
                                         ROLE
                                       </span>
                                     ) : null}
                                   </div>
-                                  <span className="block text-[9.5px] font-mono text-[#4D4D4D] mt-0.5">
+                                  <span className="block text-[9.5px] font-mono text-[#475467] mt-0.5">
                                     {perm.key}
                                   </span>
                                 </div>
@@ -636,7 +636,7 @@ export default function RoleCapabilityManager() {
               </div>
             </>
           ) : (
-            <div className="p-12 text-center text-xs text-[#4D4D4D] font-mono">
+            <div className="p-12 text-center text-xs text-[#475467] font-mono">
               Please select an employee from the staff directory on the left to configure custom capabilities.
             </div>
           )}

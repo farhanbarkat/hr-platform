@@ -40,13 +40,13 @@ export default function AttendanceClockWidget() {
   };
 
   return (
-    <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-xs flex flex-col justify-between">
+    <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-xs flex flex-col justify-between">
       <div>
-        <span className="text-[9.5px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
+        <span className="text-[9.5px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
           SELF-SERVICE DESK
         </span>
-        <h3 className="text-sm font-bold text-[#171717] mt-1">Shift Time Tracker</h3>
-        <p className="text-xs text-[#4D4D4D] mt-0.5">Punch your daily operational shift timestamp.</p>
+        <h3 className="text-sm font-bold text-[#101828] mt-1">Shift Time Tracker</h3>
+        <p className="text-xs text-[#475467] mt-0.5">Punch your daily operational shift timestamp.</p>
       </div>
 
       {status && (
@@ -54,7 +54,7 @@ export default function AttendanceClockWidget() {
           className={`my-3 text-[11px] font-mono p-2.5 rounded border ${
             isError
               ? 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
-              : 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]'
+              : 'bg-[#EFF4FF] border-[#EFF4FF] text-[#1570EF]'
           }`}
         >
           {isError ? '⚠️ ' : '✓ '}
@@ -66,7 +66,7 @@ export default function AttendanceClockWidget() {
         <button
           onClick={() => handleAction('check-in')}
           disabled={loading}
-          className="flex-1 py-2 bg-[#0070F3] hover:bg-[#0070F3] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50 transition-colors"
+          className="flex-1 py-2 bg-[#1570EF] hover:bg-[#1570EF] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50 transition-colors"
         >
           {loading ? 'PUNCHING...' : 'CLOCK IN'}
         </button>

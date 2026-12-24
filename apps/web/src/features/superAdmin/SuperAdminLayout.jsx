@@ -113,7 +113,7 @@ export default function SuperAdminLayout() {
       : 'SA';
 
   return (
-    <div className="flex h-screen flex-col bg-[#FAFAFA] overflow-hidden md:flex-row">
+    <div className="flex h-screen flex-col bg-[#F4F7FB] overflow-hidden md:flex-row">
       <Sidebar
         logo={<img src="/opsdeck-mark-light.png" alt="" className="h-8 w-8 object-contain" />}
         productName="OpsDeck"
@@ -137,7 +137,7 @@ export default function SuperAdminLayout() {
           actions={<NotificationCenter />}
         />
 
-        <main className="flex-1 overflow-y-auto p-6 md:p-8">
+        <main className="workspace-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>

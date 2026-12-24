@@ -608,6 +608,7 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
 
     run.status = 'CALCULATED';
     run.calculatedThrough = isoToUtcDate(calculatedThroughIso(year, month, companyToday));
+    run.calculatedAt = new Date();
     run.validationErrors = [];
     run.employeeCount = validEmployeeProfiles.length;
     run.totalGross = toDecimal128(totalGrossSum);

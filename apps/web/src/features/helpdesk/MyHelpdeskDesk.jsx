@@ -15,9 +15,9 @@ const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
 const badgeStyles = {
   OPEN: 'bg-[#EE0000]/15 text-[#EE0000] border-[#EE0000]/30',
   IN_PROGRESS: 'bg-[#F5A623]/15 text-[#F5A623] border-[#F5A623]/30',
-  WAITING_ON_USER: 'bg-[#0070F3]/15 text-[#0070F3] border-[#0070F3]/30',
-  RESOLVED: 'bg-[#0070F3]/15 text-[#0070F3] border-[#0070F3]/30',
-  CLOSED: 'bg-[#4D4D4D]/15 text-[#4D4D4D] border-[#4D4D4D]/30',
+  WAITING_ON_USER: 'bg-[#1570EF]/15 text-[#1570EF] border-[#1570EF]/30',
+  RESOLVED: 'bg-[#1570EF]/15 text-[#1570EF] border-[#1570EF]/30',
+  CLOSED: 'bg-[#475467]/15 text-[#475467] border-[#475467]/30',
 };
 
 const emptyForm = {
@@ -131,63 +131,63 @@ export default function MyHelpdeskDesk() {
   };
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto font-sans text-[#171717] pb-12">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between pb-4 border-b border-[#EBEBEB]">
+    <div className="space-y-6 max-w-[1400px] mx-auto font-sans text-[#101828] pb-12">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between pb-4 border-b border-[#E4E7EC]">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
+          <span className="text-[10px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
             My workplace // helpdesk
           </span>
-          <h1 className="text-2xl font-serif font-bold text-[#171717] mt-0.5">My Helpdesk</h1>
-          <p className="text-xs text-[#4D4D4D] mt-0.5">
+          <h1 className="text-2xl font-serif font-bold text-[#101828] mt-0.5">My Helpdesk</h1>
+          <p className="text-xs text-[#475467] mt-0.5">
             Raise a ticket or complaint, then follow the reply from HR or Help Desk.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setFormOpen((open) => !open)}
-          className="px-4 py-2 bg-[#0070F3] text-white text-xs font-mono font-bold rounded"
+          className="px-4 py-2 bg-[#1570EF] text-white text-xs font-mono font-bold rounded"
         >
           {formOpen ? 'Close form' : '+ Raise ticket'}
         </button>
       </div>
 
       {feedback && (
-        <div className={`p-3 rounded text-xs border ${feedback.ok ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]' : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'}`}>
+        <div className={`p-3 rounded text-xs border ${feedback.ok ? 'bg-[#EFF4FF] border-[#EFF4FF] text-[#1570EF]' : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'}`}>
           {feedback.text}
         </div>
       )}
 
       {formOpen && (
-        <form onSubmit={handleRaise} className="bg-white border border-[#EBEBEB] rounded-lg p-5 space-y-3">
+        <form onSubmit={handleRaise} className="bg-white border border-[#E4E7EC] rounded-lg p-5 space-y-3">
           <div className="grid gap-3 md:grid-cols-2">
-            <label className="text-xs font-mono text-[#4D4D4D]">
+            <label className="text-xs font-mono text-[#475467]">
               Title
               <input
                 value={form.title}
                 onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
                 maxLength={200}
-                className="mt-1 w-full border border-[#EBEBEB] rounded px-3 py-2 text-xs text-[#171717]"
+                className="mt-1 w-full border border-[#E4E7EC] rounded px-3 py-2 text-xs text-[#101828]"
                 placeholder="Short summary of the request or complaint"
               />
             </label>
-            <label className="text-xs font-mono text-[#4D4D4D]">
+            <label className="text-xs font-mono text-[#475467]">
               Category
               <select
                 value={form.category}
                 onChange={(event) => setForm((current) => ({ ...current, category: event.target.value }))}
-                className="mt-1 w-full border border-[#EBEBEB] rounded px-3 py-2 text-xs text-[#171717] bg-white"
+                className="mt-1 w-full border border-[#E4E7EC] rounded px-3 py-2 text-xs text-[#101828] bg-white"
               >
                 {CATEGORIES.map((item) => (
                   <option key={item.value} value={item.value}>{item.label}</option>
                 ))}
               </select>
             </label>
-            <label className="text-xs font-mono text-[#4D4D4D]">
+            <label className="text-xs font-mono text-[#475467]">
               Priority
               <select
                 value={form.priority}
                 onChange={(event) => setForm((current) => ({ ...current, priority: event.target.value }))}
-                className="mt-1 w-full border border-[#EBEBEB] rounded px-3 py-2 text-xs text-[#171717] bg-white"
+                className="mt-1 w-full border border-[#E4E7EC] rounded px-3 py-2 text-xs text-[#101828] bg-white"
               >
                 {PRIORITIES.map((item) => (
                   <option key={item} value={item}>{item}</option>
@@ -195,20 +195,20 @@ export default function MyHelpdeskDesk() {
               </select>
             </label>
           </div>
-          <label className="block text-xs font-mono text-[#4D4D4D]">
+          <label className="block text-xs font-mono text-[#475467]">
             Details
             <textarea
               value={form.description}
               onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
               rows={4}
-              className="mt-1 w-full border border-[#EBEBEB] rounded px-3 py-2 text-xs text-[#171717]"
+              className="mt-1 w-full border border-[#E4E7EC] rounded px-3 py-2 text-xs text-[#101828]"
               placeholder="Explain what happened and what help you need."
             />
           </label>
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-2 bg-[#171717] text-white text-xs font-mono rounded disabled:opacity-50"
+            className="px-4 py-2 bg-[#101828] text-white text-xs font-mono rounded disabled:opacity-50"
           >
             Submit ticket
           </button>
@@ -216,33 +216,33 @@ export default function MyHelpdeskDesk() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 bg-white rounded-lg border border-[#EBEBEB] overflow-hidden">
-          <div className="p-3 bg-[#FAFAFA] border-b border-[#EBEBEB] font-mono text-xs font-bold text-[#4D4D4D]">
+        <div className="lg:col-span-5 bg-white rounded-lg border border-[#E4E7EC] overflow-hidden">
+          <div className="p-3 bg-[#F8FAFC] border-b border-[#E4E7EC] font-mono text-xs font-bold text-[#475467]">
             MY TICKETS ({tickets.length})
           </div>
-          <div className="divide-y divide-[#F5F5F5] max-h-[600px] overflow-y-auto">
+          <div className="divide-y divide-[#F2F4F7] max-h-[600px] overflow-y-auto">
             {loading ? (
-              <div className="p-8 text-center text-xs text-[#4D4D4D]">Loading your tickets...</div>
+              <div className="p-8 text-center text-xs text-[#475467]">Loading your tickets...</div>
             ) : tickets.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#4D4D4D]">No tickets yet. Raise one when you need help.</div>
+              <div className="p-8 text-center text-xs text-[#475467]">No tickets yet. Raise one when you need help.</div>
             ) : (
               tickets.map((ticket) => (
                 <button
                   key={ticket._id}
                   type="button"
                   onClick={() => setSelectedTicketId(ticket._id)}
-                  className={`w-full text-left p-4 ${selectedTicketId === ticket._id ? 'bg-[#D3E5FF] border-l-4 border-[#0070F3]' : 'hover:bg-[#FAFAFA]'}`}
+                  className={`w-full text-left p-4 ${selectedTicketId === ticket._id ? 'bg-[#EFF4FF] border-l-4 border-[#1570EF]' : 'hover:bg-[#F8FAFC]'}`}
                 >
-                  <div className="flex justify-between items-center text-[10px] font-mono text-[#4D4D4D] mb-1">
+                  <div className="flex justify-between items-center text-[10px] font-mono text-[#475467] mb-1">
                     <span>{ticket.ticketNumber}</span>
                     <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase border ${badgeStyles[ticket.status] || badgeStyles.OPEN}`}>
                       {ticket.status}
                     </span>
                   </div>
-                  <h4 className="font-bold text-xs text-[#171717]">{ticket.title}</h4>
-                  <div className="flex justify-between items-center text-[10px] font-mono text-[#4D4D4D] mt-2">
+                  <h4 className="font-bold text-xs text-[#101828]">{ticket.title}</h4>
+                  <div className="flex justify-between items-center text-[10px] font-mono text-[#475467] mt-2">
                     <span>{categoryLabel(ticket.category)}</span>
-                    <span className="font-bold text-[#171717]">{ticket.priority}</span>
+                    <span className="font-bold text-[#101828]">{ticket.priority}</span>
                   </div>
                 </button>
               ))
@@ -250,50 +250,50 @@ export default function MyHelpdeskDesk() {
           </div>
         </div>
 
-        <div className="lg:col-span-7 bg-white rounded-lg border border-[#EBEBEB] overflow-hidden flex flex-col min-h-[520px]">
+        <div className="lg:col-span-7 bg-white rounded-lg border border-[#E4E7EC] overflow-hidden flex flex-col min-h-[520px]">
           {loadingDetail ? (
-            <div className="flex-1 flex items-center justify-center text-xs text-[#4D4D4D]">Loading ticket...</div>
+            <div className="flex-1 flex items-center justify-center text-xs text-[#475467]">Loading ticket...</div>
           ) : ticketDetail ? (
             <>
-              <div className="p-4 bg-[#FAFAFA] border-b border-[#EBEBEB]">
+              <div className="p-4 bg-[#F8FAFC] border-b border-[#E4E7EC]">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono font-bold text-[#0070F3]">{ticketDetail.ticketNumber}</span>
+                  <span className="text-xs font-mono font-bold text-[#1570EF]">{ticketDetail.ticketNumber}</span>
                   <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase border ${badgeStyles[ticketDetail.status] || badgeStyles.OPEN}`}>
                     {ticketDetail.status}
                   </span>
                 </div>
-                <h3 className="font-bold text-sm text-[#171717] mt-2">{ticketDetail.title}</h3>
-                <p className="text-xs text-[#4D4D4D] mt-1 whitespace-pre-wrap">{ticketDetail.description}</p>
+                <h3 className="font-bold text-sm text-[#101828] mt-2">{ticketDetail.title}</h3>
+                <p className="text-xs text-[#475467] mt-1 whitespace-pre-wrap">{ticketDetail.description}</p>
                 {ticketDetail.resolutionNotes && (
-                  <p className="text-xs text-[#171717] mt-2">Resolution: {ticketDetail.resolutionNotes}</p>
+                  <p className="text-xs text-[#101828] mt-2">Resolution: {ticketDetail.resolutionNotes}</p>
                 )}
               </div>
               <div className="flex-1 p-4 overflow-y-auto space-y-3">
                 {comments.length === 0 ? (
-                  <div className="text-center text-xs text-[#4D4D4D] py-6">No replies yet.</div>
+                  <div className="text-center text-xs text-[#475467] py-6">No replies yet.</div>
                 ) : (
                   comments.map((comment) => (
-                    <div key={comment._id} className="p-3 rounded text-xs border bg-white border-[#EBEBEB]">
-                      <div className="text-[10px] font-mono text-[#4D4D4D] mb-1">
+                    <div key={comment._id} className="p-3 rounded text-xs border bg-white border-[#E4E7EC]">
+                      <div className="text-[10px] font-mono text-[#475467] mb-1">
                         {comment.authorId?.firstName || comment.authorId?.email || 'Support'}
                       </div>
-                      <p className="text-[#171717]">{comment.body}</p>
+                      <p className="text-[#101828]">{comment.body}</p>
                     </div>
                   ))
                 )}
               </div>
               {ticketDetail.status !== 'CLOSED' && (
-                <form onSubmit={handleReply} className="p-3 border-t border-[#EBEBEB] flex gap-2">
+                <form onSubmit={handleReply} className="p-3 border-t border-[#E4E7EC] flex gap-2">
                   <input
                     value={commentText}
                     onChange={(event) => setCommentText(event.target.value)}
                     placeholder="Add more details or reply..."
-                    className="flex-1 px-3 py-2 text-xs bg-[#FAFAFA] border border-[#EBEBEB] rounded"
+                    className="flex-1 px-3 py-2 text-xs bg-[#F8FAFC] border border-[#E4E7EC] rounded"
                   />
                   <button
                     type="submit"
                     disabled={saving || !commentText.trim()}
-                    className="px-4 py-2 bg-[#171717] text-white text-xs font-mono rounded disabled:opacity-50"
+                    className="px-4 py-2 bg-[#101828] text-white text-xs font-mono rounded disabled:opacity-50"
                   >
                     Reply
                   </button>
@@ -301,7 +301,7 @@ export default function MyHelpdeskDesk() {
               )}
             </>
           ) : (
-            <div className="flex-1 flex items-center justify-center text-xs text-[#4D4D4D]">
+            <div className="flex-1 flex items-center justify-center text-xs text-[#475467]">
               Select a ticket to see its status and replies.
             </div>
           )}

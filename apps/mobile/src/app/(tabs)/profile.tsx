@@ -165,7 +165,7 @@ export default function ProfileScreen() {
     try {
       const data = await apiRequest<ProfilePayload>('/employees/me');
       setProfile(data);
-      const employee = data?.employee || {};
+      const employee: ProfileEmployee = data?.employee || { _id: '' };
       const address = employee.address && typeof employee.address === 'object'
         ? { ...emptyAddress, ...employee.address }
         : emptyAddress;
@@ -187,7 +187,7 @@ export default function ProfileScreen() {
   }, [loadProfile]));
 
   const account = profile?.user || {};
-  const employee = profile?.employee || {};
+  const employee: ProfileEmployee = profile?.employee || { _id: '' };
   const manager = employee.reportingManagerId;
   const displayName = useMemo(() => {
     const fromEmployee = `${employee.firstName || ''} ${employee.lastName || ''}`.trim();

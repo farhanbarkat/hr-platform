@@ -10,6 +10,7 @@ import { guardEmployeeCanRequest } from '../services/employmentGate.service.js';
 import { canApproveForEmployee, isHrOrAdmin, resolveActorEmployee, visibleEmployeeFilter } from '../services/teamScope.service.js';
 import { notifyEmployee, notifyManagerAndDelegate } from '../services/approvalNotify.service.js';
 import { calendarDateKey } from '../utils/attendanceReportWindow.js';
+import { freezeCompanyPastLastWorkingDay } from '../services/exitFreeze.service.js';
 
 /**
  * 0. Get Peers and Logged-In User Active Shifts
@@ -194,9 +195,12 @@ export const respondToPeerSwapRequest = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Shift swap request not found or not assigned to you.');
   }
 
-  if (swapRequest.status !== 'PENDING_PEER_ACCEPTANCE') {
-    throw new ApiError(400, `Cannot respond. Request status is already ${swapRequest.status}.`);
+  await freezeCompanyPastLastWorkingDay(companyId);
+  const openSwap = await ShiftSwapRequest.findOne({ _id: id, companyId, targetEmployeeId: currentEmployee._id });
+  if (!openSwap || openSwap.status !== 'PENDING_PEER_ACCEPTANCE') {
+    throw new ApiError(400, 'This shift swap is no longer waiting for a response.');
   }
+  swapRequest.status = openSwap.status;
 
   if (new Date(swapRequest.swapDate) < new Date().setHours(0, 0, 0, 0)) {
     swapRequest.status = 'EXPIRED';
@@ -236,6 +240,7 @@ export const reviewSwapRequestByManager = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Action must be either APPROVE or REJECT.');
   }
 
+  await freezeCompanyPastLastWorkingDay(companyId);
   const swapRequest = await ShiftSwapRequest.findOne({
     _id: id,
     companyId,

@@ -5,24 +5,24 @@ export default function ComponentShowcase() {
   // SA-FE-004 Mock Data
   const xMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug'];
   const trendSeries = [
-    { name: 'Active Companies', color: '#0070F3', data: [12, 18, 25, 34, 45, 60, 72, 85] },
-    { name: 'Total Headcount', color: '#171717', data: [120, 240, 390, 520, 780, 1100, 1420, 1890] },
+    { name: 'Active Companies', color: '#1570EF', data: [12, 18, 25, 34, 45, 60, 72, 85] },
+    { name: 'Total Headcount', color: '#101828', data: [120, 240, 390, 520, 780, 1100, 1420, 1890] },
   ];
 
   // SA-FE-005 Mock Data
   const planDistribution = [
-    { label: 'Enterprise', value: 45, percent: '45.0%', color: '#0070F3' },
-    { label: 'Professional', value: 35, percent: '35.0%', color: '#171717' },
-    { label: 'Starter', value: 20, percent: '20.0%', color: '#4D4D4D' },
+    { label: 'Enterprise', value: 45, percent: '45.0%', color: '#1570EF' },
+    { label: 'Professional', value: 35, percent: '35.0%', color: '#101828' },
+    { label: 'Starter', value: 20, percent: '20.0%', color: '#475467' },
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] p-8 space-y-8">
+    <div className="min-h-screen bg-[#F8FAFC] p-8 space-y-8">
       <div>
-        <h1 className="text-xl font-bold font-mono text-[#171717]">
+        <h1 className="text-xl font-bold font-mono text-[#101828]">
           SA-FE-003, SA-FE-004, SA-FE-005 Component Verification
         </h1>
-        <p className="text-xs font-mono text-[#4D4D4D] mt-1">
+        <p className="text-xs font-mono text-[#475467] mt-1">
           Stat Cards + Two-Series Area Trend Chart + Donut Chart with Legend
         </p>
       </div>

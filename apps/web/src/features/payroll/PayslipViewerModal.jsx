@@ -99,21 +99,21 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-      <div className="bg-white border border-[#EBEBEB] rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden animate-in fade-in duration-150">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden animate-in fade-in duration-150">
         
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#EBEBEB] flex justify-between items-center bg-[#FAFAFA]">
+        <div className="px-6 py-4 border-b border-[#E4E7EC] flex justify-between items-center bg-[#F8FAFC]">
           <div>
-            <span className="text-[9px] font-mono uppercase tracking-widest text-[#4D4D4D] font-bold">
+            <span className="text-[9px] font-mono uppercase tracking-widest text-[#475467] font-bold">
               SALARY SLIP
             </span>
-            <h2 className="text-base font-serif font-bold text-[#171717]">
+            <h2 className="text-base font-serif font-bold text-[#101828]">
               {emp ? `${emp.firstName || ''} ${emp.lastName || ''}`.trim() : (slip.employeeName || 'Employee')}
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="text-[#4D4D4D] hover:text-[#171717] text-xl font-mono leading-none cursor-pointer p-1"
+            className="text-[#475467] hover:text-[#101828] text-xl font-mono leading-none cursor-pointer p-1"
           >
             &times;
           </button>
@@ -121,7 +121,7 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
 
         {/* Feedback */}
         {feedback && (
-          <div className="p-2 text-xs font-mono text-center bg-[#D3E5FF] text-[#0070F3] border-b border-[#EBEBEB]">
+          <div className="p-2 text-xs font-mono text-center bg-[#EFF4FF] text-[#1570EF] border-b border-[#E4E7EC]">
             {feedback.text}
           </div>
         )}
@@ -129,54 +129,54 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
         {/* Body */}
         <div className="p-6 space-y-5 text-xs max-h-[75vh] overflow-y-auto">
           {/* Metadata Ribbon */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#FAFAFA] p-3.5 rounded border border-[#EBEBEB]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#F8FAFC] p-3.5 rounded border border-[#E4E7EC]">
             <div>
-              <span className="text-[9px] font-mono text-[#4D4D4D] uppercase block">EMPLOYEE CODE</span>
-              <span className="font-mono font-bold text-[#171717]">
+              <span className="text-[9px] font-mono text-[#475467] uppercase block">EMPLOYEE CODE</span>
+              <span className="font-mono font-bold text-[#101828]">
                 {emp?.employeeCode || emp?.employeeId || 'EMP-N/A'}
               </span>
             </div>
             <div>
-              <span className="text-[9px] font-mono text-[#4D4D4D] uppercase block">PERIOD</span>
-              <span className="font-mono font-bold text-[#171717]">
+              <span className="text-[9px] font-mono text-[#475467] uppercase block">PERIOD</span>
+              <span className="font-mono font-bold text-[#101828]">
                 {slip.period?.month || '--'}/{slip.period?.year || '--'}
               </span>
             </div>
             <div>
-              <span className="text-[9px] font-mono text-[#4D4D4D] uppercase block">STATUS</span>
-              <span className="font-mono font-bold text-[#0070F3]">
+              <span className="text-[9px] font-mono text-[#475467] uppercase block">STATUS</span>
+              <span className="font-mono font-bold text-[#1570EF]">
                 {slip.status}
               </span>
             </div>
             <div>
-              <span className="text-[9px] font-mono text-[#4D4D4D] uppercase block">DAYS EMPLOYED</span>
-              <span className="font-mono font-bold text-[#171717]">
+              <span className="text-[9px] font-mono text-[#475467] uppercase block">DAYS EMPLOYED</span>
+              <span className="font-mono font-bold text-[#101828]">
                 {employedDays} / {monthDays || '--'} days
               </span>
             </div>
           </div>
 
-          <div className="rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3 text-xs text-[#4D4D4D] space-y-1">
+          <div className="rounded border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-xs text-[#475467] space-y-1">
             {salaryTypeStep?.typeUsed === 'PER_UNIT' ? (
               <p>
-                This month is paid per {salaryTypeStep.unitLabel || 'unit'}: <b className="text-[#171717]">{salaryTypeStep.unitsWorked}</b> × <b className="text-[#171717]">{formatAmount(salaryTypeStep.ratePerUnit)}</b>
-                {allowances > 0 ? <>, plus allowances of <b className="text-[#171717]">{formatAmount(allowances)}</b></> : null}.
+                This month is paid per {salaryTypeStep.unitLabel || 'unit'}: <b className="text-[#101828]">{salaryTypeStep.unitsWorked}</b> × <b className="text-[#101828]">{formatAmount(salaryTypeStep.ratePerUnit)}</b>
+                {allowances > 0 ? <>, plus allowances of <b className="text-[#101828]">{formatAmount(allowances)}</b></> : null}.
               </p>
             ) : salaryTypeStep?.typeUsed === 'PERFORMANCE_BASED' ? (
               <p>
-                Base and allowances are prorated for employed days. The {salaryTypeStep.metricSource || 'performance'} figure of <b className="text-[#171717]">{salaryTypeStep.metricValue}</b> adds <b className="text-[#171717]">{formatAmount(salaryTypeStep.incentive)}</b>.
+                Base and allowances are prorated for employed days. The {salaryTypeStep.metricSource || 'performance'} figure of <b className="text-[#101828]">{salaryTypeStep.metricValue}</b> adds <b className="text-[#101828]">{formatAmount(salaryTypeStep.incentive)}</b>.
               </p>
             ) : (
               <p>
-                Monthly pay is <b className="text-[#171717]">{formatAmount(basicSalary)}</b> basic
-                {allowances > 0 ? <> plus <b className="text-[#171717]">{formatAmount(allowances)}</b> allowances</> : <> and no allowances</>}.
-                That is <b className="text-[#171717]">{formatAmount(monthlyGross)}</b> for a full month.
+                Monthly pay is <b className="text-[#101828]">{formatAmount(basicSalary)}</b> basic
+                {allowances > 0 ? <> plus <b className="text-[#101828]">{formatAmount(allowances)}</b> allowances</> : <> and no allowances</>}.
+                That is <b className="text-[#101828]">{formatAmount(monthlyGross)}</b> for a full month.
               </p>
             )}
             <p>
-              This person was employed for <b className="text-[#171717]">{employedDays}</b> of <b className="text-[#171717]">{monthDays}</b> {calculationBasis === 'WORKING_DAYS' ? 'working' : 'calendar'} days.
-              One day is worth <b className="text-[#171717]">{formatAmount(slip.perDayRate)}</b>.
-              Pay for employed days is <b className="text-[#171717]">{formatAmount(employedPay)}</b>.
+              This person was employed for <b className="text-[#101828]">{employedDays}</b> of <b className="text-[#101828]">{monthDays}</b> {calculationBasis === 'WORKING_DAYS' ? 'working' : 'calendar'} days.
+              One day is worth <b className="text-[#101828]">{formatAmount(slip.perDayRate)}</b>.
+              Pay for employed days is <b className="text-[#101828]">{formatAmount(employedPay)}</b>.
             </p>
             <p>
               Present {presentDays} · Absent {absentDays} · Unpaid leave {unpaidLeaveDays} · Tax {formatAmount(tax)}.
@@ -196,87 +196,87 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
           {/* Earnings vs Deductions */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Earnings */}
-            <div className="border border-[#EBEBEB] rounded-lg p-3.5 space-y-2.5">
-              <div className="text-[10px] font-mono uppercase text-[#0070F3] font-bold pb-1 border-b border-[#EBEBEB] flex justify-between">
+            <div className="border border-[#E4E7EC] rounded-lg p-3.5 space-y-2.5">
+              <div className="text-[10px] font-mono uppercase text-[#1570EF] font-bold pb-1 border-b border-[#E4E7EC] flex justify-between">
                 <span>PAY</span>
                 <span>AMOUNT (PKR)</span>
               </div>
 
               <div className="flex justify-between font-mono text-xs">
-                <span className="text-[#4D4D4D]">{salaryTypeStep?.typeUsed === 'PER_UNIT' ? 'Unit pay' : 'Basic for employed days'}</span>
-                <span className="font-semibold text-[#171717]">{formatAmount(shownBasic)}</span>
+                <span className="text-[#475467]">{salaryTypeStep?.typeUsed === 'PER_UNIT' ? 'Unit pay' : 'Basic for employed days'}</span>
+                <span className="font-semibold text-[#101828]">{formatAmount(shownBasic)}</span>
               </div>
 
               <div className="flex justify-between font-mono text-xs">
-                <span className="text-[#4D4D4D]">{salaryTypeStep?.typeUsed === 'PER_UNIT' ? 'Allowances' : 'Allowances for employed days'}</span>
-                <span className="font-semibold text-[#171717]">{shownAllowances > 0 ? formatAmount(shownAllowances) : 'None'}</span>
+                <span className="text-[#475467]">{salaryTypeStep?.typeUsed === 'PER_UNIT' ? 'Allowances' : 'Allowances for employed days'}</span>
+                <span className="font-semibold text-[#101828]">{shownAllowances > 0 ? formatAmount(shownAllowances) : 'None'}</span>
               </div>
               {salaryTypeStep?.typeUsed === 'PERFORMANCE_BASED' && (
                 <div className="flex justify-between font-mono text-xs">
-                  <span className="text-[#4D4D4D]">Performance incentive</span>
-                  <span className="font-semibold text-[#171717]">{formatAmount(salaryTypeStep.incentive)}</span>
+                  <span className="text-[#475467]">Performance incentive</span>
+                  <span className="font-semibold text-[#101828]">{formatAmount(salaryTypeStep.incentive)}</span>
                 </div>
               )}
               <div className="flex justify-between font-mono text-xs">
-                <span className="text-[#4D4D4D]">Pay for employed days</span>
-                <span className="font-semibold text-[#171717]">{formatAmount(employedPay)}</span>
+                <span className="text-[#475467]">Pay for employed days</span>
+                <span className="font-semibold text-[#101828]">{formatAmount(employedPay)}</span>
               </div>
 
               {overtimePay > 0 && (
                 <div className="flex justify-between font-mono text-xs">
-                  <span className="text-[#4D4D4D]">Overtime Pay</span>
-                  <span className="font-semibold text-[#171717]">{formatAmount(overtimePay)}</span>
+                  <span className="text-[#475467]">Overtime Pay</span>
+                  <span className="font-semibold text-[#101828]">{formatAmount(overtimePay)}</span>
                 </div>
               )}
 
               {expenseReimbursement > 0 && (
                 <div className="flex justify-between font-mono text-xs">
-                  <span className="text-[#4D4D4D]">Expense Reimbursement</span>
-                  <span className="font-semibold text-[#171717]">{formatAmount(expenseReimbursement)}</span>
+                  <span className="text-[#475467]">Expense Reimbursement</span>
+                  <span className="font-semibold text-[#101828]">{formatAmount(expenseReimbursement)}</span>
                 </div>
               )}
 
-              <div className="pt-2 border-t border-[#F5F5F5] flex justify-between font-mono font-bold text-[#0070F3]">
+              <div className="pt-2 border-t border-[#F2F4F7] flex justify-between font-mono font-bold text-[#1570EF]">
                 <span>Pay before deductions</span>
                 <span>{formatAmount(grossPay)}</span>
               </div>
             </div>
 
             {/* Deductions */}
-            <div className="border border-[#EBEBEB] rounded-lg p-3.5 space-y-2.5">
-              <div className="text-[10px] font-mono uppercase text-[#EE0000] font-bold pb-1 border-b border-[#EBEBEB] flex justify-between">
+            <div className="border border-[#E4E7EC] rounded-lg p-3.5 space-y-2.5">
+              <div className="text-[10px] font-mono uppercase text-[#EE0000] font-bold pb-1 border-b border-[#E4E7EC] flex justify-between">
                 <span>DEDUCTIONS</span>
                 <span>AMOUNT (PKR)</span>
               </div>
 
               <div className="flex justify-between font-mono text-xs">
-                <span className="text-[#4D4D4D]">Absent days</span>
+                <span className="text-[#475467]">Absent days</span>
                 <span className="font-semibold text-[#EE0000]">-{formatAmount(absenceDeduction)}</span>
               </div>
 
               <div className="flex justify-between font-mono text-xs">
-                <span className="text-[#4D4D4D]">Unpaid leave</span>
+                <span className="text-[#475467]">Unpaid leave</span>
                 <span className="font-semibold text-[#EE0000]">-{formatAmount(unpaidLeaveDeduction)}</span>
               </div>
 
               <div className="flex justify-between font-mono text-xs">
-                <span className="text-[#4D4D4D]">Late arrival</span>
+                <span className="text-[#475467]">Late arrival</span>
                 <span className="font-semibold text-[#EE0000]">-{formatAmount(lateDeduction)}</span>
               </div>
 
               {loanEmi > 0 && (
                 <div className="flex justify-between font-mono text-xs">
-                  <span className="text-[#4D4D4D]">Loan EMI Auto-Recovery</span>
+                  <span className="text-[#475467]">Loan EMI Auto-Recovery</span>
                   <span className="font-semibold text-[#EE0000]">-{formatAmount(loanEmi)}</span>
                 </div>
               )}
 
               <div className="flex justify-between font-mono text-xs">
-                <span className="text-[#4D4D4D]">Tax on salary</span>
+                <span className="text-[#475467]">Tax on salary</span>
                 <span className="font-semibold text-[#EE0000]">-{formatAmount(tax)}</span>
               </div>
 
-              <div className="pt-2 border-t border-[#F5F5F5] flex justify-between font-mono font-bold text-[#EE0000]">
+              <div className="pt-2 border-t border-[#F2F4F7] flex justify-between font-mono font-bold text-[#EE0000]">
                 <span>Total Deductions</span>
                 <span>-{formatAmount(totalDeductions)}</span>
               </div>
@@ -284,28 +284,28 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
           </div>
 
           {/* Net Payable Ribbon */}
-          <div className="bg-[#D3E5FF] border border-[#EBEBEB] rounded-lg p-4 flex justify-between items-center">
+          <div className="bg-[#EFF4FF] border border-[#E4E7EC] rounded-lg p-4 flex justify-between items-center">
             <div>
-              <span className="text-[10px] font-mono text-[#0070F3] uppercase tracking-wider block font-bold">
+              <span className="text-[10px] font-mono text-[#1570EF] uppercase tracking-wider block font-bold">
                 NET PAY
               </span>
-              <span className="text-xs text-[#4D4D4D]">
+              <span className="text-xs text-[#475467]">
                 Amount payable after absent days, unpaid leave, and other deductions.
               </span>
             </div>
-            <div className="text-2xl font-mono font-bold text-[#0070F3]">
-              {formatAmount(netPay)} <span className="text-xs text-[#4D4D4D]">PKR</span>
+            <div className="text-2xl font-mono font-bold text-[#1570EF]">
+              {formatAmount(netPay)} <span className="text-xs text-[#475467]">PKR</span>
             </div>
           </div>
         </div>
 
         {/* Footer Controls */}
-        <div className="px-6 py-3.5 border-t border-[#EBEBEB] bg-[#FAFAFA] flex justify-between items-center">
+        <div className="px-6 py-3.5 border-t border-[#E4E7EC] bg-[#F8FAFC] flex justify-between items-center">
           <div className="flex gap-2">
             {onAdjustmentTriggered && isLocked && (
               <button
                 onClick={() => onAdjustmentTriggered(slip)}
-                className="px-3 py-1.5 bg-[#FAFAFA] border border-[#EBEBEB] text-xs font-mono font-bold text-[#0070F3] rounded cursor-pointer hover:bg-[#D3E5FF]"
+                className="px-3 py-1.5 bg-[#F8FAFC] border border-[#E4E7EC] text-xs font-mono font-bold text-[#1570EF] rounded cursor-pointer hover:bg-[#EFF4FF]"
               >
                 + POST-APPROVAL ADJUSTMENT
               </button>
@@ -315,14 +315,14 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
           <div className="flex gap-2">
             <button
               onClick={() => window.print()}
-              className="px-3.5 py-1.5 bg-white border border-[#EBEBEB] hover:bg-[#FAFAFA] text-xs font-mono font-bold rounded cursor-pointer transition-colors"
+              className="px-3.5 py-1.5 bg-white border border-[#E4E7EC] hover:bg-[#F8FAFC] text-xs font-mono font-bold rounded cursor-pointer transition-colors"
             >
               🖨️ PRINT
             </button>
             <button
               onClick={handleDownloadPdf}
               disabled={downloading}
-              className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors disabled:opacity-50"
+              className="px-4 py-1.5 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors disabled:opacity-50"
             >
               {downloading ? 'GENERATING...' : 'DOWNLOAD PDF ↓'}
             </button>

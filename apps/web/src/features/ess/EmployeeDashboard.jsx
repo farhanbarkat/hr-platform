@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../lib/apiClient.js';
+import { localTodayIso } from '../../lib/localDate.js';
 import { formatAmount } from '../../lib/money.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import ApplyLeaveModal from '../leave/ApplyLeaveModal.jsx';
@@ -57,10 +58,10 @@ export default function EmployeeDashboard() {
       setError(null);
       const res = await apiClient.get('/ess/dashboard');
       if (res.data?.data) {
-        const now = new Date();
+        const [year, month] = localTodayIso().split('-').map(Number);
         let attendance = res.data.data.attendance;
         try {
-          const monthRes = await apiClient.get(`/attendance/my?month=${now.getMonth() + 1}&year=${now.getFullYear()}`);
+          const monthRes = await apiClient.get(`/attendance/my?month=${month}&year=${year}`);
           const summary = monthRes.data?.data?.summary;
           if (summary) {
             attendance = {
@@ -205,7 +206,7 @@ export default function EmployeeDashboard() {
 
   if (loading) {
     return (
-      <div className="p-8 max-w-[1300px] mx-auto text-center font-mono text-xs text-[#4D4D4D]">
+      <div className="p-8 max-w-[1300px] mx-auto text-center font-mono text-xs text-[#475467]">
         Synchronizing Employee Portal & Telemetry...
       </div>
     );
@@ -217,10 +218,10 @@ export default function EmployeeDashboard() {
         <div className="bg-[#F7D4D6] border border-[#F7D4D6] rounded-lg p-6 text-center space-y-3">
           <span className="text-2xl">⚠️</span>
           <h2 className="text-base font-bold text-[#EE0000]">Portal Access Notice</h2>
-          <p className="text-xs text-[#4D4D4D] font-mono">{error}</p>
+          <p className="text-xs text-[#475467] font-mono">{error}</p>
           <button
             onClick={() => navigate('/company-admin/overview')}
-            className="px-4 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors"
+            className="px-4 py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors"
           >
             &larr; Return to Admin Overview
           </button>
@@ -254,36 +255,37 @@ export default function EmployeeDashboard() {
   const repaymentPercent = activePrincipal > 0 ? Math.min(100, Math.round((activePaid / activePrincipal) * 100)) : 0;
 
   return (
-    <div className="space-y-6 max-w-[1300px] mx-auto select-none font-sans text-[#171717] p-6 pb-20">
+    <div className="mx-auto max-w-[1300px] space-y-6 pb-10 font-sans text-[#101828]">
       
       {/* 1. Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-[#EBEBEB] gap-3">
+      <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-[#E4E7EC] gap-3">
         <div>
-          <span className="text-[9.5px] font-mono tracking-widest text-[#4D4D4D] uppercase font-bold">
-            SELF-SERVICE DESK // EMPLOYEE HUB
+          <span className="text-xs font-medium text-[#667085]">
+            Employee workspace
           </span>
-          <h1 className="text-2xl font-serif font-bold text-[#171717] mt-0.5">
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[#101828]">
             Welcome, {profile?.name || user?.firstName}
           </h1>
-          <p className="text-xs text-[#4D4D4D] mt-0.5">
-            Capacity: <span className="font-mono font-bold text-[#0070F3]">{profile?.designation || 'Staff'}</span> • 
-            Department: <span className="font-mono font-bold text-[#171717] ml-1">{profile?.department || 'Unassigned'}</span>
+          <p className="mt-1 text-sm text-[#475467]">
+            {profile?.designation || 'Staff'}
+            <span className="text-[#98A2B3]"> · </span>
+            {profile?.department || 'Unassigned'}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 font-mono text-xs self-start md:self-auto">
-          <div className="px-3 py-1.5 bg-white border border-[#EBEBEB] rounded shadow-2xs">
-            <span className="text-[#4D4D4D]">EMP ID:</span> <span className="font-bold text-[#171717]">{profile?.employeeCode || profile?.employeeId}</span>
+        <div className="flex flex-wrap items-center gap-2 text-xs self-start md:self-auto">
+          <div className="rounded-full border border-[#E4E7EC] bg-white px-3 py-1.5 text-[#475467]">
+            Employee ID <span className="font-semibold text-[#101828]">{profile?.employeeCode || profile?.employeeId}</span>
           </div>
           <button
             onClick={() => navigate('/employee/helpdesk')}
-            className="px-3 py-1.5 bg-[#0070F3] text-white font-bold rounded cursor-pointer"
+            className="rounded-xl bg-[#1570EF] px-3 py-2 font-semibold text-white cursor-pointer"
           >
             Raise a ticket
           </button>
           <button
             onClick={() => navigate('/company-admin/overview')}
-            className="px-3 py-1.5 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-[#0070F3] font-bold rounded cursor-pointer transition-colors"
+            className="rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 font-semibold text-[#1570EF] cursor-pointer transition-colors hover:bg-[#F8FAFC]"
           >
             Admin View &rarr;
           </button>
@@ -294,16 +296,16 @@ export default function EmployeeDashboard() {
 
       <AnnouncementFeed />
 
-      <section className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-2xs">
-        <div className="flex items-center justify-between mb-3"><h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">Upcoming Company Events</h2><button onClick={() => navigate('/employee/calendar')} className="text-[10px] font-mono text-[#0070F3] hover:underline">View calendar →</button></div>
-        {upcomingEvents.length ? <div className="grid gap-3 md:grid-cols-2">{upcomingEvents.map((event) => <div key={event._id} className="rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3"><div className="flex items-start justify-between gap-2"><div><h3 className="text-xs font-bold">{event.title}</h3><p className="mt-1 text-[10px] text-[#4D4D4D]">{new Date(event.startDate).toLocaleString()}</p></div><EventModeBadge event={event} /></div>{event.location && <p className="mt-2 text-[10px] text-[#4D4D4D]">Location: {event.location}</p>}<EventLinkControls event={event} compact /></div>)}</div> : <p className="text-xs text-[#4D4D4D]">No upcoming events scheduled.</p>}
+      <section className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-2xs">
+        <div className="flex items-center justify-between mb-3"><h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#475467]">Upcoming Company Events</h2><button onClick={() => navigate('/employee/calendar')} className="text-[10px] font-mono text-[#1570EF] hover:underline">View calendar →</button></div>
+        {upcomingEvents.length ? <div className="grid gap-3 md:grid-cols-2">{upcomingEvents.map((event) => <div key={event._id} className="rounded border border-[#E4E7EC] bg-[#F8FAFC] p-3"><div className="flex items-start justify-between gap-2"><div><h3 className="text-xs font-bold">{event.title}</h3><p className="mt-1 text-[10px] text-[#475467]">{new Date(event.startDate).toLocaleString()}</p></div><EventModeBadge event={event} /></div>{event.location && <p className="mt-2 text-[10px] text-[#475467]">Location: {event.location}</p>}<EventLinkControls event={event} compact /></div>)}</div> : <p className="text-xs text-[#475467]">No upcoming events scheduled.</p>}
       </section>
 
       {/* Global Feedback Banner for Loans */}
       {loanFeedback && (
         <div className={`p-3 rounded text-xs font-mono border ${
           loanFeedback.ok
-            ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]'
+            ? 'bg-[#EFF4FF] border-[#EFF4FF] text-[#1570EF]'
             : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
         }`}>
           {loanFeedback.text}
@@ -319,40 +321,40 @@ export default function EmployeeDashboard() {
         </div>
 
         {/* Current Month Attendance Telemetry with Assigned Shift Callout */}
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-2xs lg:col-span-8 flex flex-col justify-between min-h-[290px]">
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-2xs lg:col-span-8 flex flex-col justify-between min-h-[290px]">
           <div>
             <div className="flex justify-between items-center">
-              <span className="text-[9px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold">
+              <span className="text-[9px] font-mono uppercase tracking-wider text-[#475467] font-bold">
                 ATTENDANCE VELOCITY & ACTIVE SHIFT
               </span>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setIsSwapModalOpen(true)}
-                  className="text-[10px] font-mono font-bold text-[#0070F3] hover:text-[#0761D1] bg-[#D3E5FF] hover:bg-[#FFEFCF] px-2.5 py-1 border border-[#EBEBEB] rounded hover:border-[#0070F3] transition-all cursor-pointer shadow-2xs flex items-center gap-1"
+                  className="text-[10px] font-mono font-bold text-[#1570EF] hover:text-[#175CD3] bg-[#EFF4FF] hover:bg-[#FFEFCF] px-2.5 py-1 border border-[#E4E7EC] rounded hover:border-[#1570EF] transition-all cursor-pointer shadow-2xs flex items-center gap-1"
                 >
                   ⇄ SELECT & SWAP SHIFT
                 </button>
-                <span className="text-[10px] font-mono text-[#0070F3] bg-[#D3E5FF] px-2 py-1 border border-[#EBEBEB] rounded">
+                <span className="text-[10px] font-mono text-[#1570EF] bg-[#EFF4FF] px-2 py-1 border border-[#E4E7EC] rounded">
                   Current Month
                 </span>
               </div>
             </div>
 
             {/* Assigned Shift Strip */}
-            <div className="mt-3 p-3 bg-[#FAFAFA] border border-[#EBEBEB] rounded-md flex justify-between items-center">
+            <div className="mt-3 p-3 bg-[#F8FAFC] border border-[#E4E7EC] rounded-md flex justify-between items-center">
               <div>
-                <span className="text-[9.5px] font-mono text-[#4D4D4D] uppercase block">
+                <span className="text-[9.5px] font-mono text-[#475467] uppercase block">
                   YOUR CURRENT SCHEDULED ROSTER
                 </span>
-                <span className="text-xs font-bold text-[#171717] mt-0.5 block">
+                <span className="text-xs font-bold text-[#101828] mt-0.5 block">
                   {dashboardData?.profile?.currentShift?.name || 'Standard Production Shift'}
                 </span>
               </div>
               <div className="text-right font-mono">
-                <span className="text-xs font-bold text-[#0070F3]">
+                <span className="text-xs font-bold text-[#1570EF]">
                   {dashboardData?.profile?.currentShift?.startTime || '09:00'} &rarr; {dashboardData?.profile?.currentShift?.endTime || '18:00'}
                 </span>
-                <span className="block text-[9.5px] text-[#4D4D4D]">
+                <span className="block text-[9.5px] text-[#475467]">
                   Grace Window: {dashboardData?.profile?.currentShift?.gracePeriod || 15} mins
                 </span>
               </div>
@@ -361,60 +363,60 @@ export default function EmployeeDashboard() {
 
           {/* Counters */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center my-3">
-            <div className="p-2.5 bg-[#FAFAFA] border border-[#F5F5F5] rounded">
-              <div className="text-xl font-bold font-mono text-[#0070F3]">{attendance?.presentDays ?? 0}</div>
-              <div className="text-[9px] font-mono text-[#4D4D4D] mt-0.5">PRESENT</div>
+            <div className="p-2.5 bg-[#F8FAFC] border border-[#F2F4F7] rounded">
+              <div className="text-xl font-bold font-mono text-[#1570EF]">{attendance?.presentDays ?? 0}</div>
+              <div className="text-[9px] font-mono text-[#475467] mt-0.5">PRESENT</div>
             </div>
-            <div className="p-2.5 bg-[#FAFAFA] border border-[#F5F5F5] rounded">
+            <div className="p-2.5 bg-[#F8FAFC] border border-[#F2F4F7] rounded">
               <div className="text-xl font-bold font-mono text-[#EE0000]">{attendance?.absentDays ?? 0}</div>
-              <div className="text-[9px] font-mono text-[#4D4D4D] mt-0.5">ABSENT</div>
+              <div className="text-[9px] font-mono text-[#475467] mt-0.5">ABSENT</div>
             </div>
-            <div className="p-2.5 bg-[#FAFAFA] border border-[#F5F5F5] rounded">
-              <div className="text-xl font-bold font-mono text-[#0070F3]">{attendance?.lateDays ?? 0}</div>
-              <div className="text-[9px] font-mono text-[#4D4D4D] mt-0.5">LATE DAYS</div>
+            <div className="p-2.5 bg-[#F8FAFC] border border-[#F2F4F7] rounded">
+              <div className="text-xl font-bold font-mono text-[#1570EF]">{attendance?.lateDays ?? 0}</div>
+              <div className="text-[9px] font-mono text-[#475467] mt-0.5">LATE DAYS</div>
             </div>
-            <div className="p-2.5 bg-[#FAFAFA] border border-[#F5F5F5] rounded">
-              <div className="text-xl font-bold font-mono text-[#171717]">{attendance?.leaveDays ?? 0}</div>
-              <div className="text-[9px] font-mono text-[#4D4D4D] mt-0.5">LEAVE DAYS</div>
+            <div className="p-2.5 bg-[#F8FAFC] border border-[#F2F4F7] rounded">
+              <div className="text-xl font-bold font-mono text-[#101828]">{attendance?.leaveDays ?? 0}</div>
+              <div className="text-[9px] font-mono text-[#475467] mt-0.5">LEAVE DAYS</div>
             </div>
           </div>
 
-          <div className="text-[11px] text-[#4D4D4D] flex justify-between pt-2.5 border-t border-[#F5F5F5]">
-            <span>Half Days: <b className="font-mono text-[#171717]">{attendance?.halfDays ?? 0}</b></span>
-            <span className="font-mono text-[10px] text-[#0070F3]">Telemetry Live Synced ✓</span>
+          <div className="text-[11px] text-[#475467] flex justify-between pt-2.5 border-t border-[#F2F4F7]">
+            <span>Half Days: <b className="font-mono text-[#101828]">{attendance?.halfDays ?? 0}</b></span>
+            <span className="font-mono text-[10px] text-[#1570EF]">Telemetry Live Synced ✓</span>
           </div>
         </div>
 
       </div>
 
       {upcomingSchedule && (
-        <div className="rounded-lg border border-[#EBEBEB] bg-white p-5 shadow-2xs">
+        <div className="rounded-lg border border-[#E4E7EC] bg-white p-5 shadow-2xs">
           <div className="flex items-center justify-between">
             <div>
-              <span className="text-[9px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold">
+              <span className="text-[9px] font-mono uppercase tracking-wider text-[#475467] font-bold">
                 MY SCHEDULE // NEXT 7 DAYS
               </span>
-              <h2 className="mt-1 text-sm font-bold text-[#171717]">Resolved Upcoming Roster</h2>
+              <h2 className="mt-1 text-sm font-bold text-[#101828]">Resolved Upcoming Roster</h2>
             </div>
-            <span className="rounded border border-[#EBEBEB] bg-[#D3E5FF] px-2 py-1 text-[9px] font-mono text-[#0070F3]">
+            <span className="rounded border border-[#E4E7EC] bg-[#EFF4FF] px-2 py-1 text-[9px] font-mono text-[#1570EF]">
               DATE OVERRIDES INCLUDED
             </span>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
             {Object.entries(upcomingSchedule.schedule || {}).map(([date, schedule]) => (
-              <div key={date} className={`rounded border p-2.5 ${schedule.isDayOff ? 'border-[#EBEBEB] bg-[#FAFAFA]' : schedule.source === 'ROSTER' ? 'border-[#D3E5FF] bg-[#D3E5FF]' : 'border-[#D3E5FF] bg-[#D3E5FF]'}`}>
-                <span className="block text-[9px] font-mono text-[#4D4D4D]">
+              <div key={date} className={`rounded border p-2.5 ${schedule.isDayOff ? 'border-[#E4E7EC] bg-[#F8FAFC]' : schedule.source === 'ROSTER' ? 'border-[#EFF4FF] bg-[#EFF4FF]' : 'border-[#EFF4FF] bg-[#EFF4FF]'}`}>
+                <span className="block text-[9px] font-mono text-[#475467]">
                   {new Date(`${date}T00:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric' })}
                 </span>
-                <strong className={`mt-1 block text-[10px] ${schedule.isDayOff ? 'text-[#4D4D4D]' : 'text-[#171717]'}`}>
+                <strong className={`mt-1 block text-[10px] ${schedule.isDayOff ? 'text-[#475467]' : 'text-[#101828]'}`}>
                   {schedule.isDayOff ? 'OFF / CHUTTI' : schedule.shiftName || 'UNASSIGNED'}
                 </strong>
                 {!schedule.isDayOff && (
-                  <span className="mt-1 block text-[9px] font-mono text-[#0070F3]">
+                  <span className="mt-1 block text-[9px] font-mono text-[#1570EF]">
                     {schedule.startTime || '--:--'} - {schedule.endTime || '--:--'}
                   </span>
                 )}
-                {schedule.source === 'ROSTER' && <span className="mt-1 block text-[8px] uppercase text-[#0070F3]">Override</span>}
+                {schedule.source === 'ROSTER' && <span className="mt-1 block text-[8px] uppercase text-[#1570EF]">Override</span>}
               </div>
             ))}
           </div>
@@ -425,25 +427,25 @@ export default function EmployeeDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         
         {/* Leave Balances Quota & Apply Leave */}
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-2xs flex flex-col justify-between">
           <div>
             <div className="flex justify-between items-center">
-              <span className="text-[9px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold">
+              <span className="text-[9px] font-mono uppercase tracking-wider text-[#475467] font-bold">
                 ANNUAL QUOTA // LEAVE OPERATIONS
               </span>
               <button
                 onClick={() => setIsLeaveModalOpen(true)}
-                className="text-[10px] font-mono font-bold text-white bg-[#0070F3] hover:bg-[#0761D1] px-3 py-1 rounded transition-all cursor-pointer shadow-xs flex items-center gap-1"
+                className="text-[10px] font-mono font-bold text-white bg-[#1570EF] hover:bg-[#175CD3] px-3 py-1 rounded transition-all cursor-pointer shadow-xs flex items-center gap-1"
               >
                 + APPLY FOR LEAVE
               </button>
             </div>
-            <h3 className="text-sm font-bold text-[#171717] mt-1">Available Leave Entitlements</h3>
+            <h3 className="text-sm font-bold text-[#101828] mt-1">Available Leave Entitlements</h3>
 
             {/* Leave Cards Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-3">
               {leaveBalances.length === 0 ? (
-                <p className="col-span-full text-[11px] font-mono text-[#4D4D4D] py-1">
+                <p className="col-span-full text-[11px] font-mono text-[#475467] py-1">
                   No leave types have been set up yet. Ask HR to add leave types and quotas.
                 </p>
               ) : (
@@ -452,14 +454,14 @@ export default function EmployeeDashboard() {
                   .map((b) => {
                     const available = Math.max(0, (b.remaining ?? 0) - (b.pending ?? 0));
                     return (
-                      <div key={b._id} className="p-2.5 bg-[#FAFAFA] border border-[#F5F5F5] rounded">
-                        <div className="text-[10px] font-mono uppercase text-[#4D4D4D] truncate">
+                      <div key={b._id} className="p-2.5 bg-[#F8FAFC] border border-[#F2F4F7] rounded">
+                        <div className="text-[10px] font-mono uppercase text-[#475467] truncate">
                           {b.leaveTypeId?.name || 'Leave'}
                         </div>
-                        <div className="text-lg font-bold font-mono text-[#0070F3] mt-0.5">
-                          {available} <span className="text-[9px] text-[#4D4D4D] font-normal">days left</span>
+                        <div className="text-lg font-bold font-mono text-[#1570EF] mt-0.5">
+                          {available} <span className="text-[9px] text-[#475467] font-normal">days left</span>
                         </div>
-                        <div className="text-[9px] text-[#888888] font-mono mt-0.5">
+                        <div className="text-[9px] text-[#667085] font-mono mt-0.5">
                           Used {b.used ?? 0} of {b.allotted ?? 0}
                           {b.pending ? ` · ${b.pending} pending` : ''}
                         </div>
@@ -471,31 +473,49 @@ export default function EmployeeDashboard() {
           </div>
 
           {/* Recent Applications Mini-List */}
-          <div className="mt-4 pt-3 border-t border-[#F5F5F5]">
-            <span className="text-[9px] font-mono uppercase text-[#4D4D4D] font-bold block mb-1.5">
+          <div className="mt-4 pt-3 border-t border-[#F2F4F7]">
+            <span className="text-[9px] font-mono uppercase text-[#475467] font-bold block mb-1.5">
               Recent Leave Applications
             </span>
             {recentLeaveRequests.length === 0 ? (
-              <p className="text-[11px] font-mono text-[#4D4D4D] py-1">
+              <p className="text-[11px] font-mono text-[#475467] py-1">
                 No leave requests filed recently.
               </p>
             ) : (
               <div className="space-y-1.5">
                 {recentLeaveRequests.map((req) => (
-                  <div key={req._id} className="text-xs p-2 bg-[#FAFAFA] border border-[#F5F5F5] rounded flex justify-between items-center">
+                  <div key={req._id} className="text-xs p-2 bg-[#F8FAFC] border border-[#F2F4F7] rounded flex justify-between items-center gap-2">
                     <div>
-                      <span className="font-bold text-[#171717]">{req.leaveTypeId?.name || req.leaveType || 'Leave'}</span>
-                      <span className="text-[#4D4D4D] ml-2 font-mono text-[10px]">
+                      <span className="font-bold text-[#101828]">{req.leaveTypeId?.name || req.leaveType || 'Leave'}</span>
+                      <span className="text-[#475467] ml-2 font-mono text-[10px]">
                         {new Date(req.startDate).toLocaleDateString()} ({req.totalDays}d)
                       </span>
                     </div>
-                    <span className={`text-[9px] font-mono px-2 py-0.5 rounded font-bold uppercase ${
-                      req.status === 'APPROVED' ? 'bg-[#D3E5FF] text-[#0070F3]' :
-                      req.status === 'REJECTED' ? 'bg-[#F7D4D6] text-[#EE0000]' :
-                      'bg-[#D3E5FF] text-[#0070F3]'
-                    }`}>
-                      {req.status}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {['PENDING_MANAGER', 'PENDING_HR', 'APPROVED'].includes(req.status) ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await apiClient.patch(`/leaves/requests/${req._id}/cancel`);
+                              await fetchDashboard();
+                            } catch (cancelError) {
+                              setError(cancelError.response?.data?.message || 'Leave could not be cancelled.');
+                            }
+                          }}
+                          className="text-[9px] font-mono font-bold text-[#EE0000]"
+                        >
+                          CANCEL
+                        </button>
+                      ) : null}
+                      <span className={`text-[9px] font-mono px-2 py-0.5 rounded font-bold uppercase ${
+                        req.status === 'APPROVED' ? 'bg-[#EFF4FF] text-[#1570EF]' :
+                        req.status === 'REJECTED' ? 'bg-[#F7D4D6] text-[#EE0000]' :
+                        'bg-[#EFF4FF] text-[#1570EF]'
+                      }`}>
+                        {req.status}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -504,10 +524,10 @@ export default function EmployeeDashboard() {
         </div>
 
         {/* Assigned Active Tasks */}
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-2xs flex flex-col justify-between">
           <div>
             <div className="flex justify-between items-center">
-              <span className="text-[9px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold">
+              <span className="text-[9px] font-mono uppercase tracking-wider text-[#475467] font-bold">
                 OPERATIONAL ASSIGNMENTS
               </span>
               {tasks?.overdueCount > 0 && (
@@ -516,30 +536,30 @@ export default function EmployeeDashboard() {
                 </span>
               )}
             </div>
-            <h3 className="text-sm font-bold text-[#171717] mt-1">Pending Tasks & Deliverables</h3>
+            <h3 className="text-sm font-bold text-[#101828] mt-1">Pending Tasks & Deliverables</h3>
 
             <div className="space-y-2 mt-3">
               {!tasks?.items || tasks.items.length === 0 ? (
-                <div className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
+                <div className="py-8 text-center font-mono text-xs text-[#475467]">
                   All assigned operational tasks completed.
                 </div>
               ) : (
                 tasks.items.map((task) => (
-                  <div key={task._id} className="p-2.5 bg-[#FAFAFA] border border-[#F5F5F5] rounded flex justify-between items-start">
+                  <div key={task._id} className="p-2.5 bg-[#F8FAFC] border border-[#F2F4F7] rounded flex justify-between items-start">
                     <div className="pr-2">
-                      <div className="font-bold text-xs text-[#171717]">{task.title}</div>
+                      <div className="font-bold text-xs text-[#101828]">{task.title}</div>
                       {task.description && (
-                        <div className="text-[11px] text-[#4D4D4D] line-clamp-1 mt-0.5">{task.description}</div>
+                        <div className="text-[11px] text-[#475467] line-clamp-1 mt-0.5">{task.description}</div>
                       )}
                     </div>
                     <div className="text-right shrink-0">
                       <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded uppercase font-semibold ${
-                        task.priority === 'HIGH' ? 'bg-[#F7D4D6] text-[#EE0000]' : 'bg-white border border-[#EBEBEB] text-[#4D4D4D]'
+                        task.priority === 'HIGH' ? 'bg-[#F7D4D6] text-[#EE0000]' : 'bg-white border border-[#E4E7EC] text-[#475467]'
                       }`}>
                         {task.priority || 'NORMAL'}
                       </span>
                       {task.deadline && (
-                        <div className={`text-[9px] font-mono mt-1 ${task.isOverdue ? 'text-[#EE0000] font-bold' : 'text-[#4D4D4D]'}`}>
+                        <div className={`text-[9px] font-mono mt-1 ${task.isOverdue ? 'text-[#EE0000] font-bold' : 'text-[#475467]'}`}>
                           Due: {new Date(task.deadline).toLocaleDateString()}
                         </div>
                       )}
@@ -550,75 +570,75 @@ export default function EmployeeDashboard() {
             </div>
           </div>
 
-          <div className="text-[11px] font-mono text-[#4D4D4D] pt-3 border-t border-[#F5F5F5]">
-            Active Tasks: <b className="text-[#171717]">{tasks?.activeCount ?? 0}</b>
+          <div className="text-[11px] font-mono text-[#475467] pt-3 border-t border-[#F2F4F7]">
+            Active Tasks: <b className="text-[#101828]">{tasks?.activeCount ?? 0}</b>
           </div>
         </div>
 
       </div>
 
       {/* 4. Shift Exchange & Peer Roster Desk (Live Colleague Requests) */}
-      <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-2xs">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-2xs">
         <ShiftSwapDesk key={swapRefreshKey} isManagerView={false} />
       </div>
 
       {/* 5. My Compensation Profile & Salary Structure (Added Panel) */}
-      <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-2xs space-y-4">
-        <div className="flex justify-between items-center pb-3 border-b border-[#F5F5F5]">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-2xs space-y-4">
+        <div className="flex justify-between items-center pb-3 border-b border-[#F2F4F7]">
           <div>
-            <span className="text-[9px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold">
+            <span className="text-[9px] font-mono uppercase tracking-wider text-[#475467] font-bold">
               ESS COMPENSATION // SALARY STRUCTURE
             </span>
-            <h3 className="text-sm font-bold text-[#171717] mt-0.5">My Active Compensation & Allowances</h3>
+            <h3 className="text-sm font-bold text-[#101828] mt-0.5">My Active Compensation & Allowances</h3>
           </div>
-          <span className="text-[10px] font-mono text-[#0070F3] bg-[#D3E5FF] px-2.5 py-1 border border-[#D3E5FF] rounded">
+          <span className="text-[10px] font-mono text-[#1570EF] bg-[#EFF4FF] px-2.5 py-1 border border-[#EFF4FF] rounded">
             Read-Only Profile
           </span>
         </div>
 
         {salaryLoading ? (
-          <div className="py-6 text-center font-mono text-xs text-[#4D4D4D]">Loading compensation details...</div>
+          <div className="py-6 text-center font-mono text-xs text-[#475467]">Loading compensation details...</div>
         ) : activeSalary ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 bg-[#D3E5FF] border border-[#D3E5FF] rounded-lg">
-              <span className="text-[10px] font-mono text-[#0070F3] uppercase font-bold block">Current Basic Pay</span>
-              <span className="text-xl font-mono font-bold text-[#171717] mt-1 block">
+            <div className="p-4 bg-[#EFF4FF] border border-[#EFF4FF] rounded-lg">
+              <span className="text-[10px] font-mono text-[#1570EF] uppercase font-bold block">Current Basic Pay</span>
+              <span className="text-xl font-mono font-bold text-[#101828] mt-1 block">
                 {activeSalary.currency || 'PKR'} {activeSalary.basicPay?.$numberDecimal || activeSalary.basicPay || '0'}
               </span>
-              <span className="text-[10px] text-[#4D4D4D] font-mono mt-1 block">
+              <span className="text-[10px] text-[#475467] font-mono mt-1 block">
                 Effective From: {new Date(activeSalary.effectiveFrom).toLocaleDateString()}
               </span>
             </div>
-            <div className="p-4 bg-[#FAFAFA] border border-[#EBEBEB] rounded-lg md:col-span-2">
-              <span className="text-[10px] font-mono text-[#4D4D4D] uppercase font-bold block">Allowances Breakdown</span>
+            <div className="p-4 bg-[#F8FAFC] border border-[#E4E7EC] rounded-lg md:col-span-2">
+              <span className="text-[10px] font-mono text-[#475467] uppercase font-bold block">Allowances Breakdown</span>
               <div className="mt-2 flex flex-wrap gap-2">
                 {(activeSalary.allowances || []).length > 0 ? (
                   activeSalary.allowances.map((a, i) => (
-                    <span key={i} className="bg-white border border-[#EBEBEB] rounded px-3 py-1 text-xs font-mono">
-                      {a.name}: <b className="text-[#0070F3]">{a.amount?.$numberDecimal || a.amount}</b>
+                    <span key={i} className="bg-white border border-[#E4E7EC] rounded px-3 py-1 text-xs font-mono">
+                      {a.name}: <b className="text-[#1570EF]">{a.amount?.$numberDecimal || a.amount}</b>
                     </span>
                   ))
                 ) : (
-                  <span className="text-xs text-[#4D4D4D]">No additional allowances assigned.</span>
+                  <span className="text-xs text-[#475467]">No additional allowances assigned.</span>
                 )}
               </div>
             </div>
           </div>
         ) : (
-          <div className="py-6 text-center font-mono text-xs text-[#4D4D4D]">
+          <div className="py-6 text-center font-mono text-xs text-[#475467]">
             No active salary structure assigned to your employee account yet.
           </div>
         )}
 
         {/* Revision History Snippet */}
         {salaryHistory.length > 0 && (
-          <div className="mt-4 pt-3 border-t border-[#F5F5F5]">
-            <span className="text-[9px] font-mono uppercase text-[#4D4D4D] font-bold block mb-2">
+          <div className="mt-4 pt-3 border-t border-[#F2F4F7]">
+            <span className="text-[9px] font-mono uppercase text-[#475467] font-bold block mb-2">
               Salary Revision History ({salaryHistory.length} revisions)
             </span>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#FAFAFA] text-[10px] font-mono uppercase text-[#4D4D4D]">
+                <thead className="bg-[#F8FAFC] text-[10px] font-mono uppercase text-[#475467]">
                   <tr>
                     <th className="px-3 py-2">Effective Date</th>
                     <th className="px-3 py-2 text-right">Basic Pay</th>
@@ -626,15 +646,15 @@ export default function EmployeeDashboard() {
                     <th className="px-3 py-2">Notes</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F5F5F5]">
+                <tbody className="divide-y divide-[#F2F4F7]">
                   {salaryHistory.map((rev) => (
                     <tr key={rev._id}>
                       <td className="px-3 py-2 font-mono">{new Date(rev.effectiveFrom).toLocaleDateString()}</td>
                       <td className="px-3 py-2 text-right font-mono font-bold">{rev.basicPay?.$numberDecimal || rev.basicPay}</td>
-                      <td className="px-3 py-2 text-[#4D4D4D]">
+                      <td className="px-3 py-2 text-[#475467]">
                         {(rev.allowances || []).map(a => `${a.name}: ${a.amount?.$numberDecimal || a.amount}`).join(', ') || 'None'}
                       </td>
-                      <td className="px-3 py-2 text-[#4D4D4D]">{rev.notes || '—'}</td>
+                      <td className="px-3 py-2 text-[#475467]">{rev.notes || '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -645,13 +665,13 @@ export default function EmployeeDashboard() {
       </div>
 
       {/* 6. Financial Advances & Loans Strip */}
-      <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-2xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#F5F5F5] gap-3">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-2xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#F2F4F7] gap-3">
           <div>
-            <span className="text-[9px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold">
+            <span className="text-[9px] font-mono uppercase tracking-wider text-[#475467] font-bold">
               FINANCIAL ADVANCE & DISBURSEMENTS
             </span>
-            <h3 className="text-sm font-bold text-[#171717] mt-0.5">
+            <h3 className="text-sm font-bold text-[#101828] mt-0.5">
               Salary Advances & Company Loans
             </h3>
           </div>
@@ -659,13 +679,13 @@ export default function EmployeeDashboard() {
           <div className="flex items-center gap-2 font-mono text-xs">
             <button
               onClick={() => navigate('/employee/loans')}
-              className="px-3 py-1.5 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-[#171717] font-bold rounded cursor-pointer transition-colors"
+              className="px-3 py-1.5 bg-[#F8FAFC] hover:bg-[#EFF4FF] border border-[#E4E7EC] text-[#101828] font-bold rounded cursor-pointer transition-colors"
             >
               Audit Ledger &rarr;
             </button>
             <button
               onClick={() => setIsLoanModalOpen(true)}
-              className="px-3.5 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white font-bold rounded cursor-pointer transition-colors shadow-2xs"
+              className="px-3.5 py-1.5 bg-[#1570EF] hover:bg-[#175CD3] text-white font-bold rounded cursor-pointer transition-colors shadow-2xs"
             >
               + APPLY ADVANCE
             </button>
@@ -673,45 +693,45 @@ export default function EmployeeDashboard() {
         </div>
 
         {activeLoan ? (
-          <div className="mt-4 p-4 bg-[#FAFAFA] border border-[#F5F5F5] rounded-lg space-y-3">
+          <div className="mt-4 p-4 bg-[#F8FAFC] border border-[#F2F4F7] rounded-lg space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-lg font-bold font-mono text-[#171717]">
+                  <span className="text-lg font-bold font-mono text-[#101828]">
                     {activePrincipal.toLocaleString()} PKR
                   </span>
                   <span className={`text-[9.5px] font-mono px-2 py-0.5 rounded font-bold uppercase ${
-                    activeLoan.status === 'APPROVED' ? 'bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF]' :
-                    'bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF]'
+                    activeLoan.status === 'APPROVED' ? 'bg-[#EFF4FF] text-[#1570EF] border border-[#EFF4FF]' :
+                    'bg-[#EFF4FF] text-[#1570EF] border border-[#EFF4FF]'
                   }`}>
                     {activeLoan.status}
                   </span>
-                  <span className="text-[9.5px] font-mono px-2 py-0.5 rounded font-bold bg-[#D3E5FF] text-[#171717] border border-[#D3E5FF]">
+                  <span className="text-[9.5px] font-mono px-2 py-0.5 rounded font-bold bg-[#EFF4FF] text-[#101828] border border-[#EFF4FF]">
                     {activeLoan.requestType === 'SALARY_ADVANCE' ? 'Salary Advance' : 'Installment Loan'}
                   </span>
                 </div>
-                <div className="text-xs text-[#4D4D4D] mt-0.5 font-sans">
-                  Purpose: <b className="text-[#171717]">{activeLoan.purpose || 'Personal Support'}</b>
+                <div className="text-xs text-[#475467] mt-0.5 font-sans">
+                  Purpose: <b className="text-[#101828]">{activeLoan.purpose || 'Personal Support'}</b>
                 </div>
               </div>
 
               <div className="font-mono text-xs sm:text-right">
-                <span className="text-[#4D4D4D] block text-[9.5px]">PAYROLL RECOVERY EMI:</span>
-                <span className="font-bold text-[#0070F3] text-sm">
+                <span className="text-[#475467] block text-[9.5px]">PAYROLL RECOVERY EMI:</span>
+                <span className="font-bold text-[#1570EF] text-sm">
                   {activeEmi.toLocaleString()} PKR / mo
                 </span>
               </div>
             </div>
 
             {activeLoan.status === 'APPROVED' && (
-              <div className="pt-2 border-t border-[#EBEBEB]/60">
-                <div className="flex justify-between text-[10.5px] font-mono text-[#4D4D4D] mb-1">
+              <div className="pt-2 border-t border-[#E4E7EC]/60">
+                <div className="flex justify-between text-[10.5px] font-mono text-[#475467] mb-1">
                   <span>Paid Off: <b>{activePaid.toLocaleString()} PKR</b> ({repaymentPercent}%)</span>
-                  <span>Balance Due: <b className="text-[#171717]">{activeBalance.toLocaleString()} PKR</b></span>
+                  <span>Balance Due: <b className="text-[#101828]">{activeBalance.toLocaleString()} PKR</b></span>
                 </div>
-                <div className="w-full h-2.5 bg-[#EBEBEB] rounded-full overflow-hidden">
+                <div className="w-full h-2.5 bg-[#E4E7EC] rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-[#0070F3] rounded-full transition-all duration-500"
+                    className="h-full bg-[#1570EF] rounded-full transition-all duration-500"
                     style={{ width: `${repaymentPercent}%` }}
                   />
                 </div>
@@ -719,45 +739,45 @@ export default function EmployeeDashboard() {
             )}
           </div>
         ) : (
-          <div className="py-6 text-center font-mono text-xs text-[#4D4D4D]">
+          <div className="py-6 text-center font-mono text-xs text-[#475467]">
             No active loan balance or pending application. You are eligible to apply for an advance.
           </div>
         )}
       </div>
 
       {/* 7. Latest Payslips Drawer */}
-      <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-2xs">
-        <span className="text-[9px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-2xs">
+        <span className="text-[9px] font-mono uppercase tracking-wider text-[#475467] font-bold">
           COMPENSATION ARCHIVE
         </span>
-        <h3 className="text-sm font-bold text-[#171717] mt-1">Recent Payslips & Disbursements</h3>
+        <h3 className="text-sm font-bold text-[#101828] mt-1">Recent Payslips & Disbursements</h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 mt-3">
           {!payslips || payslips.length === 0 ? (
-            <div className="col-span-full py-4 text-center font-mono text-xs text-[#4D4D4D]">
+            <div className="col-span-full py-4 text-center font-mono text-xs text-[#475467]">
               No finalized payslips available for the recent pay cycles.
             </div>
           ) : (
             payslips.map((slip) => (
-              <div key={slip._id} className="p-3 bg-[#FAFAFA] border border-[#F5F5F5] rounded flex justify-between items-center gap-3">
+              <div key={slip._id} className="p-3 bg-[#F8FAFC] border border-[#F2F4F7] rounded flex justify-between items-center gap-3">
                 <div>
-                  <div className="text-xs font-bold text-[#171717]">
+                  <div className="text-xs font-bold text-[#101828]">
                     {new Date(0, (slip.payPeriodMonth || slip.period?.month || 1) - 1).toLocaleString('en-US', { month: 'short' })} {slip.payPeriodYear || slip.period?.year}
                     {slip.payslipType === 'FINAL_SETTLEMENT' && (
-                      <span className="block text-[10px] font-mono text-[#0070F3]">Final settlement</span>
+                      <span className="block text-[10px] font-mono text-[#1570EF]">Final settlement</span>
                     )}
                   </div>
-                  <div className="text-[10px] font-mono text-[#4D4D4D] mt-0.5">
-                    Net: <b className="text-[#171717]">{formatAmount(slip.netPay)} PKR</b>
+                  <div className="text-[10px] font-mono text-[#475467] mt-0.5">
+                    Net: <b className="text-[#101828]">{formatAmount(slip.netPay)} PKR</b>
                     {Number(slip.expenseReimbursement || 0) > 0 && (
-                      <span className="block text-[#0761D1]">
+                      <span className="block text-[#175CD3]">
                         Expense Reimbursement: {Number(slip.expenseReimbursement).toLocaleString()} PKR
                       </span>
                     )}
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded font-bold bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF]">
+                  <span className="text-[9px] font-mono px-2 py-0.5 rounded font-bold bg-[#EFF4FF] text-[#1570EF] border border-[#EFF4FF]">
                     {slip.status}
                   </span>
                   <PayslipDownloadButton payslip={slip} />
@@ -790,9 +810,9 @@ export default function EmployeeDashboard() {
       {/* Loan Application Modal */}
       {isLoanModalOpen && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg border border-[#EBEBEB] p-6 max-w-md w-full shadow-lg font-sans">
-            <h3 className="text-sm font-bold text-[#171717]">Apply for Salary Advance / Loan</h3>
-            <p className="text-xs text-[#4D4D4D] mt-1 font-mono">
+          <div className="bg-white rounded-lg border border-[#E4E7EC] p-6 max-w-md w-full shadow-lg font-sans">
+            <h3 className="text-sm font-bold text-[#101828]">Apply for Salary Advance / Loan</h3>
+            <p className="text-xs text-[#475467] mt-1 font-mono">
               Auto-repaid via payroll installments across selected tenure months.
             </p>
 
@@ -820,24 +840,24 @@ export default function EmployeeDashboard() {
                     })}
                     className={`text-left p-3 rounded border ${
                       loanForm.requestType === option.type
-                        ? 'border-[#0070F3] bg-[#D3E5FF]'
-                        : 'border-[#EBEBEB] bg-[#FAFAFA]'
+                        ? 'border-[#1570EF] bg-[#EFF4FF]'
+                        : 'border-[#E4E7EC] bg-[#F8FAFC]'
                     }`}
                   >
-                    <span className="block font-bold text-[#171717]">{option.title}</span>
-                    <span className="block mt-1 text-[9px] text-[#4D4D4D]">{option.subtitle}</span>
+                    <span className="block font-bold text-[#101828]">{option.title}</span>
+                    <span className="block mt-1 text-[9px] text-[#475467]">{option.subtitle}</span>
                   </button>
                 ))}
               </div>
 
               {loanForm.requestType === 'SALARY_ADVANCE' && (
-                <div className="p-3 bg-[#D3E5FF] border border-[#D3E5FF] rounded text-[10px] font-mono text-[#0070F3]">
+                <div className="p-3 bg-[#EFF4FF] border border-[#EFF4FF] rounded text-[10px] font-mono text-[#1570EF]">
                   Max eligible advance: <b>{maxAdvanceAllowed.toLocaleString()} PKR</b> (50% of basic salary)
                 </div>
               )}
 
               <div>
-                <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
+                <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                   Requested Principal (PKR)
                 </label>
                 <input
@@ -849,25 +869,25 @@ export default function EmployeeDashboard() {
                   value={loanForm.principal}
                   onChange={(e) => setLoanForm({ ...loanForm, principal: e.target.value })}
                   placeholder="e.g. 100000"
-                  className="w-full p-2.5 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3] font-mono"
+                  className="w-full p-2.5 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF] font-mono"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
+                <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                   Tenure (Months)
                 </label>
                 {loanForm.requestType === 'SALARY_ADVANCE' ? (
                   <input
                     value="1 Month (Next Payroll Cycle)"
                     readOnly
-                    className="w-full p-2.5 border border-[#EBEBEB] rounded bg-[#FAFAFA] text-[#4D4D4D] font-mono"
+                    className="w-full p-2.5 border border-[#E4E7EC] rounded bg-[#F8FAFC] text-[#475467] font-mono"
                   />
                 ) : (
                   <select
                     value={loanForm.tenureMonths}
                     onChange={(e) => setLoanForm({ ...loanForm, tenureMonths: e.target.value })}
-                    className="w-full p-2.5 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3] font-mono"
+                    className="w-full p-2.5 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF] font-mono"
                   >
                     {[1, 3, 6, 12, 24, 36].map((months) => (
                       <option key={months} value={months}>{months} Months</option>
@@ -877,16 +897,16 @@ export default function EmployeeDashboard() {
               </div>
 
               {loanForm.principal && (
-                <div className="p-3 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-xs font-mono">
-                  <span className="text-[#4D4D4D] block text-[9.5px]">
+                <div className="p-3 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono">
+                  <span className="text-[#475467] block text-[9.5px]">
                     {loanForm.requestType === 'SALARY_ADVANCE' ? 'NEXT PAYROLL RECOVERY:' : 'ESTIMATED MONTHLY DEDUCTION:'}
                   </span>
-                  <span className="text-base font-bold text-[#0070F3]">
+                  <span className="text-base font-bold text-[#1570EF]">
                     {(parseFloat(loanForm.principal) / parseInt(loanForm.tenureMonths, 10)).toFixed(2)}{' '}
                     PKR / Month
                   </span>
                   {loanForm.requestType === 'SALARY_ADVANCE' && (
-                    <span className="block mt-1 text-[10px] text-[#4D4D4D]">
+                    <span className="block mt-1 text-[10px] text-[#475467]">
                       Full amount will be deducted from your next salary.
                     </span>
                   )}
@@ -894,7 +914,7 @@ export default function EmployeeDashboard() {
               )}
 
               <div>
-                <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
+                <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                   Purpose / Need
                 </label>
                 <textarea
@@ -903,7 +923,7 @@ export default function EmployeeDashboard() {
                   value={loanForm.purpose}
                   onChange={(e) => setLoanForm({ ...loanForm, purpose: e.target.value })}
                   placeholder="State the reason for financial assistance..."
-                  className="w-full p-2.5 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3]"
+                  className="w-full p-2.5 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF]"
                 />
               </div>
 
@@ -911,14 +931,14 @@ export default function EmployeeDashboard() {
                 <button
                   type="button"
                   onClick={() => setIsLoanModalOpen(false)}
-                  className="px-3 py-2 border border-[#EBEBEB] rounded text-[#4D4D4D] cursor-pointer"
+                  className="px-3 py-2 border border-[#E4E7EC] rounded text-[#475467] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={loanSubmitting}
-                  className="px-4 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white font-bold rounded cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white font-bold rounded cursor-pointer disabled:opacity-50"
                 >
                   {loanSubmitting ? 'Submitting...' : 'Dispatch Application'}
                 </button>

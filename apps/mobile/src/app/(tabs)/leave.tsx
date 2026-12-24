@@ -14,6 +14,7 @@ import { Button, Card, EmptyState, ErrorNotice, Page, SectionHeading, StatusPill
 import { apiRequest } from '../../services/api';
 import { COLORS, RADII } from '../../theme';
 import type { LeaveBalance, LeaveRequest, LeaveType } from '../../types';
+import { useAuth } from '../../context/AuthContext';
 import { formatApiDate, formatDisplayDate, readableStatus } from '../../utils/format';
 
 type DateField = 'start' | 'end' | null;
@@ -32,6 +33,9 @@ export default function LeaveScreen() {
   const [error, setError] = useState<string | null>(null);
   const [typeError, setTypeError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [dayType, setDayType] = useState<'FULL' | 'HALF_FIRST' | 'HALF_SECOND'>('FULL');
+  const { user } = useAuth();
+  const timezone = user?.company?.defaultTimezone || user?.company?.timezone || 'Asia/Karachi';
 
   const loadLeaveData = useCallback(async () => {
     setError(null);
@@ -83,8 +87,12 @@ export default function LeaveScreen() {
       setError('Add a short reason for your leave request.');
       return;
     }
-    if (formatApiDate(endDate) < formatApiDate(startDate)) {
+    if (formatApiDate(endDate, timezone) < formatApiDate(startDate, timezone)) {
       setError('The end date must be on or after the start date.');
+      return;
+    }
+    if (dayType !== 'FULL' && formatApiDate(endDate, timezone) !== formatApiDate(startDate, timezone)) {
+      setError('A half-day leave must start and end on the same date.');
       return;
     }
 
@@ -96,9 +104,9 @@ export default function LeaveScreen() {
         method: 'POST',
         body: {
           leaveTypeId: selectedTypeId,
-          startDate: formatApiDate(startDate),
-          endDate: formatApiDate(endDate),
-          dayType: 'FULL',
+          startDate: formatApiDate(startDate, timezone),
+          endDate: formatApiDate(dayType === 'FULL' ? endDate : startDate, timezone),
+          dayType,
           reason: reason.trim(),
         },
       });
@@ -168,10 +176,30 @@ export default function LeaveScreen() {
           <Text style={styles.mutedText}>No active leave types are available.</Text>
         )}
 
+        <Text style={styles.fieldLabel}>Duration</Text>
+        <View style={styles.typeChoices}>
+          {([
+            ['FULL', 'Full day'],
+            ['HALF_FIRST', 'Half day morning'],
+            ['HALF_SECOND', 'Half day afternoon'],
+          ] as const).map(([value, label]) => (
+            <Pressable
+              key={value}
+              accessibilityRole="button"
+              onPress={() => {
+                setDayType(value);
+                if (value !== 'FULL') setEndDate(startDate);
+              }}
+              style={[styles.typeChoice, dayType === value && styles.typeChoiceSelected]}
+            >
+              <Text style={[styles.typeName, dayType === value && styles.typeNameSelected]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
         <Text style={styles.fieldLabel}>Start date</Text>
-        <DateButton label={formatDisplayDate(startDate)} onPress={() => setDateField('start')} />
+        <DateButton label={formatDisplayDate(startDate, timezone)} onPress={() => setDateField('start')} />
         <Text style={styles.fieldLabel}>End date</Text>
-        <DateButton label={formatDisplayDate(endDate)} onPress={() => setDateField('end')} />
+        <DateButton label={formatDisplayDate(endDate, timezone)} onPress={() => setDateField('end')} />
         <Text style={styles.fieldLabel}>Reason</Text>
         <TextInput
           accessibilityLabel="Reason for leave"
@@ -192,7 +220,21 @@ export default function LeaveScreen() {
       </Card>
 
       <SectionHeading title="Recent requests" detail={`${requests.length} shown`} />
-      {requests.length ? requests.map((request) => <RequestCard key={request._id} request={request} />) : !loading ? (
+      {requests.length ? requests.map((request) => (
+        <RequestCard
+          key={request._id}
+          request={request}
+          timezone={timezone}
+          onCancel={async () => {
+            try {
+              await apiRequest(`/leave/requests/${request._id}/cancel`, { method: 'PATCH' });
+              await loadLeaveData();
+            } catch (requestError) {
+              setError(requestError instanceof Error ? requestError.message : 'Leave could not be cancelled.');
+            }
+          }}
+        />
+      )) : !loading ? (
         <Card><EmptyState title="No requests yet" detail="Your leave requests will appear here." /></Card>
       ) : null}
 
@@ -241,13 +283,13 @@ function BalanceCard({ balance }: { balance: LeaveBalance }) {
   return (
     <Card style={styles.balanceCard}>
       <Text style={styles.balanceName}>{name}</Text>
-      <Text style={styles.balanceCount}>{balance.remaining ?? '—'}</Text>
-      <Text style={styles.balanceDetail}>of {balance.allotted ?? '—'} days available</Text>
+      <Text style={styles.balanceCount}>{Math.max(0, Number(balance.remaining || 0) - Number(balance.pending || 0))}</Text>
+      <Text style={styles.balanceDetail}>of {balance.allotted ?? '—'} days available{balance.pending ? ` · ${balance.pending} pending` : ''}</Text>
     </Card>
   );
 }
 
-function RequestCard({ request }: { request: LeaveRequest }) {
+function RequestCard({ request, timezone, onCancel }: { request: LeaveRequest; timezone: string; onCancel: () => void }) {
   const reference = request.leaveTypeId;
   const name = typeof reference === 'object'
     ? reference.name || 'Leave request'
@@ -265,10 +307,14 @@ function RequestCard({ request }: { request: LeaveRequest }) {
         <StatusPill label={readableStatus(request.status)} tone={tone} />
       </View>
       <Text style={styles.requestDates}>
-        {formatDisplayDate(request.startDate)} – {formatDisplayDate(request.endDate)}
+        {formatDisplayDate(request.startDate, timezone)} – {formatDisplayDate(request.endDate, timezone)}
         {request.totalDays ? ` · ${request.totalDays} days` : ''}
+        {request.dayType && request.dayType !== 'FULL' ? ' · half day' : ''}
       </Text>
       {request.reason ? <Text style={styles.requestReason}>{request.reason}</Text> : null}
+      {['PENDING_MANAGER', 'PENDING_HR', 'APPROVED'].includes(request.status) ? (
+        <Button label="Cancel leave" secondary onPress={onCancel} />
+      ) : null}
     </Card>
   );
 }

@@ -10,6 +10,7 @@ import {
   calculateCheckIn,
   calculateAttendanceRecord,
   evaluateCheckInWindow,
+  attendanceDateForPunch,
 } from '../services/attendanceCalculations.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
@@ -20,7 +21,9 @@ import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { isRemoteAttendanceCurrentlyAllowed } from './employee.controller.js';
 import { calendarDateKey } from '../utils/attendanceReportWindow.js';
 import { DateTime } from 'luxon';
-import { companyTimeZone } from '../utils/companyCalendar.js';
+import { companyTimeZone, companyTodayIso } from '../utils/companyCalendar.js';
+import { flagPastOpenPunches, holidaySetForRange, isOpenPastPunch } from '../services/attendanceDisplay.service.js';
+import { assertPayrollMonthUnlocked } from '../services/payrollLock.service.js';
 import { generatePresignedDownloadUrl } from '../utils/s3.js';
 import { hasS3Credentials } from '../utils/s3.js';
 import { guardEmployeeCanPunch } from '../services/employmentGate.service.js';
@@ -92,6 +95,7 @@ const normalizeAttendanceStatus = (status) => {
   return value || 'ABSENT';
 };
 
+
 const leaveCoversDate = (leave, dateKey) => {
   if (!leave?.startDate || !leave?.endDate) return false;
   const dayStart = new Date(`${dateKey}T00:00:00.000Z`).getTime();
@@ -161,7 +165,8 @@ export const checkIn = asyncHandler(async (req, res) => {
   };
 
   const employee = await resolveEmployee(req, companyId);
-  const checkInTime = req.body.checkInTime ? new Date(req.body.checkInTime) : new Date();
+  // Live punches use the server clock so a client cannot backfill a forgotten day.
+  const checkInTime = new Date();
   const checkInMethod = req.body.checkInMethod || (req.body.lat !== undefined ? 'GPS' : 'MANUAL');
   const requireGps = checkInMethod === 'GPS' || req.body.lat !== undefined;
   const { locationData, locationMode } = resolvePunchLocation({
@@ -176,27 +181,37 @@ export const checkIn = asyncHandler(async (req, res) => {
     checkInTime,
     config: attendanceConfig,
   });
-  const schedule = await resolveEmployeeScheduleForDate(employee._id, initialMetrics.dateStr, companyId);
-  const shiftConfig = {
+  let schedule = await resolveEmployeeScheduleForDate(employee._id, initialMetrics.dateStr, companyId);
+  let shiftConfig = {
     ...attendanceConfig,
     shiftStart: schedule?.startTime || attendanceConfig.shiftStart,
     shiftEnd: schedule?.endTime || attendanceConfig.shiftEnd,
     gracePeriodMinutes: schedule?.graceMinutes ?? attendanceConfig.gracePeriodMinutes,
     isFlexibleTiming: Boolean(schedule?.isFlexibleTiming || attendanceConfig.isFlexibleTiming),
   };
+  const dateStr = attendanceDateForPunch({ punchTime: checkInTime, config: shiftConfig }) || initialMetrics.dateStr;
+  if (dateStr !== initialMetrics.dateStr) {
+    schedule = await resolveEmployeeScheduleForDate(employee._id, dateStr, companyId);
+    shiftConfig = {
+      ...attendanceConfig,
+      shiftStart: schedule?.startTime || attendanceConfig.shiftStart,
+      shiftEnd: schedule?.endTime || attendanceConfig.shiftEnd,
+      gracePeriodMinutes: schedule?.graceMinutes ?? attendanceConfig.gracePeriodMinutes,
+      isFlexibleTiming: Boolean(schedule?.isFlexibleTiming || attendanceConfig.isFlexibleTiming),
+    };
+  }
   const scheduledMetrics = calculateCheckIn({
     checkInTime,
     config: shiftConfig,
   });
   // Server clock is the authority. A client timestamp cannot open check-in early.
-  const windowNow = evaluateCheckInWindow({ checkInTime: new Date(), config: shiftConfig });
-  const windowPunch = evaluateCheckInWindow({ checkInTime, config: shiftConfig });
-  if (!windowNow.allowed || !windowPunch.allowed) {
-    throw new ApiError(400, windowNow.message || windowPunch.message);
+  const windowNow = evaluateCheckInWindow({ checkInTime, config: shiftConfig });
+  if (!windowNow.allowed) {
+    throw new ApiError(400, windowNow.message);
   }
-  const dateStr = scheduledMetrics.dateStr;
   await guardEmployeeCanPunch(employee, dateStr, company);
   await assertNotOnFullDayLeave(companyId, employee._id, dateStr);
+  await assertPayrollMonthUnlocked(companyId, dateStr);
   const lateMinutes = scheduledMetrics.lateMinutes;
   const status = schedule?.isDayOff ? 'WEEKLY_OFF' : scheduledMetrics.status;
 
@@ -255,9 +270,7 @@ export const checkOut = asyncHandler(async (req, res) => {
   };
 
   const employee = await resolveEmployee(req, companyId);
-  const checkOutTime = req.body.checkOutTime ? new Date(req.body.checkOutTime) : new Date();
-  const checkOutDate = calculateCheckIn({ checkInTime: checkOutTime, config: attendanceConfig }).dateStr;
-  await guardEmployeeCanPunch(employee, checkOutDate, company);
+  const checkOutTime = new Date();
   const checkOutMethod = req.body.checkOutMethod || (req.body.lat !== undefined ? 'GPS' : 'MANUAL');
   const requireGps = checkOutMethod === 'GPS' || req.body.lat !== undefined;
   const { locationData, locationMode } = resolvePunchLocation({
@@ -292,6 +305,12 @@ export const checkOut = asyncHandler(async (req, res) => {
 
   if (!attendance) {
     throw new ApiError(400, `No check-in record found for today (${dateStr}).`);
+  }
+  await guardEmployeeCanPunch(employee, attendance.date, company);
+  await assertNotOnFullDayLeave(companyId, employee._id, attendance.date);
+  await assertPayrollMonthUnlocked(companyId, attendance.date);
+  if (attendance.status === 'ON_LEAVE') {
+    throw new ApiError(400, `You are on approved leave on ${attendance.date}. Check-out is closed for that day.`);
   }
 
   const schedule = await resolveEmployeeScheduleForDate(employee._id, attendance.date, companyId);
@@ -378,9 +397,11 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Your account is not linked to an employee profile.');
   }
 
-  const company = await Company.findById(companyId).select('timezone defaultTimezone').lean();
+  const company = await Company.findById(companyId);
   const timezone = company?.defaultTimezone || company?.timezone || 'Asia/Karachi';
   const nowLocal = companyLocalParts(new Date(), timezone);
+  const todayKey = `${nowLocal.year}-${String(nowLocal.month).padStart(2, '0')}-${String(nowLocal.day).padStart(2, '0')}`;
+  await flagPastOpenPunches(companyId, todayKey);
 
   const month = req.query.month !== undefined ? Number(req.query.month) : nowLocal.month;
   const year = req.query.year !== undefined ? Number(req.query.year) : nowLocal.year;
@@ -427,6 +448,7 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
       : Promise.resolve(null),
   ]);
 
+  const holidaySet = await holidaySetForRange(company, startDate, endDate);
   const attendanceByDate = new Map(records.map((record) => [record.date, record]));
   const rosterByDate = new Map(rosters.map((roster) => [roster.date, roster]));
   const employeeOffDays = Array.isArray(employee.weeklyOffDaysOverride) && employee.weeklyOffDaysOverride.length > 0
@@ -441,12 +463,9 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
     return (employeeOffDays ?? shiftOffDays).includes(weekday);
   };
 
-  const hasMonthActivity = records.length > 0 || leaves.length > 0;
   const days = [];
 
   for (let day = 1; day <= lastDay; day += 1) {
-    if (!hasMonthActivity) break;
-
     const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const record = attendanceByDate.get(date);
     const leave = leaves.find((item) => leaveCoversDate(item, date));
@@ -454,18 +473,26 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
     const isFuture = year > nowLocal.year
       || (year === nowLocal.year && month > nowLocal.month)
       || (year === nowLocal.year && month === nowLocal.month && day > nowLocal.day);
+    const isToday = year === nowLocal.year && month === nowLocal.month && day === nowLocal.day;
 
     const joinKey = calendarDateKey(employee.dateOfJoining || employee.joiningDate);
     const exitKey = calendarDateKey(employee.lastWorkingDate);
     if (joinKey && date < joinKey) continue;
     if (exitKey && date > exitKey) continue;
 
+    const holiday = holidaySet.has(date);
     let status;
     if (leave && (!leave.dayType || leave.dayType === 'FULL')) status = 'LEAVE';
-    else if (record) status = normalizeAttendanceStatus(record.status);
-    else if (weeklyOff) status = 'WEEKLY_OFF';
-    else if (leave) status = 'LEAVE';
+    else if (record) {
+      status = normalizeAttendanceStatus(record.status);
+      if (isOpenPastPunch(record, date, todayKey) && !['LEAVE', 'WEEKLY_OFF', 'HOLIDAY'].includes(status)) {
+        status = 'ABSENT';
+      }
+    } else if (weeklyOff) status = 'WEEKLY_OFF';
+    else if (holiday) status = 'HOLIDAY';
+    else if (leave) status = isFuture ? 'UPCOMING' : 'HALF_DAY_LEAVE';
     else if (isFuture) status = 'UPCOMING';
+    else if (isToday) status = 'NOT_MARKED';
     else status = 'ABSENT';
 
     const workedMinutes = Number(record?.totalWorkingMinutes || 0);
@@ -481,9 +508,10 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
       workedMinutes,
       workedHours: minutesToHours(workedMinutes),
       isLate: Number(record?.lateMinutes || 0) > 0 || status === 'LATE',
-      isHalfDay: status === 'HALF_DAY',
-      locationMode: record?.locationMode || (status === 'LEAVE' || status === 'WEEKLY_OFF' || status === 'UPCOMING' || status === 'ABSENT' ? null : 'ON_SITE'),
-      source: record ? 'SELF_PUNCH' : (leave ? 'LEAVE' : weeklyOff ? 'WEEKLY_OFF' : null),
+      isHalfDay: status === 'HALF_DAY' || status === 'HALF_DAY_LEAVE',
+      dayType: leave?.dayType || (status === 'LEAVE' ? 'FULL' : null),
+      locationMode: record?.locationMode || (['LEAVE', 'HALF_DAY_LEAVE', 'WEEKLY_OFF', 'HOLIDAY', 'UPCOMING', 'ABSENT', 'NOT_MARKED'].includes(status) ? null : 'ON_SITE'),
+      source: record ? 'SELF_PUNCH' : (leave ? 'LEAVE' : weeklyOff ? 'WEEKLY_OFF' : holiday ? 'HOLIDAY' : null),
       leaveType: leave?.leaveTypeId
         ? {
             name: leave.leaveTypeId.name,
@@ -524,7 +552,8 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
           name: `${employee.firstName || ''} ${employee.lastName || ''}`.trim(),
         },
         summary: {
-          totalWorkingDays: days.filter((day) => !['WEEKLY_OFF', 'UPCOMING'].includes(day.status)).length,
+          totalWorkingDays: days.filter((day) => !['WEEKLY_OFF', 'HOLIDAY', 'UPCOMING', 'NOT_MARKED'].includes(day.status)).length,
+          holidayDays: days.filter((day) => day.status === 'HOLIDAY').length,
           presentOnTimeDays,
           lateDays,
           totalLateMinutes,
@@ -596,6 +625,9 @@ export const getAttendanceRecords = asyncHandler(async (req, res) => {
   if (requiresReview !== undefined) filter.requiresReview = requiresReview === 'true';
   if (month) filter.date = { $regex: `^${month}` };
 
+  const ledgerCompany = await Company.findById(Array.isArray(companyId) ? companyId : companyId).select('timezone defaultTimezone').lean();
+  await flagPastOpenPunches(filter.companyId, companyTodayIso(ledgerCompany));
+
   // strictPopulate: false crash hone se rokta hai
   const records = await AttendanceRecord.find(filter)
     .populate({
@@ -620,10 +652,98 @@ export const getAttendanceRecords = asyncHandler(async (req, res) => {
     return plain;
   }));
 
+  const includeMissing = ['1', 'true'].includes(String(req.query.includeMissing || ''));
+  const responseRows = includeMissing && /^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))
+    ? await appendUnmarkedAttendanceRows({
+      companyId: filter.companyId,
+      date: String(date),
+      employeeId: filter.employeeId,
+      records: readableRecords,
+    })
+    : readableRecords;
+
   return res.status(200).json(
-    new ApiResponse(200, readableRecords, 'Attendance records retrieved successfully.')
+    new ApiResponse(200, responseRows, 'Attendance records retrieved successfully.')
   );
 });
+
+async function appendUnmarkedAttendanceRows({ companyId, date, employeeId, records }) {
+  const company = await Company.findById(Array.isArray(companyId?.$in) ? companyId.$in[0] : companyId);
+  const today = companyTodayIso(company);
+  if (date > today) return records;
+  const holidays = await holidaySetForRange(company, date, date);
+
+  const employeeFilter = { companyId };
+  if (employeeId) employeeFilter._id = employeeId;
+  const employees = await Employee.find(employeeFilter)
+    .select('firstName lastName employeeId department designation email shiftId dateOfJoining joiningDate lastWorkingDate employmentStatus')
+    .lean();
+
+  const marked = new Set(records.map((record) => String(record.employeeId?._id || record.employeeId)));
+  const missingEmployees = employees.filter((employee) => {
+    if (marked.has(String(employee._id))) return false;
+    const joinKey = calendarDateKey(employee.dateOfJoining || employee.joiningDate);
+    const exitKey = calendarDateKey(employee.lastWorkingDate);
+    if (joinKey && date < joinKey) return false;
+    if (exitKey && date > exitKey) return false;
+    if (['TERMINATED', 'RESIGNED'].includes(employee.employmentStatus) && !exitKey) return false;
+    return true;
+  });
+  if (missingEmployees.length === 0) return records;
+
+  const missingIds = missingEmployees.map((employee) => employee._id);
+  const dayStart = new Date(`${date}T00:00:00.000Z`);
+  const dayEnd = new Date(`${date}T23:59:59.999Z`);
+  const [leaves, rosters, shifts] = await Promise.all([
+    LeaveRequest.find({
+      companyId,
+      employeeId: { $in: missingIds },
+      status: 'APPROVED',
+      startDate: { $lte: dayEnd },
+      endDate: { $gte: dayStart },
+    }).select('employeeId dayType').lean(),
+    ShiftRoster.find({ companyId, employeeId: { $in: missingIds }, date }).select('employeeId isDayOff').lean(),
+    ShiftTemplate.find({
+      companyId,
+      _id: { $in: missingEmployees.map((employee) => employee.shiftId).filter(Boolean) },
+    }).select('weeklyOffDays').lean(),
+  ]);
+
+  const leaveByEmployee = new Map(leaves.map((leave) => [String(leave.employeeId), leave]));
+  const rosterByEmployee = new Map(rosters.map((roster) => [String(roster.employeeId), roster]));
+  const shiftById = new Map(shifts.map((shift) => [String(shift._id), shift]));
+  const weekday = new Date(`${date}T00:00:00.000Z`).getUTCDay();
+
+  const unmarked = missingEmployees.map((employee) => {
+    const leave = leaveByEmployee.get(String(employee._id));
+    const roster = rosterByEmployee.get(String(employee._id));
+    const shiftOffDays = Array.isArray(shiftById.get(String(employee.shiftId))?.weeklyOffDays)
+      ? shiftById.get(String(employee.shiftId)).weeklyOffDays
+      : [];
+    const weeklyOff = roster ? Boolean(roster.isDayOff) : shiftOffDays.includes(weekday);
+    let status = 'ABSENT';
+    if (leave && (!leave.dayType || leave.dayType === 'FULL')) status = 'ON_LEAVE';
+    else if (weeklyOff) status = 'WEEKLY_OFF';
+    else if (holidays.has(date)) status = 'HOLIDAY';
+    else if (leave) status = 'HALF_DAY_LEAVE';
+    else if (date === today) status = 'NOT_MARKED';
+
+    return {
+      _id: `unmarked-${employee._id}-${date}`,
+      date,
+      employeeId: employee,
+      checkInTime: null,
+      checkOutTime: null,
+      status,
+      dayType: leave?.dayType || null,
+      synthetic: true,
+      source: 'NO_PUNCH',
+      checkInMethod: null,
+    };
+  });
+
+  return [...records, ...unmarked];
+}
 
 /**
  * @desc    Review/Flag Missing Checkouts (For End-of-Day HR Review)
@@ -635,17 +755,17 @@ export const flagMissingCheckouts = asyncHandler(async (req, res) => {
   const timezone = companyTimeZone(company);
 
   const { date } = req.body;
-  const targetDate = date || DateTime.now().setZone(timezone).minus({ days: 1 }).toFormat('yyyy-MM-dd');
+  const today = DateTime.now().setZone(timezone).toFormat('yyyy-MM-dd');
+  const targetDate = date || today;
+  const dateFilter = date ? date : { $lt: today };
 
-  // Update records with missing checkouts
   const result = await AttendanceRecord.updateMany(
     {
       companyId,
-      date: targetDate,
+      date: dateFilter,
       checkOutTime: null,
       checkInTime: { $ne: null },
-      status: { $nin: ['ON_LEAVE', 'WEEKLY_OFF'] },
-      requiresReview: false,
+      status: { $nin: ['ON_LEAVE', 'WEEKLY_OFF', 'MISSING_CHECKOUT'] },
     },
     {
       $set: {

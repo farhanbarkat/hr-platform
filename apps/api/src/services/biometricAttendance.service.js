@@ -3,7 +3,7 @@ import { AttendanceRecord } from '../models/attendance.model.js';
 import { Company } from '../models/company.model.js';
 import { Employee } from '../models/employee.model.js';
 import { ApiError } from '../utils/ApiError.js';
-import { calculateAttendanceRecord, calculateCheckIn, evaluateCheckInWindow } from './attendanceCalculations.js';
+import { attendanceDateForPunch, calculateAttendanceRecord, calculateCheckIn, evaluateCheckInWindow } from './attendanceCalculations.js';
 import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { uploadCertificateFile } from './storage.service.js';
 import { NotificationService } from './notification.service.js';
@@ -66,14 +66,25 @@ export async function recordBiometricCheckIn({
   const companyId = company._id;
   const attendanceConfig = attendanceConfigFor(company);
   const scheduleDate = calculateCheckIn({ checkInTime: punchedAt, config: attendanceConfig });
-  const schedule = await resolveEmployeeScheduleForDate(employee._id, scheduleDate.dateStr, companyId);
-  const shiftConfig = {
+  let schedule = await resolveEmployeeScheduleForDate(employee._id, scheduleDate.dateStr, companyId);
+  let shiftConfig = {
     ...attendanceConfig,
     shiftStart: schedule?.startTime || attendanceConfig.shiftStart,
     shiftEnd: schedule?.endTime || attendanceConfig.shiftEnd,
     gracePeriodMinutes: schedule?.graceMinutes ?? attendanceConfig.gracePeriodMinutes,
     isFlexibleTiming: Boolean(schedule?.isFlexibleTiming || attendanceConfig.isFlexibleTiming),
   };
+  const overnightDate = attendanceDateForPunch({ punchTime: punchedAt, config: shiftConfig });
+  if (overnightDate && overnightDate !== scheduleDate.dateStr) {
+    schedule = await resolveEmployeeScheduleForDate(employee._id, overnightDate, companyId);
+    shiftConfig = {
+      ...attendanceConfig,
+      shiftStart: schedule?.startTime || attendanceConfig.shiftStart,
+      shiftEnd: schedule?.endTime || attendanceConfig.shiftEnd,
+      gracePeriodMinutes: schedule?.graceMinutes ?? attendanceConfig.gracePeriodMinutes,
+      isFlexibleTiming: Boolean(schedule?.isFlexibleTiming || attendanceConfig.isFlexibleTiming),
+    };
+  }
   const scheduledMetrics = calculateCheckIn({
     checkInTime: punchedAt,
     config: shiftConfig,
@@ -82,9 +93,11 @@ export async function recordBiometricCheckIn({
   if (!window.allowed) {
     throw new ApiError(400, window.message);
   }
-  const dateStr = scheduledMetrics.dateStr;
+  const dateStr = attendanceDateForPunch({ punchTime: punchedAt, config: shiftConfig }) || scheduledMetrics.dateStr;
   await guardEmployeeCanPunch(employee, dateStr, company);
   await assertNotOnFullDayLeave(companyId, employee._id, dateStr);
+  const { assertPayrollMonthUnlocked } = await import('./payrollLock.service.js');
+  await assertPayrollMonthUnlocked(companyId, dateStr);
   const existing = await AttendanceRecord.findOne({ companyId, employeeId: employee._id, date: dateStr });
   if (existing) {
     if (skipIfDuplicate) return { record: existing, skipped: true, action: 'IN' };
@@ -140,7 +153,6 @@ export async function recordBiometricCheckOut({
   const companyId = company._id;
   const attendanceConfig = attendanceConfigFor(company);
   const { dateStr } = calculateCheckIn({ checkInTime: punchedAt, config: attendanceConfig });
-  await guardEmployeeCanPunch(employee, dateStr, company);
   let attendance = await AttendanceRecord.findOne({ companyId, employeeId: employee._id, date: dateStr });
   if (!attendance || attendance.checkOutTime) {
     const previous = DateTime.fromISO(dateStr, { zone: 'utc' }).minus({ days: 1 }).toFormat('yyyy-MM-dd');
@@ -160,6 +172,13 @@ export async function recordBiometricCheckOut({
   if (attendance.checkOutTime) {
     if (skipIfDuplicate) return { record: attendance, skipped: true, action: 'OUT' };
     throw new ApiError(409, `Already checked out at ${attendance.checkOutTime.toISOString()}.`);
+  }
+  await guardEmployeeCanPunch(employee, attendance.date, company);
+  await assertNotOnFullDayLeave(companyId, employee._id, attendance.date);
+  const { assertPayrollMonthUnlocked } = await import('./payrollLock.service.js');
+  await assertPayrollMonthUnlocked(companyId, attendance.date);
+  if (attendance.status === 'ON_LEAVE') {
+    throw new ApiError(400, `This employee is on approved leave on ${attendance.date}. Check-out is closed for that day.`);
   }
   if (punchedAt <= attendance.checkInTime) {
     if (skipIfDuplicate) return { record: attendance, skipped: true, action: 'OUT' };

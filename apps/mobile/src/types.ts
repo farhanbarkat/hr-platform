@@ -10,6 +10,8 @@ export type SessionUser = {
   name?: string;
   email: string;
   role: string;
+  mustChangePassword?: boolean;
+  profileComplete?: boolean;
   permissions?: string[];
   company?: {
     name?: string;
@@ -41,6 +43,7 @@ export type AttendanceRecord = {
     code?: string;
     isPaid?: boolean;
   } | null;
+  dayType?: string | null;
 };
 
 export type MyAttendanceSummary = {
@@ -103,6 +106,7 @@ export type EssDashboard = {
     presentDays: number;
     absentDays: number;
     lateDays: number;
+    leaveDays?: number;
     halfDays: number;
     currentMonthRecords: AttendanceRecord[];
   };

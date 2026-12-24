@@ -123,13 +123,13 @@ export default function AttendanceKiosk() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold text-[#171717]">Fingerprint Attendance</h1>
-        <p className="mt-1 text-sm text-[#4D4D4D]">
+        <h1 className="text-xl font-semibold text-[#101828]">Fingerprint Attendance</h1>
+        <p className="mt-1 text-sm text-[#475467]">
           Laptop attendance uses a SecuGen USB reader and stores the captured finger image with the punch.
         </p>
       </div>
 
-      <div className={`rounded-lg border p-4 text-sm ${readerReady ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#0F766E]' : 'border-[#F7D4D6] bg-[#FFF5F5] text-[#171717]'}`}>
+      <div className={`rounded-lg border p-4 text-sm ${readerReady ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#0F766E]' : 'border-[#F7D4D6] bg-[#FFF5F5] text-[#101828]'}`}>
         <div className="font-semibold">{readerReady ? 'Reader ready' : 'Reader setup required'}</div>
         <p className="mt-1">{readerMessage}</p>
         <div className="mt-3 flex flex-wrap gap-3 text-xs font-semibold">
@@ -140,19 +140,19 @@ export default function AttendanceKiosk() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
-        <div className="rounded-lg border border-[#EBEBEB] bg-white p-4">
+        <div className="rounded-lg border border-[#E4E7EC] bg-white p-4">
           {canMarkOthers ? (
             <div className="mb-3 flex gap-2">
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search name or code"
-                className="w-full rounded border border-[#EBEBEB] px-3 py-2 text-sm"
+                className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-sm"
               />
               <button
                 type="button"
                 onClick={() => loadEmployees().catch((err) => setError(err.message))}
-                className="rounded bg-[#171717] px-3 py-2 text-xs font-semibold text-white"
+                className="rounded bg-[#101828] px-3 py-2 text-xs font-semibold text-white"
               >
                 Find
               </button>
@@ -165,11 +165,11 @@ export default function AttendanceKiosk() {
                 type="button"
                 onClick={() => setSelectedId(employee._id)}
                 className={`w-full rounded px-3 py-2 text-left text-sm ${
-                  String(selectedId) === String(employee._id) ? 'bg-[#F2F2F2] font-semibold' : 'hover:bg-[#FAFAFA]'
+                  String(selectedId) === String(employee._id) ? 'bg-[#F2F4F7] font-semibold' : 'hover:bg-[#F8FAFC]'
                 }`}
               >
                 <div>{employee.firstName} {employee.lastName}</div>
-                <div className="font-mono text-[11px] text-[#4D4D4D]">
+                <div className="font-mono text-[11px] text-[#475467]">
                   {employee.employeeId} · {employee.enrolledFingers ? 'Finger enrolled' : 'No finger enrolled'}
                 </div>
               </button>
@@ -177,34 +177,34 @@ export default function AttendanceKiosk() {
           </div>
         </div>
 
-        <div className="rounded-lg border border-[#EBEBEB] bg-white p-5">
-          <div className="text-sm font-semibold text-[#171717]">
+        <div className="rounded-lg border border-[#E4E7EC] bg-white p-5">
+          <div className="text-sm font-semibold text-[#101828]">
             {selected ? `${selected.firstName} ${selected.lastName || ''}` : 'Select an employee'}
           </div>
-          <div className="mt-1 font-mono text-xs text-[#4D4D4D]">
+          <div className="mt-1 font-mono text-xs text-[#475467]">
             {selected?.employeeId || 'Employee code is the gate-device PIN'}
           </div>
 
           {preview ? (
-            <img src={preview} alt="Captured fingerprint" className="mt-4 h-40 rounded border border-[#EBEBEB] bg-black object-contain" />
+            <img src={preview} alt="Captured fingerprint" className="mt-4 h-40 rounded border border-[#E4E7EC] bg-black object-contain" />
           ) : (
-            <div className="mt-4 flex h-40 items-center justify-center rounded border border-dashed border-[#EBEBEB] text-xs text-[#4D4D4D]">
+            <div className="mt-4 flex h-40 items-center justify-center rounded border border-dashed border-[#E4E7EC] text-xs text-[#475467]">
               Finger image appears here after a scan
             </div>
           )}
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" disabled={busy || !selected} onClick={() => punch('IN')} className="rounded bg-[#171717] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+            <button type="button" disabled={busy || !selected} onClick={() => punch('IN')} className="rounded bg-[#101828] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
               Check in
             </button>
-            <button type="button" disabled={busy || !selected} onClick={() => punch('OUT')} className="rounded border border-[#171717] px-4 py-2 text-xs font-semibold text-[#171717] disabled:opacity-50">
+            <button type="button" disabled={busy || !selected} onClick={() => punch('OUT')} className="rounded border border-[#101828] px-4 py-2 text-xs font-semibold text-[#101828] disabled:opacity-50">
               Check out
             </button>
-            <button type="button" disabled={busy || !selected} onClick={() => punch('AUTO')} className="rounded border border-[#EBEBEB] px-4 py-2 text-xs font-semibold text-[#171717] disabled:opacity-50">
+            <button type="button" disabled={busy || !selected} onClick={() => punch('AUTO')} className="rounded border border-[#E4E7EC] px-4 py-2 text-xs font-semibold text-[#101828] disabled:opacity-50">
               Auto punch
             </button>
             {canEnroll ? (
-              <button type="button" disabled={busy || !selected} onClick={enroll} className="rounded border border-[#EBEBEB] px-4 py-2 text-xs font-semibold text-[#171717] disabled:opacity-50">
+              <button type="button" disabled={busy || !selected} onClick={enroll} className="rounded border border-[#E4E7EC] px-4 py-2 text-xs font-semibold text-[#101828] disabled:opacity-50">
                 Enroll finger
               </button>
             ) : null}

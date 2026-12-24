@@ -30,11 +30,11 @@ const ROLE_OPTIONS = [
   { value: 'HELPDESK', label: 'Helpdesk' },
 ];
 
-const label = 'block text-xs font-semibold text-[#171717]';
+const label = 'block text-xs font-semibold text-[#101828]';
 const input = (err) =>
-  `mt-1 w-full rounded border p-2 text-sm outline-none focus:border-[#0070F3] ${err ? 'border-red-400 bg-red-50' : 'border-[#EBEBEB] bg-white'}`;
+  `mt-1 w-full rounded border p-2 text-sm outline-none focus:border-[#1570EF] ${err ? 'border-red-400 bg-red-50' : 'border-[#E4E7EC] bg-white'}`;
 const chip = (on) =>
-  `rounded-full border px-3 py-1 text-xs font-semibold transition ${on ? 'border-[#0070F3] bg-[#0070F3] text-white' : 'border-[#EBEBEB] bg-white text-[#171717] hover:border-[#0070F3]'}`;
+  `rounded-full border px-3 py-1 text-xs font-semibold transition ${on ? 'border-[#1570EF] bg-[#1570EF] text-white' : 'border-[#E4E7EC] bg-white text-[#101828] hover:border-[#1570EF]'}`;
 
 const blankInvite = () => ({ firstName: '', lastName: '', email: '', role: 'HR', departmentId: '', designation: '', salaryTypeId: '', basicSalary: '' });
 
@@ -69,7 +69,7 @@ function ChipPicker({ presets, selected, onChange, placeholder, error }) {
           placeholder={placeholder}
           className={`${input(false)} mt-0`}
         />
-        <button type="button" onClick={add} className="rounded border border-[#EBEBEB] px-3 text-xs font-bold">Add</button>
+        <button type="button" onClick={add} className="rounded border border-[#E4E7EC] px-3 text-xs font-bold">Add</button>
       </div>
       <FieldError message={error} />
     </div>
@@ -243,7 +243,7 @@ export default function OnboardingWizard() {
 
   if (!state || !identity || !payroll) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] text-xs font-mono text-[#0070F3]">
+      <div className="auth-screen flex min-h-screen items-center justify-center bg-[#F4F7FB] text-sm text-[#475467]">
         {error || 'Loading your workspace setup...'}
       </div>
     );
@@ -260,21 +260,21 @@ export default function OnboardingWizard() {
   const setInvite = (index, patch) => setInvites((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] px-4 py-8 text-[#171717]">
+    <div className="auth-screen min-h-screen bg-[#F4F7FB] px-4 py-8 text-[#101828]">
       <div className="mx-auto max-w-4xl">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
-            <span className="text-[10px] font-mono uppercase tracking-widest text-[#4D4D4D]">
+            <span className="text-[10px] font-mono uppercase tracking-widest text-[#475467]">
               {state.isSetupComplete ? 'Workspace settings' : 'Set up your workspace'} · {identity.name}
             </span>
             <h1 className="mt-1 text-2xl font-bold">{STEPS[step - 1].title}</h1>
-            <p className="text-sm text-[#4D4D4D]">{STEPS[step - 1].blurb}</p>
+            <p className="text-sm text-[#475467]">{STEPS[step - 1].blurb}</p>
           </div>
           <div className="flex flex-col items-end gap-1 text-xs">
             {state.isSetupComplete && (
-              <button type="button" onClick={() => navigate('/company-admin/overview')} className="font-semibold text-[#0070F3] underline">Back to dashboard</button>
+              <button type="button" onClick={() => navigate('/company-admin/overview')} className="font-semibold text-[#1570EF] underline">Back to dashboard</button>
             )}
-            <button type="button" onClick={logout} className="text-[#4D4D4D] underline">Sign out</button>
+            <button type="button" onClick={logout} className="text-[#475467] underline">Sign out</button>
           </div>
         </div>
 
@@ -289,10 +289,10 @@ export default function OnboardingWizard() {
                   disabled={!reachable}
                   onClick={() => { setStep(n); setError(''); setErrors({}); setNotice(''); }}
                   className={`w-full rounded-lg border p-3 text-left text-xs transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                    n === step ? 'border-[#0070F3] bg-white shadow-sm' : 'border-[#EBEBEB] bg-white'
+                    n === step ? 'border-[#1570EF] bg-white shadow-sm' : 'border-[#E4E7EC] bg-white'
                   }`}
                 >
-                  <span className={`mb-1 inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${stepDone[i] ? 'bg-green-600 text-white' : n === step ? 'bg-[#0070F3] text-white' : 'bg-[#EBEBEB]'}`}>
+                  <span className={`mb-1 inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${stepDone[i] ? 'bg-green-600 text-white' : n === step ? 'bg-[#1570EF] text-white' : 'bg-[#E4E7EC]'}`}>
                     {stepDone[i] ? '✓' : n}
                   </span>
                   <span className="block font-semibold">{s.title}</span>
@@ -301,18 +301,18 @@ export default function OnboardingWizard() {
             );
           })}
         </ol>
-        <div className="mb-6 h-1.5 overflow-hidden rounded-full bg-[#EBEBEB]" aria-label={`${progress}% complete`}>
-          <div className="h-full bg-[#0070F3] transition-all" style={{ width: `${progress}%` }} />
+        <div className="mb-6 h-1.5 overflow-hidden rounded-full bg-[#E4E7EC]" aria-label={`${progress}% complete`}>
+          <div className="h-full bg-[#1570EF] transition-all" style={{ width: `${progress}%` }} />
         </div>
 
         {error && <div role="alert" className="mb-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
         {notice && <div role="status" className="mb-4 rounded border border-green-200 bg-green-50 p-3 text-sm text-green-800">{notice}</div>}
 
-        <div className="space-y-6 rounded-lg border border-[#EBEBEB] bg-white p-6 shadow-sm">
+        <div className="space-y-6 rounded-lg border border-[#E4E7EC] bg-white p-6 shadow-sm">
           {step === 1 && (
             <>
               <div className="flex items-center gap-4">
-                <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-lg border border-[#EBEBEB] bg-[#FAFAFA]">
+                <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-lg border border-[#E4E7EC] bg-[#F8FAFC]">
                   {identity.logo ? <img src={identity.logo} alt="Company logo" className="h-full w-full object-contain" /> : <span className="text-[10px] text-[#666666]">No logo</span>}
                 </div>
                 <label className={label}>
@@ -357,9 +357,9 @@ export default function OnboardingWizard() {
               <div>
                 <span className={label}>Working days <span className="text-red-600">*</span></span>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <button type="button" className="rounded border border-[#EBEBEB] px-2 py-1 text-[11px] font-semibold" onClick={() => setIdentity({ ...identity, workingDays: [1, 2, 3, 4, 5] })}>Mon–Fri</button>
-                  <button type="button" className="rounded border border-[#EBEBEB] px-2 py-1 text-[11px] font-semibold" onClick={() => setIdentity({ ...identity, workingDays: [1, 2, 3, 4, 5, 6] })}>Mon–Sat</button>
-                  <span className="mx-1 h-4 w-px bg-[#EBEBEB]" />
+                  <button type="button" className="rounded border border-[#E4E7EC] px-2 py-1 text-[11px] font-semibold" onClick={() => setIdentity({ ...identity, workingDays: [1, 2, 3, 4, 5] })}>Mon–Fri</button>
+                  <button type="button" className="rounded border border-[#E4E7EC] px-2 py-1 text-[11px] font-semibold" onClick={() => setIdentity({ ...identity, workingDays: [1, 2, 3, 4, 5, 6] })}>Mon–Sat</button>
+                  <span className="mx-1 h-4 w-px bg-[#E4E7EC]" />
                   {DAYS.map((d) => (
                     <button key={d.value} type="button" onClick={() => toggleDay(d.value)} className={chip(identity.workingDays.includes(d.value))} aria-pressed={identity.workingDays.includes(d.value)}>
                       {d.label}
@@ -382,7 +382,7 @@ export default function OnboardingWizard() {
                 </label>
               </div>
 
-              <details className="rounded border border-[#EBEBEB] p-4" open={!!identity.office.latitude}>
+              <details className="rounded border border-[#E4E7EC] p-4" open={!!identity.office.latitude}>
                 <summary className="cursor-pointer text-sm font-semibold">Office location for attendance check-in (optional)</summary>
                 <div className="mt-3 grid gap-3 sm:grid-cols-4">
                   <input placeholder="Office name" value={identity.office.name} onChange={(e) => setIdentity({ ...identity, office: { ...identity.office, name: e.target.value } })} className={`${input(false)} sm:col-span-2`} />
@@ -390,10 +390,10 @@ export default function OnboardingWizard() {
                   <input type="number" placeholder="Longitude" value={identity.office.longitude} onChange={(e) => setIdentity({ ...identity, office: { ...identity.office, longitude: e.target.value } })} className={input(errors.office)} />
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-4">
-                  <button type="button" onClick={useMyLocation} className="rounded border border-[#0070F3] px-3 py-1.5 text-xs font-semibold text-[#0070F3]">Use my current location</button>
+                  <button type="button" onClick={useMyLocation} className="rounded border border-[#1570EF] px-3 py-1.5 text-xs font-semibold text-[#1570EF]">Use my current location</button>
                   <label className="flex-1 text-xs font-semibold">
                     Check-in radius: {identity.office.radius}m
-                    <input type="range" min="50" max="500" step="10" value={identity.office.radius} onChange={(e) => setIdentity({ ...identity, office: { ...identity.office, radius: Number(e.target.value) } })} className="mt-1 w-full accent-[#0070F3]" />
+                    <input type="range" min="50" max="500" step="10" value={identity.office.radius} onChange={(e) => setIdentity({ ...identity, office: { ...identity.office, radius: Number(e.target.value) } })} className="mt-1 w-full accent-[#1570EF]" />
                   </label>
                 </div>
                 <FieldError message={errors.office} />
@@ -405,12 +405,12 @@ export default function OnboardingWizard() {
             <>
               <section className="space-y-2">
                 <h2 className="text-sm font-bold">Departments</h2>
-                <p className="text-xs text-[#4D4D4D]">Pick the ones you have now. You can add, rename or deactivate departments later.</p>
+                <p className="text-xs text-[#475467]">Pick the ones you have now. You can add, rename or deactivate departments later.</p>
                 <ChipPicker presets={DEPARTMENT_PRESETS} selected={departments} onChange={setDepartments} placeholder="Add another department" error={errors.departments} />
               </section>
               <section className="space-y-2">
                 <h2 className="text-sm font-bold">Designations</h2>
-                <p className="text-xs text-[#4D4D4D]">Job titles you'll assign to people. These appear as options when you invite your team.</p>
+                <p className="text-xs text-[#475467]">Job titles you'll assign to people. These appear as options when you invite your team.</p>
                 <ChipPicker presets={DESIGNATION_PRESETS} selected={designations} onChange={setDesignations} placeholder="Add another designation" error={errors.designations} />
               </section>
             </>
@@ -421,7 +421,7 @@ export default function OnboardingWizard() {
               <section className="space-y-3">
                 <div>
                   <h2 className="text-sm font-bold">Salary types</h2>
-                  <p className="text-xs text-[#4D4D4D]">How people are paid. Each team member is assigned one.</p>
+                  <p className="text-xs text-[#475467]">How people are paid. Each team member is assigned one.</p>
                 </div>
                 {payroll.salaryTypes.map((t, i) => (
                   <div key={i} className="grid gap-2 sm:grid-cols-[1.4fr_1fr_1fr_1fr_28px]">
@@ -475,7 +475,7 @@ export default function OnboardingWizard() {
               <section className="space-y-3">
                 <div>
                   <h2 className="text-sm font-bold">Pay components</h2>
-                  <p className="text-xs text-[#4D4D4D]">Optional extras such as house rent or fuel. Leave this empty if your company does not pay allowances. Nothing here is added to an employee unless you enter it on their salary.</p>
+                  <p className="text-xs text-[#475467]">Optional extras such as house rent or fuel. Leave this empty if your company does not pay allowances. Nothing here is added to an employee unless you enter it on their salary.</p>
                 </div>
                 {payroll.allowances.map((a, i) => (
                   <div key={i} className="grid items-center gap-2 sm:grid-cols-[1.6fr_120px_120px_28px]">
@@ -495,7 +495,7 @@ export default function OnboardingWizard() {
                 <FieldError message={errors.allowances} />
               </section>
 
-              <section className="space-y-2 rounded border border-[#EBEBEB] bg-[#FAFAFA] p-4">
+              <section className="space-y-2 rounded border border-[#E4E7EC] bg-[#F8FAFC] p-4">
                 <h2 className="text-sm font-bold">Deductions</h2>
                 <label className="flex items-start gap-2 text-sm">
                   <input type="checkbox" className="mt-1" checked={payroll.deductAbsentDays} onChange={(e) => setPayroll({ ...payroll, deductAbsentDays: e.target.checked })} />
@@ -509,7 +509,7 @@ export default function OnboardingWizard() {
                     <span>Load the official {state.country} income-tax slabs so tax is deducted automatically</span>
                   </label>
                 )}
-                <p className="text-xs text-[#4D4D4D]">Approved loan and advance installments are always recovered from the next payroll.</p>
+                <p className="text-xs text-[#475467]">Approved loan and advance installments are always recovered from the next payroll.</p>
               </section>
             </>
           )}
@@ -519,11 +519,11 @@ export default function OnboardingWizard() {
               {state.team.length > 0 && (
                 <section>
                   <h2 className="mb-2 text-sm font-bold">Your team so far</h2>
-                  <ul className="divide-y divide-[#F0F0F0] rounded border border-[#EBEBEB] text-sm">
+                  <ul className="divide-y divide-[#F0F0F0] rounded border border-[#E4E7EC] text-sm">
                     {state.team.map((m) => (
                       <li key={m._id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                         <span><strong>{m.name}</strong> <span className="text-[#666666]">· {m.email}</span></span>
-                        <span className="text-xs text-[#4D4D4D]">
+                        <span className="text-xs text-[#475467]">
                           {m.role} · {m.designation}{m.department ? ` · ${m.department}` : ''} ·{' '}
                           <span className={m.status === 'active' ? 'text-green-700' : 'text-amber-700'}>
                             {m.status === 'active' ? (m.profileComplete ? 'Active' : 'Profile pending') : 'Invite sent'}
@@ -538,7 +538,7 @@ export default function OnboardingWizard() {
               <section className="space-y-3">
                 <div>
                   <h2 className="text-sm font-bold">Invite people</h2>
-                  <p className="text-xs text-[#4D4D4D]">
+                  <p className="text-xs text-[#475467]">
                     Each person gets an email to complete their profile and set a password. They appear in your Employee Directory right away.
                     {` Seats used count toward your ${state.maxEmployees}-employee plan.`}
                   </p>
@@ -546,7 +546,7 @@ export default function OnboardingWizard() {
                 {invites.map((row, i) => {
                   const result = inviteResults.find((r) => r.email === row.email && !r.ok);
                   return (
-                    <div key={i} className={`space-y-2 rounded border p-3 ${result ? 'border-red-300 bg-red-50' : 'border-[#EBEBEB]'}`}>
+                    <div key={i} className={`space-y-2 rounded border p-3 ${result ? 'border-red-300 bg-red-50' : 'border-[#E4E7EC]'}`}>
                       <div className="grid gap-2 sm:grid-cols-[1fr_1fr_1.4fr_130px_28px]">
                         <input value={row.firstName} onChange={(e) => setInvite(i, { firstName: e.target.value })} placeholder="First name" className={`${input(false)} mt-0`} />
                         <input value={row.lastName} onChange={(e) => setInvite(i, { lastName: e.target.value })} placeholder="Last name" className={`${input(false)} mt-0`} />
@@ -577,7 +577,7 @@ export default function OnboardingWizard() {
                 })}
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => setInvites([...invites, { ...blankInvite(), role: 'MANAGER' }])} className={chip(false)}>+ Add another person</button>
-                  <button type="button" disabled={saving} onClick={sendInvites} className="rounded bg-[#171717] px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+                  <button type="button" disabled={saving} onClick={sendInvites} className="rounded bg-[#101828] px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
                     {saving ? 'Sending...' : 'Send invites'}
                   </button>
                 </div>
@@ -586,15 +586,15 @@ export default function OnboardingWizard() {
             </>
           )}
 
-          <div className="flex items-center justify-between border-t border-[#F5F5F5] pt-4">
-            <button type="button" disabled={step === 1 || saving} onClick={() => setStep(step - 1)} className="rounded border border-[#EBEBEB] px-3 py-2 text-xs font-bold disabled:opacity-40">Back</button>
+          <div className="flex items-center justify-between border-t border-[#F2F4F7] pt-4">
+            <button type="button" disabled={step === 1 || saving} onClick={() => setStep(step - 1)} className="rounded border border-[#E4E7EC] px-3 py-2 text-xs font-bold disabled:opacity-40">Back</button>
             {step < 4 ? (
-              <button type="button" disabled={saving} onClick={saveCurrentStep} className="rounded bg-[#0070F3] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+              <button type="button" disabled={saving} onClick={saveCurrentStep} className="rounded bg-[#1570EF] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
                 {saving ? 'Saving...' : 'Save & continue'}
               </button>
             ) : (
               <div className="flex flex-col items-end gap-1">
-                <button type="button" disabled={saving || !(done.identity && done.structure && done.payroll)} onClick={finish} className="rounded bg-[#0070F3] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+                <button type="button" disabled={saving || !(done.identity && done.structure && done.payroll)} onClick={finish} className="rounded bg-[#1570EF] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
                   {state.isSetupComplete ? 'Done' : 'Finish setup & open dashboard'}
                 </button>
                 {!(done.identity && done.structure && done.payroll) && (

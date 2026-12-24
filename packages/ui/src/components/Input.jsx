@@ -18,7 +18,7 @@ export const Input = React.forwardRef(({
   return (
     <div className="w-full flex flex-col gap-1.5">
       {label && (
-        <label htmlFor={inputId} className="text-xs font-medium text-[#171717] tracking-wide">
+        <label htmlFor={inputId} className="text-xs font-medium text-[#101828] tracking-wide">
           {label}
         </label>
       )}
@@ -27,9 +27,9 @@ export const Input = React.forwardRef(({
         ref={ref}
         id={inputId}
         className={cn(
-          'w-full bg-white border border-[#EBEBEB] rounded-[6px] px-4 py-2.5 text-sm text-[#171717] placeholder-[#4D4D4D] transition-all',
-          'focus:outline-none focus:border-[#0070F3] focus:ring-[3px] focus:ring-[#0070F3]/15',
-          'disabled:bg-[#FAFAFA] disabled:text-[#4D4D4D] disabled:cursor-not-allowed',
+          'w-full bg-white border border-[#E4E7EC] rounded-[6px] px-4 py-2.5 text-sm text-[#101828] placeholder-[#475467] transition-all',
+          'focus:outline-none focus:border-[#1570EF] focus:ring-[3px] focus:ring-[#1570EF]/15',
+          'disabled:bg-[#F8FAFC] disabled:text-[#475467] disabled:cursor-not-allowed',
           isNumeric && 'font-mono text-right',
           error && 'border-[#EE0000] focus:border-[#EE0000] focus:ring-[#EE0000]/15',
           className
@@ -42,7 +42,7 @@ export const Input = React.forwardRef(({
       {error ? (
         <p className="text-xs text-[#EE0000] font-medium mt-0.5">{error}</p>
       ) : helperText ? (
-        <p className="text-xs text-[#4D4D4D] mt-0.5">{helperText}</p>
+        <p className="text-xs text-[#475467] mt-0.5">{helperText}</p>
       ) : null}
     </div>
   );
