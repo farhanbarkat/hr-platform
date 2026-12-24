@@ -15,6 +15,7 @@ export type SessionUser = {
   permissions?: string[];
   company?: {
     name?: string;
+    logo?: string;
     defaultTimezone?: string;
     timezone?: string;
     currency?: string;

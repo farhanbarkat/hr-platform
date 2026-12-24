@@ -405,8 +405,7 @@ export default function App() {
             path="roles-capabilities"
             element={(
               <ProtectedRoute
-                allowedRoles={['COMPANY_ADMIN', 'SUPER_ADMIN']}
-                requiredPermissions={[PERMISSIONS.COMPANY.CONFIGURE]}
+                requiredPermissions={[PERMISSIONS.COMPANY.MANAGE_ROLES]}
               >
                 <RoleCapabilityManager />
               </ProtectedRoute>

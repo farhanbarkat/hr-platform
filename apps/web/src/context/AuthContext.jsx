@@ -30,7 +30,7 @@ export const resolveHomeRoute = (user) => {
   }
 
   // Compile active permission strings
-  const permsList = Array.isArray(user.permissions) && user.permissions.length > 0
+  const permsList = Array.isArray(user.permissions)
     ? user.permissions
     : getDefaultPermissionsForRole(role);
 
@@ -87,7 +87,7 @@ export function AuthProvider({ children }) {
       const freshUser = payload.user || payload;
 
       if (freshUser) {
-        if (!Array.isArray(freshUser.permissions) || freshUser.permissions.length === 0) {
+        if (!Array.isArray(freshUser.permissions)) {
           freshUser.permissions = getDefaultPermissionsForRole(freshUser.role);
         }
         setUser(freshUser);
@@ -114,7 +114,7 @@ export function AuthProvider({ children }) {
       const freshUser = payload.user || payload;
 
       if (freshUser) {
-        if (!Array.isArray(freshUser.permissions) || freshUser.permissions.length === 0) {
+        if (!Array.isArray(freshUser.permissions)) {
           freshUser.permissions = getDefaultPermissionsForRole(freshUser.role);
         }
         setUser(freshUser);
@@ -158,7 +158,7 @@ export function AuthProvider({ children }) {
         throw new Error('Malformed login response: Missing token or user object.');
       }
 
-      if (!Array.isArray(userData.permissions) || userData.permissions.length === 0) {
+      if (!Array.isArray(userData.permissions)) {
         userData.permissions = getDefaultPermissionsForRole(userData.role);
       }
 
@@ -213,7 +213,7 @@ export function AuthProvider({ children }) {
       let userData = payload.user;
 
       if (accessToken && userData) {
-        if (!Array.isArray(userData.permissions) || userData.permissions.length === 0) {
+        if (!Array.isArray(userData.permissions)) {
           userData.permissions = getDefaultPermissionsForRole(userData.role);
         }
 

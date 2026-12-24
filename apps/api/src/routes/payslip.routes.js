@@ -9,8 +9,10 @@ import {
   getDownloadUrl,
   getPayslip,
   explainPayslip,
+  reviewPayslip,
   updatePayslip,
 } from '../controllers/payslip.controller.js';
+import { requireAnyPermission } from '../middlewares/rbac.middleware.js';
 
 const router = Router();
 
@@ -26,6 +28,10 @@ router
   .route('/:payslipId/generate-pdf')
   .post(requirePermission(PERMISSIONS.PAYROLL.RUN), generatePdf);
 router.route('/:payslipId/download').get(getDownloadUrl);
+router.route('/:payslipId/review').post(
+  requireAnyPermission([PERMISSIONS.PAYROLL.APPROVE, PERMISSIONS.PAYROLL.RUN, PERMISSIONS.PAYROLL.UPDATE]),
+  reviewPayslip
+);
 router.route('/:payslipId').get(getPayslip);
 router
   .route('/:payslipId/explain')

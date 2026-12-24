@@ -1,8 +1,70 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import WorksiteMapPicker from './WorksiteMapPicker.jsx';
 
+const apiOrigin = () => (apiClient.defaults.baseURL || '').replace(/\/api\/v1\/?$/, '');
+const brandSrc = (url) => {
+  if (!url) return '';
+  if (/^https?:\/\//i.test(url) || String(url).startsWith('data:')) return url;
+  return `${apiOrigin()}${String(url).startsWith('/') ? url : `/${url}`}`;
+};
+
+const PREVIEW_SAMPLES = {
+  offerLetter: {
+    employeeName: 'Ayesha Khan',
+    designation: 'Operations Lead',
+    department: 'Operations',
+    joiningDate: 'January 5, 2027',
+    ctc: 'PKR 1,800,000',
+    reportingManager: 'Omar Siddiqui',
+    workLocation: 'Head office',
+  },
+  promotionLetter: {
+    employeeName: 'Ayesha Khan',
+    currentDesignation: 'Operations Specialist',
+    newDesignation: 'Operations Lead',
+    department: 'Operations',
+    effectiveDate: 'January 5, 2027',
+    newCtc: 'PKR 1,800,000',
+  },
+  resignationAcceptance: {
+    employeeName: 'Ayesha Khan',
+    designation: 'Operations Lead',
+    department: 'Operations',
+    resignationDate: 'December 1, 2026',
+    lastWorkingDate: 'December 31, 2026',
+  },
+  relievingLetter: {
+    employeeName: 'Ayesha Khan',
+    employeeCode: 'EMP-1042',
+    designation: 'Operations Lead',
+    department: 'Operations',
+    joiningDate: 'March 12, 2022',
+    lastWorkingDate: 'December 31, 2026',
+  },
+  experienceLetter: {
+    employeeName: 'Ayesha Khan',
+    employeeCode: 'EMP-1042',
+    designation: 'Operations Lead',
+    department: 'Operations',
+    joiningDate: 'March 12, 2022',
+    lastWorkingDate: 'December 31, 2026',
+  },
+  warningLetter: {
+    employeeName: 'Ayesha Khan',
+    designation: 'Operations Lead',
+    department: 'Operations',
+    incidentDetails: 'Repeated late arrival without notice',
+    correctiveAction: 'Arrive on time and notify the manager before a late start',
+    issueDate: 'December 25, 2026',
+  },
+};
+
 export default function OrganizationSettings() {
+  const { user } = useAuth();
+  const companyName = user?.company?.name || user?.companyName || 'Company';
+  const companyLogo = brandSrc(user?.company?.logo || '');
   const [activeTab, setActiveTab] = useState('templates'); // 'templates' | 'tax' | 'hours' | 'announcements' | 'location'
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -324,21 +386,16 @@ export default function OrganizationSettings() {
     try {
       setActionLoading(true);
       const res = await apiClient.post(`/letter-templates/${selectedType}/preview`, {
-        sampleData: {
-          employeeName: 'Farhan Akhtar',
-          designation: 'Senior Logistics Specialist',
-          companyName: 'Apex Logistics Ltd.',
-          effectiveDate: 'September 1, 2026',
-          basicSalary: 'PKR 125,000',
-          lastWorkingDate: 'September 30, 2026',
-        },
+        title: templateTitle || activeTemplate?.title,
+        bodyContent: editorRef.current?.innerHTML || activeTemplate?.bodyContent || '',
+        sampleData: PREVIEW_SAMPLES[selectedType] || {},
       });
       if (!res?.data) throw new Error('Access denied or data unavailable');
       const fileUrl = res.data?.data?.fileUrl || res.data?.data?.url;
-      if (fileUrl) window.open(fileUrl, '_blank');
-      else alert('PDF compiled. Review download stream.');
+      if (fileUrl) window.open(brandSrc(fileUrl), '_blank', 'noopener,noreferrer');
+      else setActionError('The letter PDF was not returned.');
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to preview PDF.');
+      setActionError(err.response?.data?.message || 'Failed to preview the letter PDF.');
     } finally {
       setActionLoading(false);
     }
@@ -1136,18 +1193,23 @@ export default function OrganizationSettings() {
             <div className="max-w-[850px] mx-auto bg-white min-h-[650px] rounded shadow-md border border-[#E4E7EC] p-8 md:p-12 transition-all">
               
               {/* Formal Letterhead Top Header */}
-              <div className="border-b-2 border-[#101828] pb-3 mb-6 flex justify-between items-end">
-                <div>
-                  <h2 className="text-xl font-serif font-bold text-[#101828] tracking-tight">
-                    {activeTemplate?.title || selectedType.toUpperCase()}
-                  </h2>
-                  <span className="text-[10px] font-mono text-[#475467] uppercase tracking-wider">
-                    Official Corporate Correspondence Enclave
-                  </span>
+              <div className="border-b-2 border-[#1570EF] pb-3 mb-6 flex justify-between items-end gap-4">
+                <div className="flex items-center gap-3">
+                  {companyLogo ? (
+                    <img src={companyLogo} alt="" className="h-12 w-12 rounded border border-[#E4E7EC] bg-white object-contain" />
+                  ) : null}
+                  <div>
+                    <h2 className="text-xl font-serif font-bold text-[#101828] tracking-tight">
+                      {companyName}
+                    </h2>
+                    <span className="text-[10px] font-mono text-[#475467] uppercase tracking-wider">
+                      {activeTemplate?.title || selectedType}
+                    </span>
+                  </div>
                 </div>
                 <div className="text-right text-[10px] font-mono text-[#475467]">
                   <div>Date: {new Date().toLocaleDateString()}</div>
-                  <div className="text-[#1570EF] font-semibold">Ref: CL-DOC-{selectedType.toUpperCase().slice(0, 4)}</div>
+                  <div className="text-[#1570EF] font-semibold">Official letter</div>
                 </div>
               </div>
 
@@ -1162,7 +1224,7 @@ export default function OrganizationSettings() {
 
               {/* Formal Letterhead Bottom Footer */}
               <div className="border-t border-[#E4E7EC] pt-4 mt-8 flex justify-between items-center text-[10px] font-mono text-[#475467]">
-                <span>Generated via Cloudlogic Enterprise Platform</span>
+                <span>{companyName} · Official correspondence</span>
                 <span>Page 1 of 1</span>
               </div>
             </div>
@@ -1185,7 +1247,7 @@ export default function OrganizationSettings() {
                   className="px-4 py-2 bg-white hover:bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono font-medium text-[#101828] flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
                 >
                   <span>👁</span>
-                  <span>Preview Rendered PDF</span>
+                  <span>Preview letter PDF</span>
                 </button>
                 <button
                   type="button"

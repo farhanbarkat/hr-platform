@@ -4,6 +4,16 @@ import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { rbacService } from '../services/rbac.service.js';
+import { isValidPermission } from '../config/permissions.js';
+
+const cleanPermissionList = (values, label) => {
+  const cleaned = [...new Set(values.map((value) => String(value || '').trim()).filter(Boolean))];
+  const invalid = cleaned.filter((permission) => permission === '*' || !isValidPermission(permission));
+  if (invalid.length) {
+    throw new ApiError(400, `${label} contains unknown permission(s): ${invalid.join(', ')}`);
+  }
+  return cleaned;
+};
 
 export const setEmployeeCapabilityOverride = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user.companyId;
@@ -26,9 +36,11 @@ export const setEmployeeCapabilityOverride = asyncHandler(async (req, res) => {
 
   if (jobTitle !== undefined && jobTitle.trim()) {
     employee.jobTitle = jobTitle.trim();
-    employee.designation = jobTitle.trim();
     await employee.save();
   }
+
+  const nextGranted = cleanPermissionList(grantedPermissions, 'grantedPermissions');
+  const nextRemoved = cleanPermissionList(removedPermissions, 'removedPermissions');
 
   // Upsert the override record with both granted and removed permissions
   const override = await RoleCapabilityOverride.findOneAndUpdate(
@@ -36,8 +48,8 @@ export const setEmployeeCapabilityOverride = asyncHandler(async (req, res) => {
     {
       companyId,
       employeeId,
-      grantedPermissions: [...new Set(grantedPermissions.map((p) => p.trim()))],
-      removedPermissions: [...new Set(removedPermissions.map((p) => p.trim()))],
+      grantedPermissions: nextGranted,
+      removedPermissions: nextRemoved,
       jobTitle: jobTitle || employee.jobTitle || '',
       reason: reason.trim(),
       updatedBy: req.user._id,

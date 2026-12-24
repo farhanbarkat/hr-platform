@@ -23,6 +23,7 @@ export const emptyHireForm = () => ({
   departmentId: '',
   managerId: '',
   role: 'EMPLOYEE',
+  customRoleId: '',
   shiftId: '',
   workMode: 'ON_SITE',
   allowRemoteAttendance: false,

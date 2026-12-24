@@ -2,12 +2,15 @@ import React, { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Card, EmptyState, ErrorNotice, Page, StatusPill } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
 import { ApiError, apiRequest } from '../../services/api';
 import { COLORS } from '../../theme';
 import type { Payslip } from '../../types';
 import { formatMoney, formatPeriod, readableStatus } from '../../utils/format';
 
 export default function PayrollScreen() {
+  const { user } = useAuth();
+  const companyName = user?.company?.name || 'Company';
   const [payslips, setPayslips] = useState<Payslip[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +41,7 @@ export default function PayrollScreen() {
       onRefresh={() => void loadPayslips()}
     >
       {error ? <ErrorNotice message={error} /> : null}
-      {payslips.length ? payslips.map((payslip) => <PayslipCard key={payslip._id} payslip={payslip} />) : !loading && !error ? (
+      {payslips.length ? payslips.map((payslip) => <PayslipCard key={payslip._id} payslip={payslip} companyName={companyName} />) : !loading && !error ? (
         <Card><EmptyState title="No payslips available" detail="Approved and paid payslips will appear here when published." /></Card>
       ) : null}
       {loading && !payslips.length ? (
@@ -54,11 +57,12 @@ export default function PayrollScreen() {
   );
 }
 
-function PayslipCard({ payslip }: { payslip: Payslip }) {
+function PayslipCard({ payslip, companyName }: { payslip: Payslip; companyName: string }) {
   return (
     <Card>
       <View style={styles.payslipHeader}>
         <View style={styles.payslipMeta}>
+          <Text style={styles.companyName}>{companyName}</Text>
           <Text style={styles.period}>{formatPeriod(payslip.period, payslip.payPeriodMonth, payslip.payPeriodYear)}</Text>
           <Text style={styles.description}>Net pay</Text>
         </View>
@@ -79,6 +83,14 @@ const styles = StyleSheet.create({
   payslipMeta: {
     flex: 1,
     flexShrink: 1,
+  },
+  companyName: {
+    color: COLORS.body,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    marginBottom: 4,
+    textTransform: 'uppercase',
   },
   period: {
     color: COLORS.ink,

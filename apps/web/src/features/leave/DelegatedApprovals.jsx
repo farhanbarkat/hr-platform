@@ -12,21 +12,30 @@ export default function DelegatedApprovals() {
   const [loans, setLoans] = useState([]);
   const [swaps, setSwaps] = useState([]);
   const [corrections, setCorrections] = useState([]);
-  const [employees, setEmployees] = useState([]);
+  const [overtime, setOvertime] = useState([]);
+  const [colleagues, setColleagues] = useState([]);
   const [feedback, setFeedback] = useState('');
+  const [feedbackTone, setFeedbackTone] = useState('error');
   const [form, setForm] = useState({ delegateEmployeeId: '', startDate: '', endDate: '', note: '' });
   const [saving, setSaving] = useState(false);
 
+  const showError = (err, fallback) => {
+    setFeedbackTone('error');
+    setFeedback(err.response?.data?.message || fallback);
+  };
+
   const load = async () => {
-    const [delegationRes, queueRes, expenseRes, loanRes, swapRes, correctionRes] = await Promise.all([
+    const [delegationRes, queueRes, expenseRes, loanRes, swapRes, correctionRes, overtimeRes] = await Promise.all([
       apiClient.get('/approval-delegations'),
       apiClient.get('/leaves/pending-approvals').catch(() => ({ data: { data: [] } })),
       apiClient.get('/expenses/queue?status=PENDING').catch(() => ({ data: { data: [] } })),
       apiClient.get('/loans?status=PENDING_MANAGER').catch(() => ({ data: { data: [] } })),
       apiClient.get('/shift-swaps?status=PENDING_MANAGER_APPROVAL').catch(() => ({ data: { data: [] } })),
       apiClient.get('/attendance/corrections?status=PENDING').catch(() => ({ data: { data: [] } })),
+      apiClient.get('/attendance/overtime/pending').catch(() => ({ data: { data: [] } })),
     ]);
     setCorrections(correctionRes.data?.data || []);
+    setOvertime(overtimeRes.data?.data || []);
     setExpenses((expenseRes.data?.data || []).filter((row) => ['PENDING', 'PENDING_MANAGER'].includes(row.status)));
     setLoans((loanRes.data?.data || []).filter((row) => row.status === 'PENDING_MANAGER'));
     setSwaps((swapRes.data?.data || []).filter((row) => row.status === 'PENDING_MANAGER_APPROVAL'));
@@ -37,11 +46,11 @@ export default function DelegatedApprovals() {
   };
 
   useEffect(() => {
-    load().catch((err) => setFeedback(err.response?.data?.message || 'Could not load delegated approvals.'));
-    apiClient.get('/employees?limit=200').then((res) => {
-      const raw = res.data?.data || res.data || [];
-      setEmployees(Array.isArray(raw) ? raw : raw.employees || []);
-    }).catch(() => setEmployees([]));
+    load().catch((err) => showError(err, 'Could not load delegated approvals.'));
+    apiClient.get('/approval-delegations/colleagues').then((res) => {
+      const raw = res.data?.data || [];
+      setColleagues(Array.isArray(raw) ? raw : []);
+    }).catch(() => setColleagues([]));
   }, []);
 
   const decide = async (id, approve) => {
@@ -51,7 +60,7 @@ export default function DelegatedApprovals() {
       else await apiClient.patch(`/leaves/requests/${id}/reject`, { reason: 'Rejected while covering the manager.' });
       await load();
     } catch (err) {
-      setFeedback(err.response?.data?.message || 'Could not update this leave request.');
+      showError(err, 'Could not update this leave request.');
     }
   };
 
@@ -62,9 +71,11 @@ export default function DelegatedApprovals() {
       setFeedback('');
       await apiClient.post('/approval-delegations', form);
       setForm({ delegateEmployeeId: '', startDate: '', endDate: '', note: '' });
+      setFeedbackTone('success');
+      setFeedback('Approval delegation saved. The substitute can approve that manager’s pending leave, expenses, loans, overtime, shift swaps, and attendance corrections on those dates.');
       await load();
     } catch (err) {
-      setFeedback(err.response?.data?.message || 'Could not save the delegation.');
+      showError(err, 'Could not save the delegation.');
     } finally {
       setSaving(false);
     }
@@ -75,7 +86,17 @@ export default function DelegatedApprovals() {
       await apiClient.patch(`/approval-delegations/${id}/cancel`);
       await load();
     } catch (err) {
-      setFeedback(err.response?.data?.message || 'Could not cancel the delegation.');
+      showError(err, 'Could not cancel the delegation.');
+    }
+  };
+
+  const runAction = async (work, fallback) => {
+    try {
+      setFeedback('');
+      await work();
+      await load();
+    } catch (err) {
+      showError(err, fallback);
     }
   };
 
@@ -84,12 +105,15 @@ export default function DelegatedApprovals() {
       <div>
         <h1 className="font-serif text-2xl font-bold text-[#101828]">Delegated approvals</h1>
         <p className="mt-1 text-xs text-[#475467]">
-          When a manager is away, the named substitute can approve that manager&apos;s pending leave, expenses, loans, shift swaps, and attendance corrections for the chosen dates.
+          When a manager is away, the named substitute can approve that manager&apos;s pending leave, expenses, loans, overtime, shift swaps, and attendance corrections for the chosen dates.
         </p>
       </div>
-      {feedback ? <p className="rounded border border-[#F7D4D6] bg-[#FDF2F3] p-3 text-xs text-[#EE0000]">{feedback}</p> : null}
+      {feedback ? (
+        <p className={`rounded border p-3 text-xs ${feedbackTone === 'success' ? 'border-[#ABEFC6] bg-[#ECFDF3] text-[#067647]' : 'border-[#F7D4D6] bg-[#FDF2F3] text-[#EE0000]'}`}>
+          {feedback}
+        </p>
+      ) : null}
 
-      {employees.length > 0 ? (
       <form onSubmit={saveDelegation} className="grid gap-3 rounded-lg border border-[#E4E7EC] bg-white p-4 sm:grid-cols-2">
         <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">
           Substitute
@@ -100,7 +124,7 @@ export default function DelegatedApprovals() {
             className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs"
           >
             <option value="">Choose employee</option>
-            {employees.filter((employee) => String(employee._id) !== String(user?.employeeId)).map((employee) => (
+            {colleagues.filter((employee) => String(employee._id) !== String(user?.employeeId)).map((employee) => (
               <option key={employee._id} value={employee._id}>{personName(employee)}</option>
             ))}
           </select>
@@ -121,11 +145,13 @@ export default function DelegatedApprovals() {
           To
           <input type="date" required value={form.endDate} onChange={(event) => setForm((current) => ({ ...current, endDate: event.target.value }))} className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs" />
         </label>
-        <button type="submit" disabled={saving} className="rounded bg-[#1570EF] px-4 py-2 text-xs font-mono font-bold text-white disabled:opacity-50 sm:col-span-2">
+        {colleagues.length === 0 ? (
+          <p className="text-xs text-[#475467] sm:col-span-2">Colleagues could not be loaded, so a substitute cannot be chosen yet.</p>
+        ) : null}
+        <button type="submit" disabled={saving || colleagues.length === 0} className="rounded bg-[#1570EF] px-4 py-2 text-xs font-mono font-bold text-white disabled:opacity-50 sm:col-span-2">
           {saving ? 'Saving...' : 'Delegate my approvals'}
         </button>
       </form>
-      ) : null}
 
       <div className="rounded-lg border border-[#E4E7EC] bg-white p-4">
         <h2 className="text-xs font-mono font-bold uppercase text-[#475467]">Delegations</h2>
@@ -169,8 +195,8 @@ export default function DelegatedApprovals() {
             <div key={claim._id} className="flex items-center justify-between gap-3 rounded border border-[#E4E7EC] px-3 py-2 text-xs">
               <span>{personName(claim.employeeId)} · {claim.amount}</span>
               <span className="flex gap-2">
-                <button type="button" onClick={async () => { await apiClient.patch(`/expenses/${claim._id}/action`, { action: 'APPROVE' }); await load(); }} className="rounded bg-[#1570EF] px-2 py-1 font-mono text-[10px] font-bold text-white">Approve</button>
-                <button type="button" onClick={async () => { await apiClient.patch(`/expenses/${claim._id}/action`, { action: 'REJECT', rejectionReason: 'Rejected while covering the manager.' }); await load(); }} className="rounded border border-[#E4E7EC] px-2 py-1 font-mono text-[10px] font-bold">Reject</button>
+                <button type="button" onClick={() => runAction(() => apiClient.patch(`/expenses/${claim._id}/action`, { action: 'APPROVE' }), 'Could not approve this expense.')} className="rounded bg-[#1570EF] px-2 py-1 font-mono text-[10px] font-bold text-white">Approve</button>
+                <button type="button" onClick={() => runAction(() => apiClient.patch(`/expenses/${claim._id}/action`, { action: 'REJECT', rejectionReason: 'Rejected while covering the manager.' }), 'Could not reject this expense.')} className="rounded border border-[#E4E7EC] px-2 py-1 font-mono text-[10px] font-bold">Reject</button>
               </span>
             </div>
           ))}
@@ -185,8 +211,24 @@ export default function DelegatedApprovals() {
             <div key={loan._id} className="flex items-center justify-between gap-3 rounded border border-[#E4E7EC] px-3 py-2 text-xs">
               <span>{personName(loan.employeeId)} · {loan.requestType === 'SALARY_ADVANCE' ? 'Advance' : 'Loan'} · {loan.principal}</span>
               <span className="flex gap-2">
-                <button type="button" onClick={async () => { await apiClient.patch(`/loans/${loan._id}/approval`, { decision: 'APPROVED' }); await load(); }} className="rounded bg-[#1570EF] px-2 py-1 font-mono text-[10px] font-bold text-white">Approve</button>
-                <button type="button" onClick={async () => { await apiClient.patch(`/loans/${loan._id}/approval`, { decision: 'REJECTED', rejectionReason: 'Rejected while covering the manager.' }); await load(); }} className="rounded border border-[#E4E7EC] px-2 py-1 font-mono text-[10px] font-bold">Reject</button>
+                <button type="button" onClick={() => runAction(() => apiClient.patch(`/loans/${loan._id}/approval`, { decision: 'APPROVED' }), 'Could not approve this loan.')} className="rounded bg-[#1570EF] px-2 py-1 font-mono text-[10px] font-bold text-white">Approve</button>
+                <button type="button" onClick={() => runAction(() => apiClient.patch(`/loans/${loan._id}/approval`, { decision: 'REJECTED', rejectionReason: 'Rejected while covering the manager.' }), 'Could not reject this loan.')} className="rounded border border-[#E4E7EC] px-2 py-1 font-mono text-[10px] font-bold">Reject</button>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-[#E4E7EC] bg-white p-4">
+        <h2 className="text-xs font-mono font-bold uppercase text-[#475467]">Overtime waiting for approval</h2>
+        {overtime.length === 0 ? <p className="mt-2 text-xs text-[#475467]">No overtime is waiting.</p> : null}
+        <div className="mt-3 space-y-2">
+          {overtime.map((row) => (
+            <div key={row._id} className="flex items-center justify-between gap-3 rounded border border-[#E4E7EC] px-3 py-2 text-xs">
+              <span>{personName(row.employeeId)} · {row.date} · {row.overtimeMinutes} min</span>
+              <span className="flex gap-2">
+                <button type="button" onClick={() => runAction(() => apiClient.patch(`/attendance/${row._id}/overtime`, { action: 'APPROVE' }), 'Could not approve this overtime.')} className="rounded bg-[#1570EF] px-2 py-1 font-mono text-[10px] font-bold text-white">Approve</button>
+                <button type="button" onClick={() => runAction(() => apiClient.patch(`/attendance/${row._id}/overtime`, { action: 'REJECT' }), 'Could not reject this overtime.')} className="rounded border border-[#E4E7EC] px-2 py-1 font-mono text-[10px] font-bold">Reject</button>
               </span>
             </div>
           ))}
@@ -201,8 +243,8 @@ export default function DelegatedApprovals() {
             <div key={row._id} className="flex items-center justify-between gap-3 rounded border border-[#E4E7EC] px-3 py-2 text-xs">
               <span>{personName(row.employeeId)} · {row.date} · {row.reason}</span>
               <span className="flex gap-2">
-                <button type="button" onClick={async () => { try { await apiClient.patch(`/attendance/corrections/${row._id}`, { action: 'APPROVE' }); await load(); } catch (err) { setFeedback(err.response?.data?.message || 'Could not approve this correction.'); } }} className="rounded bg-[#1570EF] px-2 py-1 font-mono text-[10px] font-bold text-white">Approve</button>
-                <button type="button" onClick={async () => { try { await apiClient.patch(`/attendance/corrections/${row._id}`, { action: 'REJECT' }); await load(); } catch (err) { setFeedback(err.response?.data?.message || 'Could not reject this correction.'); } }} className="rounded border border-[#E4E7EC] px-2 py-1 font-mono text-[10px] font-bold">Reject</button>
+                <button type="button" onClick={() => runAction(() => apiClient.patch(`/attendance/corrections/${row._id}`, { action: 'APPROVE' }), 'Could not approve this correction.')} className="rounded bg-[#1570EF] px-2 py-1 font-mono text-[10px] font-bold text-white">Approve</button>
+                <button type="button" onClick={() => runAction(() => apiClient.patch(`/attendance/corrections/${row._id}`, { action: 'REJECT' }), 'Could not reject this correction.')} className="rounded border border-[#E4E7EC] px-2 py-1 font-mono text-[10px] font-bold">Reject</button>
               </span>
             </div>
           ))}
@@ -217,8 +259,8 @@ export default function DelegatedApprovals() {
             <div key={swap._id} className="flex items-center justify-between gap-3 rounded border border-[#E4E7EC] px-3 py-2 text-xs">
               <span>{personName(swap.requesterId)} ↔ {personName(swap.targetEmployeeId)}</span>
               <span className="flex gap-2">
-                <button type="button" onClick={async () => { await apiClient.put(`/shift-swaps/${swap._id}/manager-approval`, { action: 'APPROVE' }); await load(); }} className="rounded bg-[#1570EF] px-2 py-1 font-mono text-[10px] font-bold text-white">Approve</button>
-                <button type="button" onClick={async () => { await apiClient.put(`/shift-swaps/${swap._id}/manager-approval`, { action: 'REJECT' }); await load(); }} className="rounded border border-[#E4E7EC] px-2 py-1 font-mono text-[10px] font-bold">Reject</button>
+                <button type="button" onClick={() => runAction(() => apiClient.put(`/shift-swaps/${swap._id}/manager-approval`, { action: 'APPROVE' }), 'Could not approve this shift swap.')} className="rounded bg-[#1570EF] px-2 py-1 font-mono text-[10px] font-bold text-white">Approve</button>
+                <button type="button" onClick={() => runAction(() => apiClient.put(`/shift-swaps/${swap._id}/manager-approval`, { action: 'REJECT' }), 'Could not reject this shift swap.')} className="rounded border border-[#E4E7EC] px-2 py-1 font-mono text-[10px] font-bold">Reject</button>
               </span>
             </div>
           ))}
