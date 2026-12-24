@@ -2,6 +2,7 @@ import PDFDocument from 'pdfkit';
 import { Payslip } from '../models/payslip.model.js';
 import { Employee } from '../models/employee.model.js';
 import { ApiError } from '../utils/ApiError.js';
+import { loadCompanyBrand } from './companyBrand.service.js';
 import fs from 'fs';
 import path from 'path';
 import {
@@ -10,8 +11,18 @@ import {
   putObjectBuffer,
 } from '../utils/s3.js';
 
+const formatDecimal = (val) => {
+  if (val === undefined || val === null || val === '') return '0.00';
+  if (typeof val === 'object' && val.$numberDecimal) return parseFloat(val.$numberDecimal).toFixed(2);
+  const amount = parseFloat(val.toString());
+  return Number.isFinite(amount) ? amount.toFixed(2) : '0.00';
+};
+
 export class PayslipPdfService {
   static async buildPayslipPdfBuffer(payslip, employee, company) {
+    const brand = await loadCompanyBrand(company);
+    const currency = brand.currency || 'PKR';
+
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({ margin: 40, size: 'A4' });
       const buffers = [];
@@ -20,46 +31,63 @@ export class PayslipPdfService {
       doc.on('end', () => resolve(Buffer.concat(buffers)));
       doc.on('error', reject);
 
-      // Header Banner
-      doc.fontSize(18).font('Helvetica-Bold').text(company?.name || 'CLOUDLOGIC TECHNOLOGIES', { align: 'center' });
-      doc.fontSize(10).font('Helvetica').text(`Pay Period: ${payslip.period?.month || 8}/${payslip.period?.year || 2026}`, { align: 'center' });
-      doc.moveDown(1.5);
+      let textX = 40;
+      if (brand.logoBuffer) {
+        try {
+          doc.image(brand.logoBuffer, 40, 36, { fit: [48, 48] });
+          textX = 98;
+        } catch {
+          textX = 40;
+        }
+      }
 
-      // Employee Info Grid
-      doc.fontSize(11).font('Helvetica-Bold').text('EMPLOYEE DETAILS');
-      doc.font('Helvetica').fontSize(9);
+      doc.fillColor('#0B1220').font('Helvetica-Bold').fontSize(16).text(brand.name, textX, 38, { width: 400 });
+      doc.fillColor('#475467').font('Helvetica').fontSize(9).text(
+        payslip.payslipType === 'FINAL_SETTLEMENT' ? 'Final settlement payslip' : 'Salary slip',
+        textX,
+        doc.y + 2
+      );
+      if (brand.address) {
+        doc.fontSize(8).text(brand.address, textX, doc.y + 1, { width: 400 });
+      }
+
+      const ruleY = Math.max(doc.y + 12, 92);
+      doc.moveTo(40, ruleY).lineTo(555, ruleY).lineWidth(1.5).strokeColor('#1570EF').stroke();
+      doc.y = ruleY + 14;
+
+      doc.fillColor('#101828').fontSize(10).font('Helvetica').text(
+        `Pay Period: ${payslip.period?.month || '--'}/${payslip.period?.year || '--'}`,
+        { align: 'right' }
+      );
+      doc.moveDown(0.8);
+
+      doc.fontSize(11).font('Helvetica-Bold').fillColor('#101828').text('EMPLOYEE DETAILS');
+      doc.font('Helvetica').fontSize(9).fillColor('#101828');
       const empName = employee ? `${employee.firstName || ''} ${employee.lastName || ''}`.trim() : 'N/A';
       doc.text(`Name: ${empName}`);
-      doc.text(`Employee ID: ${employee?._id || payslip.employeeId}`);
+      doc.text(`Employee ID: ${employee?.employeeId || '—'}`);
+      if (employee?.designation) doc.text(`Designation: ${employee.designation}`);
       doc.text(`Status: ${payslip.status}`);
       doc.moveDown(1);
 
-      doc.moveTo(40, doc.y).lineTo(555, doc.y).stroke('#E2E8F0');
+      doc.moveTo(40, doc.y).lineTo(555, doc.y).strokeColor('#E2E8F0').lineWidth(1).stroke();
       doc.moveDown(1);
 
-      // Financials Breakdown Table
       doc.font('Helvetica-Bold').fontSize(11).text('EARNINGS & DEDUCTIONS BREAKDOWN', 40, doc.y);
       doc.moveDown(0.5);
 
       const tableTop = doc.y;
       doc.font('Helvetica-Bold').fontSize(9);
       doc.text('Description', 40, tableTop);
-      doc.text('Amount (PKR)', 430, tableTop, { align: 'right' });
+      doc.text(`Amount (${currency})`, 400, tableTop, { width: 155, align: 'right' });
 
-      doc.moveTo(40, tableTop + 14).lineTo(555, tableTop + 14).stroke('#CBD5E1');
+      doc.moveTo(40, tableTop + 14).lineTo(555, tableTop + 14).strokeColor('#CBD5E1').stroke();
 
       let currentY = tableTop + 20;
 
-      const formatDecimal = (val) => {
-        if (!val) return '0.00';
-        if (typeof val === 'object' && val.$numberDecimal) return parseFloat(val.$numberDecimal).toFixed(2);
-        return parseFloat(val.toString()).toFixed(2);
-      };
-
       const printRow = (label, value) => {
-        doc.font('Helvetica').fontSize(9).text(label, 40, currentY);
-        // Design System Monospace typography for numeric values (IBM Plex Mono / Courier)
-        doc.font('Courier-Bold').fontSize(9).text(formatDecimal(value), 430, currentY, { align: 'right' });
+        doc.font('Helvetica').fontSize(9).fillColor('#101828').text(label, 40, currentY);
+        doc.font('Courier-Bold').fontSize(9).text(formatDecimal(value), 400, currentY, { width: 155, align: 'right' });
         currentY += 16;
       };
 
@@ -78,16 +106,22 @@ export class PayslipPdfService {
       printRow('Expense reimbursement', payslip.expenseReimbursement);
       printRow('Total Deductions', payslip.deductions?.totalDeductions);
 
-      doc.moveTo(40, currentY + 4).lineTo(555, currentY + 4).stroke('#0F172A');
+      doc.moveTo(40, currentY + 4).lineTo(555, currentY + 4).strokeColor('#0F172A').stroke();
       currentY += 10;
 
-      // Net Pay
       doc.font('Helvetica-Bold').fontSize(11).text('NET SALARY PAYABLE:', 40, currentY);
       doc.font('Courier-Bold').fontSize(12).text(
-        `PKR ${formatDecimal(payslip.netPay)}`,
-        350,
+        `${currency} ${formatDecimal(payslip.netPay)}`,
+        300,
         currentY,
-        { align: 'right' }
+        { width: 255, align: 'right' }
+      );
+
+      doc.font('Helvetica').fontSize(8).fillColor('#475467').text(
+        `${brand.name}  ·  Confidential salary slip`,
+        40,
+        780,
+        { width: 515, align: 'center' }
       );
 
       doc.end();
@@ -114,7 +148,6 @@ export class PayslipPdfService {
       const uploaded = await putObjectBuffer(s3Key, pdfBuffer, 'application/pdf');
       pdfUrl = uploaded.s3Url;
     } else {
-      // Local fallback storage for development environment
       const uploadsDir = path.resolve('public', 'temp', 'payslips');
       if (!fs.existsSync(uploadsDir)) {
         fs.mkdirSync(uploadsDir, { recursive: true });
@@ -124,7 +157,6 @@ export class PayslipPdfService {
       pdfUrl = `/temp/payslips/${payslip._id}.pdf`;
     }
 
-    // Atomic update targeting only whitelisted PDF fields with clean bypass option
     const updatedPayslip = await Payslip.findByIdAndUpdate(
       payslipId,
       {
@@ -134,9 +166,9 @@ export class PayslipPdfService {
           pdfGeneratedAt: new Date(),
         },
       },
-      { 
-        new: true, 
-        bypassImmutability: true // High-priority system bypass context passed here
+      {
+        new: true,
+        bypassImmutability: true,
       }
     );
 
@@ -163,12 +195,10 @@ export class PayslipPdfService {
       throw new ApiError(403, 'Forbidden: You can only download your own payslip.');
     }
 
-    if (!payslip.pdfS3Key || !payslip.pdfUrl) {
-      await PayslipPdfService.generateAndUploadPayslip(payslipId, companyId);
-      const refreshed = await Payslip.findOne({ _id: payslipId, companyId });
-      payslip.pdfS3Key = refreshed?.pdfS3Key;
-      payslip.pdfUrl = refreshed?.pdfUrl;
-    }
+    await PayslipPdfService.generateAndUploadPayslip(payslipId, companyId);
+    const refreshed = await Payslip.findOne({ _id: payslipId, companyId });
+    payslip.pdfS3Key = refreshed?.pdfS3Key;
+    payslip.pdfUrl = refreshed?.pdfUrl;
 
     if (hasS3Credentials && payslip.pdfS3Key) {
       const presignedUrl = await generatePresignedDownloadUrl(payslip.pdfS3Key, 300, `payslip-${payslipId}.pdf`);

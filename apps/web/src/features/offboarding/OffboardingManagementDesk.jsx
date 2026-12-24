@@ -43,6 +43,7 @@ export default function OffboardingManagementDesk() {
   const [feedback, setFeedback] = useState({ type: '', text: '' });
   const [selectedItem, setSelectedItem] = useState(null);
   const [checklist, setChecklist] = useState([]);
+  const [exitAssets, setExitAssets] = useState([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(null);
   const [inspectSlip, setInspectSlip] = useState(null);
@@ -144,6 +145,7 @@ export default function OffboardingManagementDesk() {
       setSettleOptions({ encashLeaves: false, otherDeductions: '' });
       const response = await apiClient.get(`/offboarding/${offboarding._id}/checklist`);
       setChecklist(response.data?.data?.checklist || []);
+      setExitAssets(response.data?.data?.assets || []);
     } catch (err) {
       setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to load clearance checklist.' });
     } finally {
@@ -170,6 +172,7 @@ export default function OffboardingManagementDesk() {
         await refreshSelected(id);
         const response = await apiClient.get(`/offboarding/${id}/checklist`);
         setChecklist(response.data?.data?.checklist || []);
+        setExitAssets(response.data?.data?.assets || []);
       } else {
         fetchOffboardings();
       }
@@ -210,15 +213,53 @@ export default function OffboardingManagementDesk() {
     }
   };
 
+  const reloadChecklist = async (offboardingId) => {
+    const response = await apiClient.get(`/offboarding/${offboardingId}/checklist`);
+    setChecklist(response.data?.data?.checklist || []);
+    setExitAssets(response.data?.data?.assets || []);
+  };
+
   const handleChecklistUpdate = async (item, status) => {
     try {
       setActionLoading(item._id);
-      const response = await apiClient.patch(`/offboarding/checklist/${item._id}`, { status });
-      setChecklist((current) => current.map((entry) => entry._id === item._id ? { ...entry, ...(response.data?.data || {}), status } : entry));
+      await apiClient.patch(`/offboarding/checklist/${item._id}`, { status });
       setFeedback({ type: 'success', text: 'Clearance checklist updated.' });
-      if (selectedItem) await refreshSelected(selectedItem._id);
+      if (selectedItem) {
+        await refreshSelected(selectedItem._id);
+        await reloadChecklist(selectedItem._id);
+      }
     } catch (err) {
       setFeedback({ type: 'error', text: err.response?.data?.message || 'Checklist update failed.' });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleReturnAsset = async (assetId) => {
+    try {
+      setActionLoading(assetId);
+      await apiClient.patch(`/assets/${assetId}/return`);
+      setFeedback({ type: 'success', text: 'Asset marked returned.' });
+      if (selectedItem) await reloadChecklist(selectedItem._id);
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Could not record the asset return.' });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleReviewSettlement = async () => {
+    const payslipId = ffPayslip?._id || ffPayslip;
+    if (!payslipId) return;
+    const note = window.prompt('Review note for this final settlement', 'Reviewed and accepted.');
+    if (!note) return;
+    try {
+      setActionLoading(payslipId);
+      const res = await apiClient.post(`/payslips/${payslipId}/review`, { note });
+      setFeedback({ type: 'success', text: res.data?.message || 'Final settlement reviewed.' });
+      if (selectedItem) await refreshSelected(selectedItem._id);
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Review failed.' });
     } finally {
       setActionLoading(null);
     }
@@ -482,19 +523,57 @@ export default function OffboardingManagementDesk() {
                   <p className="text-xs text-[#475467]">{selectedItem.status === 'submitted' ? 'The checklist is created when HR acknowledges the resignation.' : 'No checklist items found.'}</p>
                 ) : (
                   <div className="space-y-2">
-                    {checklist.map((item) => (
-                      <div key={item._id} className="flex flex-col gap-2 rounded border border-[#F2F4F7] p-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div><p className="text-xs font-bold">{item.title || item.itemType}</p><p className="text-[11px] text-[#475467]">{item.description}</p></div>
-                        <button
-                          type="button"
-                          disabled={actionLoading === item._id || item.status === 'completed' || ffIssued}
-                          onClick={() => handleChecklistUpdate(item, item.status === 'pending' ? 'completed' : 'pending')}
-                          className={`rounded px-3 py-1.5 text-[10px] font-mono font-bold ${item.status === 'completed' ? 'bg-[#EFF4FF] text-[#1570EF]' : 'bg-[#1570EF] text-white'}`}
-                        >
-                          {item.status === 'completed' ? 'COMPLETED' : 'MARK COMPLETE'}
-                        </button>
+                    {checklist.map((item) => {
+                      const assignedAssets = exitAssets.filter((asset) => asset.status === 'ASSIGNED');
+                      const blockAssetComplete = item.itemType === 'assetReturn' && assignedAssets.length > 0 && item.status !== 'completed';
+                      return (
+                      <div key={item._id} className="rounded border border-[#F2F4F7] p-3 space-y-2">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                          <div>
+                            <p className="text-xs font-bold">{item.title || item.itemType}</p>
+                            <p className="text-[11px] text-[#475467]">{item.description}</p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={actionLoading === item._id || item.status === 'completed' || ffIssued || blockAssetComplete}
+                            onClick={() => handleChecklistUpdate(item, item.status === 'pending' ? 'completed' : 'pending')}
+                            className={`rounded px-3 py-1.5 text-[10px] font-mono font-bold ${item.status === 'completed' ? 'bg-[#EFF4FF] text-[#1570EF]' : 'bg-[#1570EF] text-white disabled:opacity-50'}`}
+                          >
+                            {item.status === 'completed' ? 'COMPLETED' : 'MARK COMPLETE'}
+                          </button>
+                        </div>
+                        {item.itemType === 'assetReturn' && (
+                          <div className="space-y-1.5">
+                            {exitAssets.length === 0 ? (
+                              <p className="text-[11px] text-[#475467]">This employee has no assets in the asset register.</p>
+                            ) : exitAssets.map((asset) => (
+                              <div key={asset._id} className="flex flex-col gap-2 rounded border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                  <p className="text-xs font-bold text-[#101828]">{asset.name}</p>
+                                  <p className="text-[10px] font-mono text-[#475467]">
+                                    {asset.assetType}{asset.serialNumber ? ` · ${asset.serialNumber}` : ''} · {asset.status === 'RETURNED' ? 'RETURNED' : 'ASSIGNED'}
+                                  </p>
+                                </div>
+                                {asset.status === 'ASSIGNED' && selectedItem.status !== 'exited' && (
+                                  <button
+                                    type="button"
+                                    disabled={actionLoading === asset._id}
+                                    onClick={() => handleReturnAsset(asset._id)}
+                                    className="rounded border border-[#E4E7EC] bg-white px-2.5 py-1 text-[10px] font-mono font-bold text-[#1570EF]"
+                                  >
+                                    MARK RETURNED
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                            {blockAssetComplete && (
+                              <p className="text-[11px] font-mono text-[#8A6100]">Return every assigned asset before marking this item complete.</p>
+                            )}
+                          </div>
+                        )}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>
@@ -527,13 +606,29 @@ export default function OffboardingManagementDesk() {
                           Employee still owes {formatAmount(settlement.loanStillOutstanding)} PKR on loans after settlement. Manual recovery is required.
                         </p>
                       )}
+                      {ffPayslip?.status === 'NEEDS_REVIEW' && (
+                        <p className="mt-3 text-xs font-bold text-[#8A6100]">
+                          This final payslip needs review{ffPayslip.reviewReason ? `: ${ffPayslip.reviewReason}` : '.'} Exit cannot complete until it is reviewed on Payroll & Compensation.
+                        </p>
+                      )}
+                      <div className="mt-3 flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={openFinalSlip}
-                        className="mt-3 rounded border border-[#E4E7EC] px-3 py-2 text-[10px] font-mono font-bold text-[#1570EF]"
+                        className="rounded border border-[#E4E7EC] px-3 py-2 text-[10px] font-mono font-bold text-[#1570EF]"
                       >
                         VIEW FINAL SALARY SLIP
                       </button>
+                      {ffPayslip?.status === 'NEEDS_REVIEW' && (
+                        <button
+                          type="button"
+                          onClick={handleReviewSettlement}
+                          className="rounded bg-[#1570EF] px-3 py-2 text-[10px] font-mono font-bold text-white"
+                        >
+                          MARK REVIEWED
+                        </button>
+                      )}
+                      </div>
                     </>
                   ) : (
                     <>

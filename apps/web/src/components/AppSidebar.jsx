@@ -171,7 +171,7 @@ export default function AppSidebar() {
       : '/employee/helpdesk';
 
   const [resolvedCompanyName, setResolvedCompanyName] = useState(() => {
-    return user?.companyName || user?.company?.name || 'Cloudlogic';
+    return user?.companyName || user?.company?.name || 'Company';
   });
 
   useEffect(() => {
@@ -381,7 +381,7 @@ export default function AppSidebar() {
       label: 'Roles & Delegation',
       path: '/company-admin/roles-capabilities',
       Icon: Icons.Roles,
-      isAccessible: checkAccess(PERMISSIONS.COMPANY.CONFIGURE),
+      isAccessible: checkAccess(PERMISSIONS.COMPANY.MANAGE_ROLES),
     },
     {
       label: 'Income Tax & Presets',

@@ -324,6 +324,21 @@ export default function PayrollCompensation() {
   };
 
   // 5. Robust PDF Generation & Download
+  const handleReviewPayslip = async (slip) => {
+    const note = window.prompt('Review note', slip.reviewReason || 'Reviewed and accepted.');
+    if (!note) return;
+    try {
+      setExecuting(true);
+      const res = await apiClient.post(`/payslips/${slip._id}/review`, { note });
+      setFeedback({ text: res.data?.message || 'Payslip reviewed.', ok: true });
+      await fetchRuns();
+    } catch (err) {
+      setFeedback({ text: err.response?.data?.message || 'Review failed.', ok: false });
+    } finally {
+      setExecuting(false);
+    }
+  };
+
   const handleDownloadPdf = async (slip) => {
     try {
       setPdfLoadingId(slip._id);
@@ -903,12 +918,17 @@ export default function PayrollCompensation() {
                       {/* Status */}
                       <td className="py-3.5 px-4">
                         <span className={`inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold uppercase border ${
-                          slip.status === 'APPROVED' || slip.status === 'PAID'
+                          slip.status === 'NEEDS_REVIEW'
+                            ? 'bg-[#FFF4CC] text-[#8A6100] border-[#F5E6C8]'
+                            : slip.status === 'APPROVED' || slip.status === 'PAID'
                             ? 'bg-[#EFF4FF] text-[#1570EF] border-[#EFF4FF]'
                             : 'bg-[#EFF4FF] text-[#1570EF] border-[#E4E7EC]'
                         }`}>
                           {slip.status}
                         </span>
+                        {slip.status === 'NEEDS_REVIEW' && slip.reviewReason && (
+                          <p className="mt-1 max-w-[180px] text-[10px] text-[#8A6100]">{slip.reviewReason}</p>
+                        )}
                       </td>
 
                       {/* Actions: Inspect & PDF */}
@@ -919,6 +939,15 @@ export default function PayrollCompensation() {
                         >
                           View slip
                         </button>
+                        {canManagePayroll && slip.status === 'NEEDS_REVIEW' && (
+                          <button
+                            type="button"
+                            onClick={() => handleReviewPayslip(slip)}
+                            className="px-2.5 py-1 bg-[#1570EF] text-white text-[10px] font-mono font-bold rounded"
+                          >
+                            Mark reviewed
+                          </button>
+                        )}
 
                         <button
                           onClick={() => handleDownloadPdf(slip)}
@@ -978,11 +1007,20 @@ export default function PayrollCompensation() {
                       <td className="py-3.5 px-4 font-mono">{slip.payableDays ?? 0} / {slip.totalBasisDays || 0}</td>
                       <td className="py-3.5 px-4 font-mono font-bold text-[#1570EF]">{formatAmount(slip.netPay)} PKR</td>
                       <td className="py-3.5 px-4">
-                        <span className="inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold uppercase border bg-[#EFF4FF] text-[#1570EF] border-[#EFF4FF]">
+                        <span className={`inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold uppercase border ${
+                          slip.status === 'NEEDS_REVIEW'
+                            ? 'bg-[#FFF4CC] text-[#8A6100] border-[#F5E6C8]'
+                            : 'bg-[#EFF4FF] text-[#1570EF] border-[#EFF4FF]'
+                        }`}>
                           {slip.status}
                         </span>
+                        {slip.status === 'NEEDS_REVIEW' && (
+                          <p className="mt-1 max-w-[220px] text-[10px] text-[#8A6100]">
+                            {slip.reviewReason || 'Deductions exceed final earnings. Review this slip before the exit can be completed.'}
+                          </p>
+                        )}
                       </td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right space-x-2">
                         <button
                           type="button"
                           onClick={() => setInspectSlip(slip)}
@@ -990,6 +1028,15 @@ export default function PayrollCompensation() {
                         >
                           View slip
                         </button>
+                        {canManagePayroll && slip.status === 'NEEDS_REVIEW' && (
+                          <button
+                            type="button"
+                            onClick={() => handleReviewPayslip(slip)}
+                            className="px-2.5 py-1 bg-[#1570EF] text-white text-[10px] font-mono font-bold rounded"
+                          >
+                            Mark reviewed
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );

@@ -35,9 +35,9 @@ const STARTER_TEMPLATES = [
     permissions: [
       ...Object.values(PERMISSIONS.PAYROLL),
       ...Object.values(PERMISSIONS.FINANCE),
-      'loan.approve',
-      'salary.manage',
-    ].filter(Boolean),
+      'finance.approve_loan',
+      'finance.approve_advance',
+    ].filter((permission) => isValidPermission(permission)),
   },
   {
     id: 'starter-team-lead',
@@ -277,6 +277,9 @@ export const assignCustomRole = asyncHandler(async (req, res) => {
     const customRole = await CustomRole.findOne({ _id: customRoleId, companyId });
     if (!customRole) {
       throw new ApiError(404, 'Custom role not found in your company.');
+    }
+    if (!customRole.isActive) {
+      throw new ApiError(400, 'Inactive custom roles cannot be assigned.');
     }
     customRoleName = customRole.name;
   }

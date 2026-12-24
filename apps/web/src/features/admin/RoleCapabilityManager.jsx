@@ -697,9 +697,9 @@ export default function RoleCapabilityManager() {
                   </div>
                   <p className="text-xs text-[#101828] mt-2">
                     {assignedCustomRoleId
-                      ? `${nextRole?.name || 'Selected role'} will ${selectedRole ? 'replace' : 'give'} ${selectedRole ? `${selectedRole.name}'s` : 'the employee a'} permission bundle.`
+                      ? `${nextRole?.name || 'Selected role'} will add its extra duties on top of the employee's system role.`
                       : selectedRole
-                        ? `${selectedRole.name} will be removed and the employee will return to their system role defaults.`
+                        ? `${selectedRole.name} will be removed. The employee will keep their system role and any remaining grants or denials.`
                         : 'The employee will keep their system role defaults.'}
                   </p>
                   {(addedRolePermissions.length > 0 || removedRolePermissions.length > 0) && (
@@ -724,9 +724,9 @@ export default function RoleCapabilityManager() {
                       className="w-full px-2.5 py-1.5 bg-white border border-[#E4E7EC] rounded text-xs font-mono outline-none focus:border-[#1570EF]"
                     >
                       <option value="">None (Standard Role Defaults)</option>
-                      {customRoles.map((r) => (
+                      {customRoles.filter((r) => r.isActive !== false || r._id === assignedCustomRoleId).map((r) => (
                         <option key={r._id} value={r._id}>
-                          {r.name} ({r.permissions?.length || 0} Powers)
+                          {r.name} ({r.permissions?.length || 0} Powers){r.isActive === false ? ' · inactive' : ''}
                         </option>
                       ))}
                     </select>
@@ -1154,7 +1154,7 @@ export default function RoleCapabilityManager() {
                 setFeedback({ type: '', text: '' });
                 await apiClient.post('/approval-delegations', delegationForm);
                 setDelegationForm({ delegatorEmployeeId: '', delegateEmployeeId: '', startDate: '', endDate: '', note: '' });
-                setFeedback({ type: 'success', text: 'Approval delegation saved. The substitute can approve that manager’s pending leave on those dates.' });
+                setFeedback({ type: 'success', text: 'Approval delegation saved. The substitute can approve that manager’s pending leave, expenses, loans, overtime, shift swaps, and attendance corrections on those dates.' });
                 loadData(selectedEmployee?._id);
               } catch (err) {
                 setFeedback({ type: 'error', text: err.response?.data?.message || 'Could not save delegation.' });

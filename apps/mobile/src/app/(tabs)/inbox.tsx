@@ -171,7 +171,7 @@ export default function InboxScreen() {
               timezone={timezone}
               busy={busyId === request._id}
               canApprove={canApproveLeave(user, request.status)}
-              canReject={canRejectLeave(user)}
+              canReject={canRejectLeave(user, request.status)}
               onApprove={() => void resolveApproval(request, 'approve')}
               onReject={() => confirmReject(request)}
             />

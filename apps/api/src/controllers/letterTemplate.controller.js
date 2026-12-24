@@ -100,7 +100,7 @@ export const resetLetterTemplateToDefault = asyncHandler(async (req, res) => {
 export const previewLetter = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
   const { templateType } = req.params;
-  const { sampleData } = req.body;
+  const { sampleData, bodyContent, title } = req.body || {};
 
   const preview = await LetterTemplateService.generateLetterPdf({
     templateType,
@@ -108,7 +108,13 @@ export const previewLetter = asyncHandler(async (req, res) => {
     dataContext: sampleData || {},
     employeeId: 'PREVIEW_EMP',
     generatedBy: req.user._id,
+    bodyContent: bodyContent || null,
+    title: title || null,
   });
+
+  if (preview.fileUrl && preview.fileUrl.startsWith('/')) {
+    preview.fileUrl = `${req.protocol}://${req.get('host')}${preview.fileUrl}`;
+  }
 
   return res.status(200).json(
     new ApiResponse(200, preview, 'Letter preview generated successfully.')

@@ -86,14 +86,30 @@ describe('RBACService', () => {
       expect(permissions).not.toContain('leave.approve_manager');
     });
 
-    it('should fall back to defaults on DB error', async () => {
+    it('should fail closed on DB error so denials cannot be skipped', async () => {
       Employee.aggregate.mockRejectedValue(new Error('DB down'));
       console.error = jest.fn();
 
+      await expect(rbacService.getUserPermissions(mockUser)).rejects.toMatchObject({
+        statusCode: 503,
+      });
+      expect(console.error).toHaveBeenCalled();
+    });
+
+    it('should ignore invalid custom-role permissions and wildcard grants', async () => {
+      Employee.aggregate.mockResolvedValue([
+        {
+          customRole: [{ permissions: ['leave.approve_manager', 'not.a.permission', '*'] }],
+          override: [{ grantedPermissions: ['*', 'payroll.run'], removedPermissions: [] }],
+        },
+      ]);
+
       const permissions = await rbacService.getUserPermissions(mockUser);
 
-      expect(permissions).toEqual(getDefaultPermissionsForRole('HR'));
-      expect(console.error).toHaveBeenCalled();
+      expect(permissions).toContain('leave.approve_manager');
+      expect(permissions).toContain('payroll.run');
+      expect(permissions).not.toContain('*');
+      expect(permissions).not.toContain('not.a.permission');
     });
 
     it('should return wildcard for COMPANY_ADMIN', async () => {

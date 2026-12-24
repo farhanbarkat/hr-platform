@@ -8,6 +8,7 @@ import { PayslipPdfService } from '../services/payslipPdf.service.js';
 import mongoose from 'mongoose';
 import { plainMoney, toMoneyNumber, withEmployeeCode } from '../utils/money.js';
 import { PayrollRun } from '../models/payrollRun.model.js';
+import { emailFinalSettlementPayslip } from '../services/finalSettlement.service.js';
 
 const RELEASED_STATUSES = ['APPROVED', 'RETURNED', 'PAID', 'PUBLISHED'];
 
@@ -155,6 +156,47 @@ export const explainPayslip = asyncHandler(async (req, res) => {
     reviewReason: payslip.reviewReason,
     period: payslip.period,
   }, 'Payslip calculation trace retrieved.'));
+});
+
+export const reviewPayslip = asyncHandler(async (req, res) => {
+  const { payslipId } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(payslipId)) {
+    throw new ApiError(400, 'Invalid payslip ID.');
+  }
+
+  const note = String(req.body?.note || '').trim();
+  if (note.length < 3) {
+    throw new ApiError(400, 'Add a short review note before clearing this payslip.');
+  }
+
+  const payslip = await Payslip.findOne({ _id: payslipId, companyId: req.companyId });
+  if (!payslip) throw new ApiError(404, 'Payslip not found.');
+  if (payslip.status !== 'NEEDS_REVIEW') {
+    throw new ApiError(400, 'Only a payslip marked NEEDS_REVIEW can be cleared by review.');
+  }
+
+  const isFinalSettlement = payslip.payslipType === 'FINAL_SETTLEMENT';
+  payslip.status = isFinalSettlement ? 'APPROVED' : 'CALCULATED';
+  payslip.reviewReason = `Reviewed by HR: ${note}`;
+  await payslip.save();
+
+  let emailSent = false;
+  if (isFinalSettlement) {
+    emailSent = await emailFinalSettlementPayslip({
+      companyId: req.companyId,
+      employeeId: payslip.employeeId,
+      payslipId: payslip._id,
+    });
+  }
+
+  return res.status(200).json(new ApiResponse(200, {
+    payslip: plainMoney(payslip),
+    emailSent,
+  }, isFinalSettlement
+    ? (emailSent
+      ? 'Final settlement reviewed and emailed to the employee.'
+      : 'Final settlement reviewed. The employee email could not be sent.')
+    : 'Payslip reviewed and returned to calculated status.'));
 });
 
 export const updatePayslip = asyncHandler(async (req, res) => {
