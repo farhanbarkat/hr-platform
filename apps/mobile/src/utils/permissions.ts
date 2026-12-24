@@ -21,5 +21,7 @@ export const canApproveLeave = (user: SessionUser, status: string) => {
 
 export const canRejectLeave = (user: SessionUser) => {
   const roleHasAccess = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'ADMIN'].includes(user.role);
-  return roleHasAccess || hasPermission(user, 'leave.approve_manager');
+  return roleHasAccess
+    || hasPermission(user, 'leave.approve_manager')
+    || hasPermission(user, 'leave.approve_hr');
 };

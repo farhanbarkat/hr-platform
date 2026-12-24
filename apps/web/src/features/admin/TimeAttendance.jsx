@@ -14,16 +14,18 @@ export default function TimeAttendance() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [corrections, setCorrections] = useState([]);
   const [overtimeRows, setOvertimeRows] = useState([]);
+  const [feedback, setFeedback] = useState('');
 
   const canManage = isSuperAdmin || ['COMPANY_ADMIN', 'ADMIN', 'HR'].includes(user?.role) || hasPermission(PERMISSIONS.ATTENDANCE.UPDATE);
 
   const fetchAttendance = async () => {
     try {
       setLoading(true);
+      setFeedback('');
       if (canManage) {
         await apiClient.post('/attendance/flag-missing-checkouts', {}).catch(() => {});
       }
-      const res = await apiClient.get(`/attendance?date=${selectedDate}&limit=200`);
+      const res = await apiClient.get(`/attendance?date=${selectedDate}&includeMissing=1&limit=200`);
       if (!res?.data) throw new Error('Access denied or data unavailable');
       const raw = res.data?.data || res.data || [];
       const list = Array.isArray(raw) ? raw : (raw.records || raw.data || []);
@@ -68,38 +70,57 @@ export default function TimeAttendance() {
     return matchesSearch && matchesStatus;
   });
 
-  const reviewCorrection = async (id, action) => {
-    await apiClient.patch(`/attendance/corrections/${id}`, { action });
-    await fetchAttendance();
+  const reviewCorrection = async (id, action, date) => {
+    try {
+      setFeedback('');
+      await apiClient.patch(`/attendance/corrections/${id}`, { action });
+      if (action === 'APPROVE' && date && date !== selectedDate) {
+        setSelectedDate(date);
+        return;
+      }
+      await fetchAttendance();
+    } catch (err) {
+      setFeedback(err.response?.data?.message || 'Could not review this correction.');
+    }
   };
   const reviewOvertime = async (id, action) => {
-    await apiClient.patch(`/attendance/${id}/overtime`, { action });
-    await fetchAttendance();
+    try {
+      setFeedback('');
+      await apiClient.patch(`/attendance/${id}/overtime`, { action });
+      await fetchAttendance();
+    } catch (err) {
+      setFeedback(err.response?.data?.message || 'Could not review this overtime.');
+    }
   };
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-12">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#101828] pb-12">
+      {feedback ? <p className="rounded border border-[#F7D4D6] bg-[#FDF2F3] p-3 text-xs text-[#EE0000]">{feedback}</p> : null}
       {(corrections.length > 0 || overtimeRows.length > 0) && (
         <div className="grid gap-3 md:grid-cols-2">
-          <div className="rounded-lg border border-[#EBEBEB] bg-white p-4">
-            <h2 className="text-xs font-mono font-bold uppercase text-[#4D4D4D]">Correction requests</h2>
+          <div className="rounded-lg border border-[#E4E7EC] bg-white p-4">
+            <h2 className="text-xs font-mono font-bold uppercase text-[#475467]">Correction requests</h2>
             {corrections.map((row) => (
-              <div key={row._id} className="mt-2 flex items-center justify-between text-xs">
-                <span>{row.employeeId?.firstName} {row.employeeId?.lastName} · {row.date}</span>
+              <div key={row._id} className="mt-2 flex items-start justify-between gap-3 text-xs">
+                <span>
+                  <span className="font-bold">{row.employeeId?.firstName} {row.employeeId?.lastName}</span> · {row.date}
+                  <span className="mt-1 block text-[#475467]">In {formatTime(row.requestedCheckIn)} · Out {formatTime(row.requestedCheckOut)}</span>
+                  <span className="block text-[#475467]">{row.reason}</span>
+                </span>
                 <span className="flex gap-2">
-                  <button type="button" onClick={() => reviewCorrection(row._id, 'APPROVE')} className="font-bold text-[#0070F3]">Approve</button>
-                  <button type="button" onClick={() => reviewCorrection(row._id, 'REJECT')} className="font-bold text-[#EE0000]">Reject</button>
+                  <button type="button" onClick={() => reviewCorrection(row._id, 'APPROVE', row.date)} className="font-bold text-[#1570EF]">Approve</button>
+                  <button type="button" onClick={() => reviewCorrection(row._id, 'REJECT', row.date)} className="font-bold text-[#EE0000]">Reject</button>
                 </span>
               </div>
             ))}
           </div>
-          <div className="rounded-lg border border-[#EBEBEB] bg-white p-4">
-            <h2 className="text-xs font-mono font-bold uppercase text-[#4D4D4D]">Overtime waiting</h2>
+          <div className="rounded-lg border border-[#E4E7EC] bg-white p-4">
+            <h2 className="text-xs font-mono font-bold uppercase text-[#475467]">Overtime waiting</h2>
             {overtimeRows.map((row) => (
               <div key={row._id} className="mt-2 flex items-center justify-between text-xs">
                 <span>{row.employeeId?.firstName} {row.employeeId?.lastName} · {row.date} · {row.overtimeMinutes} min</span>
                 <span className="flex gap-2">
-                  <button type="button" onClick={() => reviewOvertime(row._id, 'APPROVE')} className="font-bold text-[#0070F3]">Approve</button>
+                  <button type="button" onClick={() => reviewOvertime(row._id, 'APPROVE')} className="font-bold text-[#1570EF]">Approve</button>
                   <button type="button" onClick={() => reviewOvertime(row._id, 'REJECT')} className="font-bold text-[#EE0000]">Reject</button>
                 </span>
               </div>
@@ -109,15 +130,15 @@ export default function TimeAttendance() {
       )}
       
       {/* 1. Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EBEBEB] gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E4E7EC] gap-4">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
+          <span className="text-[10px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
             TELEMETRY ENGINE // TIME & ATTENDANCE
           </span>
-          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#171717] mt-0.5">
+          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#101828] mt-0.5">
             Shift Attendance Ledger
           </h1>
-          <p className="text-xs text-[#4D4D4D] mt-0.5">
+          <p className="text-xs text-[#475467] mt-0.5">
             Audit logs for operational shifts, biometric punches, and web clock events.
           </p>
         </div>
@@ -127,11 +148,11 @@ export default function TimeAttendance() {
             type="date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
-            className="px-3 py-1.5 bg-white border border-[#EBEBEB] rounded text-xs font-mono font-bold text-[#171717] focus:outline-none focus:border-[#0070F3] shadow-2xs cursor-pointer"
+            className="px-3 py-1.5 bg-white border border-[#E4E7EC] rounded text-xs font-mono font-bold text-[#101828] focus:outline-none focus:border-[#1570EF] shadow-2xs cursor-pointer"
           />
           <button
             onClick={fetchAttendance}
-            className="px-3 py-1.5 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-[#0070F3] text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
+            className="px-3 py-1.5 bg-[#F8FAFC] hover:bg-[#EFF4FF] border border-[#E4E7EC] text-[#1570EF] text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
           >
             ↻ REFRESH
           </button>
@@ -140,64 +161,69 @@ export default function TimeAttendance() {
 
       {/* 2. Top Stats Ribbon */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">TOTAL LOGGED</span>
-          <div className="text-xl font-bold font-mono text-[#171717] mt-1">{records.length}</div>
-          <div className="text-[10px] text-[#4D4D4D] mt-0.5">Shift punch records</div>
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">TOTAL LOGGED</span>
+          <div className="text-xl font-bold font-mono text-[#101828] mt-1">{records.filter((record) => !record.synthetic).length}</div>
+          <div className="text-[10px] text-[#475467] mt-0.5">Shift punch records</div>
         </div>
 
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">CURRENTLY ON FLOOR</span>
-          <div className="text-xl font-bold font-mono text-[#0070F3] mt-1">{onFloorCount}</div>
-          <div className="text-[10px] text-[#0070F3] mt-0.5">Active clocked-in staff</div>
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">CURRENTLY ON FLOOR</span>
+          <div className="text-xl font-bold font-mono text-[#1570EF] mt-1">{onFloorCount}</div>
+          <div className="text-[10px] text-[#1570EF] mt-0.5">Active clocked-in staff</div>
         </div>
 
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">LATE ARRIVALS</span>
-          <div className="text-xl font-bold font-mono text-[#0070F3] mt-1">{lateCount}</div>
-          <div className="text-[10px] text-[#0070F3] mt-0.5">Past grace threshold</div>
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">LATE ARRIVALS</span>
+          <div className="text-xl font-bold font-mono text-[#1570EF] mt-1">{lateCount}</div>
+          <div className="text-[10px] text-[#1570EF] mt-0.5">Past grace threshold</div>
         </div>
 
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">MISSING CHECKOUT</span>
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">MISSING CHECKOUT</span>
           <div className="text-xl font-bold font-mono text-[#EE0000] mt-1">{missingCount}</div>
           <div className="text-[10px] text-[#EE0000] mt-0.5">Unclosed work sessions</div>
         </div>
       </div>
 
       {/* 3. Filter Bar */}
-      <div className="bg-white border border-[#EBEBEB] rounded-lg p-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg p-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
         <div className="w-full sm:max-w-xs">
           <input
             type="text"
             placeholder="Search employee name or code..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full px-3 py-1.5 border border-[#EBEBEB] rounded text-xs focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/40 font-sans"
+            className="w-full px-3 py-1.5 border border-[#E4E7EC] rounded text-xs focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/40 font-sans"
           />
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-          <span className="text-[10px] font-mono uppercase text-[#4D4D4D]">Status:</span>
+          <span className="text-[10px] font-mono uppercase text-[#475467]">Status:</span>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 border border-[#EBEBEB] rounded text-xs font-mono focus:outline-none focus:border-[#0070F3] bg-white"
+            className="px-2.5 py-1.5 border border-[#E4E7EC] rounded text-xs font-mono focus:outline-none focus:border-[#1570EF] bg-white"
           >
             <option value="ALL">ALL STATUSES</option>
             <option value="PRESENT">PRESENT</option>
             <option value="LATE">LATE</option>
             <option value="HALF_DAY">HALF DAY</option>
             <option value="ABSENT">ABSENT</option>
+            <option value="MISSING_CHECKOUT">MISSING CHECKOUT</option>
+            <option value="NOT_MARKED">NOT MARKED</option>
+            <option value="ON_LEAVE">ON LEAVE</option>
+            <option value="HALF_DAY_LEAVE">HALF DAY LEAVE</option>
+            <option value="HOLIDAY">HOLIDAY</option>
           </select>
         </div>
       </div>
 
       {/* 4. Ledger Table */}
-      <div className="bg-white border border-[#EBEBEB] rounded-lg overflow-hidden shadow-2xs">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg overflow-hidden shadow-2xs">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-[#EBEBEB] bg-[#FAFAFA] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">
+            <tr className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[10px] font-mono uppercase tracking-wider text-[#475467]">
               <th className="py-3 px-4">Employee</th>
               <th className="py-3 px-4">Date</th>
               <th className="py-3 px-4">Clock In</th>
@@ -208,16 +234,16 @@ export default function TimeAttendance() {
               <th className="py-3 px-4 text-right">Status</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#F5F5F5] text-xs">
+          <tbody className="divide-y divide-[#F2F4F7] text-xs">
             {loading ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
+                <td colSpan={8} className="py-8 text-center font-mono text-xs text-[#475467]">
                   Querying tenant attendance records...
                 </td>
               </tr>
             ) : filteredRecords.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
+                <td colSpan={8} className="py-8 text-center font-mono text-xs text-[#475467]">
                   No attendance entries recorded for {selectedDate}.
                 </td>
               </tr>
@@ -229,35 +255,35 @@ export default function TimeAttendance() {
                 const isRemotePunch = ['REMOTE_ALLOWED', 'WORK_FROM_HOME'].includes(String(rec.locationMode || '').toUpperCase());
 
                 return (
-                  <tr key={rec._id} className="hover:bg-[#FAFAFA]/60 transition-colors">
+                  <tr key={rec._id} className="hover:bg-[#F8FAFC]/60 transition-colors">
                     <td className="py-3.5 px-4">
-                      <div className="font-bold text-[#171717]">
+                      <div className="font-bold text-[#101828]">
                         {rec.employeeId?.firstName 
                           ? `${rec.employeeId.firstName} ${rec.employeeId.lastName || ''}`
                           : rec.employeeName || 'Staff Member'}
                       </div>
-                      <div className="text-[10px] font-mono text-[#4D4D4D]">
+                      <div className="text-[10px] font-mono text-[#475467]">
                         {rec.employeeId?.employeeCode || rec.employeeId?.employeeId || 'ID-N/A'}
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4 font-mono text-[#4D4D4D]">
-                      {new Date(rec.date || rec.createdAt).toLocaleDateString()}
+                    <td className="py-3.5 px-4 font-mono text-[#475467]">
+                      {rec.date || new Date(rec.createdAt).toLocaleDateString()}
                     </td>
 
-                    <td className="py-3.5 px-4 font-mono font-semibold text-[#171717]">
+                    <td className="py-3.5 px-4 font-mono font-semibold text-[#101828]">
                       {formatTime(inTime)}
                     </td>
 
-                    <td className="py-3.5 px-4 font-mono text-[#4D4D4D]">
+                    <td className="py-3.5 px-4 font-mono text-[#475467]">
                       {formatTime(outTime)}
                     </td>
 
-                    <td className="py-3.5 px-4 font-mono text-[#171717]">
+                    <td className="py-3.5 px-4 font-mono text-[#101828]">
                       {totalHours !== '--' ? `${totalHours} hrs` : '--'}
                     </td>
 
-                    <td className="py-3.5 px-4 font-mono text-[10px] text-[#4D4D4D]">
+                    <td className="py-3.5 px-4 font-mono text-[10px] text-[#475467]">
                       <div>{rec.source || rec.checkInMethod || 'WEB'}</div>
                       {isRemotePunch ? (
                         <span className="mt-1 inline-block rounded border border-[#A7F3D0] bg-[#ECFDF5] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#0F766E]">
@@ -273,22 +299,23 @@ export default function TimeAttendance() {
                           const src = photoUrl.startsWith('/uploads/') ? `${apiOrigin}${photoUrl}` : photoUrl;
                           return (
                             <a key={photoUrl} href={src} target="_blank" rel="noreferrer">
-                              <img src={src} alt="Attendance punch" className="h-10 w-10 rounded border border-[#EBEBEB] object-cover" />
+                              <img src={src} alt="Attendance punch" className="h-10 w-10 rounded border border-[#E4E7EC] object-cover" />
                             </a>
                           );
                         })}
-                        {!rec.checkInPhotoUrl && !rec.checkOutPhotoUrl ? <span className="font-mono text-[10px] text-[#4D4D4D]">--</span> : null}
+                        {!rec.checkInPhotoUrl && !rec.checkOutPhotoUrl ? <span className="font-mono text-[10px] text-[#475467]">--</span> : null}
                       </div>
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
                       <span className={`inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold uppercase ${
-                        rec.status === 'PRESENT' ? 'bg-[#D3E5FF] text-[#0070F3] border border-[#D3E5FF]' :
-                        rec.status === 'LATE' ? 'bg-[#D3E5FF] text-[#0070F3] border border-[#EBEBEB]' :
-                        rec.status === 'HALF_DAY' ? 'bg-[#D3E5FF] text-[#0070F3] border border-[#EBEBEB]' :
+                        rec.status === 'PRESENT' ? 'bg-[#EFF4FF] text-[#1570EF] border border-[#EFF4FF]' :
+                        rec.status === 'LATE' ? 'bg-[#EFF4FF] text-[#1570EF] border border-[#E4E7EC]' :
+                        rec.status === 'HALF_DAY' ? 'bg-[#EFF4FF] text-[#1570EF] border border-[#E4E7EC]' :
+                        rec.status === 'ON_LEAVE' || rec.status === 'HALF_DAY_LEAVE' || rec.status === 'WEEKLY_OFF' || rec.status === 'HOLIDAY' || rec.status === 'NOT_MARKED' ? 'bg-[#F8FAFC] text-[#475467] border border-[#E4E7EC]' :
                         'bg-[#F7D4D6] text-[#EE0000] border border-[#F7D4D6]'
                       }`}>
-                        {rec.status || 'RECORDED'}
+                        {rec.status === 'NOT_MARKED' ? 'NOT MARKED' : rec.status || 'RECORDED'}
                       </span>
                     </td>
                   </tr>

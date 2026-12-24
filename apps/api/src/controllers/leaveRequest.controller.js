@@ -13,6 +13,7 @@ import {
   approveByHr,
   rejectLeaveRequest,
   cancelLeaveRequest,
+  cancelApprovedLeave,
 } from '../services/leaveWorkflow.service.js';
 import {
   applyAllotmentChange,
@@ -385,6 +386,20 @@ export const rejectRequest = rejectLeave;
 // Employee withdraws their own pending request; reserved days return to the quota.
 export const cancelMyLeaveRequest = asyncHandler(async (req, res) => {
   const employee = await getEmployeeForUser(req.user);
+  const existing = await LeaveRequest.findOne({ _id: req.params.id, companyId: req.user.companyId });
+  if (existing?.status === 'APPROVED') {
+    const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+    const asHr = permissions.includes('*')
+      || permissions.includes('leave.approve_hr')
+      || ['COMPANY_ADMIN', 'ADMIN', 'HR', 'SUPER_ADMIN'].includes(String(req.user.role || '').toUpperCase());
+    const request = await cancelApprovedLeave({
+      requestId: req.params.id,
+      companyId: req.user.companyId,
+      actorEmployeeId: employee._id,
+      asHr,
+    });
+    return res.status(200).json(new ApiResponse(200, request, 'Approved leave cancelled.'));
+  }
   const request = await cancelLeaveRequest({
     requestId: req.params.id,
     employeeId: employee._id,

@@ -130,25 +130,25 @@ export default function TaskWorkspaceDesk() {
     }
   };
 
-  if (!canReadTasks) return <div className="p-6 text-sm text-[#4D4D4D] border border-[#EBEBEB] rounded-lg bg-white">Task workspace access is not assigned to this account.</div>;
+  if (!canReadTasks) return <div className="p-6 text-sm text-[#475467] border border-[#E4E7EC] rounded-lg bg-white">Task workspace access is not assigned to this account.</div>;
 
-  return <div className="max-w-[1500px] mx-auto space-y-5 font-sans text-[#171717] pb-20">
-    <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#EBEBEB] pb-5">
-      <div><div className="text-[10px] uppercase tracking-widest font-mono text-[#4D4D4D]">TASK ORCHESTRATION // WORKSPACE DESK</div><h1 className="text-2xl font-serif font-bold mt-1">Task Management</h1><p className="text-xs text-[#4D4D4D] mt-1">Switch views without losing your active workload filters.</p></div>
-      {canCreateTasks && <button onClick={() => handleCreate()} className="px-4 py-2 bg-[#0070F3] text-white text-xs font-mono font-bold rounded">+ New Task</button>}
+  return <div className="max-w-[1500px] mx-auto space-y-5 font-sans text-[#101828] pb-20">
+    <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#E4E7EC] pb-5">
+      <div><div className="text-[10px] uppercase tracking-widest font-mono text-[#475467]">TASK ORCHESTRATION // WORKSPACE DESK</div><h1 className="text-2xl font-serif font-bold mt-1">Task Management</h1><p className="text-xs text-[#475467] mt-1">Switch views without losing your active workload filters.</p></div>
+      {canCreateTasks && <button onClick={() => handleCreate()} className="px-4 py-2 bg-[#1570EF] text-white text-xs font-mono font-bold rounded">+ New Task</button>}
     </header>
 
-    {activeTimer && <div className="flex items-center justify-between bg-[#D3E5FF] border border-[#D3E5FF] rounded-lg px-4 py-3"><span className="text-xs font-bold">{activeTimer.taskId?.title || 'Active task'}</span><div className="flex items-center gap-3"><span className="font-mono font-bold">{formatTime(timerSeconds)}</span><button onClick={stopTimer} className="px-3 py-1 bg-[#EE0000] text-white rounded text-xs">Stop</button></div></div>}
-    {feedback && <div className={`px-3 py-2 rounded text-xs border ${feedback.ok ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]' : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'}`}>{feedback.text}</div>}
+    {activeTimer && <div className="flex items-center justify-between bg-[#EFF4FF] border border-[#EFF4FF] rounded-lg px-4 py-3"><span className="text-xs font-bold">{activeTimer.taskId?.title || 'Active task'}</span><div className="flex items-center gap-3"><span className="font-mono font-bold">{formatTime(timerSeconds)}</span><button onClick={stopTimer} className="px-3 py-1 bg-[#EE0000] text-white rounded text-xs">Stop</button></div></div>}
+    {feedback && <div className={`px-3 py-2 rounded text-xs border ${feedback.ok ? 'bg-[#EFF4FF] border-[#EFF4FF] text-[#1570EF]' : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'}`}>{feedback.text}</div>}
 
-    <div className="bg-white border border-[#EBEBEB] rounded-lg p-3 flex flex-col xl:flex-row gap-3">
-      <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search task title or description..." className="flex-1 border border-[#EBEBEB] rounded px-3 py-2 text-xs" />
-      <select value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)} className="border border-[#EBEBEB] rounded px-3 py-2 text-xs"><option value="">All Assignees</option>{assignees.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select>
-      <select value={priority} onChange={(event) => setPriority(event.target.value)} className="border border-[#EBEBEB] rounded px-3 py-2 text-xs"><option value="">All Priorities</option>{['LOW', 'MEDIUM', 'HIGH', 'URGENT'].map((value) => <option key={value} value={value}>{value.charAt(0) + value.slice(1).toLowerCase()}</option>)}</select>
-      <div className="flex rounded border border-[#EBEBEB] overflow-hidden">{viewOptions.map((option) => <button key={option} onClick={() => setView(option)} className={`px-3 py-2 text-xs font-mono capitalize ${view === option ? 'bg-[#171717] text-white' : 'bg-white text-[#4D4D4D]'}`}>{option}</button>)}</div>
+    <div className="bg-white border border-[#E4E7EC] rounded-lg p-3 flex flex-col xl:flex-row gap-3">
+      <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search task title or description..." className="flex-1 border border-[#E4E7EC] rounded px-3 py-2 text-xs" />
+      <select value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)} className="border border-[#E4E7EC] rounded px-3 py-2 text-xs"><option value="">All Assignees</option>{assignees.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select>
+      <select value={priority} onChange={(event) => setPriority(event.target.value)} className="border border-[#E4E7EC] rounded px-3 py-2 text-xs"><option value="">All Priorities</option>{['LOW', 'MEDIUM', 'HIGH', 'URGENT'].map((value) => <option key={value} value={value}>{value.charAt(0) + value.slice(1).toLowerCase()}</option>)}</select>
+      <div className="flex rounded border border-[#E4E7EC] overflow-hidden">{viewOptions.map((option) => <button key={option} onClick={() => setView(option)} className={`px-3 py-2 text-xs font-mono capitalize ${view === option ? 'bg-[#101828] text-white' : 'bg-white text-[#475467]'}`}>{option}</button>)}</div>
     </div>
 
-    {loading && <div className="text-center text-xs text-[#4D4D4D] py-8">Loading tasks...</div>}
+    {loading && <div className="text-center text-xs text-[#475467] py-8">Loading tasks...</div>}
     {!loading && view === 'list' && <TaskListView tasks={tasks} canUpdate={canUpdateTasks} onStatusChange={handleStatusChange} onSelectTask={setSelectedTask} />}
     {!loading && view === 'board' && <TaskKanbanView tasks={tasks} canUpdate={canUpdateTasks} onStatusChange={handleStatusChange} onSelectTask={setSelectedTask} onStartTimer={startTimer} onOpenFiles={setInspectTaskForFiles} activeTimer={activeTimer} onStopTimer={stopTimer} />}
     {!loading && view === 'calendar' && <TaskCalendarView month={calendarMonth} tasks={tasks} onSelectTask={setSelectedTask} onCreateForDate={handleCreate} onMonthChange={(direction) => setCalendarMonth(direction === 0 ? new Date(new Date().getFullYear(), new Date().getMonth(), 1) : new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + direction, 1))} />}

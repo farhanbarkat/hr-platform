@@ -40,33 +40,33 @@ export default function AssetRegisterDesk() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-serif text-2xl font-bold text-[#171717]">Asset register</h1>
-        <p className="mt-1 text-xs text-[#4D4D4D]">Assign company property and record its return before an exit can be completed.</p>
+        <h1 className="font-serif text-2xl font-bold text-[#101828]">Asset register</h1>
+        <p className="mt-1 text-xs text-[#475467]">Assign company property and record its return before an exit can be completed.</p>
       </div>
       {feedback ? <p className="text-xs text-[#EE0000]">{feedback}</p> : null}
-      <form onSubmit={assign} className="grid gap-3 rounded-lg border border-[#EBEBEB] bg-white p-4 md:grid-cols-4">
-        <select required value={form.employeeId} onChange={(e) => setForm({ ...form, employeeId: e.target.value })} className="rounded border border-[#EBEBEB] px-3 py-2 text-xs">
+      <form onSubmit={assign} className="grid gap-3 rounded-lg border border-[#E4E7EC] bg-white p-4 md:grid-cols-4">
+        <select required value={form.employeeId} onChange={(e) => setForm({ ...form, employeeId: e.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 text-xs">
           <option value="">Employee</option>
           {employees.map((employee) => (
             <option key={employee._id} value={employee._id}>{employee.firstName} {employee.lastName}</option>
           ))}
         </select>
-        <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Asset name" className="rounded border border-[#EBEBEB] px-3 py-2 text-xs" />
-        <select value={form.assetType} onChange={(e) => setForm({ ...form, assetType: e.target.value })} className="rounded border border-[#EBEBEB] px-3 py-2 text-xs">
+        <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Asset name" className="rounded border border-[#E4E7EC] px-3 py-2 text-xs" />
+        <select value={form.assetType} onChange={(e) => setForm({ ...form, assetType: e.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 text-xs">
           {['LAPTOP', 'PHONE', 'MONITOR', 'TOKEN', 'ID_CARD', 'OTHER'].map((type) => <option key={type}>{type}</option>)}
         </select>
-        <input value={form.serialNumber} onChange={(e) => setForm({ ...form, serialNumber: e.target.value })} placeholder="Serial number" className="rounded border border-[#EBEBEB] px-3 py-2 text-xs" />
-        <button type="submit" className="rounded bg-[#171717] px-3 py-2 text-xs font-bold text-white md:col-span-4">Assign asset</button>
+        <input value={form.serialNumber} onChange={(e) => setForm({ ...form, serialNumber: e.target.value })} placeholder="Serial number" className="rounded border border-[#E4E7EC] px-3 py-2 text-xs" />
+        <button type="submit" className="rounded bg-[#101828] px-3 py-2 text-xs font-bold text-white md:col-span-4">Assign asset</button>
       </form>
-      <div className="rounded-lg border border-[#EBEBEB] bg-white">
+      <div className="rounded-lg border border-[#E4E7EC] bg-white">
         {assets.map((asset) => (
-          <div key={asset._id} className="flex items-center justify-between border-b border-[#F5F5F5] px-4 py-3 text-xs">
+          <div key={asset._id} className="flex items-center justify-between border-b border-[#F2F4F7] px-4 py-3 text-xs">
             <div>
               <p className="font-bold">{asset.name} · {asset.status}</p>
-              <p className="text-[#4D4D4D]">{asset.employeeId?.firstName} {asset.employeeId?.lastName} · {asset.serialNumber || 'No serial'}</p>
+              <p className="text-[#475467]">{asset.employeeId?.firstName} {asset.employeeId?.lastName} · {asset.serialNumber || 'No serial'}</p>
             </div>
             {asset.status === 'ASSIGNED' ? (
-              <button type="button" onClick={() => markReturned(asset._id)} className="rounded border border-[#EBEBEB] px-3 py-1.5 font-bold">Mark returned</button>
+              <button type="button" onClick={() => markReturned(asset._id)} className="rounded border border-[#E4E7EC] px-3 py-1.5 font-bold">Mark returned</button>
             ) : null}
           </div>
         ))}

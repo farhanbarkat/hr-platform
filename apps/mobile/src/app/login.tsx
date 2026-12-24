@@ -17,6 +17,7 @@ import { Button, ErrorNotice } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { COLORS, RADII } from '../theme';
 import type { LoginSession } from '../types';
+import { sessionHome } from '../utils/sessionRoute';
 
 type TwoFactorSetup = {
   qrCodeUrl: string;
@@ -41,11 +42,11 @@ export default function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (user) return <Redirect href="/(tabs)/home" />;
+  if (user) return <Redirect href={sessionHome(user)} />;
 
   const finishLogin = async (session: LoginSession) => {
     await establishSession(session);
-    router.replace('/(tabs)/home');
+    router.replace('/');
   };
 
   const submitCredentials = async () => {
@@ -159,10 +160,16 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Image source={require('../../assets/opsdeck-logo.png')} style={styles.logo} resizeMode="contain" />
-        <Text style={styles.title}>{flow ? 'Verify your identity' : 'Welcome back'}</Text>
+        <View style={styles.brandRow}>
+          <View style={styles.brandMark}><Text style={styles.brandMarkText}>OD</Text></View>
+          <View>
+            <Text style={styles.brandName}>OpsDeck</Text>
+            <Text style={styles.brandMeta}>People, time, and pay</Text>
+          </View>
+        </View>
+        <Text style={styles.title}>{flow ? 'Verify your identity' : 'Sign in'}</Text>
         <Text style={styles.subtitle}>
-          {flow ? 'Secure sign-in for your OpsDeck workspace.' : 'Sign in to your OpsDeck workspace.'}
+          {flow ? 'Enter the code from your authenticator app.' : 'Use your company email and password.'}
         </Text>
 
         {sessionError ? (
@@ -270,7 +277,7 @@ export default function LoginScreen() {
           </View>
         )}
 
-        <Text style={styles.footer}>People-first operations, in your pocket.</Text>
+        <Text style={styles.footer}>Your company role decides what you can open.</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -286,10 +293,34 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 32,
   },
-  logo: {
-    width: 172,
-    height: 48,
+  brandRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
     marginBottom: 28,
+  },
+  brandMark: {
+    alignItems: 'center',
+    backgroundColor: COLORS.link,
+    borderRadius: 12,
+    height: 42,
+    justifyContent: 'center',
+    width: 42,
+  },
+  brandMarkText: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  brandName: {
+    color: COLORS.ink,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  brandMeta: {
+    color: COLORS.body,
+    fontSize: 12,
+    marginTop: 2,
   },
   title: {
     color: COLORS.ink,

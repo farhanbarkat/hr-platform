@@ -61,24 +61,24 @@ export default function CalendarDashboard() {
   };
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-24">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#101828] pb-24">
       {/* Header */}
-      <div className="flex justify-between items-center pb-4 border-b border-[#EBEBEB]">
+      <div className="flex justify-between items-center pb-4 border-b border-[#E4E7EC]">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
+          <span className="text-[10px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
             WORKSPACE // COMPANY CALENDAR & HOLIDAYS
           </span>
-          <h1 className="text-2xl font-serif font-bold text-[#171717] mt-0.5">
+          <h1 className="text-2xl font-serif font-bold text-[#101828] mt-0.5">
             Schedules & Events
           </h1>
-          <p className="text-xs text-[#4D4D4D] mt-0.5">
-            Timezone: <span className="font-mono font-bold text-[#0070F3]">{timezone}</span>
+          <p className="text-xs text-[#475467] mt-0.5">
+            Timezone: <span className="font-mono font-bold text-[#1570EF]">{timezone}</span>
           </p>
         </div>
 
         <button
           onClick={() => { setEditingEvent(null); setIsModalOpen(true); }}
-          className="px-4 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
+          className="px-4 py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
         >
           + Add Event / Holiday
         </button>
@@ -86,46 +86,46 @@ export default function CalendarDashboard() {
 
       {feedback.text && (
         <div className={`p-3 rounded text-xs font-mono border ${
-          feedback.type === 'success' ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]' : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
+          feedback.type === 'success' ? 'bg-[#EFF4FF] border-[#EFF4FF] text-[#1570EF]' : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
         }`}>
           {feedback.text}
         </div>
       )}
 
       {/* Events List Grid */}
-      <div className="bg-white border border-[#EBEBEB] rounded-lg p-5 shadow-2xs space-y-4">
-        <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-2xs space-y-4">
+        <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#475467]">
           UPCOMING EVENTS & HOLIDAYS ({events.length})
         </h3>
 
         {loading ? (
-          <div className="py-12 text-center text-xs font-mono text-[#4D4D4D]">
+          <div className="py-12 text-center text-xs font-mono text-[#475467]">
             Loading calendar events...
           </div>
         ) : events.length === 0 ? (
-          <div className="py-12 text-center text-xs font-mono text-[#4D4D4D]">
+          <div className="py-12 text-center text-xs font-mono text-[#475467]">
             No calendar events scheduled.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {events.map((ev) => (
-              <div key={ev._id} onClick={() => { setEditingEvent(ev); setIsModalOpen(true); }} className="p-4 rounded-lg border border-[#EBEBEB] bg-[#FAFAFA] space-y-2 flex flex-col justify-between cursor-pointer">
+              <div key={ev._id} onClick={() => { setEditingEvent(ev); setIsModalOpen(true); }} className="p-4 rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] space-y-2 flex flex-col justify-between cursor-pointer">
                 <div>
                   <div className="flex justify-between items-start">
-                    <span className="font-bold text-sm text-[#171717]">{ev.title}</span>
-                    <div className="flex items-center gap-1"><span className="text-[9px] font-mono px-2 py-0.5 rounded bg-[#D3E5FF] text-[#0070F3] border border-[#EBEBEB] font-bold">{ev.type}</span><EventModeBadge event={ev} /></div>
+                    <span className="font-bold text-sm text-[#101828]">{ev.title}</span>
+                    <div className="flex items-center gap-1"><span className="text-[9px] font-mono px-2 py-0.5 rounded bg-[#EFF4FF] text-[#1570EF] border border-[#E4E7EC] font-bold">{ev.type}</span><EventModeBadge event={ev} /></div>
                   </div>
                   {ev.description && (
-                    <p className="text-xs text-[#4D4D4D] mt-1">{ev.description}</p>
+                    <p className="text-xs text-[#475467] mt-1">{ev.description}</p>
                   )}
-                  <div className="text-[10px] font-mono text-[#4D4D4D] mt-3 space-y-0.5">
+                  <div className="text-[10px] font-mono text-[#475467] mt-3 space-y-0.5">
                     <div><b>From:</b> {new Date(ev.startDate).toLocaleString()}</div>
                     <div><b>To:</b> {new Date(ev.endDate).toLocaleString()}</div>
                   </div>
                 </div>
                 <EventLinkControls event={ev} />
 
-                <div className="pt-3 border-t border-[#EBEBEB]/60 flex justify-end">
+                <div className="pt-3 border-t border-[#E4E7EC]/60 flex justify-end">
                   <button
                     onClick={(event) => { event.stopPropagation(); handleDeleteEvent(ev._id); }}
                     className="text-xs font-mono text-[#EE0000] hover:underline cursor-pointer"

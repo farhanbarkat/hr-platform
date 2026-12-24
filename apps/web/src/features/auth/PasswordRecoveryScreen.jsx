@@ -68,25 +68,20 @@ export default function PasswordRecoveryScreen({ mode = 'request' }) {
   };
 
   return (
-    <div className="min-h-screen w-screen bg-[#FAFAFA] flex items-center justify-center p-4 font-sans text-[#171717]">
-      <div className="w-full max-w-[460px] overflow-hidden rounded-lg border border-[#EBEBEB] bg-white shadow-sm">
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#171717] via-[#0070F3] to-[#171717]" />
-        <div className="space-y-6 p-8 sm:p-10">
+    <div className="auth-screen flex min-h-screen w-screen items-center justify-center bg-[#F4F7FB] p-4 font-sans text-[#101828]">
+      <div className="w-full max-w-[440px] rounded-2xl border border-[#E4E7EC] bg-white p-6 shadow-[0_18px_50px_rgba(16,24,40,0.08)] sm:p-8">
+        <div className="space-y-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded bg-[#171717] text-white">
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm3-10V7a3 3 0 016 0v4" />
-              </svg>
-            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1570EF] text-sm font-semibold text-white">OD</div>
             <div>
-              <h2 className="text-xs font-bold tracking-wider text-[#171717]">OPSDECK</h2>
-              <span className="mt-1 block text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">PEOPLE / TIME / PAY</span>
+              <h2 className="text-sm font-semibold text-[#101828]">OpsDeck</h2>
+              <span className="mt-0.5 block text-xs text-[#667085]">People, time, and pay</span>
             </div>
           </div>
 
           <div className="space-y-1">
-            <h1 className="text-2xl font-bold tracking-tight">{copy.title}</h1>
-            <p className="text-xs leading-relaxed text-[#4D4D4D]">{copy.description}</p>
+            <h1 className="text-[28px] font-semibold tracking-tight text-[#101828]">{copy.title}</h1>
+            <p className="text-sm leading-6 text-[#475467]">{copy.description}</p>
           </div>
 
           {errorMessage && (
@@ -95,7 +90,7 @@ export default function PasswordRecoveryScreen({ mode = 'request' }) {
             </div>
           )}
           {status && (
-            <div className="rounded border border-[#0070F3]/30 bg-[#0070F3]/10 p-3 text-xs leading-relaxed text-[#0070F3]">
+            <div className="rounded border border-[#1570EF]/30 bg-[#1570EF]/10 p-3 text-xs leading-relaxed text-[#1570EF]">
               {status}
             </div>
           )}
@@ -103,8 +98,8 @@ export default function PasswordRecoveryScreen({ mode = 'request' }) {
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'request' ? (
               <div className="space-y-1.5">
-                <label htmlFor="reset-email" className="block text-[11px] font-mono font-semibold uppercase text-[#4D4D4D]">
-                  WORK EMAIL
+                <label htmlFor="reset-email" className="block text-sm font-medium text-[#344054]">
+                  Work email
                 </label>
                 <input
                   id="reset-email"
@@ -113,14 +108,14 @@ export default function PasswordRecoveryScreen({ mode = 'request' }) {
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="name@organization.com"
-                  className="w-full rounded-md border border-[#EBEBEB] bg-white px-3.5 py-2.5 text-xs font-mono focus:border-[#0070F3] focus:outline-none focus:ring-1 focus:ring-[#0070F3]"
+                  className="w-full rounded-xl border border-[#D0D5DD] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#1570EF] focus:ring-4 focus:ring-[#1570EF]/15"
                 />
               </div>
             ) : (
               <>
                 <div className="space-y-1.5">
-                  <label htmlFor="new-password" className="block text-[11px] font-mono font-semibold uppercase text-[#4D4D4D]">
-                    NEW PASSWORD
+                  <label htmlFor="new-password" className="block text-sm font-medium text-[#344054]">
+                    New password
                   </label>
                   <input
                     id="new-password"
@@ -129,12 +124,12 @@ export default function PasswordRecoveryScreen({ mode = 'request' }) {
                     minLength={10}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    className="w-full rounded-md border border-[#EBEBEB] bg-white px-3.5 py-2.5 text-xs font-mono focus:border-[#0070F3] focus:outline-none focus:ring-1 focus:ring-[#0070F3]"
+                    className="w-full rounded-xl border border-[#D0D5DD] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#1570EF] focus:ring-4 focus:ring-[#1570EF]/15"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="confirm-password" className="block text-[11px] font-mono font-semibold uppercase text-[#4D4D4D]">
-                    CONFIRM PASSWORD
+                  <label htmlFor="confirm-password" className="block text-sm font-medium text-[#344054]">
+                    Confirm password
                   </label>
                   <input
                     id="confirm-password"
@@ -143,7 +138,7 @@ export default function PasswordRecoveryScreen({ mode = 'request' }) {
                     minLength={10}
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
-                    className="w-full rounded-md border border-[#EBEBEB] bg-white px-3.5 py-2.5 text-xs font-mono focus:border-[#0070F3] focus:outline-none focus:ring-1 focus:ring-[#0070F3]"
+                    className="w-full rounded-xl border border-[#D0D5DD] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#1570EF] focus:ring-4 focus:ring-[#1570EF]/15"
                   />
                 </div>
               </>
@@ -152,13 +147,13 @@ export default function PasswordRecoveryScreen({ mode = 'request' }) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-md bg-[#0070F3] px-4 py-3 text-xs font-mono font-semibold text-white transition-all hover:bg-[#0761D1] disabled:opacity-60"
+              className="w-full rounded-xl bg-[#1570EF] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#175CD3] disabled:opacity-60"
             >
               {loading ? 'Processing...' : mode === 'request' ? 'Email reset link' : 'Set new password'}
             </button>
           </form>
 
-          <Link to="/login" className="block text-center text-xs font-medium text-[#0070F3] hover:underline">
+          <Link to="/login" className="block text-center text-xs font-medium text-[#1570EF] hover:underline">
             Back to sign in
           </Link>
         </div>

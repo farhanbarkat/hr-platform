@@ -4,12 +4,15 @@ import { Company } from '../models/company.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { calculateAttendanceRecord } from '../services/attendanceCalculations.js';
 import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
-import { companyTimeZone, parseCompanyLocalDateTime } from '../utils/companyCalendar.js';
+import { companyTimeZone, companyTodayIso, parseCompanyLocalDateTime } from '../utils/companyCalendar.js';
+import { calendarDateKey } from '../utils/attendanceReportWindow.js';
 import { DateTime } from 'luxon';
 import { guardEmployeeCanRequest } from '../services/employmentGate.service.js';
 import { freezeCompanyPastLastWorkingDay } from '../services/exitFreeze.service.js';
+import { assertNotOnFullDayLeave } from '../services/leaveAttendance.service.js';
+import { assertPayrollMonthUnlocked } from '../services/payrollLock.service.js';
+import { buildCorrectedAttendance } from '../services/attendanceCorrectionApply.service.js';
 import {
   canApproveForEmployee,
   isHrOrAdmin,
@@ -36,13 +39,30 @@ export const requestAttendanceCorrection = asyncHandler(async (req, res) => {
   const existing = await AttendanceCorrection.findOne({ companyId, employeeId: employee._id, date, status: 'PENDING' });
   if (existing) throw new ApiError(409, 'A correction for this date is already waiting for approval.');
 
+  const today = companyTodayIso(company);
+  if (date > today) throw new ApiError(400, 'You cannot correct a future attendance date.');
+  const joinKey = calendarDateKey(employee.dateOfJoining || employee.joiningDate);
+  const exitKey = calendarDateKey(employee.lastWorkingDate);
+  if (joinKey && date < joinKey) throw new ApiError(400, 'This date is before the joining date.');
+  if (exitKey && date > exitKey) throw new ApiError(400, 'This date is after the last working day.');
+  await assertNotOnFullDayLeave(companyId, employee._id, date);
+  await assertPayrollMonthUnlocked(companyId, date);
+
+  const existingRecord = await AttendanceRecord.findOne({ companyId, employeeId: employee._id, date });
   const timezone = companyTimeZone(company);
   const checkInAt = requestedCheckIn ? parseCompanyLocalDateTime(requestedCheckIn, timezone, date) : null;
   let checkOutAt = requestedCheckOut ? parseCompanyLocalDateTime(requestedCheckOut, timezone, date) : null;
   if (requestedCheckIn && !checkInAt) throw new ApiError(400, 'Check-in time is not valid.');
   if (requestedCheckOut && !checkOutAt) throw new ApiError(400, 'Check-out time is not valid.');
-  if (checkInAt && checkOutAt && checkOutAt <= checkInAt) {
+  const effectiveCheckIn = checkInAt || existingRecord?.checkInTime;
+  if (effectiveCheckIn && checkOutAt && checkOutAt <= effectiveCheckIn) {
     checkOutAt = DateTime.fromJSDate(checkOutAt).plus({ days: 1 }).toJSDate();
+  }
+  if (!checkInAt && !existingRecord?.checkInTime) {
+    throw new ApiError(400, 'Enter the check-in time. A forgotten day needs both check-in and check-out.');
+  }
+  if (date < today && !checkOutAt && !existingRecord?.checkOutTime) {
+    throw new ApiError(400, 'Enter the check-out time. A past day is marked present only after both times are approved.');
   }
 
   const correction = await AttendanceCorrection.create({
@@ -91,9 +111,10 @@ export const reviewAttendanceCorrection = asyncHandler(async (req, res) => {
   const { action, note } = req.body;
   if (!['APPROVE', 'REJECT'].includes(action)) throw new ApiError(400, 'Action must be APPROVE or REJECT.');
 
+  await freezeCompanyPastLastWorkingDay(companyId);
   const correction = await AttendanceCorrection.findOne({ _id: req.params.id, companyId }).populate('employeeId');
   if (!correction) throw new ApiError(404, 'Attendance correction not found.');
-  if (correction.status !== 'PENDING') throw new ApiError(400, 'This correction has already been reviewed.');
+  if (correction.status !== 'PENDING') throw new ApiError(400, 'This correction is no longer waiting for approval.');
 
   const actor = await resolveActorEmployee(req);
   if (actor && String(actor._id) === String(correction.employeeId._id)) {
@@ -115,6 +136,8 @@ export const reviewAttendanceCorrection = asyncHandler(async (req, res) => {
   }
 
   const company = await Company.findById(companyId);
+  await assertPayrollMonthUnlocked(companyId, correction.date);
+  await assertNotOnFullDayLeave(companyId, correction.employeeId._id, correction.date);
   const record = await AttendanceRecord.findOne({
     companyId,
     employeeId: correction.employeeId._id,
@@ -123,6 +146,10 @@ export const reviewAttendanceCorrection = asyncHandler(async (req, res) => {
   const checkInTime = correction.requestedCheckIn || record?.checkInTime;
   const checkOutTime = correction.requestedCheckOut || record?.checkOutTime || null;
   if (!checkInTime) throw new ApiError(400, 'A check-in time is required to approve this correction.');
+  const today = companyTodayIso(company);
+  if (!checkOutTime && correction.date < today) {
+    throw new ApiError(400, 'Check-out time is required before a past day can be marked present.');
+  }
 
   const schedule = await resolveEmployeeScheduleForDate(correction.employeeId._id, correction.date, companyId);
   const config = {
@@ -131,23 +158,26 @@ export const reviewAttendanceCorrection = asyncHandler(async (req, res) => {
     shiftStart: schedule?.startTime,
     shiftEnd: schedule?.endTime,
     gracePeriodMinutes: schedule?.graceMinutes ?? company?.settings?.attendance?.gracePeriodMinutes,
+    isFlexibleTiming: Boolean(schedule?.isFlexibleTiming || company?.settings?.attendance?.isFlexibleTiming),
   };
-  const metrics = checkOutTime
-    ? calculateAttendanceRecord({ checkInTime, checkOutTime, config })
-    : null;
+  let corrected;
+  try {
+    corrected = buildCorrectedAttendance({
+      checkInTime,
+      checkOutTime,
+      date: correction.date,
+      today,
+      config,
+    });
+  } catch (error) {
+    throw new ApiError(400, error.message);
+  }
 
   const payload = {
-    checkInTime,
-    checkOutTime,
-    status: metrics?.status || record?.status || 'PRESENT',
-    lateMinutes: metrics?.lateMinutes ?? record?.lateMinutes ?? 0,
-    earlyLeaveMinutes: metrics?.earlyLeaveMinutes ?? 0,
-    overtimeMinutes: metrics?.overtimeMinutes ?? 0,
-    overtimeStatus: Number(metrics?.overtimeMinutes || 0) > 0 ? 'PENDING' : 'NONE',
-    totalWorkingMinutes: metrics?.totalWorkingMinutes ?? 0,
-    requiresReview: false,
-    reviewReason: null,
+    ...corrected,
     notes: `Corrected: ${correction.reason}`,
+    checkInMethod: record?.checkInMethod || 'MANUAL',
+    checkOutMethod: checkOutTime ? (record?.checkOutMethod || 'MANUAL') : null,
   };
 
   if (record) {
@@ -158,7 +188,6 @@ export const reviewAttendanceCorrection = asyncHandler(async (req, res) => {
       companyId,
       employeeId: correction.employeeId._id,
       date: correction.date,
-      checkInMethod: 'MANUAL',
       ...payload,
     });
   }
@@ -177,11 +206,13 @@ export const reviewOvertime = asyncHandler(async (req, res) => {
   const { action } = req.body;
   if (!['APPROVE', 'REJECT'].includes(action)) throw new ApiError(400, 'Action must be APPROVE or REJECT.');
 
+  await freezeCompanyPastLastWorkingDay(companyId);
   const record = await AttendanceRecord.findOne({ _id: req.params.id, companyId }).populate('employeeId');
   if (!record) throw new ApiError(404, 'Attendance record not found.');
   if (record.overtimeStatus !== 'PENDING' || !(record.overtimeMinutes > 0)) {
     throw new ApiError(400, 'This record has no overtime waiting for approval.');
   }
+  await assertPayrollMonthUnlocked(companyId, record.date);
 
   const actor = await resolveActorEmployee(req);
   if (actor && String(actor._id) === String(record.employeeId._id)) {

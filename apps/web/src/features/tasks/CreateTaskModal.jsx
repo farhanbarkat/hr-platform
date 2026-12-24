@@ -105,19 +105,19 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 select-none font-sans">
-      <div className="bg-white border border-[#EBEBEB] rounded-lg shadow-xl w-full max-w-lg p-6 animate-in fade-in duration-150">
-        <div className="flex justify-between items-start pb-3 border-b border-[#EBEBEB]">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg shadow-xl w-full max-w-lg p-6 animate-in fade-in duration-150">
+        <div className="flex justify-between items-start pb-3 border-b border-[#E4E7EC]">
           <div>
-            <span className="text-[9px] font-mono uppercase tracking-wider text-[#4D4D4D] font-bold">
+            <span className="text-[9px] font-mono uppercase tracking-wider text-[#475467] font-bold">
               OPERATIONAL WORKFLOW // TASK DISPATCH
             </span>
-            <h3 className="text-base font-serif font-bold text-[#171717] mt-0.5">
+            <h3 className="text-base font-serif font-bold text-[#101828] mt-0.5">
               Create & Assign Team Task
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="text-[#4D4D4D] hover:text-[#171717] text-xl font-mono leading-none cursor-pointer"
+            className="text-[#475467] hover:text-[#101828] text-xl font-mono leading-none cursor-pointer"
           >
             &times;
           </button>
@@ -131,7 +131,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
 
         <form onSubmit={handleSubmit} className="space-y-4 mt-4 text-xs">
           <div>
-            <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
+            <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
               Task Title *
             </label>
             <input
@@ -141,19 +141,19 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               placeholder="e.g. Audit Q3 Tax Reconciliation Ledger"
-              className="w-full p-2.5 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3]"
+              className="w-full p-2.5 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF]"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
+              <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                 Target Team / Department *
               </label>
               <select
                 value={formData.teamId}
                 onChange={(e) => setFormData({ ...formData, teamId: e.target.value })}
-                className="w-full p-2 border border-[#EBEBEB] rounded outline-none font-mono focus:border-[#0070F3]"
+                className="w-full p-2 border border-[#E4E7EC] rounded outline-none font-mono focus:border-[#1570EF]"
               >
                 <option value="">Select Department</option>
                 {Array.isArray(departments) &&
@@ -166,13 +166,13 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
             </div>
 
             <div>
-              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
+              <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                 Assigned Employee *
               </label>
               <select
                 value={formData.assignedTo}
                 onChange={(e) => setFormData({ ...formData, assignedTo: e.target.value })}
-                className="w-full p-2 border border-[#EBEBEB] rounded outline-none font-mono focus:border-[#0070F3]"
+                className="w-full p-2 border border-[#E4E7EC] rounded outline-none font-mono focus:border-[#1570EF]"
               >
                 <option value="">Select Assignee</option>
                 {Array.isArray(filteredEmployees) &&
@@ -187,13 +187,13 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
+              <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                 Priority Tier
               </label>
               <select
                 value={formData.priority}
                 onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
-                className="w-full p-2 border border-[#EBEBEB] rounded outline-none font-mono focus:border-[#0070F3]"
+                className="w-full p-2 border border-[#E4E7EC] rounded outline-none font-mono focus:border-[#1570EF]"
               >
                 <option value="LOW">Low</option>
                 <option value="MEDIUM">Medium</option>
@@ -203,7 +203,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
             </div>
 
             <div>
-              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
+              <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                 Deadline Date *
               </label>
               <input
@@ -211,13 +211,13 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
                 required
                 value={formData.deadline}
                 onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
-                className="w-full p-2 border border-[#EBEBEB] rounded outline-none font-mono focus:border-[#0070F3]"
+                className="w-full p-2 border border-[#E4E7EC] rounded outline-none font-mono focus:border-[#1570EF]"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
+            <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
               Deliverable Specifications / Notes
             </label>
             <textarea
@@ -225,7 +225,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               placeholder="Scope details, acceptance criteria, or reference links..."
-              className="w-full p-2 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3]"
+              className="w-full p-2 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF]"
             />
           </div>
 
@@ -233,14 +233,14 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 border border-[#EBEBEB] rounded text-[#4D4D4D] cursor-pointer hover:bg-[#FAFAFA]"
+              className="px-3.5 py-1.5 border border-[#E4E7EC] rounded text-[#475467] cursor-pointer hover:bg-[#F8FAFC]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white font-bold rounded cursor-pointer disabled:opacity-50"
+              className="px-4 py-1.5 bg-[#1570EF] hover:bg-[#175CD3] text-white font-bold rounded cursor-pointer disabled:opacity-50"
             >
               {loading ? 'Dispatching...' : 'Dispatch Task'}
             </button>

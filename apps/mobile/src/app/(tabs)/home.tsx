@@ -9,7 +9,8 @@ import { submitAttendancePunch } from '../../services/attendancePunch';
 import { getUpcomingCalendarEvents } from '../../services/calendar';
 import { COLORS } from '../../theme';
 import type { CalendarEvent, EssDashboard } from '../../types';
-import { formatDateKey, formatDisplayDate, formatMoney, formatPeriod, formatTime, readableStatus } from '../../utils/format';
+import { formatDateKey, formatDisplayDate, formatMoney, formatPeriod, formatTime, previousDateKey, readableStatus } from '../../utils/format';
+import type { MyAttendancePayload } from '../../types';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -22,6 +23,7 @@ export default function HomeScreen() {
   const [upcomingEvents, setUpcomingEvents] = useState<CalendarEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [eventsError, setEventsError] = useState<string | null>(null);
+  const [monthRecords, setMonthRecords] = useState<MyAttendancePayload['records']>([]);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -29,12 +31,24 @@ export default function HomeScreen() {
     try {
       const data = await apiRequest<EssDashboard>('/ess/dashboard');
       setDashboard(data);
+      const timezone = user?.company?.defaultTimezone || user?.company?.timezone || 'Asia/Karachi';
+      const todayKey = formatDateKey(new Date(), timezone);
+      const [year, month] = todayKey.split('-').map(Number);
+      const current = await apiRequest<MyAttendancePayload>(`/attendance/my?month=${month}&year=${year}`);
+      let records = current.records || [];
+      if (todayKey.endsWith('-01')) {
+        const previousMonth = month === 1 ? 12 : month - 1;
+        const previousYear = month === 1 ? year - 1 : year;
+        const prior = await apiRequest<MyAttendancePayload>(`/attendance/my?month=${previousMonth}&year=${previousYear}`).catch(() => null);
+        records = [...(prior?.records || []), ...records];
+      }
+      setMonthRecords(records);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Dashboard could not be loaded.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
 
   const loadUpcomingEvents = useCallback(async () => {
     setEventsLoading(true);
@@ -86,7 +100,14 @@ export default function HomeScreen() {
 
   const timezone = user?.company?.defaultTimezone || user?.company?.timezone || 'Asia/Karachi';
   const todayKey = formatDateKey(new Date(), timezone);
-  const todayRecord = dashboard?.attendance.currentMonthRecords.find((record) => formatDateKey(record.date, timezone) === todayKey);
+  const todayRecord = monthRecords.find((record) => record.date === todayKey)
+    || dashboard?.attendance.currentMonthRecords.find((record) => formatDateKey(record.date, timezone) === todayKey);
+  const yesterdayRecord = monthRecords.find((record) => record.date === previousDateKey(todayKey));
+  const openPunch = todayRecord?.checkInTime && !todayRecord.checkOutTime
+    ? todayRecord
+    : yesterdayRecord?.checkInTime && !yesterdayRecord.checkOutTime
+      ? yesterdayRecord
+      : todayRecord;
   const lastPayslip = dashboard?.payslips[0];
   const firstBalance = dashboard?.leaves.balances[0];
   const balanceType = firstBalance?.leaveTypeId;
@@ -105,7 +126,7 @@ export default function HomeScreen() {
       }}
     >
       <View style={styles.topRow}>
-        <Text style={styles.today}>{formatDisplayDate(new Date())}</Text>
+        <Text style={styles.today}>{formatDisplayDate(new Date(), timezone)}</Text>
         <Pressable accessibilityRole="button" onPress={handleSignOut}>
           <Text style={styles.signOut}>Sign out</Text>
         </Pressable>
@@ -128,19 +149,19 @@ export default function HomeScreen() {
                 <Text style={styles.cardTitle}>Attendance</Text>
               </View>
               <StatusPill
-                label={todayRecord ? readableStatus(todayRecord.status) : 'Not checked in'}
-                tone={todayRecord ? 'success' : 'default'}
+                label={openPunch ? readableStatus(openPunch.status) : 'Not checked in'}
+                tone={openPunch ? 'success' : 'default'}
               />
             </View>
             <View style={styles.timeRow}>
               <View style={styles.timeBlock}>
                 <Text style={styles.smallLabel}>Check in</Text>
-                <Text style={styles.time}>{formatTime(todayRecord?.checkInTime)}</Text>
+                <Text style={styles.time}>{formatTime(openPunch?.checkInTime, timezone)}</Text>
               </View>
               <View style={styles.timeDivider} />
               <View style={styles.timeBlock}>
                 <Text style={styles.smallLabel}>Check out</Text>
-                <Text style={styles.time}>{formatTime(todayRecord?.checkOutTime)}</Text>
+                <Text style={styles.time}>{formatTime(openPunch?.checkOutTime, timezone)}</Text>
               </View>
             </View>
             {punchError ? (
@@ -148,7 +169,7 @@ export default function HomeScreen() {
                 <Text style={styles.punchErrorText}>{punchError}</Text>
               </View>
             ) : null}
-            {todayRecord?.checkInTime && !todayRecord?.checkOutTime ? (
+            {openPunch?.checkInTime && !openPunch?.checkOutTime ? (
               <Button
                 label="Punch out"
                 onPress={() => { void handlePunch('out'); }}
@@ -188,8 +209,10 @@ export default function HomeScreen() {
 
           <SectionHeading title="Your month" />
           <View style={styles.metrics}>
-            <Metric label="Present days" value={dashboard.attendance.presentDays} />
-            <Metric label="Late days" value={dashboard.attendance.lateDays} />
+            <Metric label="Present" value={dashboard.attendance.presentDays} />
+            <Metric label="Late" value={dashboard.attendance.lateDays} />
+            <Metric label="Absent" value={dashboard.attendance.absentDays} />
+            <Metric label="Leave" value={dashboard.attendance.leaveDays || 0} />
           </View>
 
           <SectionHeading title="Quick look" />
@@ -198,7 +221,7 @@ export default function HomeScreen() {
               <View style={styles.quickAccent} />
               <View style={styles.quickContent}>
                 <Text style={styles.quickLabel}>{balanceName}</Text>
-                <Text style={styles.quickValue}>{firstBalance?.remaining ?? '—'} days remaining</Text>
+                <Text style={styles.quickValue}>{Math.max(0, Number(firstBalance?.remaining || 0) - Number(firstBalance?.pending || 0))} days remaining</Text>
               </View>
             </View>
             {lastPayslip ? (
@@ -248,8 +271,8 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   attendanceCard: {
-    backgroundColor: COLORS.deepInk,
-    borderColor: COLORS.deepInk,
+    backgroundColor: COLORS.white,
+    borderColor: COLORS.hairline,
   },
   cardHeading: {
     alignItems: 'flex-start',
@@ -264,12 +287,12 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     color: COLORS.link,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.4,
   },
   cardTitle: {
-    color: COLORS.white,
+    color: COLORS.ink,
     fontSize: 20,
     fontWeight: '700',
     marginTop: 3,
@@ -284,13 +307,13 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.link,
   },
   punchDone: {
-    color: COLORS.hairlineStrong,
+    color: COLORS.body,
     fontSize: 13,
     marginBottom: 10,
   },
   punchErrorBox: {
-    backgroundColor: 'rgba(180, 35, 24, 0.18)',
-    borderColor: COLORS.error,
+    backgroundColor: COLORS.errorSoft,
+    borderColor: COLORS.errorSoft,
     borderRadius: 12,
     borderWidth: 1,
     marginBottom: 10,
@@ -298,7 +321,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   punchErrorText: {
-    color: COLORS.white,
+    color: COLORS.errorDeep,
     fontSize: 13,
     lineHeight: 18,
   },
@@ -306,11 +329,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   smallLabel: {
-    color: COLORS.hairlineStrong,
+    color: COLORS.body,
     fontSize: 12,
   },
   time: {
-    color: COLORS.white,
+    color: COLORS.ink,
     fontSize: 16,
     fontWeight: '700',
     marginTop: 3,
@@ -318,7 +341,7 @@ const styles = StyleSheet.create({
   timeDivider: {
     width: 1,
     height: 32,
-    backgroundColor: COLORS.hairlineStrong,
+    backgroundColor: COLORS.hairline,
     marginHorizontal: 16,
   },
   metrics: {

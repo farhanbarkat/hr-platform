@@ -53,8 +53,8 @@ export async function calculatePayrollTax({
     let taxResult = null;
     for (const segment of segments) {
       const monthlyTaxable = taxableMonthlySalary(
-        { basicPay: segment.basicSalary, allowances: structure?.allowances },
-        { basicSalary: segment.basicSalary, allowances: segment.allowances }
+        { basicPay: segment.basicSalary, allowances: segment.allowances ?? structure?.allowances },
+        { basicSalary: segment.basicSalary, allowances: segment.allowances ?? structure?.allowances }
       );
       taxResult = await calculateProgressiveTax(companyId, monthlyTaxable, { seedIfMissing: false });
       taxAmount = roundMoney(taxAmount + prorateMonthlyTax(taxResult.monthlyTax || 0, segment.days, totalBasisDays));

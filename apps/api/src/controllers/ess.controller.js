@@ -12,6 +12,10 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { DateTime } from 'luxon';
 import { ensureEmployeeLeaveBalances } from '../services/leaveBalance.service.js';
 import { plainMoney } from '../utils/money.js';
+import { ShiftRoster } from '../models/shiftRoster.model.js';
+import { ShiftTemplate } from '../models/shiftTemplate.model.js';
+import { calendarDateKey } from '../utils/attendanceReportWindow.js';
+import { flagPastOpenPunches, holidaySetForRange, isOpenPastPunch } from '../services/attendanceDisplay.service.js';
 
 /**
  * Aggregated ESS Dashboard Endpoint
@@ -26,7 +30,7 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
     $or: [{ userId: req.user._id }, { email: req.user.email }],
     companyId,
   })
-    .select('firstName lastName email employeeCode designation departmentId shiftId joiningDate lastWorkingDate companyId')
+    .select('firstName lastName email employeeCode designation departmentId shiftId weeklyOffDaysOverride dateOfJoining joiningDate lastWorkingDate companyId')
     .populate('departmentId', 'name')
     .lean();
 
@@ -36,13 +40,15 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
 
   const employeeId = employee._id;
 
-  const company = await Company.findById(companyId).select('defaultTimezone timezone');
+  const company = await Company.findById(companyId);
   const { freezeOpenRequestsIfPastLastWorkingDay } = await import('../services/exitFreeze.service.js');
   await freezeOpenRequestsIfPastLastWorkingDay({ ...employee, companyId }, company);
   const timezone = company?.defaultTimezone || company?.timezone || 'Asia/Karachi';
   const now = DateTime.now().setZone(timezone);
   const startOfMonth = now.startOf('month').toFormat('yyyy-MM-dd');
   const endOfMonth = now.endOf('month').toFormat('yyyy-MM-dd');
+  await flagPastOpenPunches(companyId, now.toFormat('yyyy-MM-dd'));
+  const holidays = await holidaySetForRange(company, startOfMonth, endOfMonth);
 
   // New hires and newly added leave types get their quota before we read it.
   await ensureEmployeeLeaveBalances(companyId, employeeId, now.year);
@@ -118,12 +124,28 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
     endDate: { $gte: new Date(`${startOfMonth}T00:00:00.000Z`) },
   }).select('startDate endDate dayType').lean();
 
-  const leaveCovers = (dateKey) => approvedLeaves.some((leave) => {
-    if (leave.dayType && leave.dayType !== 'FULL') return false;
+  const leaveOn = (dateKey) => approvedLeaves.find((leave) => {
     const start = new Date(leave.startDate).toISOString().slice(0, 10);
     const end = new Date(leave.endDate).toISOString().slice(0, 10);
     return dateKey >= start && dateKey <= end;
   });
+
+  const [rosters, defaultShift] = await Promise.all([
+    ShiftRoster.find({
+      companyId,
+      employeeId,
+      date: { $gte: startOfMonth, $lte: endOfMonth },
+    }).select('date isDayOff').lean(),
+    employee.shiftId
+      ? ShiftTemplate.findOne({ _id: employee.shiftId, companyId, isActive: true }).select('weeklyOffDays').lean()
+      : Promise.resolve(null),
+  ]);
+  const rosterByDate = new Map(rosters.map((roster) => [roster.date, roster]));
+  const offDays = Array.isArray(employee.weeklyOffDaysOverride) && employee.weeklyOffDaysOverride.length
+    ? employee.weeklyOffDaysOverride
+    : (Array.isArray(defaultShift?.weeklyOffDays) ? defaultShift.weeklyOffDays : []);
+  const joinKey = calendarDateKey(employee.dateOfJoining || employee.joiningDate);
+  const exitKey = calendarDateKey(employee.lastWorkingDate);
 
   const todayKey = now.toFormat('yyyy-MM-dd');
   const attendanceByDate = new Map(monthlyAttendance.map((row) => [String(row.date).slice(0, 10), row]));
@@ -135,16 +157,29 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
   for (let day = DateTime.fromISO(startOfMonth, { zone: timezone }); day <= now && day.toFormat('yyyy-MM') === now.toFormat('yyyy-MM'); day = day.plus({ days: 1 })) {
     const key = day.toFormat('yyyy-MM-dd');
     if (key > todayKey) break;
-    if (leaveCovers(key)) {
+    if (joinKey && key < joinKey) continue;
+    if (exitKey && key > exitKey) continue;
+    const leave = leaveOn(key);
+    if (leave && (!leave.dayType || leave.dayType === 'FULL')) {
       leaveDays += 1;
       continue;
     }
+    const roster = rosterByDate.get(key);
+    const weeklyOff = roster ? Boolean(roster.isDayOff) : offDays.includes(new Date(`${key}T00:00:00.000Z`).getUTCDay());
+    if (weeklyOff || holidays.has(key)) continue;
     const record = attendanceByDate.get(key);
-    if (!record) continue;
-    if (['PRESENT', 'LATE'].includes(record.status)) presentDays += 1;
-    if (record.status === 'HALF_DAY') halfDays += 1;
-    if (record.status === 'ABSENT' || record.status === 'MISSING_CHECKOUT') absentDays += 1;
-    if (record.lateMinutes > 0) lateDays += 1;
+    if (leave) leaveDays += 0.5;
+    if (!record) {
+      if (key < todayKey) absentDays += leave ? 0.5 : 1;
+      continue;
+    }
+    const openPast = isOpenPastPunch(record, key, todayKey);
+    if (['PRESENT', 'LATE'].includes(record.status) && !openPast) presentDays += 1;
+    if (record.status === 'HALF_DAY' && !openPast) halfDays += 1;
+    if (record.status === 'ABSENT' || record.status === 'MISSING_CHECKOUT' || openPast) {
+      absentDays += leave ? 0.5 : 1;
+    }
+    if (record.lateMinutes > 0 && !openPast) lateDays += 1;
   }
 
   const attendanceSummary = {

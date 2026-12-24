@@ -40,17 +40,17 @@ export default function PayslipAdjustmentModal({ slip, onClose, onSuccess }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-      <div className="bg-white border border-[#EBEBEB] rounded-lg shadow-xl w-full max-w-md p-5 font-sans">
-        <div className="flex justify-between items-start pb-2 border-b border-[#EBEBEB]">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg shadow-xl w-full max-w-md p-5 font-sans">
+        <div className="flex justify-between items-start pb-2 border-b border-[#E4E7EC]">
           <div>
-            <h3 className="text-sm font-bold text-[#171717]">Post-Approval Payslip Adjustment</h3>
-            <p className="text-xs text-[#4D4D4D] mt-0.5 font-mono">
+            <h3 className="text-sm font-bold text-[#101828]">Post-Approval Payslip Adjustment</h3>
+            <p className="text-xs text-[#475467] mt-0.5 font-mono">
               Immutable entry for {slip.employeeId?.firstName} {slip.employeeId?.lastName}
             </p>
           </div>
           <button
             onClick={onClose}
-            className="text-[#4D4D4D] hover:text-[#171717] text-lg font-mono cursor-pointer leading-none"
+            className="text-[#475467] hover:text-[#101828] text-lg font-mono cursor-pointer leading-none"
           >
             &times;
           </button>
@@ -65,7 +65,7 @@ export default function PayslipAdjustmentModal({ slip, onClose, onSuccess }) {
         <form onSubmit={handleSubmit} className="space-y-3 mt-4 text-xs">
           {/* Schema Enum Match: ADDITION vs DEDUCTION */}
           <div>
-            <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
+            <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
               Adjustment Flow (Schema Type)
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -77,8 +77,8 @@ export default function PayslipAdjustmentModal({ slip, onClose, onSuccess }) {
                 }}
                 className={`py-2 px-3 rounded text-xs font-mono font-bold border transition-all cursor-pointer ${
                   type === 'ADDITION'
-                    ? 'bg-[#D3E5FF] border-[#0070F3] text-[#0070F3]'
-                    : 'bg-[#FAFAFA] border-[#EBEBEB] text-[#4D4D4D]'
+                    ? 'bg-[#EFF4FF] border-[#1570EF] text-[#1570EF]'
+                    : 'bg-[#F8FAFC] border-[#E4E7EC] text-[#475467]'
                 }`}
               >
                 + ADDITION (Credit)
@@ -92,7 +92,7 @@ export default function PayslipAdjustmentModal({ slip, onClose, onSuccess }) {
                 className={`py-2 px-3 rounded text-xs font-mono font-bold border transition-all cursor-pointer ${
                   type === 'DEDUCTION'
                     ? 'bg-[#F7D4D6] border-[#EE0000] text-[#EE0000]'
-                    : 'bg-[#FAFAFA] border-[#EBEBEB] text-[#4D4D4D]'
+                    : 'bg-[#F8FAFC] border-[#E4E7EC] text-[#475467]'
                 }`}
               >
                 - DEDUCTION (Debit)
@@ -102,13 +102,13 @@ export default function PayslipAdjustmentModal({ slip, onClose, onSuccess }) {
 
           {/* Sub-Category for Audit Details */}
           <div>
-            <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
+            <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
               Category Reason Tag
             </label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full p-2 border border-[#EBEBEB] rounded outline-none font-mono focus:border-[#0070F3]"
+              className="w-full p-2 border border-[#E4E7EC] rounded outline-none font-mono focus:border-[#1570EF]"
             >
               {type === 'ADDITION' ? (
                 <>
@@ -130,7 +130,7 @@ export default function PayslipAdjustmentModal({ slip, onClose, onSuccess }) {
 
           {/* Amount */}
           <div>
-            <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
+            <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
               Amount (PKR)
             </label>
             <input
@@ -141,13 +141,13 @@ export default function PayslipAdjustmentModal({ slip, onClose, onSuccess }) {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="e.g. 5000"
-              className="w-full p-2 border border-[#EBEBEB] rounded outline-none font-mono focus:border-[#0070F3]"
+              className="w-full p-2 border border-[#E4E7EC] rounded outline-none font-mono focus:border-[#1570EF]"
             />
           </div>
 
           {/* Mandatory Reason */}
           <div>
-            <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1">
+            <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
               Audit Reason & Justification
             </label>
             <textarea
@@ -156,7 +156,7 @@ export default function PayslipAdjustmentModal({ slip, onClose, onSuccess }) {
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Provide exact business rationale for auditing records..."
-              className="w-full p-2 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3]"
+              className="w-full p-2 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF]"
             />
           </div>
 
@@ -164,14 +164,14 @@ export default function PayslipAdjustmentModal({ slip, onClose, onSuccess }) {
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 border border-[#EBEBEB] rounded text-[#4D4D4D] cursor-pointer hover:bg-[#FAFAFA]"
+              className="px-3 py-1.5 border border-[#E4E7EC] rounded text-[#475467] cursor-pointer hover:bg-[#F8FAFC]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white font-bold rounded cursor-pointer disabled:opacity-50"
+              className="px-4 py-1.5 bg-[#1570EF] hover:bg-[#175CD3] text-white font-bold rounded cursor-pointer disabled:opacity-50"
             >
               {loading ? 'Logging...' : 'Confirm Adjustment'}
             </button>

@@ -100,20 +100,20 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 select-none font-sans">
-      <div className="bg-white border border-[#EBEBEB] rounded-lg shadow-xl w-full max-w-lg p-6 max-h-[92vh] flex flex-col">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg shadow-xl w-full max-w-lg p-6 max-h-[92vh] flex flex-col">
         {/* Header */}
-        <div className="flex justify-between items-start pb-3 border-b border-[#EBEBEB]">
+        <div className="flex justify-between items-start pb-3 border-b border-[#E4E7EC]">
           <div>
-            <span className="text-[9px] font-mono tracking-widest text-[#4D4D4D] uppercase font-bold">
+            <span className="text-[9px] font-mono tracking-widest text-[#475467] uppercase font-bold">
               ESS // ROSTER EXCHANGE
             </span>
-            <h3 className="text-base font-serif font-bold text-[#171717]">
+            <h3 className="text-base font-serif font-bold text-[#101828]">
               Propose Shift Swap
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="text-[#4D4D4D] hover:text-[#171717] text-xl font-bold cursor-pointer"
+            className="text-[#475467] hover:text-[#101828] text-xl font-bold cursor-pointer"
           >
             &times;
           </button>
@@ -126,20 +126,20 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
         )}
 
         {fetching ? (
-          <div className="py-12 text-center text-xs font-mono text-[#4D4D4D]">
+          <div className="py-12 text-center text-xs font-mono text-[#475467]">
             Retrieving your active roster & colleagues...
           </div>
         ) : myAssignments.length === 0 ? (
           <div className="py-8 text-center space-y-3">
             <span className="text-3xl">📅</span>
-            <h4 className="text-sm font-bold text-[#171717]">No Shift Assigned to You</h4>
-            <p className="text-xs text-[#4D4D4D] max-w-sm mx-auto">
+            <h4 className="text-sm font-bold text-[#101828]">No Shift Assigned to You</h4>
+            <p className="text-xs text-[#475467] max-w-sm mx-auto">
               Aapki profile par koi active shift allocation nahi mili. Swap sirf tab ho sakta hai jab aapko pehle se koi shift assigned ho.
             </p>
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-1.5 bg-[#FAFAFA] border border-[#EBEBEB] text-xs font-mono font-bold rounded cursor-pointer"
+              className="px-4 py-1.5 bg-[#F8FAFC] border border-[#E4E7EC] text-xs font-mono font-bold rounded cursor-pointer"
             >
               Close
             </button>
@@ -148,7 +148,7 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
           <form onSubmit={handleSubmit} className="space-y-4 mt-4 text-xs flex-1 overflow-y-auto pr-1">
             {/* Step 1: Current Assigned Shift */}
             <div>
-              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1 font-bold">
+              <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1 font-bold">
                 1. Your Shift Slot to Swap *
               </label>
               <div className="space-y-1.5">
@@ -161,20 +161,20 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
                       onClick={() => setSelectedMyShift(a)}
                       className={`p-3 rounded border cursor-pointer transition-all flex justify-between items-center ${
                         isSelected
-                          ? 'bg-[#D3E5FF] border-[#0070F3] shadow-xs'
-                          : 'bg-white border-[#EBEBEB] hover:bg-[#FAFAFA]'
+                          ? 'bg-[#EFF4FF] border-[#1570EF] shadow-xs'
+                          : 'bg-white border-[#E4E7EC] hover:bg-[#F8FAFC]'
                       }`}
                     >
                       <div>
-                        <span className="font-bold text-xs text-[#171717] block">
+                        <span className="font-bold text-xs text-[#101828] block">
                           {shift.name || 'Current Assigned Shift'}
                         </span>
-                        <span className="text-[10px] font-mono text-[#0070F3]">
+                        <span className="text-[10px] font-mono text-[#1570EF]">
                           Timing: {shift.startTime || '09:00'} &rarr; {shift.endTime || '18:00'}
                         </span>
                       </div>
                       {isSelected && (
-                        <span className="text-[9.5px] font-mono font-bold text-[#0070F3] bg-white px-2 py-0.5 rounded border border-[#0070F3]">
+                        <span className="text-[9.5px] font-mono font-bold text-[#1570EF] bg-white px-2 py-0.5 rounded border border-[#1570EF]">
                           ACTIVE SELECTION
                         </span>
                       )}
@@ -186,7 +186,7 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
 
             {/* Step 2: Swap Date */}
             <div>
-              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1 font-bold">
+              <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1 font-bold">
                 2. Shift Exchange Date *
               </label>
               <input
@@ -195,20 +195,20 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
                 min={localTodayIso()}
                 value={formData.swapDate}
                 onChange={(e) => setFormData({ ...formData, swapDate: e.target.value })}
-                className="w-full p-2 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3] bg-white font-mono"
+                className="w-full p-2 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF] bg-white font-mono"
               />
             </div>
 
             {/* Step 3: Select Colleague */}
             <div>
-              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1 font-bold">
+              <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1 font-bold">
                 3. Choose Colleague to Swap With *
               </label>
               <select
                 required
                 value={formData.targetEmployeeId}
                 onChange={(e) => setFormData({ ...formData, targetEmployeeId: e.target.value })}
-                className="w-full p-2 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3] bg-white"
+                className="w-full p-2 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF] bg-white"
               >
                 <option value="">Select a colleague from your department/floor</option>
                 {peers.map((p) => (
@@ -221,7 +221,7 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
 
             {/* Step 4: Reason */}
             <div>
-              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] block mb-1 font-bold">
+              <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1 font-bold">
                 4. Reason / Note (Optional)
               </label>
               <textarea
@@ -229,23 +229,23 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
                 placeholder="e.g. Urgent family matter, need morning/evening exchange..."
                 value={formData.reason}
                 onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
-                className="w-full p-2 border border-[#EBEBEB] rounded outline-none focus:border-[#0070F3]"
+                className="w-full p-2 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF]"
               />
             </div>
 
             {/* Actions */}
-            <div className="flex justify-end gap-2 pt-3 border-t border-[#EBEBEB]">
+            <div className="flex justify-end gap-2 pt-3 border-t border-[#E4E7EC]">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-1.5 border border-[#EBEBEB] rounded text-[#4D4D4D] hover:bg-[#FAFAFA] cursor-pointer"
+                className="px-3.5 py-1.5 border border-[#E4E7EC] rounded text-[#475467] hover:bg-[#F8FAFC] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white font-mono font-bold rounded cursor-pointer transition-colors disabled:opacity-50"
+                className="px-4 py-1.5 bg-[#1570EF] hover:bg-[#175CD3] text-white font-mono font-bold rounded cursor-pointer transition-colors disabled:opacity-50"
               >
                 {loading ? 'Submitting...' : 'Send Swap Request'}
               </button>

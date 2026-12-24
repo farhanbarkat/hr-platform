@@ -4,6 +4,7 @@ import { firstAmount, formatAmount, parseAmount } from '../../lib/money.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { PERMISSIONS } from '../../config/permissions.js';
 import { PayslipViewerModal, PayslipAdjustmentModal } from '../payroll/index.js';
+import { localTodayIso } from '../../lib/localDate.js';
 
 export default function PayrollCompensation() {
   const { user, isSuperAdmin, hasPermission } = useAuth();
@@ -27,7 +28,7 @@ export default function PayrollCompensation() {
   const [readiness, setReadiness] = useState(null);
   const [disbursement, setDisbursement] = useState(null);
   const [selectedPaidIds, setSelectedPaidIds] = useState([]);
-  const [paidDate, setPaidDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [paidDate, setPaidDate] = useState(() => localTodayIso());
   const [bankReference, setBankReference] = useState('');
   const [markPaidBusy, setMarkPaidBusy] = useState(false);
   const [variableRows, setVariableRows] = useState([]);
@@ -404,18 +405,18 @@ export default function PayrollCompensation() {
   ];
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#171717] pb-12">
+    <div className="space-y-6 max-w-[1400px] mx-auto select-none font-sans text-[#101828] pb-12">
       
       {/* 1. Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EBEBEB] gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E4E7EC] gap-4">
         <div>
-          <span className="text-[10px] font-mono tracking-widest text-[#4D4D4D] uppercase font-semibold">
+          <span className="text-[10px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
             PAYROLL
           </span>
-          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#171717] mt-0.5">
+          <h1 className="text-2xl font-serif font-bold tracking-tight text-[#101828] mt-0.5">
             Monthly payroll
           </h1>
-          <p className="text-xs text-[#4D4D4D] mt-0.5">
+          <p className="text-xs text-[#475467] mt-0.5">
             1. Choose the month. 2. Check salary, joining date, bank and shift. 3. Calculate to preview pay through today. 4. After the month ends, recalculate, then approve and lock.
           </p>
         </div>
@@ -425,7 +426,7 @@ export default function PayrollCompensation() {
           <select
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(Number(e.target.value))}
-            className="px-3 py-1.5 bg-white border border-[#EBEBEB] rounded text-xs font-mono font-bold text-[#171717] focus:outline-none focus:border-[#0070F3] shadow-2xs cursor-pointer"
+            className="px-3 py-1.5 bg-white border border-[#E4E7EC] rounded text-xs font-mono font-bold text-[#101828] focus:outline-none focus:border-[#1570EF] shadow-2xs cursor-pointer"
           >
             {monthNames.map((m, idx) => (
               <option key={idx + 1} value={idx + 1}>
@@ -437,7 +438,7 @@ export default function PayrollCompensation() {
           <select
             value={selectedYear}
             onChange={(e) => setSelectedYear(Number(e.target.value))}
-            className="px-3 py-1.5 bg-white border border-[#EBEBEB] rounded text-xs font-mono font-bold text-[#171717] focus:outline-none focus:border-[#0070F3] shadow-2xs cursor-pointer"
+            className="px-3 py-1.5 bg-white border border-[#E4E7EC] rounded text-xs font-mono font-bold text-[#101828] focus:outline-none focus:border-[#1570EF] shadow-2xs cursor-pointer"
           >
             {[2024, 2025, 2026, 2027].map((y) => (
               <option key={y} value={y}>
@@ -453,7 +454,7 @@ export default function PayrollCompensation() {
                   onClick={handleRunPayroll}
                   disabled={executing || !canCalculate}
                   title={!canCalculate ? 'Resolve blocking readiness items first.' : ''}
-                  className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
+                  className="px-4 py-1.5 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
                 >
                   {executing
                     ? 'PROCESSING ALL EMPLOYEES...'
@@ -476,7 +477,7 @@ export default function PayrollCompensation() {
                       : !canApproveRun
                         ? 'Every employee must have a successfully calculated payslip before approval.'
                         : 'Approve and lock this payroll run'}
-                  className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0070F3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
+                  className="px-4 py-1.5 bg-[#1570EF] hover:bg-[#1570EF] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
                 >
                   Approve and lock
                 </button>
@@ -498,18 +499,18 @@ export default function PayrollCompensation() {
 
       {/* Readiness checklist */}
       {readiness?.items?.length > 0 && (!activeRun || ['DRAFT', 'FAILED', 'CALCULATED'].includes(activeRun.status)) && (
-        <div className="rounded-lg border border-[#EBEBEB] bg-white p-4 shadow-2xs">
+        <div className="rounded-lg border border-[#E4E7EC] bg-white p-4 shadow-2xs">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#171717]">
+            <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#101828]">
               Before you calculate — {monthNames[selectedMonth - 1]} {selectedYear}
             </h2>
-            <span className={`text-[10px] font-mono font-bold uppercase ${readiness.ready ? 'text-[#0070F3]' : 'text-[#EE0000]'}`}>
+            <span className={`text-[10px] font-mono font-bold uppercase ${readiness.ready ? 'text-[#1570EF]' : 'text-[#EE0000]'}`}>
               {readiness.ready ? 'Ready to calculate' : 'Fix the items below first'}
             </span>
           </div>
           <ul className="mt-3 space-y-2">
             {[...readinessBlocking, ...readinessWarnings].map((item) => (
-              <li key={item.key} className="text-xs text-[#4D4D4D]">
+              <li key={item.key} className="text-xs text-[#475467]">
                 <span className={`font-mono font-bold mr-2 ${item.status === 'blocking' ? 'text-[#EE0000]' : 'text-[#B45309]'}`}>
                   {item.status === 'blocking' ? 'Must fix' : 'Check'}
                 </span>
@@ -519,13 +520,13 @@ export default function PayrollCompensation() {
                     {item.missing.slice(0, 5).map((m) => m.employeeName || m.employeeId).join(', ')}
                     {item.missing.length > 5 ? ` +${item.missing.length - 5} more` : ''}
                     {' · '}
-                    <a className="text-[#0070F3] underline" href="/company-admin/employees">Fix in Workforce</a>
+                    <a className="text-[#1570EF] underline" href="/company-admin/employees">Fix in Workforce</a>
                   </span>
                 )}
               </li>
             ))}
             {readinessBlocking.length === 0 && readinessWarnings.length === 0 && (
-              <li className="text-xs text-[#0070F3] font-mono">All checklist items OK.</li>
+              <li className="text-xs text-[#1570EF] font-mono">All checklist items OK.</li>
             )}
           </ul>
         </div>
@@ -535,7 +536,7 @@ export default function PayrollCompensation() {
       {feedback && (
         <div className={`p-3 text-xs font-mono rounded border ${
           feedback.ok
-            ? 'bg-[#D3E5FF] border-[#D3E5FF] text-[#0070F3]'
+            ? 'bg-[#EFF4FF] border-[#EFF4FF] text-[#1570EF]'
             : 'bg-[#F7D4D6] border-[#F7D4D6] text-[#EE0000]'
         }`}>
           {feedback.ok ? '✓ ' : '⚠️ '}
@@ -548,27 +549,27 @@ export default function PayrollCompensation() {
           <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
             <div>
               <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#EE0000]">Calculation blocked: missing employee data</h2>
-              <p className="mt-1 text-xs text-[#4D4D4D]">Payroll cannot be approved or completed until every listed employee has the required data.</p>
+              <p className="mt-1 text-xs text-[#475467]">Payroll cannot be approved or completed until every listed employee has the required data.</p>
             </div>
             <span className="font-mono text-lg font-bold text-[#EE0000]">{missingData.length} blocked</span>
           </div>
           <div className="mt-3 overflow-x-auto rounded border border-[#F7D4D6] bg-white">
-            <table className="w-full text-left text-xs"><thead className="bg-[#F7D4D6] text-[10px] font-mono uppercase text-[#EE0000]"><tr><th className="px-3 py-2">Employee</th><th className="px-3 py-2">Required action</th></tr></thead><tbody className="divide-y divide-[#F7D4D6]">{missingData.map((item) => <tr key={item.employeeId}><td className="px-3 py-2 font-bold text-[#171717]">{item.employeeName || item.employeeId}</td><td className="px-3 py-2 text-[#4D4D4D]">{item.reason || 'Complete the required payroll data.'}</td></tr>)}</tbody></table>
+            <table className="w-full text-left text-xs"><thead className="bg-[#F7D4D6] text-[10px] font-mono uppercase text-[#EE0000]"><tr><th className="px-3 py-2">Employee</th><th className="px-3 py-2">Required action</th></tr></thead><tbody className="divide-y divide-[#F7D4D6]">{missingData.map((item) => <tr key={item.employeeId}><td className="px-3 py-2 font-bold text-[#101828]">{item.employeeName || item.employeeId}</td><td className="px-3 py-2 text-[#475467]">{item.reason || 'Complete the required payroll data.'}</td></tr>)}</tbody></table>
           </div>
         </div>
       )}
 
       {canManagePayroll && variableRows.length > 0 && (
-        <div className="rounded-lg border border-[#EBEBEB] bg-white p-4 shadow-2xs">
-          <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#171717]">
+        <div className="rounded-lg border border-[#E4E7EC] bg-white p-4 shadow-2xs">
+          <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#101828]">
             Units and performance for {monthNames[selectedMonth - 1]} {selectedYear}
           </h2>
-          <p className="mt-1 text-xs text-[#4D4D4D]">
+          <p className="mt-1 text-xs text-[#475467]">
             Per-unit pay uses the units recorded here. Performance pay adds the metric bonus on top of the prorated base.
           </p>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#FAFAFA] text-[10px] font-mono uppercase text-[#4D4D4D]">
+              <thead className="bg-[#F8FAFC] text-[10px] font-mono uppercase text-[#475467]">
                 <tr>
                   <th className="px-3 py-2">Employee</th>
                   <th className="px-3 py-2">Pay type</th>
@@ -576,11 +577,11 @@ export default function PayrollCompensation() {
                   <th className="px-3 py-2 text-right">Save</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F5F5F5]">
+              <tbody className="divide-y divide-[#F2F4F7]">
                 {variableRows.map((row) => (
                   <tr key={row.employeeId}>
-                    <td className="px-3 py-2 font-bold text-[#171717]">{row.employeeName}</td>
-                    <td className="px-3 py-2 font-mono text-[#4D4D4D]">
+                    <td className="px-3 py-2 font-bold text-[#101828]">{row.employeeName}</td>
+                    <td className="px-3 py-2 font-mono text-[#475467]">
                       {row.payMode === 'PER_UNIT' ? `Per ${row.unitLabel || 'unit'}` : `Performance · ${row.metricSource || 'metric'}`}
                     </td>
                     <td className="px-3 py-2">
@@ -597,7 +598,7 @@ export default function PayrollCompensation() {
                               : item
                           )));
                         }}
-                        className="w-32 rounded border border-[#EBEBEB] px-2 py-1 font-mono text-xs"
+                        className="w-32 rounded border border-[#E4E7EC] px-2 py-1 font-mono text-xs"
                         placeholder={row.payMode === 'PER_UNIT' ? row.unitLabel || 'units' : row.metricSource || 'metric'}
                       />
                     </td>
@@ -625,7 +626,7 @@ export default function PayrollCompensation() {
                             setVariableSavingId(null);
                           }
                         }}
-                        className="rounded bg-[#171717] px-2.5 py-1 text-[10px] font-mono font-bold text-white disabled:opacity-50"
+                        className="rounded bg-[#101828] px-2.5 py-1 text-[10px] font-mono font-bold text-white disabled:opacity-50"
                       >
                         {row.recorded ? 'Update' : 'Save'}
                       </button>
@@ -639,7 +640,7 @@ export default function PayrollCompensation() {
       )}
 
       {periodStatus === 'OPEN' && (
-        <div className="rounded border border-[#D3E5FF] bg-[#F3F8FF] p-3 text-xs text-[#0070F3]">
+        <div className="rounded border border-[#EFF4FF] bg-[#F3F8FF] p-3 text-xs text-[#1570EF]">
           Preview only. Pay is counted through {readiness?.payrollWindow?.today || 'today'}. Approve and lock after {monthNames[selectedMonth - 1]} ends, then recalculate so the full month is included.
         </div>
       )}
@@ -649,53 +650,53 @@ export default function PayrollCompensation() {
         </div>
       )}
       {activeRun?.status === 'CALCULATED' && missingData.length === 0 && !allPayslipsCalculated && (
-        <div className="rounded border border-[#D3E5FF] bg-[#D3E5FF] p-3 text-xs text-[#0070F3]">Approval is locked until every employee has a calculated payslip. Calculated slips: {payslips.filter((slip) => slip.status === 'CALCULATED').length} of {payslips.length}.</div>
+        <div className="rounded border border-[#EFF4FF] bg-[#EFF4FF] p-3 text-xs text-[#1570EF]">Approval is locked until every employee has a calculated payslip. Calculated slips: {payslips.filter((slip) => slip.status === 'CALCULATED').length} of {payslips.length}.</div>
       )}
 
       {/* 2. Top Stats Ribbon */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">STATUS</span>
-          <div className="text-xl font-bold font-mono text-[#171717] mt-1">
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">STATUS</span>
+          <div className="text-xl font-bold font-mono text-[#101828] mt-1">
             {activeRun ? activeRun.status : 'Not started'}
           </div>
-          <div className="text-[10px] text-[#4D4D4D] mt-0.5">
+          <div className="text-[10px] text-[#475467] mt-0.5">
             {activeRun?.lockedAt ? `Locked on ${new Date(activeRun.lockedAt).toLocaleDateString()}` : 'Awaiting calculation/approval'}
           </div>
         </div>
 
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">PAY BEFORE DEDUCTIONS</span>
-          <div className="text-xl font-bold font-mono text-[#0070F3] mt-1">
-            {formatAmount(totalGross)} <span className="text-xs font-normal text-[#4D4D4D]">PKR</span>
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">PAY BEFORE DEDUCTIONS</span>
+          <div className="text-xl font-bold font-mono text-[#1570EF] mt-1">
+            {formatAmount(totalGross)} <span className="text-xs font-normal text-[#475467]">PKR</span>
           </div>
-          <div className="text-[10px] text-[#4D4D4D] mt-0.5">Employed-day pay for everyone</div>
+          <div className="text-[10px] text-[#475467] mt-0.5">Employed-day pay for everyone</div>
         </div>
 
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">TOTAL DEDUCTIONS</span>
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">TOTAL DEDUCTIONS</span>
           <div className="text-xl font-bold font-mono text-[#EE0000] mt-1">
-            {formatAmount(totalDeductions)} <span className="text-xs font-normal text-[#4D4D4D]">PKR</span>
+            {formatAmount(totalDeductions)} <span className="text-xs font-normal text-[#475467]">PKR</span>
           </div>
           <div className="text-[10px] text-[#EE0000] mt-0.5">Absent days, unpaid leave, late, loans</div>
         </div>
 
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#4D4D4D] uppercase tracking-wider block">NET PAY</span>
-          <div className="text-xl font-bold font-mono text-[#0070F3] mt-1">
-            {formatAmount(totalNet)} <span className="text-xs font-normal text-[#4D4D4D]">PKR</span>
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
+          <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">NET PAY</span>
+          <div className="text-xl font-bold font-mono text-[#1570EF] mt-1">
+            {formatAmount(totalNet)} <span className="text-xs font-normal text-[#475467]">PKR</span>
           </div>
-          <div className="text-[10px] text-[#0070F3] mt-0.5">Payable across {payslips.length} employees</div>
+          <div className="text-[10px] text-[#1570EF] mt-0.5">Payable across {payslips.length} employees</div>
         </div>
       </div>
 
       {/* Disbursement (locked runs) */}
       {activeRun && ['APPROVED', 'PAID'].includes(activeRun.status) && disbursement && (
-        <div className="bg-white border border-[#EBEBEB] rounded-lg p-4 shadow-2xs space-y-4">
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-4 shadow-2xs space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#171717]">Disbursement</h2>
-              <p className="text-[11px] text-[#4D4D4D] mt-0.5">
+              <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#101828]">Disbursement</h2>
+              <p className="text-[11px] text-[#475467] mt-0.5">
                 Unpaid {disbursement.totals?.unpaidCount || 0} · Paid {disbursement.totals?.paidCount || 0}
                 {disbursement.totals?.returnedCount ? ` · Returned ${disbursement.totals.returnedCount}` : ''}
                 {' · '}Total unpaid {formatAmount(disbursement.totals?.unpaid || 0)} PKR
@@ -704,38 +705,38 @@ export default function PayrollCompensation() {
             <div className="flex flex-wrap gap-2">
               {canExportDisbursement && (
                 <>
-                  <button type="button" onClick={() => handleExportDisbursement('BANK')} className="px-3 py-1.5 border border-[#EBEBEB] rounded text-[10px] font-mono font-bold">Excel Bank</button>
-                  <button type="button" onClick={() => handleExportDisbursement('CASH')} className="px-3 py-1.5 border border-[#EBEBEB] rounded text-[10px] font-mono font-bold">Excel Cash</button>
-                  <button type="button" onClick={() => handleExportDisbursement('CHEQUE')} className="px-3 py-1.5 border border-[#EBEBEB] rounded text-[10px] font-mono font-bold">Excel Cheque</button>
+                  <button type="button" onClick={() => handleExportDisbursement('BANK')} className="px-3 py-1.5 border border-[#E4E7EC] rounded text-[10px] font-mono font-bold">Excel Bank</button>
+                  <button type="button" onClick={() => handleExportDisbursement('CASH')} className="px-3 py-1.5 border border-[#E4E7EC] rounded text-[10px] font-mono font-bold">Excel Cash</button>
+                  <button type="button" onClick={() => handleExportDisbursement('CHEQUE')} className="px-3 py-1.5 border border-[#E4E7EC] rounded text-[10px] font-mono font-bold">Excel Cheque</button>
                 </>
               )}
             </div>
           </div>
 
           {activeRun.status === 'APPROVED' && (
-            <div className="flex flex-wrap items-end gap-2 rounded border border-[#EBEBEB] bg-[#FAFAFA] p-3">
-              <label className="text-[10px] font-mono uppercase text-[#4D4D4D]">
+            <div className="flex flex-wrap items-end gap-2 rounded border border-[#E4E7EC] bg-[#F8FAFC] p-3">
+              <label className="text-[10px] font-mono uppercase text-[#475467]">
                 Paid date
-                <input type="date" value={paidDate} onChange={(e) => setPaidDate(e.target.value)} className="mt-1 block px-2 py-1 border border-[#EBEBEB] rounded text-xs bg-white" />
+                <input type="date" value={paidDate} onChange={(e) => setPaidDate(e.target.value)} className="mt-1 block px-2 py-1 border border-[#E4E7EC] rounded text-xs bg-white" />
               </label>
-              <label className="text-[10px] font-mono uppercase text-[#4D4D4D] flex-1 min-w-[160px]">
+              <label className="text-[10px] font-mono uppercase text-[#475467] flex-1 min-w-[160px]">
                 Bank reference
-                <input type="text" value={bankReference} onChange={(e) => setBankReference(e.target.value)} className="mt-1 block w-full px-2 py-1 border border-[#EBEBEB] rounded text-xs bg-white" placeholder="FT / cheque no." />
+                <input type="text" value={bankReference} onChange={(e) => setBankReference(e.target.value)} className="mt-1 block w-full px-2 py-1 border border-[#E4E7EC] rounded text-xs bg-white" placeholder="FT / cheque no." />
               </label>
               <button
                 type="button"
                 onClick={handleMarkPaid}
                 disabled={executing || markPaidBusy || unpaidDisbursementRows.length === 0}
-                className="px-4 py-1.5 bg-[#0070F3] text-white text-xs font-mono font-bold rounded disabled:opacity-50"
+                className="px-4 py-1.5 bg-[#1570EF] text-white text-xs font-mono font-bold rounded disabled:opacity-50"
               >
                 {markPaidBusy ? 'MARKING…' : selectedPaidIds.length ? `MARK ${selectedPaidIds.length} PAID` : 'MARK ALL UNPAID'}
               </button>
             </div>
           )}
 
-          <div className="overflow-x-auto rounded border border-[#EBEBEB]">
+          <div className="overflow-x-auto rounded border border-[#E4E7EC]">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#FAFAFA] text-[10px] font-mono uppercase text-[#4D4D4D]">
+              <thead className="bg-[#F8FAFC] text-[10px] font-mono uppercase text-[#475467]">
                 <tr>
                   <th className="px-2 py-2">{activeRun.status === 'APPROVED' ? 'Sel' : ''}</th>
                   <th className="px-2 py-2">Code</th>
@@ -752,7 +753,7 @@ export default function PayrollCompensation() {
                   <th className="px-2 py-2"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F5F5F5]">
+              <tbody className="divide-y divide-[#F2F4F7]">
                 {(disbursement.rows || []).map((row) => {
                   const unpaid = ['APPROVED', 'RETURNED'].includes(row.status);
                   const warns = Object.entries(row.warnings || {}).filter(([, v]) => v).map(([k]) => k);
@@ -778,7 +779,7 @@ export default function PayrollCompensation() {
                       <td className="px-2 py-2">{row.bankName || '—'}</td>
                       <td className="px-2 py-2">{row.accountTitle || '—'}</td>
                       <td className="px-2 py-2 font-mono">{row.accountNumberMasked || '—'}</td>
-                      <td className="px-2 py-2 font-mono font-bold text-[#0070F3]">{formatAmount(row.netPay)}</td>
+                      <td className="px-2 py-2 font-mono font-bold text-[#1570EF]">{formatAmount(row.netPay)}</td>
                       <td className="px-2 py-2 font-mono">{row.paymentMethod}</td>
                       <td className="px-2 py-2 font-mono text-[10px]">{row.status}</td>
                       <td className="px-2 py-2 text-[10px] text-[#B45309]">{warns.join(', ') || '—'}</td>
@@ -794,9 +795,9 @@ export default function PayrollCompensation() {
                 })}
               </tbody>
               <tfoot>
-                <tr className="bg-[#FAFAFA] font-mono font-bold text-xs">
+                <tr className="bg-[#F8FAFC] font-mono font-bold text-xs">
                   <td colSpan={8} className="px-2 py-2 text-right">TOTAL</td>
-                  <td className="px-2 py-2 text-[#0070F3]">{formatAmount(disbursement.totals?.all || 0)}</td>
+                  <td className="px-2 py-2 text-[#1570EF]">{formatAmount(disbursement.totals?.all || 0)}</td>
                   <td colSpan={4}></td>
                 </tr>
               </tfoot>
@@ -806,25 +807,25 @@ export default function PayrollCompensation() {
       )}
 
       {/* 3. Search Bar */}
-      <div className="bg-white border border-[#EBEBEB] rounded-lg p-3 flex justify-between items-center shadow-2xs">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg p-3 flex justify-between items-center shadow-2xs">
         <input
           type="text"
           placeholder="Search employee name or code..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full max-w-sm px-3 py-1.5 border border-[#EBEBEB] rounded text-xs focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/40 font-sans"
+          className="w-full max-w-sm px-3 py-1.5 border border-[#E4E7EC] rounded text-xs focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/40 font-sans"
         />
-        <span className="text-xs font-mono text-[#4D4D4D]">
-          Salary slips: <b className="text-[#171717]">{filteredPayslips.length}</b>
+        <span className="text-xs font-mono text-[#475467]">
+          Salary slips: <b className="text-[#101828]">{filteredPayslips.length}</b>
         </span>
       </div>
 
       {/* 4. Payslips Table */}
-      <div className="bg-white border border-[#EBEBEB] rounded-lg overflow-hidden shadow-2xs">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg overflow-hidden shadow-2xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#EBEBEB] bg-[#FAFAFA] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">
+              <tr className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[10px] font-mono uppercase tracking-wider text-[#475467]">
                 <th className="py-3 px-4">Employee</th>
                 <th className="py-3 px-4">Days</th>
                 <th className="py-3 px-4">Present</th>
@@ -837,20 +838,20 @@ export default function PayrollCompensation() {
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F5F5F5] text-xs">
+            <tbody className="divide-y divide-[#F2F4F7] text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="py-8 text-center font-mono text-xs text-[#4D4D4D]">
+                  <td colSpan={10} className="py-8 text-center font-mono text-xs text-[#475467]">
                     Loading payroll...
                   </td>
                 </tr>
               ) : filteredPayslips.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="py-12 text-center select-none">
-                    <div className="font-mono text-xs text-[#4D4D4D]">
+                    <div className="font-mono text-xs text-[#475467]">
                       No payslips found for {monthNames[selectedMonth - 1]} {selectedYear}.
                     </div>
-                    <p className="text-[11px] text-[#888888] mt-1 max-w-md mx-auto">
+                    <p className="text-[11px] text-[#667085] mt-1 max-w-md mx-auto">
                       Calculate payroll to see employed days, present, absent, tax, and net pay for this month.
                     </p>
                   </td>
@@ -865,46 +866,46 @@ export default function PayrollCompensation() {
                   const isDownloading = pdfLoadingId === slip._id;
 
                   return (
-                    <tr key={slip._id} className="hover:bg-[#FAFAFA]/60 transition-colors">
+                    <tr key={slip._id} className="hover:bg-[#F8FAFC]/60 transition-colors">
                       {/* Employee Profile */}
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-[#171717]">
+                        <div className="font-bold text-[#101828]">
                           {emp ? `${emp.firstName || ''} ${emp.lastName || ''}`.trim() : (slip.employeeName || 'Staff Member')}
                         </div>
-                        <div className="text-[10px] font-mono text-[#4D4D4D]">
+                        <div className="text-[10px] font-mono text-[#475467]">
                           {emp?.employeeCode || emp?.employeeId || 'EMP'} • {emp?.userId?.email || 'Active'}
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4 font-mono text-[#171717]">{slip.payableDays ?? 0}</td>
-                      <td className="py-3.5 px-4 font-mono text-[#0070F3]">{slip.attendanceSummary?.presentDays ?? 0}</td>
+                      <td className="py-3.5 px-4 font-mono text-[#101828]">{slip.payableDays ?? 0}</td>
+                      <td className="py-3.5 px-4 font-mono text-[#1570EF]">{slip.attendanceSummary?.presentDays ?? 0}</td>
                       <td className="py-3.5 px-4 font-mono text-[#EE0000]">{slip.attendanceSummary?.absentDays ?? 0}</td>
 
                       {/* Gross */}
-                      <td className="py-3.5 px-4 font-mono font-semibold text-[#171717]">
-                        {formatAmount(gross)} <span className="text-[10px] text-[#4D4D4D]">PKR</span>
+                      <td className="py-3.5 px-4 font-mono font-semibold text-[#101828]">
+                        {formatAmount(gross)} <span className="text-[10px] text-[#475467]">PKR</span>
                       </td>
 
                       <td className="py-3.5 px-4 font-mono text-[#EE0000]">
-                        -{formatAmount(tax)} <span className="text-[10px] text-[#4D4D4D]">PKR</span>
+                        -{formatAmount(tax)} <span className="text-[10px] text-[#475467]">PKR</span>
                       </td>
 
                       {/* Deductions */}
                       <td className="py-3.5 px-4 font-mono text-[#EE0000]">
-                        -{formatAmount(deductions)} <span className="text-[10px] text-[#4D4D4D]">PKR</span>
+                        -{formatAmount(deductions)} <span className="text-[10px] text-[#475467]">PKR</span>
                       </td>
 
                       {/* Net Pay */}
-                      <td className="py-3.5 px-4 font-mono font-bold text-[#0070F3]">
-                        {formatAmount(net)} <span className="text-[10px] text-[#4D4D4D]">PKR</span>
+                      <td className="py-3.5 px-4 font-mono font-bold text-[#1570EF]">
+                        {formatAmount(net)} <span className="text-[10px] text-[#475467]">PKR</span>
                       </td>
 
                       {/* Status */}
                       <td className="py-3.5 px-4">
                         <span className={`inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold uppercase border ${
                           slip.status === 'APPROVED' || slip.status === 'PAID'
-                            ? 'bg-[#D3E5FF] text-[#0070F3] border-[#D3E5FF]'
-                            : 'bg-[#D3E5FF] text-[#0070F3] border-[#EBEBEB]'
+                            ? 'bg-[#EFF4FF] text-[#1570EF] border-[#EFF4FF]'
+                            : 'bg-[#EFF4FF] text-[#1570EF] border-[#E4E7EC]'
                         }`}>
                           {slip.status}
                         </span>
@@ -914,7 +915,7 @@ export default function PayrollCompensation() {
                       <td className="py-3.5 px-4 text-right space-x-2">
                         <button
                           onClick={() => setInspectSlip(slip)}
-                          className="px-2.5 py-1 bg-white hover:bg-[#FAFAFA] border border-[#EBEBEB] text-[#171717] text-[10px] font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
+                          className="px-2.5 py-1 bg-white hover:bg-[#F8FAFC] border border-[#E4E7EC] text-[#101828] text-[10px] font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
                         >
                           View slip
                         </button>
@@ -922,7 +923,7 @@ export default function PayrollCompensation() {
                         <button
                           onClick={() => handleDownloadPdf(slip)}
                           disabled={isDownloading}
-                          className="px-2.5 py-1 bg-[#FAFAFA] hover:bg-[#D3E5FF] border border-[#EBEBEB] text-[#0070F3] text-[10px] font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
+                          className="px-2.5 py-1 bg-[#F8FAFC] hover:bg-[#EFF4FF] border border-[#E4E7EC] text-[#1570EF] text-[10px] font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
                         >
                           {isDownloading ? 'GETTING...' : 'PDF ↓'}
                         </button>
@@ -936,17 +937,17 @@ export default function PayrollCompensation() {
         </div>
       </div>
 
-      <div className="bg-white border border-[#EBEBEB] rounded-lg overflow-hidden shadow-2xs">
-        <div className="px-4 py-3 border-b border-[#EBEBEB]">
-          <h3 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#0070F3]">Final settlement payslips</h3>
-          <p className="mt-1 text-[11px] text-[#4D4D4D]">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg overflow-hidden shadow-2xs">
+        <div className="px-4 py-3 border-b border-[#E4E7EC]">
+          <h3 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#1570EF]">Final settlement payslips</h3>
+          <p className="mt-1 text-[11px] text-[#475467]">
             Employees who completed exit this month. These slips are paid on exit and are not part of the monthly run.
           </p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#EBEBEB] bg-[#FAFAFA] text-[10px] font-mono uppercase tracking-wider text-[#4D4D4D]">
+              <tr className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[10px] font-mono uppercase tracking-wider text-[#475467]">
                 <th className="py-3 px-4">Employee</th>
                 <th className="py-3 px-4">Days</th>
                 <th className="py-3 px-4">Net pay</th>
@@ -954,10 +955,10 @@ export default function PayrollCompensation() {
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F5F5F5] text-xs">
+            <tbody className="divide-y divide-[#F2F4F7] text-xs">
               {filteredFinalPayslips.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center font-mono text-xs text-[#4D4D4D]">
+                  <td colSpan={5} className="py-6 text-center font-mono text-xs text-[#475467]">
                     No final settlement payslips for {monthNames[selectedMonth - 1]} {selectedYear}.
                   </td>
                 </tr>
@@ -967,17 +968,17 @@ export default function PayrollCompensation() {
                   return (
                     <tr key={slip._id}>
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-[#171717]">
+                        <div className="font-bold text-[#101828]">
                           {emp ? `${emp.firstName || ''} ${emp.lastName || ''}`.trim() : 'Staff Member'}
                         </div>
-                        <div className="text-[10px] font-mono text-[#4D4D4D]">
+                        <div className="text-[10px] font-mono text-[#475467]">
                           {emp?.employeeCode || emp?.employeeId || 'EMP'}
                         </div>
                       </td>
                       <td className="py-3.5 px-4 font-mono">{slip.payableDays ?? 0} / {slip.totalBasisDays || 0}</td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-[#0070F3]">{formatAmount(slip.netPay)} PKR</td>
+                      <td className="py-3.5 px-4 font-mono font-bold text-[#1570EF]">{formatAmount(slip.netPay)} PKR</td>
                       <td className="py-3.5 px-4">
-                        <span className="inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold uppercase border bg-[#D3E5FF] text-[#0070F3] border-[#D3E5FF]">
+                        <span className="inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold uppercase border bg-[#EFF4FF] text-[#1570EF] border-[#EFF4FF]">
                           {slip.status}
                         </span>
                       </td>
@@ -985,7 +986,7 @@ export default function PayrollCompensation() {
                         <button
                           type="button"
                           onClick={() => setInspectSlip(slip)}
-                          className="px-2.5 py-1 bg-white hover:bg-[#FAFAFA] border border-[#EBEBEB] text-[#171717] text-[10px] font-mono font-bold rounded"
+                          className="px-2.5 py-1 bg-white hover:bg-[#F8FAFC] border border-[#E4E7EC] text-[#101828] text-[10px] font-mono font-bold rounded"
                         >
                           View slip
                         </button>

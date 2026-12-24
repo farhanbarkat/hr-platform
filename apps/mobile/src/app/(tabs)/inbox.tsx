@@ -24,6 +24,7 @@ type NotificationsResponse = {
 
 export default function InboxScreen() {
   const { user } = useAuth();
+  const timezone = user?.company?.defaultTimezone || user?.company?.timezone || 'Asia/Karachi';
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [approvals, setApprovals] = useState<LeaveRequest[]>([]);
@@ -37,9 +38,7 @@ export default function InboxScreen() {
     setApprovalError(null);
     const [notificationResult, approvalResult] = await Promise.allSettled([
       apiRequest<NotificationsResponse>('/notifications?page=1&limit=30'),
-      user && canManageLeave(user)
-        ? apiRequest<LeaveRequest[]>('/leave/pending-approvals')
-        : Promise.resolve([] as LeaveRequest[]),
+      apiRequest<LeaveRequest[]>('/leave/pending-approvals').catch(() => [] as LeaveRequest[]),
     ]);
 
     if (notificationResult.status === 'fulfilled') {
@@ -153,6 +152,7 @@ export default function InboxScreen() {
         <NotificationCard
           key={notification._id}
           notification={notification}
+          timezone={timezone}
           busy={busyId === notification._id}
           onPress={() => void markRead(notification._id)}
         />
@@ -160,7 +160,7 @@ export default function InboxScreen() {
         <Card><EmptyState title="No notifications" detail="New updates from your company will appear here." /></Card>
       ) : null}
 
-      {user && canManageLeave(user) ? (
+      {user && (canManageLeave(user) || approvals.length > 0) ? (
         <>
           <SectionHeading title="Leave approvals" detail={`${approvals.length} pending`} />
           {approvalError ? <ErrorNotice message={approvalError} /> : null}
@@ -168,6 +168,7 @@ export default function InboxScreen() {
             <ApprovalCard
               key={request._id}
               request={request}
+              timezone={timezone}
               busy={busyId === request._id}
               canApprove={canApproveLeave(user, request.status)}
               canReject={canRejectLeave(user)}
@@ -185,10 +186,12 @@ export default function InboxScreen() {
 
 function NotificationCard({
   notification,
+  timezone,
   busy,
   onPress,
 }: {
   notification: NotificationItem;
+  timezone: string;
   busy: boolean;
   onPress: () => void;
 }) {
@@ -200,7 +203,7 @@ function NotificationCard({
       </View>
       <Text style={styles.notificationMessage}>{notification.message || notification.body || 'You have a new update.'}</Text>
       <View style={styles.notificationBottom}>
-        <Text style={styles.notificationDate}>{formatDisplayDate(notification.createdAt)}</Text>
+        <Text style={styles.notificationDate}>{formatDisplayDate(notification.createdAt, timezone)}</Text>
         {!notification.isRead ? (
             <Pressable accessibilityRole="button" disabled={busy} onPress={onPress}>
               <Text style={styles.markRead}>{busy ? 'Saving…' : 'Mark read'}</Text>
@@ -213,6 +216,7 @@ function NotificationCard({
 
 function ApprovalCard({
   request,
+  timezone,
   busy,
   canApprove,
   canReject,
@@ -220,6 +224,7 @@ function ApprovalCard({
   onReject,
 }: {
   request: LeaveRequest;
+  timezone: string;
   busy: boolean;
   canApprove: boolean;
   canReject: boolean;
@@ -244,7 +249,7 @@ function ApprovalCard({
         <StatusPill label={readableStatus(request.status)} tone="warning" />
       </View>
       <Text style={styles.approvalDates}>
-        {formatDisplayDate(request.startDate)} – {formatDisplayDate(request.endDate)}
+        {formatDisplayDate(request.startDate, timezone)} – {formatDisplayDate(request.endDate, timezone)}
         {request.totalDays ? ` · ${request.totalDays} days` : ''}
       </Text>
       {request.reason ? <Text style={styles.approvalReason}>{request.reason}</Text> : null}

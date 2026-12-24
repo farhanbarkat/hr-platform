@@ -13,13 +13,13 @@ const formatCnic = (raw) => {
 };
 
 const inputClass = (hasError) =>
-  `mt-1 w-full rounded border p-2 text-sm text-[#171717] outline-none focus:border-[#0070F3] ${
-    hasError ? 'border-red-400 bg-red-50' : 'border-[#EBEBEB] bg-white'
+  `mt-1 w-full rounded border p-2 text-sm text-[#101828] outline-none focus:border-[#1570EF] ${
+    hasError ? 'border-red-400 bg-red-50' : 'border-[#E4E7EC] bg-white'
   }`;
 
 function Field({ label, error, required, children, hint }) {
   return (
-    <label className="block text-xs font-semibold text-[#171717]">
+    <label className="block text-xs font-semibold text-[#101828]">
       {label}
       {required && <span className="text-red-600"> *</span>}
       {children}
@@ -34,9 +34,9 @@ function Field({ label, error, required, children, hint }) {
 
 function Section({ title, description, children }) {
   return (
-    <fieldset className="space-y-3 rounded-lg border border-[#EBEBEB] p-4">
-      <legend className="px-1 text-sm font-bold text-[#171717]">{title}</legend>
-      {description && <p className="text-xs text-[#4D4D4D]">{description}</p>}
+    <fieldset className="space-y-3 rounded-lg border border-[#E4E7EC] p-4">
+      <legend className="px-1 text-sm font-bold text-[#101828]">{title}</legend>
+      {description && <p className="text-xs text-[#475467]">{description}</p>}
       {children}
     </fieldset>
   );

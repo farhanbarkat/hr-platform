@@ -14,6 +14,7 @@ import { LetterTemplateService } from '../services/letterTemplate.service.js';
 import { NotificationService } from '../services/notification.service.js';
 import { freezePendingRequestsForExit, freezeOpenRequestsIfPastLastWorkingDay } from '../services/exitFreeze.service.js';
 import { Company } from '../models/company.model.js';
+import { companyTodayDate } from '../utils/companyCalendar.js';
 import { EmployeeAsset } from '../models/employeeAsset.model.js';
 
 const DEFAULT_CHECKLIST_ITEMS = [
@@ -91,7 +92,8 @@ export const initiateOffboarding = asyncHandler(async (req, res) => {
   }
 
   const calculatedNotice = Math.max(0, Number(noticePeriodDays) || 30);
-  const today = utcDay(new Date());
+  const company = await Company.findById(companyId).select('defaultTimezone timezone').lean();
+  const today = companyTodayDate(company);
   let lwd;
   if (lastWorkingDate) {
     lwd = utcDay(lastWorkingDate);

@@ -133,26 +133,26 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess }) {
   };
 
   const inputClass =
-    'w-full px-3 py-2 border border-[#EBEBEB] rounded focus:outline-none focus:border-[#0070F3] bg-[#FAFAFA]/30 font-sans text-xs';
-  const labelClass = 'block text-[10px] font-mono uppercase text-[#4D4D4D] font-semibold mb-1';
+    'w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-sans text-xs';
+  const labelClass = 'block text-[10px] font-mono uppercase text-[#475467] font-semibold mb-1';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 select-none font-sans">
-      <div className="bg-white border border-[#EBEBEB] rounded-lg shadow-xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg shadow-xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
 
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#EBEBEB] flex items-center justify-between bg-[#FAFAFA]">
+        <div className="px-6 py-4 border-b border-[#E4E7EC] flex items-center justify-between bg-[#F8FAFC]">
           <div>
-            <span className="text-[9px] font-mono tracking-widest text-[#4D4D4D] uppercase font-bold">
+            <span className="text-[9px] font-mono tracking-widest text-[#475467] uppercase font-bold">
               ABSENCE MANAGEMENT
             </span>
-            <h2 className="text-base font-bold text-[#171717] mt-0.5">
+            <h2 className="text-base font-bold text-[#101828] mt-0.5">
               Submit Leave Application
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="text-[#4D4D4D] hover:text-[#171717] text-xl font-mono leading-none cursor-pointer"
+            className="text-[#475467] hover:text-[#101828] text-xl font-mono leading-none cursor-pointer"
           >
             &times;
           </button>
@@ -179,15 +179,15 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess }) {
                     key={type._id}
                     onClick={() => setFormData((prev) => ({ ...prev, leaveTypeId: type._id }))}
                     className={`text-left p-2 rounded border cursor-pointer transition-colors ${
-                      selected ? 'border-[#0070F3] bg-[#D3E5FF]/40' : 'border-[#EBEBEB] bg-[#FAFAFA] hover:border-[#0070F3]/50'
+                      selected ? 'border-[#1570EF] bg-[#EFF4FF]/40' : 'border-[#E4E7EC] bg-[#F8FAFC] hover:border-[#1570EF]/50'
                     }`}
                   >
-                    <div className="text-[10px] font-mono uppercase text-[#4D4D4D] truncate">{type.name}</div>
-                    <div className="text-sm font-bold font-mono text-[#0070F3]">
-                      {free} <span className="text-[9px] font-normal text-[#4D4D4D]">of {b?.allotted ?? type.defaultAllotment} left</span>
+                    <div className="text-[10px] font-mono uppercase text-[#475467] truncate">{type.name}</div>
+                    <div className="text-sm font-bold font-mono text-[#1570EF]">
+                      {free} <span className="text-[9px] font-normal text-[#475467]">of {b?.allotted ?? type.defaultAllotment} left</span>
                     </div>
                     {b?.pending > 0 && (
-                      <div className="text-[9px] font-mono text-[#888888]">{b.pending} pending approval</div>
+                      <div className="text-[9px] font-mono text-[#667085]">{b.pending} pending approval</div>
                     )}
                   </button>
                 );
@@ -196,7 +196,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess }) {
           )}
 
           {leaveTypes.length === 0 && !error && (
-            <div className="p-3 bg-[#FAFAFA] border border-[#EBEBEB] rounded text-[11px] text-[#4D4D4D]">
+            <div className="p-3 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-[11px] text-[#475467]">
               No leave types are available yet. Ask HR to set up leave types and quotas.
             </div>
           )}
@@ -247,20 +247,20 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess }) {
           </div>
 
           <div className={`px-3 py-2 border rounded font-mono text-[11px] space-y-0.5 ${
-            overQuota ? 'bg-[#F7D4D6] border-[#F7D4D6]' : 'bg-[#FAFAFA] border-[#F5F5F5]'
+            overQuota ? 'bg-[#F7D4D6] border-[#F7D4D6]' : 'bg-[#F8FAFC] border-[#F2F4F7]'
           }`}>
             <div className="flex justify-between items-center">
-              <span className="text-[#4D4D4D]">Days requested:</span>
-              <span className={`font-bold ${overQuota ? 'text-[#EE0000]' : 'text-[#0070F3]'}`}>{requestedDays} day(s)</span>
+              <span className="text-[#475467]">Days requested:</span>
+              <span className={`font-bold ${overQuota ? 'text-[#EE0000]' : 'text-[#1570EF]'}`}>{requestedDays} day(s)</span>
             </div>
             {selectedType && (
               <div className="flex justify-between items-center">
-                <span className="text-[#4D4D4D]">Available {selectedType.name}:</span>
-                <span className="font-bold text-[#171717]">{available} day(s)</span>
+                <span className="text-[#475467]">Available {selectedType.name}:</span>
+                <span className="font-bold text-[#101828]">{available} day(s)</span>
               </div>
             )}
             {!isHalfDay && requestedDays > 1 && (
-              <div className={`text-[10px] ${overQuota ? 'text-[#EE0000]' : 'text-[#888888]'}`}>
+              <div className={`text-[10px] ${overQuota ? 'text-[#EE0000]' : 'text-[#667085]'}`}>
                 {overQuota
                   ? 'This looks like more than your quota. Weekly off days are not deducted, so the final count is checked when you submit.'
                   : 'Weekly off days are not deducted from your quota.'}
@@ -283,18 +283,18 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess }) {
           </div>
 
           {/* Footer */}
-          <div className="pt-4 border-t border-[#EBEBEB] flex justify-end gap-2.5">
+          <div className="pt-4 border-t border-[#E4E7EC] flex justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-white border border-[#EBEBEB] hover:bg-[#FAFAFA] text-[#171717] text-xs font-mono font-semibold rounded cursor-pointer transition-colors"
+              className="px-4 py-2 bg-white border border-[#E4E7EC] hover:bg-[#F8FAFC] text-[#101828] text-xs font-mono font-semibold rounded cursor-pointer transition-colors"
             >
               CANCEL
             </button>
             <button
               type="submit"
               disabled={loading || !formData.leaveTypeId || blockedByQuota}
-              className="px-5 py-2 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50 transition-colors"
+              className="px-5 py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50 transition-colors"
             >
               {loading ? 'SUBMITTING...' : 'APPLY FOR LEAVE'}
             </button>

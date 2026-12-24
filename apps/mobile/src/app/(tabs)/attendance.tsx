@@ -1,14 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Card, EmptyState, ErrorNotice, Page, SectionHeading, StatusPill } from '../../components/ui';
+import { Button, Card, EmptyState, ErrorNotice, Page, SectionHeading, StatusPill } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../services/api';
 import { submitAttendancePunch } from '../../services/attendancePunch';
 import { COLORS } from '../../theme';
 import type { AttendanceRecord, EssDashboard, MyAttendancePayload } from '../../types';
-import { formatDateKey, formatDisplayDate, formatTime } from '../../utils/format';
+import { formatDateKey, formatDisplayDate, formatTime, previousDateKey } from '../../utils/format';
 
 type MonthCursor = { month: number; year: number };
 
@@ -57,12 +57,24 @@ const statusPresentation = (record: AttendanceRecord) => {
     return { label: late > 0 ? `LATE (+${late} min)` : 'LATE', tone: 'warning' as const };
   }
   if (status === 'HALF_DAY') return { label: 'HALF DAY', tone: 'warning' as const };
+  if (status === 'HALF_DAY_LEAVE') return { label: 'HALF DAY LEAVE', tone: 'default' as const };
   if (status === 'LEAVE' || status === 'ON_LEAVE' || status === 'COMP_OFF') {
     return { label: 'LEAVE', tone: 'default' as const };
   }
   if (status === 'WEEKLY_OFF') return { label: 'OFF', tone: 'default' as const };
+  if (status === 'HOLIDAY') return { label: 'HOLIDAY', tone: 'default' as const };
+  if (status === 'NOT_MARKED') return { label: 'NOT MARKED', tone: 'default' as const };
   if (status === 'UPCOMING') return { label: 'UPCOMING', tone: 'default' as const };
-  return { label: 'ABSENT', tone: 'danger' as const };
+  if (status === 'ABSENT' || status === 'MISSING_CHECKOUT') return { label: 'ABSENT', tone: 'danger' as const };
+  return { label: status.replaceAll('_', ' ') || 'ABSENT', tone: 'danger' as const };
+};
+
+const openPunchRecord = (records: AttendanceRecord[], todayKey: string) => {
+  const today = records.find((record) => record.date === todayKey);
+  if (today?.checkInTime && !today.checkOutTime) return today;
+  const yesterday = records.find((record) => record.date === previousDateKey(todayKey));
+  if (yesterday?.checkInTime && !yesterday.checkOutTime) return yesterday;
+  return today || null;
 };
 
 export default function AttendanceScreen() {
@@ -87,6 +99,8 @@ export default function AttendanceScreen() {
   const [loading, setLoading] = useState(true);
   const [punching, setPunching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [correction, setCorrection] = useState({ date: '', checkIn: '', checkOut: '', reason: '' });
+  const [correctionNotice, setCorrectionNotice] = useState<string | null>(null);
 
   const isCurrentMonth = compareMonth(cursor, currentMonth) === 0;
   const canGoNext = compareMonth(cursor, currentMonth) < 0;
@@ -98,6 +112,19 @@ export default function AttendanceScreen() {
       const data = await apiRequest<MyAttendancePayload>(
         `/attendance/my?month=${target.month}&year=${target.year}`
       );
+      const todayKey = formatDateKey(new Date(), timezone);
+      if (todayKey.endsWith('-01')) {
+        const previous = shiftMonth(target, -1);
+        try {
+          const prior = await apiRequest<MyAttendancePayload>(
+            `/attendance/my?month=${previous.month}&year=${previous.year}`
+          );
+          setPayload({ ...data, records: [...(prior.records || []), ...(data.records || [])] });
+          return;
+        } catch {
+          // Current month is enough when the previous month cannot be loaded.
+        }
+      }
       setPayload(data);
     } catch (requestError) {
       setPayload(null);
@@ -105,7 +132,7 @@ export default function AttendanceScreen() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [timezone]);
 
   const loadTodayPunch = useCallback(async () => {
     try {
@@ -150,15 +177,20 @@ export default function AttendanceScreen() {
   }, [cursor, loadMonth, loadTodayPunch, loadRemoteAccess]));
 
   const activeToday = useMemo(() => {
-    if (todayRecord) return todayRecord;
-    if (!isCurrentMonth || !payload?.records?.length) return null;
     const todayKey = formatDateKey(new Date(), timezone);
-    return payload.records.find((record) => record.date === todayKey) || null;
-  }, [todayRecord, isCurrentMonth, payload, timezone]);
+    const records = [
+      ...(payload?.records || []),
+      ...(todayRecord ? [todayRecord] : []),
+    ];
+    return openPunchRecord(records, todayKey);
+  }, [todayRecord, payload, timezone]);
 
   const visibleRecords = useMemo(
-    () => (payload?.records || []).filter((record) => String(record.status).toUpperCase() !== 'UPCOMING'),
-    [payload]
+    () => (payload?.records || []).filter((record) => {
+      const monthKey = `${cursor.year}-${String(cursor.month).padStart(2, '0')}`;
+      return String(record.status).toUpperCase() !== 'UPCOMING' && String(record.date).startsWith(monthKey);
+    }),
+    [payload, cursor]
   );
 
   const summary = payload?.summary;
@@ -212,7 +244,7 @@ export default function AttendanceScreen() {
       ) : null}
 
       <Card style={styles.todayCard}>
-        <Text style={styles.eyebrow}>TODAY · {formatDisplayDate(new Date())}</Text>
+        <Text style={styles.eyebrow}>TODAY · {formatDisplayDate(new Date(), timezone)}</Text>
         <View style={styles.statusRow}>
           <Text style={styles.todayTitle}>Your shift</Text>
           <StatusPill
@@ -221,8 +253,8 @@ export default function AttendanceScreen() {
           />
         </View>
         <View style={styles.times}>
-          <PunchTime label="Check in" value={activeToday?.checkInTime} />
-          <PunchTime label="Check out" value={activeToday?.checkOutTime} />
+          <PunchTime label="Check in" value={activeToday?.checkInTime} timeZone={timezone} />
+          <PunchTime label="Check out" value={activeToday?.checkOutTime} timeZone={timezone} />
         </View>
         {activeToday?.checkInTime && !activeToday.checkOutTime ? (
           <PunchButton label="Check out" onPress={() => void submitPunch('out')} loading={punching} />
@@ -289,8 +321,45 @@ export default function AttendanceScreen() {
         </Card>
       ) : null}
       {visibleRecords.map((record) => (
-        <AttendanceRow key={`${record._id}-${record.date}`} record={record} />
+        <AttendanceRow key={`${record._id}-${record.date}`} record={record} timeZone={timezone} />
       ))}
+
+      <SectionHeading title="Forgot to punch?" detail="A past day needs both times" />
+      <Card>
+        {correctionNotice ? <Text style={styles.recordMeta}>{correctionNotice}</Text> : null}
+        <Text style={styles.fieldLabel}>Date (YYYY-MM-DD)</Text>
+        <TextInput value={correction.date} onChangeText={(date) => setCorrection({ ...correction, date })} placeholder="2026-12-22" placeholderTextColor={COLORS.muted} style={styles.input} />
+        <Text style={styles.fieldLabel}>Check in (HH:MM)</Text>
+        <TextInput value={correction.checkIn} onChangeText={(checkIn) => setCorrection({ ...correction, checkIn })} placeholder="09:00" placeholderTextColor={COLORS.muted} style={styles.input} />
+        <Text style={styles.fieldLabel}>Check out (HH:MM)</Text>
+        <TextInput value={correction.checkOut} onChangeText={(checkOut) => setCorrection({ ...correction, checkOut })} placeholder="17:00" placeholderTextColor={COLORS.muted} style={styles.input} />
+        <Text style={styles.fieldLabel}>Reason</Text>
+        <TextInput value={correction.reason} onChangeText={(reason) => setCorrection({ ...correction, reason })} placeholder="Forgot to punch" placeholderTextColor={COLORS.muted} style={styles.input} />
+        <Button
+          label="Send correction"
+          onPress={() => {
+            void (async () => {
+              setError(null);
+              setCorrectionNotice(null);
+              try {
+                await apiRequest('/attendance/corrections', {
+                  method: 'POST',
+                  body: {
+                    date: correction.date,
+                    requestedCheckIn: correction.checkIn ? `${correction.date}T${correction.checkIn}:00` : null,
+                    requestedCheckOut: correction.checkOut ? `${correction.date}T${correction.checkOut}:00` : null,
+                    reason: correction.reason,
+                  },
+                });
+                setCorrection({ date: '', checkIn: '', checkOut: '', reason: '' });
+                setCorrectionNotice('Correction sent. The day stays absent until it is approved.');
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : 'Correction could not be sent.');
+              }
+            })();
+          }}
+        />
+      </Card>
     </Page>
   );
 }
@@ -331,11 +400,11 @@ function KpiCard({
   );
 }
 
-function PunchTime({ label, value }: { label: string; value?: string | null }) {
+function PunchTime({ label, value, timeZone }: { label: string; value?: string | null; timeZone?: string }) {
   return (
     <View style={styles.punchTime}>
       <Text style={styles.punchLabel}>{label}</Text>
-      <Text style={styles.punchValue}>{formatTime(value)}</Text>
+      <Text style={styles.punchValue}>{formatTime(value, timeZone)}</Text>
     </View>
   );
 }
@@ -355,7 +424,7 @@ function PunchButton({ label, onPress, loading }: { label: string; onPress: () =
   );
 }
 
-function AttendanceRow({ record }: { record: AttendanceRecord }) {
+function AttendanceRow({ record, timeZone }: { record: AttendanceRecord; timeZone?: string }) {
   const presentation = statusPresentation(record);
   const worked = formatDuration(record.workedHours, record.workedMinutes ?? record.totalWorkingMinutes);
   const hasPunches = Boolean(record.checkInTime || record.checkOutTime);
@@ -369,15 +438,17 @@ function AttendanceRow({ record }: { record: AttendanceRecord }) {
           <Text style={styles.recordDate}>{formatDayLabel(record.date)}</Text>
           {hasPunches ? (
             <Text style={styles.recordTimes}>
-              In: {formatTime(record.checkInTime)} · Out: {formatTime(record.checkOutTime)}
+              In: {formatTime(record.checkInTime, timeZone)} · Out: {formatTime(record.checkOutTime, timeZone)}
             </Text>
           ) : (
             <Text style={styles.recordTimes}>
-              {presentation.label === 'LEAVE'
+              {presentation.label === 'LEAVE' || presentation.label === 'HALF DAY LEAVE'
                 ? record.leaveType?.name || 'Approved leave'
                 : presentation.label === 'OFF'
                   ? 'Weekly off'
-                  : 'No punches recorded'}
+                  : presentation.label === 'HOLIDAY'
+                    ? 'Company holiday'
+                    : 'No punches recorded'}
             </Text>
           )}
           {hasPunches ? <Text style={styles.recordMeta}>Worked {worked}</Text> : null}
@@ -411,11 +482,11 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   todayCard: {
-    backgroundColor: COLORS.deepInk,
-    borderColor: COLORS.deepInk,
+    backgroundColor: COLORS.white,
+    borderColor: COLORS.hairline,
   },
   eyebrow: {
-    color: COLORS.linkSoft,
+    color: COLORS.link,
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1,
@@ -427,7 +498,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   todayTitle: {
-    color: COLORS.white,
+    color: COLORS.ink,
     fontSize: 24,
     fontWeight: '700',
   },
@@ -441,12 +512,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   punchLabel: {
-    color: COLORS.hairlineStrong,
+    color: COLORS.body,
     fontSize: 12,
     fontWeight: '600',
   },
   punchValue: {
-    color: COLORS.white,
+    color: COLORS.ink,
     fontSize: 22,
     fontWeight: '700',
     marginTop: 6,
@@ -472,8 +543,8 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   locationNote: {
-    color: COLORS.hairlineStrong,
-    fontSize: 11,
+    color: COLORS.body,
+    fontSize: 12,
     lineHeight: 16,
     marginTop: 12,
     textAlign: 'center',
@@ -481,13 +552,13 @@ const styles = StyleSheet.create({
   completed: {
     alignItems: 'center',
     borderRadius: 12,
-    backgroundColor: 'rgba(80,227,194,0.12)',
+    backgroundColor: COLORS.successSoft,
     borderWidth: 1,
-    borderColor: 'rgba(80,227,194,0.35)',
+    borderColor: '#ABEFC6',
     padding: 12,
   },
   completedText: {
-    color: COLORS.cyan,
+    color: COLORS.success,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -578,6 +649,21 @@ const styles = StyleSheet.create({
   },
   recordCard: {
     paddingVertical: 14,
+  },
+  fieldLabel: {
+    color: COLORS.ink,
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 6,
+    marginTop: 10,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: COLORS.ink,
   },
   recordTop: {
     alignItems: 'flex-start',

@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../lib/apiClient.js';
 
 const priorityStyles = {
-  normal: 'border-[#EBEBEB] bg-white',
-  urgent: 'border-[#D3E5FF] bg-[#D3E5FF]',
+  normal: 'border-[#E4E7EC] bg-white',
+  urgent: 'border-[#EFF4FF] bg-[#EFF4FF]',
   critical: 'border-[#F7D4D6] bg-[#F7D4D6]',
 };
 
@@ -34,20 +34,20 @@ export default function AnnouncementFeed() {
     <section className="space-y-3" aria-labelledby="announcements-heading">
       <div className="flex items-center justify-between">
         <div>
-          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#4D4D4D]">
+          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
             COMPANY COMMS
           </span>
-          <h2 id="announcements-heading" className="mt-0.5 text-base font-bold text-[#171717]">
+          <h2 id="announcements-heading" className="mt-0.5 text-base font-bold text-[#101828]">
             Announcements
           </h2>
         </div>
-        {!loading && <span className="text-[10px] font-mono text-[#4D4D4D]">{announcements.length} active</span>}
+        {!loading && <span className="text-[10px] font-mono text-[#475467]">{announcements.length} active</span>}
       </div>
 
-      {loading && <div className="rounded-lg border border-[#EBEBEB] bg-white p-5 text-xs font-mono text-[#4D4D4D]">Loading announcements...</div>}
+      {loading && <div className="rounded-lg border border-[#E4E7EC] bg-white p-5 text-xs font-mono text-[#475467]">Loading announcements...</div>}
       {error && <div className="rounded-lg border border-[#F7D4D6] bg-[#F7D4D6] p-4 text-xs font-mono text-[#EE0000]">{error}</div>}
       {!loading && !error && announcements.length === 0 && (
-        <div className="rounded-lg border border-dashed border-[#EBEBEB] bg-white p-5 text-xs font-mono text-[#4D4D4D]">
+        <div className="rounded-lg border border-dashed border-[#E4E7EC] bg-white p-5 text-xs font-mono text-[#475467]">
           No announcements for your audience scope.
         </div>
       )}
@@ -65,13 +65,13 @@ export default function AnnouncementFeed() {
               className={`rounded-lg border p-4 shadow-2xs ${priorityStyles[priority] || priorityStyles.normal}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <h3 className="text-sm font-bold text-[#171717]">{announcement.title}</h3>
-                <span className="rounded border border-[#EBEBEB] bg-white/70 px-2 py-0.5 text-[9px] font-mono font-bold uppercase text-[#0070F3]">
+                <h3 className="text-sm font-bold text-[#101828]">{announcement.title}</h3>
+                <span className="rounded border border-[#E4E7EC] bg-white/70 px-2 py-0.5 text-[9px] font-mono font-bold uppercase text-[#1570EF]">
                   {announcement.targetAudience || 'all'}
                 </span>
               </div>
-              <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-[#4D4D4D]">{announcement.body}</p>
-              <div className="mt-3 flex flex-wrap gap-x-3 text-[10px] font-mono text-[#4D4D4D]">
+              <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-[#475467]">{announcement.body}</p>
+              <div className="mt-3 flex flex-wrap gap-x-3 text-[10px] font-mono text-[#475467]">
                 <span>By {author}</span>
                 {announcement.createdAt && <span>{new Date(announcement.createdAt).toLocaleDateString()}</span>}
               </div>

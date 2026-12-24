@@ -92,11 +92,11 @@ export default function AcceptInvite() {
 
   if (loadError) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#FAFAFA] p-6">
-        <div className="w-full max-w-md space-y-3 rounded-lg border border-[#EBEBEB] bg-white p-6 text-center">
-          <h1 className="text-lg font-semibold text-[#171717]">Invite link not valid</h1>
-          <p className="text-sm text-[#4D4D4D]">{loadError}</p>
-          <a href="/login" className="inline-block text-sm text-[#0070F3] underline">Go to sign in</a>
+      <main className="auth-screen flex min-h-screen items-center justify-center bg-[#F4F7FB] p-6">
+        <div className="w-full max-w-md space-y-3 rounded-lg border border-[#E4E7EC] bg-white p-6 text-center">
+          <h1 className="text-lg font-semibold text-[#101828]">Invite link not valid</h1>
+          <p className="text-sm text-[#475467]">{loadError}</p>
+          <a href="/login" className="inline-block text-sm text-[#1570EF] underline">Go to sign in</a>
         </div>
       </main>
     );
@@ -104,29 +104,29 @@ export default function AcceptInvite() {
 
   if (!invite) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#FAFAFA] font-mono text-xs text-[#0070F3]">
+      <main className="auth-screen flex min-h-screen items-center justify-center bg-[#F4F7FB] text-sm text-[#475467]">
         Checking your invite...
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#FAFAFA] px-4 py-10">
+    <main className="auth-screen min-h-screen bg-[#F4F7FB] px-4 py-10">
       <form onSubmit={submit} className="mx-auto w-full max-w-3xl space-y-6" noValidate>
         <header className="flex items-center gap-4">
           {invite.company?.logo && (
-            <img src={invite.company.logo} alt="" className="h-12 w-12 rounded border border-[#EBEBEB] object-contain bg-white" />
+            <img src={invite.company.logo} alt="" className="h-12 w-12 rounded border border-[#E4E7EC] object-contain bg-white" />
           )}
           <div>
-            <span className="text-[10px] font-mono uppercase tracking-widest text-[#4D4D4D]">Account activation</span>
-            <h1 className="text-2xl font-bold text-[#171717]">Welcome to {invite.company?.name || 'OpsDeck'}</h1>
-            <p className="text-sm text-[#4D4D4D]">
+            <span className="text-[10px] font-mono uppercase tracking-widest text-[#475467]">Account activation</span>
+            <h1 className="text-2xl font-bold text-[#101828]">Welcome to {invite.company?.name || 'OpsDeck'}</h1>
+            <p className="text-sm text-[#475467]">
               Complete your profile and set a password to activate your account. This takes about two minutes.
             </p>
           </div>
         </header>
 
-        <div className="grid gap-3 rounded-lg border border-[#EBEBEB] bg-white p-4 text-sm sm:grid-cols-4">
+        <div className="grid gap-3 rounded-lg border border-[#E4E7EC] bg-white p-4 text-sm sm:grid-cols-4">
           <div><span className="block text-[10px] font-mono uppercase text-[#666666]">Email</span>{invite.email}</div>
           <div><span className="block text-[10px] font-mono uppercase text-[#666666]">Role</span>{ROLE_LABELS[invite.role] || invite.role}</div>
           <div><span className="block text-[10px] font-mono uppercase text-[#666666]">Designation</span>{invite.job?.designation || '—'}</div>
@@ -137,34 +137,34 @@ export default function AcceptInvite() {
           <div role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{formError}</div>
         )}
 
-        <div className="rounded-lg border border-[#EBEBEB] bg-white p-5">
+        <div className="rounded-lg border border-[#E4E7EC] bg-white p-5">
           <ProfileForm value={profile} onChange={setProfile} errors={errors} country={invite.company?.country} />
         </div>
 
-        <fieldset className="space-y-3 rounded-lg border border-[#EBEBEB] bg-white p-5">
-          <legend className="px-1 text-sm font-bold text-[#171717]">Set your password</legend>
+        <fieldset className="space-y-3 rounded-lg border border-[#E4E7EC] bg-white p-5">
+          <legend className="px-1 text-sm font-bold text-[#101828]">Set your password</legend>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-semibold text-[#171717]">
+            <label className="block text-xs font-semibold text-[#101828]">
               Password <span className="text-red-600">*</span>
               <input
                 type="password"
                 autoComplete="new-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className={`mt-1 w-full rounded border p-2 text-sm ${errors.password ? 'border-red-400 bg-red-50' : 'border-[#EBEBEB]'}`}
+                className={`mt-1 w-full rounded border p-2 text-sm ${errors.password ? 'border-red-400 bg-red-50' : 'border-[#E4E7EC]'}`}
               />
               <span className={`mt-1 block text-[11px] font-normal ${errors.password ? 'text-red-700' : 'text-[#666666]'}`}>
                 {errors.password || 'At least 10 characters.'}
               </span>
             </label>
-            <label className="block text-xs font-semibold text-[#171717]">
+            <label className="block text-xs font-semibold text-[#101828]">
               Confirm password <span className="text-red-600">*</span>
               <input
                 type="password"
                 autoComplete="new-password"
                 value={confirmation}
                 onChange={(event) => setConfirmation(event.target.value)}
-                className={`mt-1 w-full rounded border p-2 text-sm ${errors.confirmation ? 'border-red-400 bg-red-50' : 'border-[#EBEBEB]'}`}
+                className={`mt-1 w-full rounded border p-2 text-sm ${errors.confirmation ? 'border-red-400 bg-red-50' : 'border-[#E4E7EC]'}`}
               />
               {errors.confirmation && <span className="mt-1 block text-[11px] font-normal text-red-700">{errors.confirmation}</span>}
             </label>
@@ -175,7 +175,7 @@ export default function AcceptInvite() {
           <button
             type="submit"
             disabled={submitting}
-            className="rounded bg-[#171717] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            className="rounded bg-[#101828] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
           >
             {submitting ? 'Activating...' : 'Activate account & continue'}
           </button>

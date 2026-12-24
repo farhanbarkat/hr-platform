@@ -161,6 +161,13 @@ export const approvePayrollRun = asyncHandler(async (req, res) => {
       `Recalculate ${run.period.month}/${run.period.year} after the month ends, then approve. The last calculation only covers pay through ${calculatedThrough || 'an earlier day'}.`
     );
   }
+  const calculatedAtDay = run.calculatedAt ? companyTodayIso(company, new Date(run.calculatedAt)) : '';
+  if (!calculatedAtDay || calculatedAtDay <= monthEnd) {
+    throw new ApiError(
+      400,
+      `Recalculate ${run.period.month}/${run.period.year} after the month ends, then approve. A calculation made on the last day does not include punches after that snapshot.`
+    );
+  }
 
   // Block approve while any slip still needs review.
   const needsReview = await Payslip.countDocuments({

@@ -93,24 +93,24 @@ export default function RegisterCompanyPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] px-4 py-10 text-[#171717]">
+    <div className="auth-screen min-h-screen bg-[#F4F7FB] px-4 py-10 text-[#101828]">
       <div className="mx-auto max-w-5xl">
-        <button onClick={() => navigate('/login')} className="text-xs font-mono font-bold text-[#0070F3]">← Back to Sign In</button>
-        <div className="mt-5 text-center">
-          <span className="text-[10px] font-mono uppercase tracking-widest text-[#4D4D4D]">Step {step} of 2</span>
-          <h1 className="mt-1 text-3xl font-serif font-bold">Start 14-Day Free Trial</h1>
+        <button onClick={() => navigate('/login')} className="text-sm font-medium text-[#1570EF]">Back to sign in</button>
+        <div className="mt-6 text-center">
+          <span className="text-xs font-medium text-[#667085]">Step {step} of 2</span>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Start your 14-day free trial</h1>
         </div>
 
         {error && <div className="mx-auto mt-4 max-w-2xl rounded border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
 
         {step === 1 ? (
-          <form onSubmit={(event) => { event.preventDefault(); setError(''); setStep(2); }} className="mx-auto mt-6 max-w-2xl space-y-4 rounded-lg border border-[#EBEBEB] bg-white p-6 shadow-sm">
+          <form onSubmit={(event) => { event.preventDefault(); setError(''); setStep(2); }} className="mx-auto mt-6 max-w-2xl space-y-4 rounded-lg border border-[#E4E7EC] bg-white p-6 shadow-sm">
             <div>
-              <label className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Company Name</label>
-              <input required value={form.companyName} onChange={(event) => updateCompanyName(event.target.value)} className="w-full rounded border border-[#EBEBEB] p-3 text-sm outline-none focus:border-[#0070F3]" />
+              <label className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Company Name</label>
+              <input required value={form.companyName} onChange={(event) => updateCompanyName(event.target.value)} className="w-full rounded border border-[#E4E7EC] p-3 text-sm outline-none focus:border-[#1570EF]" />
             </div>
             <div>
-              <label className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Company Logo (Optional)</label>
+              <label className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Company Logo (Optional)</label>
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
@@ -131,38 +131,38 @@ export default function RegisterCompanyPage() {
                   setError('');
                   setLogoFile(file);
                 }}
-                className="w-full rounded border border-[#EBEBEB] p-2 text-xs"
+                className="w-full rounded border border-[#E4E7EC] p-2 text-xs"
               />
-              <p className="mt-1 text-[10px] text-[#4D4D4D]">
+              <p className="mt-1 text-[10px] text-[#475467]">
                 PNG, JPEG, or WebP; up to 2 MB. {logoFile ? `Selected: ${logoFile.name}` : 'You can also add one later.'}
               </p>
             </div>
             <div>
-              <label className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Workspace Slug</label>
-              <div className="flex rounded border border-[#EBEBEB] overflow-hidden">
-                <span className="bg-[#FAFAFA] px-3 py-3 text-xs text-[#4D4D4D]">app.opsdeck.pk/</span>
+              <label className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Workspace Slug</label>
+              <div className="flex rounded border border-[#E4E7EC] overflow-hidden">
+                <span className="bg-[#F8FAFC] px-3 py-3 text-xs text-[#475467]">app.opsdeck.pk/</span>
                 <input required value={form.slug} onChange={(event) => setForm((current) => ({ ...current, slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') }))} className="min-w-0 flex-1 p-3 text-sm outline-none" />
               </div>
               <div className="mt-1 text-[10px] font-mono">
-                {slugStatus.checking ? <span className="text-[#4D4D4D]">Checking availability...</span> : slugStatus.available === true ? <span className="text-emerald-700">✓ Available</span> : slugStatus.available === false ? <span className="text-red-700">Unavailable. Try {slugStatus.suggestedSlug}</span> : null}
+                {slugStatus.checking ? <span className="text-[#475467]">Checking availability...</span> : slugStatus.available === true ? <span className="text-emerald-700">✓ Available</span> : slugStatus.available === false ? <span className="text-red-700">Unavailable. Try {slugStatus.suggestedSlug}</span> : null}
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Admin Full Name</label>
-                <input required value={form.adminName} onChange={(event) => setForm({ ...form, adminName: event.target.value })} className="w-full rounded border border-[#EBEBEB] p-3 text-sm outline-none focus:border-[#0070F3]" />
+                <label className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Admin Full Name</label>
+                <input required value={form.adminName} onChange={(event) => setForm({ ...form, adminName: event.target.value })} className="w-full rounded border border-[#E4E7EC] p-3 text-sm outline-none focus:border-[#1570EF]" />
               </div>
               <div>
-                <label className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Work Email</label>
-                <input required type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} className="w-full rounded border border-[#EBEBEB] p-3 text-sm outline-none focus:border-[#0070F3]" />
+                <label className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Work Email</label>
+                <input required type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} className="w-full rounded border border-[#E4E7EC] p-3 text-sm outline-none focus:border-[#1570EF]" />
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#4D4D4D]">Password</label>
-              <input required type="password" minLength={10} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} className="w-full rounded border border-[#EBEBEB] p-3 text-sm outline-none focus:border-[#0070F3]" />
-              <div className="mt-2 flex gap-1">{[1,2,3,4].map((item) => <span key={item} className={`h-1 flex-1 rounded ${passwordScore >= item ? 'bg-emerald-600' : 'bg-[#EBEBEB]'}`} />)}</div>
+              <label className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Password</label>
+              <input required type="password" minLength={10} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} className="w-full rounded border border-[#E4E7EC] p-3 text-sm outline-none focus:border-[#1570EF]" />
+              <div className="mt-2 flex gap-1">{[1,2,3,4].map((item) => <span key={item} className={`h-1 flex-1 rounded ${passwordScore >= item ? 'bg-emerald-600' : 'bg-[#E4E7EC]'}`} />)}</div>
             </div>
-            <button disabled={slugStatus.available === false || !form.password || form.password.length < 10} className="w-full rounded bg-[#171717] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">Continue to Plan</button>
+            <button disabled={slugStatus.available === false || !form.password || form.password.length < 10} className="w-full rounded bg-[#101828] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">Continue to Plan</button>
           </form>
         ) : (
           <div className="mt-6">
@@ -178,14 +178,14 @@ export default function RegisterCompanyPage() {
                     key={plan.id}
                     type="button"
                     onClick={() => setForm({ ...form, selectedPlan: plan.id })}
-                    className={`relative rounded-lg border p-5 text-left ${form.selectedPlan === plan.id ? 'border-[#0070F3] bg-white ring-2 ring-[#0070F3]/10' : 'border-[#EBEBEB] bg-white'}`}
+                    className={`relative rounded-lg border p-5 text-left ${form.selectedPlan === plan.id ? 'border-[#1570EF] bg-white ring-2 ring-[#1570EF]/10' : 'border-[#E4E7EC] bg-white'}`}
                   >
-                    {plan.popular && <span className="absolute right-3 top-3 rounded bg-[#0070F3] px-2 py-1 text-[9px] font-bold text-white">MOST POPULAR</span>}
+                    {plan.popular && <span className="absolute right-3 top-3 rounded bg-[#1570EF] px-2 py-1 text-[9px] font-bold text-white">MOST POPULAR</span>}
                     <h2 className="text-lg font-bold">{plan.name}</h2>
                     <p className="mt-1 text-xs font-bold text-emerald-700">14-day free trial</p>
-                    <p className="mt-1 text-xs text-[#4D4D4D]">{config.maxEmployees.toLocaleString()} employee seats</p>
+                    <p className="mt-1 text-xs text-[#475467]">{config.maxEmployees.toLocaleString()} employee seats</p>
                     {discount && (
-                      <p className="mt-2 text-[10px] text-[#4D4D4D]">
+                      <p className="mt-2 text-[10px] text-[#475467]">
                         <del>PKR {LIST_PRICE_PER_EMPLOYEE_PKR.toLocaleString()}</del> list / employee
                       </p>
                     )}
@@ -196,11 +196,11 @@ export default function RegisterCompanyPage() {
                 );
               })}
             </div>
-            {catalogLoading && <p className="mt-3 text-xs text-[#4D4D4D]">Loading current plan settings...</p>}
+            {catalogLoading && <p className="mt-3 text-xs text-[#475467]">Loading current plan settings...</p>}
             {catalogError && <p className="mt-3 text-xs text-red-700">{catalogError}. Refresh the page to retry.</p>}
             <div className="mt-5 flex justify-between">
-              <button type="button" onClick={() => setStep(1)} className="rounded border border-[#EBEBEB] px-4 py-2 text-xs font-bold">Back</button>
-              <button type="button" disabled={submitting || catalogLoading || Boolean(catalogError)} onClick={submit} className="rounded bg-[#0070F3] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{submitting ? 'Provisioning...' : 'Start Free Trial →'}</button>
+              <button type="button" onClick={() => setStep(1)} className="rounded border border-[#E4E7EC] px-4 py-2 text-xs font-bold">Back</button>
+              <button type="button" disabled={submitting || catalogLoading || Boolean(catalogError)} onClick={submit} className="rounded bg-[#1570EF] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{submitting ? 'Provisioning...' : 'Start Free Trial →'}</button>
             </div>
           </div>
         )}

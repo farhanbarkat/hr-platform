@@ -5,27 +5,33 @@ import { formatPunchError } from './attendancePunchFormat.js';
 export type PunchDirection = 'in' | 'out';
 export { formatPunchError };
 
+async function optionalGps() {
+  try {
+    const permission = await Location.requestForegroundPermissionsAsync();
+    if (permission.status !== 'granted') return null;
+    if (!(await Location.hasServicesEnabledAsync())) return null;
+    const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+    return {
+      lat: position.coords.latitude,
+      lng: position.coords.longitude,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
- * One-tap GPS attendance punch. Location is requested only at tap time.
- * Server geofence failures already include distance in the API error message.
+ * Punch with GPS when the phone can provide it.
+ * Remote employees can punch without coordinates; the API enforces the office rule.
  */
 export async function submitAttendancePunch(direction: PunchDirection): Promise<void> {
-  const permission = await Location.requestForegroundPermissionsAsync();
-  if (permission.status !== 'granted') {
-    throw new Error('Allow location access while using OpsDeck to submit a GPS attendance punch.');
-  }
-  if (!(await Location.hasServicesEnabledAsync())) {
-    throw new Error('Turn on device location services and try again.');
-  }
-
-  const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+  const gps = await optionalGps();
   try {
     await apiRequest(`/attendance/check-${direction}`, {
       method: 'POST',
       body: {
-        lat: position.coords.latitude,
-        lng: position.coords.longitude,
-        [`check${direction === 'in' ? 'In' : 'Out'}Method`]: 'GPS',
+        ...(gps || {}),
+        [`check${direction === 'in' ? 'In' : 'Out'}Method`]: gps ? 'GPS' : 'MANUAL',
       },
     });
   } catch (error) {

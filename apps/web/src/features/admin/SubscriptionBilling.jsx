@@ -48,7 +48,7 @@ export default function SubscriptionBilling() {
   if (data?.error) {
     return <div className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-700">{data.error}</div>;
   }
-  if (!data) return <div className="p-6 text-xs font-mono text-[#4D4D4D]">Loading subscription...</div>;
+  if (!data) return <div className="p-6 text-xs font-mono text-[#475467]">Loading subscription...</div>;
 
   const company = data.company || {};
   const planConfig = data.planConfig || PLAN_CONFIG;
@@ -66,12 +66,12 @@ export default function SubscriptionBilling() {
 
   return (
     <div className="space-y-5 pb-20">
-      <div className="flex flex-wrap items-end justify-between border-b border-[#EBEBEB] pb-4">
+      <div className="flex flex-wrap items-end justify-between border-b border-[#E4E7EC] pb-4">
         <div>
-          <span className="text-[10px] font-mono uppercase tracking-widest text-[#4D4D4D]">SaaS Billing</span>
-          <h1 className="text-2xl font-serif font-bold text-[#171717]">Subscription & Modules</h1>
+          <span className="text-[10px] font-mono uppercase tracking-widest text-[#475467]">SaaS Billing</span>
+          <h1 className="text-2xl font-serif font-bold text-[#101828]">Subscription & Modules</h1>
         </div>
-        <span className="rounded border border-[#D3E5FF] bg-[#D3E5FF] px-3 py-1 text-xs font-bold text-[#0070F3]">
+        <span className="rounded border border-[#EFF4FF] bg-[#EFF4FF] px-3 py-1 text-xs font-bold text-[#1570EF]">
           {activePlanLabel} / {company.subscriptionStatus || 'TRIAL'}
         </span>
       </div>
@@ -87,7 +87,7 @@ export default function SubscriptionBilling() {
       )}
 
       {pendingRequest && (
-        <div className="rounded-lg border border-[#D3E5FF] bg-[#D3E5FF] p-4 text-xs text-[#0070F3]">
+        <div className="rounded-lg border border-[#EFF4FF] bg-[#EFF4FF] p-4 text-xs text-[#1570EF]">
           <strong>Upgrade Request Pending Super Admin Approval</strong>
           <div className="mt-1 font-mono text-[10px]">
             {pendingRequest.currentPlan} → {pendingRequest.requestedPlan}
@@ -98,34 +98,34 @@ export default function SubscriptionBilling() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-lg border border-[#EBEBEB] bg-white p-4">
-          <span className="text-[10px] font-mono uppercase text-[#4D4D4D]">Employee Seats</span>
-          <div className="mt-2 flex justify-between text-sm font-bold text-[#171717]">
+        <div className="rounded-lg border border-[#E4E7EC] bg-white p-4">
+          <span className="text-[10px] font-mono uppercase text-[#475467]">Employee Seats</span>
+          <div className="mt-2 flex justify-between text-sm font-bold text-[#101828]">
             <span>{activeEmployees} used</span><span>{maxEmployees} limit</span>
           </div>
-          <div className="mt-3 h-2 rounded-full bg-[#EBEBEB] overflow-hidden">
-            <div className="h-full bg-[#0070F3]" style={{ width: `${seatPercent}%` }} />
+          <div className="mt-3 h-2 rounded-full bg-[#E4E7EC] overflow-hidden">
+            <div className="h-full bg-[#1570EF]" style={{ width: `${seatPercent}%` }} />
           </div>
-          <p className="mt-2 text-xs text-[#4D4D4D]">{data.trialDaysRemaining} trial days remaining</p>
+          <p className="mt-2 text-xs text-[#475467]">{data.trialDaysRemaining} trial days remaining</p>
         </div>
-        <div className="rounded-lg border border-[#EBEBEB] bg-white p-4 lg:col-span-2">
-          <span className="text-[10px] font-mono uppercase text-[#4D4D4D]">Enabled Modules</span>
+        <div className="rounded-lg border border-[#E4E7EC] bg-white p-4 lg:col-span-2">
+          <span className="text-[10px] font-mono uppercase text-[#475467]">Enabled Modules</span>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {MODULE_KEYS.map((key) => {
               const enabled = (company.enabledModules || []).includes(key);
               return (
-                <span key={key} className={`rounded border px-2 py-1.5 text-[10px] font-mono ${enabled ? 'border-[#D3E5FF] bg-[#D3E5FF] text-[#0070F3]' : 'border-[#EBEBEB] bg-[#FAFAFA] text-[#4D4D4D]'}`}>
+                <span key={key} className={`rounded border px-2 py-1.5 text-[10px] font-mono ${enabled ? 'border-[#EFF4FF] bg-[#EFF4FF] text-[#1570EF]' : 'border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]'}`}>
                   {enabled ? '✓' : '—'} {key}
                 </span>
               );
             })}
           </div>
           {MODULE_KEYS.some((key) => !(company.enabledModules || []).includes(key)) && (
-            <div className="mt-4 border-t border-[#EBEBEB] pt-3">
-              <span className="text-[10px] font-mono uppercase text-[#4D4D4D]">Request Add-on Modules</span>
+            <div className="mt-4 border-t border-[#E4E7EC] pt-3">
+              <span className="text-[10px] font-mono uppercase text-[#475467]">Request Add-on Modules</span>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {MODULE_KEYS.filter((key) => !(company.enabledModules || []).includes(key)).map((key) => (
-                  <label key={key} className="flex items-center gap-2 rounded border border-[#EBEBEB] px-2 py-1.5 text-[10px] font-mono">
+                  <label key={key} className="flex items-center gap-2 rounded border border-[#E4E7EC] px-2 py-1.5 text-[10px] font-mono">
                     <input
                       type="checkbox"
                       checked={selectedAddonModules.includes(key)}
@@ -144,7 +144,7 @@ export default function SubscriptionBilling() {
                 type="button"
                 disabled={!selectedAddonModules.length || submitting || pendingRequest?.requestedPlan === 'CUSTOM_ADDON'}
                 onClick={() => requestUpgrade('CUSTOM_ADDON', selectedAddonModules)}
-                className="mt-3 rounded bg-[#171717] px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:bg-[#EBEBEB]"
+                className="mt-3 rounded bg-[#101828] px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:bg-[#E4E7EC]"
               >
                 Request Selected Add-ons
               </button>
@@ -157,23 +157,23 @@ export default function SubscriptionBilling() {
         {Object.entries(planConfig).map(([plan, config]) => {
           const discount = getPlanDiscount(config);
           return (
-            <div key={plan} className={`rounded-lg border p-5 ${company.subscriptionPlan === plan ? 'border-[#0070F3] bg-[#D3E5FF]' : 'border-[#EBEBEB] bg-white'}`}>
-              <span className="text-[10px] font-mono text-[#4D4D4D]">{config.maxEmployees.toLocaleString()} seats</span>
-              <h3 className="mt-1 text-lg font-bold text-[#171717]">{plan === 'BUSINESS_PRO' ? 'Business Pro' : plan}</h3>
-              <p className="mt-1 text-sm font-bold text-[#171717]">
-                PKR {config.monthlyPricePkr.toLocaleString()} <span className="text-[10px] font-normal text-[#4D4D4D]">/ month after discount</span>
+            <div key={plan} className={`rounded-lg border p-5 ${company.subscriptionPlan === plan ? 'border-[#1570EF] bg-[#EFF4FF]' : 'border-[#E4E7EC] bg-white'}`}>
+              <span className="text-[10px] font-mono text-[#475467]">{config.maxEmployees.toLocaleString()} seats</span>
+              <h3 className="mt-1 text-lg font-bold text-[#101828]">{plan === 'BUSINESS_PRO' ? 'Business Pro' : plan}</h3>
+              <p className="mt-1 text-sm font-bold text-[#101828]">
+                PKR {config.monthlyPricePkr.toLocaleString()} <span className="text-[10px] font-normal text-[#475467]">/ month after discount</span>
               </p>
               {discount && (
                 <p className="mt-1 text-[10px] text-emerald-700">
                   PKR {discount.seatValue.toLocaleString()} seat value · save PKR {discount.discountAmount.toLocaleString()}
                 </p>
               )}
-              <p className="mt-1 text-[10px] text-[#4D4D4D]">{config.enabledModules.join(' · ')}</p>
+              <p className="mt-1 text-[10px] text-[#475467]">{config.enabledModules.join(' · ')}</p>
               <button
                 type="button"
                 disabled={submitting || pendingRequest?.requestedPlan === plan || company.subscriptionPlan === plan}
                 onClick={() => requestUpgrade(plan)}
-                className="mt-4 w-full rounded bg-[#171717] px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:bg-[#EBEBEB]"
+                className="mt-4 w-full rounded bg-[#101828] px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:bg-[#E4E7EC]"
               >
                 {company.subscriptionPlan === plan
                   ? 'Current Active Plan'
@@ -185,21 +185,21 @@ export default function SubscriptionBilling() {
           );
         })}
         {company.subscriptionPlan === 'CUSTOM' && (
-          <div className="rounded-lg border border-[#0070F3] bg-[#D3E5FF] p-5">
-            <span className="text-[10px] font-mono text-[#0070F3]">
+          <div className="rounded-lg border border-[#1570EF] bg-[#EFF4FF] p-5">
+            <span className="text-[10px] font-mono text-[#1570EF]">
               {maxEmployees.toLocaleString()} custom seats · active
             </span>
-            <h3 className="mt-1 text-lg font-bold text-[#171717]">Custom</h3>
-            <p className="mt-1 text-sm font-bold text-[#171717]">
-              PKR {Number(customMonthlyTotal).toLocaleString()} <span className="text-[10px] font-normal text-[#4D4D4D]">/ month</span>
+            <h3 className="mt-1 text-lg font-bold text-[#101828]">Custom</h3>
+            <p className="mt-1 text-sm font-bold text-[#101828]">
+              PKR {Number(customMonthlyTotal).toLocaleString()} <span className="text-[10px] font-normal text-[#475467]">/ month</span>
             </p>
-            <p className="mt-1 text-[10px] text-[#4D4D4D]">
+            <p className="mt-1 text-[10px] text-[#475467]">
               PKR {CUSTOM_PRICE_PER_EMPLOYEE_PKR} per employee / month
             </p>
-            <p className="mt-2 text-[10px] text-[#4D4D4D]">
+            <p className="mt-2 text-[10px] text-[#475467]">
               {(company.enabledModules || []).join(' · ') || 'Modules to be configured by your platform administrator'}
             </p>
-            <span className="mt-4 block rounded bg-[#0070F3] px-3 py-2 text-center text-xs font-bold text-white">
+            <span className="mt-4 block rounded bg-[#1570EF] px-3 py-2 text-center text-xs font-bold text-white">
               Current Active Plan
             </span>
           </div>

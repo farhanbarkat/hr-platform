@@ -80,20 +80,20 @@ export default function ManageMembersModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 select-none font-sans">
-      <div className="bg-white border border-[#EBEBEB] rounded-lg shadow-xl w-full max-w-md p-6 max-h-[85vh] flex flex-col">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg shadow-xl w-full max-w-md p-6 max-h-[85vh] flex flex-col">
         {/* Header */}
-        <div className="flex justify-between items-start pb-3 border-b border-[#EBEBEB]">
+        <div className="flex justify-between items-start pb-3 border-b border-[#E4E7EC]">
           <div>
-            <span className="text-[9px] font-mono tracking-widest text-[#4D4D4D] uppercase font-bold">
+            <span className="text-[9px] font-mono tracking-widest text-[#475467] uppercase font-bold">
               SQUAD ROSTER // {team.name}
             </span>
-            <h3 className="text-base font-serif font-bold text-[#171717]">
+            <h3 className="text-base font-serif font-bold text-[#101828]">
               Manage Squad Members
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="text-[#4D4D4D] hover:text-[#171717] text-xl font-bold cursor-pointer"
+            className="text-[#475467] hover:text-[#101828] text-xl font-bold cursor-pointer"
           >
             &times;
           </button>
@@ -106,19 +106,19 @@ export default function ManageMembersModal({
         )}
 
         {loading ? (
-          <div className="py-12 text-center text-xs font-mono text-[#4D4D4D]">
+          <div className="py-12 text-center text-xs font-mono text-[#475467]">
             Loading employees list...
           </div>
         ) : (
           <form onSubmit={handleSave} className="flex-1 flex flex-col justify-between mt-3 overflow-hidden">
             <div className="space-y-2 overflow-y-auto max-h-[350px] pr-1">
-              <div className="text-[11px] font-mono text-[#4D4D4D] mb-2 flex justify-between">
+              <div className="text-[11px] font-mono text-[#475467] mb-2 flex justify-between">
                 <span>Select members to add/remove:</span>
-                <span className="font-bold text-[#0070F3]">{selectedMemberIds.length} Selected</span>
+                <span className="font-bold text-[#1570EF]">{selectedMemberIds.length} Selected</span>
               </div>
 
               {employees.length === 0 ? (
-                <div className="py-8 text-center text-xs text-[#4D4D4D] font-mono">
+                <div className="py-8 text-center text-xs text-[#475467] font-mono">
                   No employees found in directory.
                 </div>
               ) : (
@@ -131,8 +131,8 @@ export default function ManageMembersModal({
                         key={emp._id}
                         className={`flex items-center justify-between p-2 rounded border cursor-pointer transition-colors ${
                           isChecked
-                            ? 'bg-[#D3E5FF] border-[#0070F3]'
-                            : 'bg-white border-[#EBEBEB] hover:bg-[#FAFAFA]'
+                            ? 'bg-[#EFF4FF] border-[#1570EF]'
+                            : 'bg-white border-[#E4E7EC] hover:bg-[#F8FAFC]'
                         }`}
                       >
                         <div className="flex items-center gap-2">
@@ -140,19 +140,19 @@ export default function ManageMembersModal({
                             type="checkbox"
                             checked={isChecked}
                             onChange={() => handleToggle(emp._id)}
-                            className="accent-[#0070F3]"
+                            className="accent-[#1570EF]"
                           />
                           <div>
-                            <span className="text-xs font-bold text-[#171717] block">
+                            <span className="text-xs font-bold text-[#101828] block">
                               {emp.firstName} {emp.lastName || ''}
                             </span>
-                            <span className="text-[10px] text-[#4D4D4D] font-mono">
+                            <span className="text-[10px] text-[#475467] font-mono">
                               {emp.designation || 'Staff'} • {emp.department || 'General'}
                             </span>
                           </div>
                         </div>
                         {isChecked && (
-                          <span className="text-[10px] font-mono text-[#0070F3] font-bold">
+                          <span className="text-[10px] font-mono text-[#1570EF] font-bold">
                             Active Member
                           </span>
                         )}
@@ -163,18 +163,18 @@ export default function ManageMembersModal({
             </div>
 
             {/* Footer Buttons */}
-            <div className="flex justify-end gap-2 pt-4 border-t border-[#EBEBEB] mt-4">
+            <div className="flex justify-end gap-2 pt-4 border-t border-[#E4E7EC] mt-4">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3 py-1.5 border border-[#EBEBEB] rounded text-xs text-[#4D4D4D] hover:bg-[#FAFAFA] cursor-pointer"
+                className="px-3 py-1.5 border border-[#E4E7EC] rounded text-xs text-[#475467] hover:bg-[#F8FAFC] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-1.5 bg-[#0070F3] hover:bg-[#0761D1] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors disabled:opacity-50"
+                className="px-4 py-1.5 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors disabled:opacity-50"
               >
                 {saving ? 'Updating...' : 'Save Changes'}
               </button>
