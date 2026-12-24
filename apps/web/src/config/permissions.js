@@ -353,7 +353,7 @@ export const hasUserPermission = (user, requiredPermission) => {
   const role = String(user.role || '').trim().toUpperCase();
   if (role === 'SUPER_ADMIN') return true;
 
-  const userPerms = Array.isArray(user.permissions) && user.permissions.length > 0
+  const userPerms = Array.isArray(user.permissions)
     ? user.permissions
     : getDefaultPermissionsForRole(role);
 

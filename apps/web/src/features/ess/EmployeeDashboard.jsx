@@ -751,6 +751,7 @@ export default function EmployeeDashboard() {
           COMPENSATION ARCHIVE
         </span>
         <h3 className="text-sm font-bold text-[#101828] mt-1">Recent Payslips & Disbursements</h3>
+        <p className="mt-1 text-[11px] font-mono text-[#475467]">{user?.company?.name || user?.companyName || 'Company'}</p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 mt-3">
           {!payslips || payslips.length === 0 ? (

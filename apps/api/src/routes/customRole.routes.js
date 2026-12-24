@@ -10,8 +10,9 @@ import {
 } from '../controllers/customRole.controller.js';
 import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
-import { requirePermission } from '../middlewares/rbac.middleware.js';
+import { requirePermission, requireAnyPermission } from '../middlewares/rbac.middleware.js';
 import { requireModule } from '../middlewares/entitlement.middleware.js';
+import { PERMISSIONS } from '../config/permissions.js';
 
 const router = Router();
 
@@ -19,19 +20,25 @@ router.use(verifyJWT);
 router.use(tenantMiddleware);
 router.use(requireModule('CORE_HR'));
 
-// Sirf Company Admin ya Super Admin custom roles manage kar sakta hai
-router.use(requirePermission('company.manage_roles'));
+const manageRoles = requirePermission('company.manage_roles');
+// Hire can list active custom-role names. Creating, editing, and assigning stay with role managers.
+const listCustomRoles = (req, res, next) => {
+  if (String(req.query.scope || 'custom').toLowerCase() === 'templates') {
+    return manageRoles(req, res, next);
+  }
+  return requireAnyPermission(['company.manage_roles', PERMISSIONS.EMPLOYEE.CREATE])(req, res, next);
+};
 
-router.get('/permissions-catalog', getPermissionsCatalog);
-router.get('/audit-assignments', getCustomRoleAssignmentsAudit);
-router.post('/assign', assignCustomRole);
+router.get('/permissions-catalog', manageRoles, getPermissionsCatalog);
+router.get('/audit-assignments', manageRoles, getCustomRoleAssignmentsAudit);
+router.post('/assign', manageRoles, assignCustomRole);
 
 router.route('/')
-  .get(getCompanyCustomRoles)
-  .post(createCustomRole);
+  .get(listCustomRoles, getCompanyCustomRoles)
+  .post(manageRoles, createCustomRole);
 
 router.route('/:id')
-  .put(updateCustomRole)
-  .delete(deleteCustomRole);
+  .put(manageRoles, updateCustomRole)
+  .delete(manageRoles, deleteCustomRole);
 
 export default router;

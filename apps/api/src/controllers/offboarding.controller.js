@@ -18,11 +18,58 @@ import { companyTodayDate } from '../utils/companyCalendar.js';
 import { EmployeeAsset } from '../models/employeeAsset.model.js';
 
 const DEFAULT_CHECKLIST_ITEMS = [
-  { itemType: 'assetReturn', title: 'Laptop & Hardware Asset Handover', description: 'Return office laptop, security tokens, and monitor.' },
+  { itemType: 'assetReturn', title: 'Company assets', description: 'Return every asset issued from the asset register.' },
   { itemType: 'itAccessRevoked', title: 'IT & Cloud Access Revocation', description: 'Revoke AWS, GitHub, G-Suite, and VPN credentials.' },
   { itemType: 'financeClearance', title: 'Finance & Expense Clearances', description: 'Verify all pending petty cash and expense claims.' },
   { itemType: 'hrClearance', title: 'HR Exit Interview & ID Badge', description: 'Complete exit survey and surrender office physical ID.' },
 ];
+
+const ASSET_TYPE_LABELS = {
+  LAPTOP: 'Laptop',
+  PHONE: 'Phone',
+  MONITOR: 'Monitor',
+  TOKEN: 'Security token',
+  ID_CARD: 'ID card',
+  OTHER: 'Asset',
+};
+
+const describeAsset = (asset) => {
+  const type = ASSET_TYPE_LABELS[asset.assetType] || asset.assetType || 'Asset';
+  const serial = asset.serialNumber ? `, serial ${asset.serialNumber}` : '';
+  const state = asset.status === 'RETURNED' ? 'returned' : 'still assigned';
+  return `${asset.name} (${type}${serial}) — ${state}`;
+};
+
+const loadEmployeeAssets = (companyId, employeeId) =>
+  employeeId
+    ? EmployeeAsset.find({ companyId, employeeId }).sort({ assignedAt: 1, createdAt: 1 }).lean()
+    : Promise.resolve([]);
+
+const assetChecklistCopy = (assets) => {
+  if (!assets.length) {
+    return {
+      title: 'Company assets',
+      description: 'No company assets are assigned to this employee.',
+    };
+  }
+  const assigned = assets.filter((asset) => asset.status === 'ASSIGNED');
+  return {
+    title: assigned.length ? 'Company assets still assigned' : 'Company assets returned',
+    description: assets.map(describeAsset).join(' · '),
+  };
+};
+
+const buildChecklistPayload = async (companyId, offboardingId, employeeId) => {
+  const assets = await loadEmployeeAssets(companyId, employeeId);
+  const copy = assetChecklistCopy(assets);
+  return DEFAULT_CHECKLIST_ITEMS.map((item) => ({
+    ...item,
+    ...(item.itemType === 'assetReturn' ? copy : {}),
+    companyId,
+    offboardingId,
+    status: 'pending',
+  }));
+};
 
 const EXIT_ADMIN_ROLES = ['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN', 'ADMIN'];
 const canManageExits = (user) => {
@@ -131,12 +178,7 @@ export const initiateOffboarding = asyncHandler(async (req, res) => {
   });
 
   if (!isSelf) {
-    const checklistPayload = DEFAULT_CHECKLIST_ITEMS.map((item) => ({
-      ...item,
-      companyId,
-      offboardingId: offboarding._id,
-      status: 'pending',
-    }));
+    const checklistPayload = await buildChecklistPayload(companyId, offboarding._id, employee._id);
     await ClearanceChecklistItem.insertMany(checklistPayload);
     offboarding.status = 'clearanceInProgress';
     await offboarding.save();
@@ -249,12 +291,8 @@ export const acknowledgeResignation = asyncHandler(async (req, res) => {
     offboardingId: offboarding._id,
   });
   if (existingItems.length === 0) {
-    const checklistPayload = DEFAULT_CHECKLIST_ITEMS.map((item) => ({
-      ...item,
-      companyId,
-      offboardingId: offboarding._id,
-      status: 'pending',
-    }));
+    const employeeId = offboarding.employeeId?._id || offboarding.employeeId;
+    const checklistPayload = await buildChecklistPayload(companyId, offboarding._id, employeeId);
     await ClearanceChecklistItem.insertMany(checklistPayload);
   }
 
@@ -345,7 +383,10 @@ export const completeExit = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
   const { id } = req.params;
 
-  let offboarding = await Offboarding.findOne({ _id: id, companyId }).populate('employeeId');
+  let offboarding = await Offboarding.findOne({ _id: id, companyId }).populate({
+    path: 'employeeId',
+    populate: { path: 'departmentId', select: 'name' },
+  });
   if (!offboarding) {
     throw new ApiError(404, 'Offboarding record not found.');
   }
@@ -356,7 +397,10 @@ export const completeExit = asyncHandler(async (req, res) => {
       offboardingId: offboarding._id,
       actorUserId: req.user._id,
     });
-    offboarding = await Offboarding.findOne({ _id: id, companyId }).populate('employeeId');
+    offboarding = await Offboarding.findOne({ _id: id, companyId }).populate({
+      path: 'employeeId',
+      populate: { path: 'departmentId', select: 'name' },
+    });
   }
 
   const settlementPayslip = await Payslip.findOne({
@@ -387,12 +431,13 @@ export const completeExit = asyncHandler(async (req, res) => {
   const employee = offboarding.employeeId;
 
   const dateOptions = { year: 'numeric', month: 'long', day: 'numeric' };
-  const joiningDateStr = employee.dateOfJoining
-    ? new Date(employee.dateOfJoining).toLocaleDateString('en-US', dateOptions)
-    : 'Date of Joining';
+  const joiningSource = employee.joiningDate || employee.dateOfJoining;
+  const joiningDateStr = joiningSource
+    ? new Date(joiningSource).toLocaleDateString('en-US', dateOptions)
+    : '';
   const lwdStr = new Date(offboarding.lastWorkingDate).toLocaleDateString('en-US', dateOptions);
+  const departmentName = employee.departmentId?.name || '';
 
-  // Fixed: Enforce strict letter generation without fake-success fallbacks
   try {
     const relieving = await LetterTemplateService.generateLetterPdf({
       templateType: 'relievingLetter',
@@ -401,7 +446,10 @@ export const completeExit = asyncHandler(async (req, res) => {
       generatedBy: req.user._id,
       dataContext: {
         employeeName: `${employee.firstName || ''} ${employee.lastName || ''}`.trim(),
-        designation: employee.designation || 'Software Engineer',
+        employeeCode: employee.employeeId || '',
+        designation: employee.designation || '',
+        department: departmentName,
+        joiningDate: joiningDateStr,
         lastWorkingDate: lwdStr,
       },
     });
@@ -418,9 +466,11 @@ export const completeExit = asyncHandler(async (req, res) => {
       generatedBy: req.user._id,
       dataContext: {
         employeeName: `${employee.firstName || ''} ${employee.lastName || ''}`.trim(),
-        designation: employee.designation || 'Software Engineer',
+        employeeCode: employee.employeeId || '',
+        designation: employee.designation || '',
+        department: departmentName,
         joiningDate: joiningDateStr,
-        relievingDate: lwdStr,
+        lastWorkingDate: lwdStr,
       },
     });
     offboarding.experienceLetterUrl = experience.fileUrl;
@@ -539,11 +589,44 @@ export const getOffboardingChecklist = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
   const { id } = req.params;
 
+  const offboarding = await Offboarding.findOne({ _id: id, companyId }).select('employeeId status finalSettlementPayslipId');
+  if (!offboarding) throw new ApiError(404, 'Offboarding record not found.');
+
+  const assets = await loadEmployeeAssets(companyId, offboarding.employeeId);
+  const copy = assetChecklistCopy(assets);
+  const assignedCount = assets.filter((asset) => asset.status === 'ASSIGNED').length;
+
   const items = await ClearanceChecklistItem.find({ offboardingId: id, companyId })
     .populate('completedBy', 'email role')
     .sort({ createdAt: 1 });
 
+  const assetItem = items.find((item) => item.itemType === 'assetReturn');
+  if (assetItem) {
+    const reopen = assignedCount > 0 && assetItem.status === 'completed';
+    assetItem.title = copy.title;
+    assetItem.description = copy.description;
+    if (reopen) {
+      assetItem.status = 'pending';
+      assetItem.completedAt = null;
+      assetItem.completedBy = null;
+    }
+    await ClearanceChecklistItem.updateOne(
+      { _id: assetItem._id, companyId },
+      {
+        $set: {
+          title: copy.title,
+          description: copy.description,
+          ...(reopen ? { status: 'pending', completedAt: null, completedBy: null } : {}),
+        },
+      }
+    );
+    if (reopen && ['cleared', 'settled'].includes(offboarding.status) && !offboarding.finalSettlementPayslipId) {
+      offboarding.status = 'clearanceInProgress';
+      await offboarding.save();
+    }
+  }
+
   return res.status(200).json(
-    new ApiResponse(200, { checklist: items }, 'Clearance checklist items retrieved.')
+    new ApiResponse(200, { checklist: items, assets }, 'Clearance checklist items retrieved.')
   );
 });

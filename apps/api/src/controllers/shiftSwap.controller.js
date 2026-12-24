@@ -8,6 +8,7 @@ import { ShiftRoster } from '../models/shiftRoster.model.js';
 import { Company } from '../models/company.model.js';
 import { guardEmployeeCanRequest } from '../services/employmentGate.service.js';
 import { canApproveForEmployee, isHrOrAdmin, resolveActorEmployee, visibleEmployeeFilter } from '../services/teamScope.service.js';
+import { hasActiveDelegationAsDelegate } from '../services/approvalDelegation.service.js';
 import { notifyEmployee, notifyManagerAndDelegate } from '../services/approvalNotify.service.js';
 import { calendarDateKey } from '../utils/attendanceReportWindow.js';
 import { freezeCompanyPastLastWorkingDay } from '../services/exitFreeze.service.js';
@@ -337,7 +338,12 @@ export const getShiftSwapRequests = asyncHandler(async (req, res) => {
   const query = { companyId };
   if (status) query.status = status;
 
-  const isManagement = isHrOrAdmin(req.user) || String(req.user.role || '').toUpperCase() === 'MANAGER';
+  const covering = currentEmployee
+    ? await hasActiveDelegationAsDelegate(companyId, currentEmployee._id)
+    : false;
+  const isManagement = isHrOrAdmin(req.user)
+    || String(req.user.role || '').toUpperCase() === 'MANAGER'
+    || covering;
 
   if (!isManagement || type === 'sent') {
     query.requesterId = currentEmployee?._id;
@@ -345,8 +351,7 @@ export const getShiftSwapRequests = asyncHandler(async (req, res) => {
     query.targetEmployeeId = currentEmployee?._id;
   } else if (!isHrOrAdmin(req.user)) {
     const scope = await visibleEmployeeFilter(req);
-    query.requesterId = scope?.employeeId || { $in: [] };
-  }
+    query.requesterId = scope?.employeeId || { $in: [] };  }
 
   const swapRequests = await ShiftSwapRequest.find(query)
     .populate('requesterId', 'firstName lastName email employeeCode designation')

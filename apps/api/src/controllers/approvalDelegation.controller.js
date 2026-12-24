@@ -23,13 +23,23 @@ const canManageDelegations = (req) => {
   const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
   return ['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN', 'ADMIN'].includes(role)
     || permissions.includes('*')
-    || permissions.includes('company.manage_roles')
-    || permissions.includes('leave.approve_hr');
+    || permissions.includes('company.manage_roles');
 };
 
 const populateDelegation = (query) => query
   .populate('delegatorEmployeeId', 'firstName lastName employeeId designation')
   .populate('delegateEmployeeId', 'firstName lastName employeeId designation');
+
+export const listDelegationColleagues = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user.companyId;
+  const me = await actorEmployee(req);
+  const colleagues = await Employee.find({
+    companyId,
+    employmentStatus: { $nin: ['TERMINATED', 'RESIGNED'] },
+    ...(me ? { _id: { $ne: me._id } } : {}),
+  }).select('firstName lastName employeeId designation').sort({ firstName: 1, lastName: 1 }).lean();
+  return res.status(200).json(new ApiResponse(200, colleagues, 'Colleagues retrieved.'));
+});
 
 export const listDelegations = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user.companyId;

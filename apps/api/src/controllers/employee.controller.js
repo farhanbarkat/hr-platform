@@ -17,6 +17,8 @@ import {
   syncLoginAccessForEmployee,
 } from '../services/teamMember.service.js';
 import { SalaryType } from '../models/salaryType.model.js';
+import { CustomRole } from '../models/customRole.model.js';
+import { rbacService } from '../services/rbac.service.js';
 import { ensureEmployeeLeaveBalances, seedDefaultLeaveTypes } from '../services/leaveBalance.service.js';
 import {
   applyProfileToEmployee,
@@ -33,6 +35,17 @@ import {
   applyOrRequestBankDetails,
   reviewBankChangeRequest,
 } from '../services/bankDetails.service.js';
+
+const resolveCompanyCustomRoleId = async (companyId, customRoleId) => {
+  if (customRoleId === undefined) return undefined;
+  if (customRoleId === null || customRoleId === '') return null;
+  if (!mongoose.Types.ObjectId.isValid(customRoleId)) {
+    throw new ApiError(400, 'Selected custom role is invalid.');
+  }
+  const role = await CustomRole.findOne({ _id: customRoleId, companyId, isActive: true }).select('_id');
+  if (!role) throw new ApiError(400, 'Selected custom role does not exist or is inactive in this company.');
+  return role._id;
+};
 
 const PK_CNIC_RE = /^(\d{5})-?(\d{7})-?(\d)$/;
 
@@ -158,6 +171,7 @@ export const createEmployee = asyncHandler(async (req, res) => {
     dateOfJoining,
     employmentStatus,
     role,
+    customRoleId,
     basicSalary,
     salaryTypeId,
     allowances,
@@ -185,6 +199,8 @@ export const createEmployee = asyncHandler(async (req, res) => {
       );
     }
   }
+
+  const resolvedCustomRoleId = await resolveCompanyCustomRoleId(companyId, customRoleId || null);
 
   const requestedRole = String(role || 'EMPLOYEE').toUpperCase();
   const actorRole = String(req.user?.role || '').toUpperCase();
@@ -304,6 +320,7 @@ export const createEmployee = asyncHandler(async (req, res) => {
         email: normalizedEmail,
         status: 'invited',
         role: requestedRole,
+        customRoleId: resolvedCustomRoleId,
         companyId,
       }], { session });
 
@@ -323,6 +340,7 @@ export const createEmployee = asyncHandler(async (req, res) => {
         isProfileComplete: false,
         managerId: managerId || null,
         reportingManagerId: managerId || null,
+        customRoleId: resolvedCustomRoleId,
         shiftId: resolvedShiftId,
         dateOfJoining: joiningDate,
         joiningDate,
@@ -853,6 +871,9 @@ export const updateEmployee = asyncHandler(async (req, res) => {
       throw new ApiError(400, 'Selected manager does not exist in this company.');
     }
   }
+  if ('customRoleId' in updates) {
+    updates.customRoleId = await resolveCompanyCustomRoleId(companyId, updates.customRoleId);
+  }
   for (const nested of ['address', 'emergencyContact', 'bankDetails']) {
     if (nested in updates && !asObjectOrUndefined(updates[nested])) delete updates[nested];
   }
@@ -937,6 +958,14 @@ export const updateEmployee = asyncHandler(async (req, res) => {
       throw new ApiError(409, 'Another employee in your company already uses this email, employee ID or CNIC.');
     }
     throw error;
+  }
+
+  if (employee.userId && Object.prototype.hasOwnProperty.call(updates, 'customRoleId')) {
+    await User.updateOne(
+      { _id: employee.userId, companyId },
+      { $set: { customRoleId: updates.customRoleId || null } }
+    );
+    rbacService.invalidateUserCache(companyId, employee.userId);
   }
 
   if (employee.userId && (updates.firstName || updates.lastName)) {

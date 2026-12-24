@@ -22,7 +22,7 @@ export const authService = {
     const accessToken = payload.accessToken || payload.token;
     let user = payload.user || payload.employee;
 
-    if (user && (!Array.isArray(user.permissions) || user.permissions.length === 0)) {
+    if (user && !Array.isArray(user.permissions)) {
       user.permissions = getDefaultPermissionsForRole(user.role);
     }
 
@@ -65,7 +65,7 @@ export const authService = {
     const accessToken = payload.accessToken || payload.token;
     let user = payload.user;
 
-    if (user && (!Array.isArray(user.permissions) || user.permissions.length === 0)) {
+    if (user && !Array.isArray(user.permissions)) {
       user.permissions = getDefaultPermissionsForRole(user.role);
     }
 
@@ -84,7 +84,7 @@ export const authService = {
     const payload = response.data?.data || response.data;
     let user = payload.user || payload;
 
-    if (user && (!Array.isArray(user.permissions) || user.permissions.length === 0)) {
+    if (user && !Array.isArray(user.permissions)) {
       user.permissions = getDefaultPermissionsForRole(user.role);
     }
 

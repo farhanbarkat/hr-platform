@@ -1,8 +1,11 @@
 import { Employee } from '../models/employee.model.js';
 import { AccessLog } from '../models/accessLog.model.js';
 import { RolePermission } from '../models/rolePermission.model.js';
-import { getDefaultPermissionsForRole } from '../config/permissions.js';
+import { getDefaultPermissionsForRole, isValidPermission } from '../config/permissions.js';
+import { ApiError } from '../utils/ApiError.js';
 import mongoose from 'mongoose';
+
+const usablePermission = (permission) => permission === '*' ? false : isValidPermission(permission);
 
 class RBACService {
   constructor() {
@@ -87,17 +90,22 @@ class RBACService {
 
       const customPermissions = resolved?.customRole?.[0]?.permissions;
       // A custom role adds duties. It does not wipe the person's system role.
-      const permissions = new Set(effectiveBase);
+      const permissions = new Set(effectiveBase.filter((permission) => permission === '*' || isValidPermission(permission)));
       if (Array.isArray(customPermissions)) {
-        for (const permission of customPermissions) permissions.add(permission);
+        for (const permission of customPermissions) {
+          if (usablePermission(permission)) permissions.add(permission);
+        }
       }
       const override = resolved?.override?.[0];
-      for (const permission of override?.grantedPermissions || []) permissions.add(permission);
+      for (const permission of override?.grantedPermissions || []) {
+        if (usablePermission(permission)) permissions.add(permission);
+      }
       for (const permission of override?.removedPermissions || []) permissions.delete(permission);
+      permissions.delete('*');
       return [...permissions];
     } catch (error) {
       console.error('RBAC: Failed to resolve effective permissions:', error.message);
-      return effectiveBase;
+      throw new ApiError(503, 'Permissions could not be loaded. Try again.');
     }
   }
 

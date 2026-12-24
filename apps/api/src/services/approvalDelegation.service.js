@@ -16,18 +16,28 @@ export async function companyToday(companyId) {
   return companyTodayIso(company);
 }
 
+export const leaveDateKey = (value) => {
+  if (!value) return '';
+  const raw = String(value);
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  // Leave dates are stored as UTC midnight of the company calendar day.
+  return date.toISOString().slice(0, 10);
+};
+
 export async function isEmployeeOnApprovedLeave(companyId, employeeId, today) {
   if (!employeeId) return false;
-  const dayStart = new Date(`${today}T00:00:00.000Z`);
-  const dayEnd = new Date(`${today}T23:59:59.999Z`);
-  const leave = await LeaveRequest.exists({
+  const leaves = await LeaveRequest.find({
     companyId,
     employeeId,
     status: 'APPROVED',
-    startDate: { $lte: dayEnd },
-    endDate: { $gte: dayStart },
+  }).select('startDate endDate').lean();
+  return leaves.some((leave) => {
+    const start = leaveDateKey(leave.startDate);
+    const end = leaveDateKey(leave.endDate);
+    return start && end && start <= today && end >= today;
   });
-  return Boolean(leave);
 }
 
 export async function findActiveDelegation(companyId, delegatorEmployeeId, today) {

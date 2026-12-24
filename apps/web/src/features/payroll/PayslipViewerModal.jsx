@@ -1,10 +1,21 @@
 import { useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { firstAmount, formatAmount, parseAmount } from '../../lib/money.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+
+const apiOrigin = () => (apiClient.defaults.baseURL || '').replace(/\/api\/v1\/?$/, '');
+const brandSrc = (url) => {
+  if (!url) return '';
+  if (/^https?:\/\//i.test(url) || url.startsWith('data:')) return url;
+  return `${apiOrigin()}${url.startsWith('/') ? url : `/${url}`}`;
+};
 
 export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggered }) {
+  const { user } = useAuth();
   const [downloading, setDownloading] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const companyName = user?.company?.name || user?.companyName || 'Company';
+  const companyLogo = brandSrc(user?.company?.logo || '');
 
   if (!slip) return null;
 
@@ -103,13 +114,21 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
         
         {/* Header */}
         <div className="px-6 py-4 border-b border-[#E4E7EC] flex justify-between items-center bg-[#F8FAFC]">
-          <div>
-            <span className="text-[9px] font-mono uppercase tracking-widest text-[#475467] font-bold">
-              SALARY SLIP
-            </span>
-            <h2 className="text-base font-serif font-bold text-[#101828]">
-              {emp ? `${emp.firstName || ''} ${emp.lastName || ''}`.trim() : (slip.employeeName || 'Employee')}
-            </h2>
+          <div className="flex items-center gap-3">
+            {companyLogo ? (
+              <img src={companyLogo} alt="" className="h-10 w-10 rounded border border-[#E4E7EC] bg-white object-contain" />
+            ) : null}
+            <div>
+              <span className="text-[9px] font-mono uppercase tracking-widest text-[#475467] font-bold">
+                {companyName}
+              </span>
+              <h2 className="text-base font-serif font-bold text-[#101828]">
+                {emp ? `${emp.firstName || ''} ${emp.lastName || ''}`.trim() : (slip.employeeName || 'Employee')}
+              </h2>
+              <p className="text-[10px] font-mono text-[#475467]">
+                {slip.payslipType === 'FINAL_SETTLEMENT' ? 'Final settlement payslip' : 'Salary slip'}
+              </p>
+            </div>
           </div>
           <button
             onClick={onClose}
@@ -128,6 +147,12 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
 
         {/* Body */}
         <div className="p-6 space-y-5 text-xs max-h-[75vh] overflow-y-auto">
+          {String(slip.status || '').toUpperCase() === 'NEEDS_REVIEW' && (
+            <div className="rounded border border-[#F5E6C8] bg-[#FFF8EB] p-3 text-xs text-[#8A6100]">
+              This payslip needs review{slip.reviewReason ? `: ${slip.reviewReason}` : '.'}
+            </div>
+          )}
+
           {/* Metadata Ribbon */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#F8FAFC] p-3.5 rounded border border-[#E4E7EC]">
             <div>

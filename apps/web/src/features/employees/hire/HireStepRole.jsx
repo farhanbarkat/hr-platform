@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { apiClient } from '../../../lib/apiClient.js';
 
 const HireStepRole = forwardRef(function HireStepRole(
@@ -17,6 +17,16 @@ const HireStepRole = forwardRef(function HireStepRole(
   const [newDeptName, setNewDeptName] = useState('');
   const [newDeptCode, setNewDeptCode] = useState('');
   const [creatingDept, setCreatingDept] = useState(false);
+  const [customRoles, setCustomRoles] = useState([]);
+
+  useEffect(() => {
+    apiClient.get('/custom-roles?scope=custom')
+      .then((res) => {
+        const roles = res.data?.data || [];
+        setCustomRoles(Array.isArray(roles) ? roles.filter((role) => role.isActive !== false) : []);
+      })
+      .catch(() => setCustomRoles([]));
+  }, []);
 
   const setField = (field, next) => onChange({ ...value, [field]: next });
 
@@ -182,6 +192,24 @@ const HireStepRole = forwardRef(function HireStepRole(
         </select>
         <p className="mt-1 text-[10px] text-[#475467]">
           Help Desk can manage tickets; HR/payroll data stays restricted.
+        </p>
+      </label>
+
+      <label className="block">
+        <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Custom role (optional)</span>
+        <select
+          disabled={disabled}
+          value={value.customRoleId || ''}
+          onChange={(e) => setField('customRoleId', e.target.value)}
+          className="w-full rounded border border-[#E4E7EC] bg-white px-3 py-1.5 font-mono outline-none focus:border-[#1570EF]"
+        >
+          <option value="">None. Keep the system role only.</option>
+          {customRoles.map((role) => (
+            <option key={role._id} value={role._id}>{role.name}</option>
+          ))}
+        </select>
+        <p className="mt-1 text-[10px] text-[#475467]">
+          A custom role adds extra duties on top of the system role. It does not replace Employee, Manager, or HR access.
         </p>
       </label>
     </div>
