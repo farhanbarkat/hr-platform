@@ -1,15 +1,25 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { PERMISSIONS } from '../../config/permissions.js';
-import { localTodayIso } from '../../lib/localDate.js';
+import { zonedTodayIso } from '../../lib/localDate.js';
 
 export default function TimeAttendance() {
   const { user, isSuperAdmin, hasPermission } = useAuth();
+  const [searchParams] = useSearchParams();
+  const companyToday = zonedTodayIso(user?.company?.defaultTimezone || user?.company?.timezone || 'Asia/Karachi');
+  const requestedDate = searchParams.get('date');
   
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedDate, setSelectedDate] = useState(localTodayIso());
+  const [selectedDate, setSelectedDate] = useState(
+    /^\d{4}-\d{2}-\d{2}$/.test(String(requestedDate || '')) ? requestedDate : companyToday
+  );
+
+  useEffect(() => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(requestedDate || ''))) setSelectedDate(requestedDate);
+  }, [requestedDate]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [corrections, setCorrections] = useState([]);

@@ -13,6 +13,9 @@ import { getCompanyLogoExtension } from '../utils/companyLogo.js';
 import { deleteUploadedFile, uploadCertificateFile } from '../services/storage.service.js';
 import { autoSeedCompanyTaxPreset } from '../services/taxCalculation.service.js';
 import { assertSeatsAvailable, provisionTeamMember } from '../services/teamMember.service.js';
+import { displayLogoUrl } from '../services/companyBrand.service.js';
+import { seedDefaultLeaveTypes, applyAllotmentChange } from '../services/leaveBalance.service.js';
+import { LeaveType } from '../models/leaveType.model.js';
 import redis from '../db/redis.js';
 
 const DAY_CODES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -20,6 +23,33 @@ const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const WIZARD_ROLES = ['HR', 'MANAGER', 'HELPDESK', 'EMPLOYEE'];
 
 const companyIdOf = (req) => req.companyId || req.user?.companyId;
+const officeHasCoordinates = (company) => {
+  const latitude = company?.worksiteLocation?.latitude;
+  const longitude = company?.worksiteLocation?.longitude;
+  return latitude !== null && latitude !== undefined && longitude !== null && longitude !== undefined
+    && Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude));
+};
+const holidayIso = (value) => {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
+};
+const parseHolidays = (list) => {
+  if (!Array.isArray(list)) return [];
+  const unique = [...new Set(list.map((item) => String(item || '').trim()).filter(Boolean))];
+  return unique.map((item) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(item)) {
+      throw new ApiError(400, `Holiday "${item}" must be a date like 2026-12-25.`);
+    }
+    return new Date(`${item}T00:00:00.000Z`);
+  });
+};
+const quotaValue = (value, fallback) => {
+  const amount = value === undefined || value === null || value === '' ? fallback : Number(value);
+  if (!Number.isInteger(amount) || amount < 0 || amount > 365) {
+    throw new ApiError(400, 'Leave quotas must be whole days between 0 and 365.');
+  }
+  return amount;
+};
 const actorId = (req) => req.user?._id || req.user?.id;
 const minutesOf = (time) => {
   const [h, m] = time.split(':').map(Number);
@@ -41,8 +71,9 @@ const advanceStep = (company, completedStep) => {
 };
 
 /** Everything the wizard needs to prefill and resume at the right step. */
-async function loadSetupState(companyId) {
-  const [company, departments, salaryTypes, shift, team, taxSlabs] = await Promise.all([
+async function loadSetupState(companyId, req) {
+  await seedDefaultLeaveTypes(companyId);
+  const [company, departments, salaryTypes, shift, team, taxSlabs, leaveTypes] = await Promise.all([
     Company.findById(companyId).lean(),
     Department.find({ companyId, isActive: { $ne: false } }).select('name code').sort({ name: 1 }).lean(),
     SalaryType.find({ companyId, isActive: { $ne: false } }).select('name type perUnitConfig').sort({ createdAt: 1 }).lean(),
@@ -55,23 +86,26 @@ async function loadSetupState(companyId) {
       .limit(50)
       .lean(),
     TaxSlab.countDocuments({ companyId, isActive: true }),
+    LeaveType.find({ companyId, code: { $in: ['ANNUAL', 'CASUAL', 'SICK'] } }).select('code defaultAllotment').lean(),
   ]);
   if (!company) throw new ApiError(404, 'Company not found.');
 
   const offDays = company.settings?.weeklyOffDays?.length ? company.settings.weeklyOffDays : [0];
   const steps = company.onboardingSteps || {};
+  const quotaByCode = Object.fromEntries(leaveTypes.map((item) => [item.code, item.defaultAllotment]));
+  const officeReady = officeHasCoordinates(company);
   return {
     isSetupComplete: !!company.onboardingCompleted,
     setupStep: company.setupStep || 1,
     completed: {
-      identity: !!steps.profileConfigured,
+      identity: !!steps.profileConfigured && officeReady,
       structure: !!steps.departmentsConfigured,
       payroll: !!steps.payrollConfigured,
       team: !!steps.teamInvited,
     },
     identity: {
       name: company.name,
-      logo: company.logo || '',
+      logo: displayLogoUrl(company, req),
       officialAddress: company.officialAddress || company.worksiteLocation?.address || '',
       phone: company.phone || '',
       currency: company.currency || 'PKR',
@@ -82,9 +116,15 @@ async function loadSetupState(companyId) {
       shiftEnd: shift?.endTime || company.settings?.workingHours?.end || '18:00',
       office: {
         name: company.worksiteLocation?.name || 'Main Office',
-        latitude: company.worksiteLocation?.latitude ?? '',
-        longitude: company.worksiteLocation?.longitude ?? '',
+        latitude: officeReady ? company.worksiteLocation.latitude : '',
+        longitude: officeReady ? company.worksiteLocation.longitude : '',
         radius: company.allowedRadiusMeters || 150,
+      },
+      holidays: (company.settings?.holidays || []).map(holidayIso).filter(Boolean),
+      leaveQuotas: {
+        annual: quotaByCode.ANNUAL ?? company.settings?.leavePolicyDefaults?.annualQuota ?? 14,
+        casual: quotaByCode.CASUAL ?? company.settings?.leavePolicyDefaults?.casualQuota ?? 10,
+        sick: quotaByCode.SICK ?? company.settings?.leavePolicyDefaults?.sickQuota ?? 8,
       },
     },
     structure: {
@@ -128,7 +168,7 @@ async function loadSetupState(companyId) {
  * @route GET /api/v1/company/setup
  */
 export const getSetupState = asyncHandler(async (req, res) => {
-  const state = await loadSetupState(companyIdOf(req));
+  const state = await loadSetupState(companyIdOf(req), req);
   return res.status(200).json(new ApiResponse(200, state, 'Setup state loaded.'));
 });
 
@@ -147,18 +187,15 @@ export const uploadSetupLogo = asyncHandler(async (req, res) => {
     `companies/${company.slug}/branding/${uuidv4()}.${extension}`,
     req.file.mimetype
   );
-  const logoUrl = uploaded.s3Url.startsWith('/uploads/')
-    ? new URL(uploaded.s3Url, `${req.protocol}://${req.get('host')}`).toString()
-    : uploaded.s3Url;
   try {
-    company.logo = logoUrl;
+    company.logo = uploaded.s3Url;
     await company.save();
   } catch (error) {
     await deleteUploadedFile(uploaded).catch(() => {});
     throw error;
   }
   await invalidateTenantCache(companyId);
-  return res.status(200).json(new ApiResponse(200, { logo: logoUrl }, 'Logo uploaded.'));
+  return res.status(200).json(new ApiResponse(200, { logo: displayLogoUrl(company, req) }, 'Logo uploaded.'));
 });
 
 /**
@@ -172,7 +209,7 @@ export const saveIdentityStep = asyncHandler(async (req, res) => {
 
   const {
     officialAddress, phone, currency, timezone, payCycleDay,
-    workingDays, shiftStart, shiftEnd, office,
+    workingDays, shiftStart, shiftEnd, office, holidays, leaveQuotas,
   } = req.body || {};
   const errors = [];
 
@@ -203,21 +240,36 @@ export const saveIdentityStep = asyncHandler(async (req, res) => {
     errors.push({ field: 'payCycleDay', message: 'Payday must be between 1 and 28.' });
   }
 
+  const lat = office?.latitude === '' || office?.latitude === null || office?.latitude === undefined ? NaN : Number(office.latitude);
+  const lng = office?.longitude === '' || office?.longitude === null || office?.longitude === undefined ? NaN : Number(office.longitude);
+  const radius = Number(office?.radius || 150);
   let worksite = null;
-  if (office && (office.latitude !== '' && office.latitude !== undefined && office.latitude !== null)) {
-    const lat = Number(office.latitude);
-    const lng = Number(office.longitude);
-    const radius = Number(office.radius || 150);
-    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
-      errors.push({ field: 'office', message: 'Office latitude/longitude are not valid coordinates.' });
-    } else if (!Number.isInteger(radius) || radius < 50 || radius > 500) {
-      errors.push({ field: 'office', message: 'Attendance radius must be between 50m and 500m.' });
-    } else {
-      worksite = { name: String(office.name || 'Main Office').trim(), latitude: lat, longitude: lng, radius };
-    }
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+    errors.push({ field: 'office', message: 'Pin the main office on the map. Latitude and longitude are required for attendance.' });
+  } else if (!Number.isInteger(radius) || radius < 50 || radius > 500) {
+    errors.push({ field: 'office', message: 'Attendance radius must be between 50m and 500m.' });
+  } else {
+    worksite = {
+      name: String(office?.name || 'Main Office').trim() || 'Main Office',
+      latitude: lat,
+      longitude: lng,
+      radius,
+    };
+  }
+
+  let parsedHolidays = [];
+  try {
+    parsedHolidays = parseHolidays(holidays);
+  } catch (error) {
+    errors.push({ field: 'holidays', message: error.message });
   }
 
   if (errors.length) throw new ApiError(400, 'Please fix the highlighted fields.', errors);
+  if (!worksite) throw new ApiError(400, 'Pin the main office on the map before continuing.');
+
+  const annualQuota = quotaValue(leaveQuotas?.annual, company.settings?.leavePolicyDefaults?.annualQuota ?? 14);
+  const casualQuota = quotaValue(leaveQuotas?.casual, company.settings?.leavePolicyDefaults?.casualQuota ?? 10);
+  const sickQuota = quotaValue(leaveQuotas?.sick, company.settings?.leavePolicyDefaults?.sickQuota ?? 8);
 
   const offDays = [0, 1, 2, 3, 4, 5, 6].filter((d) => !days.includes(d));
   const startMinutes = minutesOf(shiftStart);
@@ -243,16 +295,20 @@ export const saveIdentityStep = asyncHandler(async (req, res) => {
     company.settings.attendance.shiftEnd = shiftEnd;
     company.settings.attendance.standardShiftMinutes = shiftMinutes;
   }
-  if (worksite) {
-    company.worksiteLocation = {
-      name: worksite.name,
-      address: company.officialAddress,
-      latitude: worksite.latitude,
-      longitude: worksite.longitude,
-    };
-    company.allowedRadiusMeters = worksite.radius;
-    company.onboardingSteps.officeConfigured = true;
-  }
+  company.worksiteLocation = {
+    name: worksite.name,
+    address: company.officialAddress,
+    latitude: worksite.latitude,
+    longitude: worksite.longitude,
+  };
+  company.allowedRadiusMeters = worksite.radius;
+  company.settings.holidays = parsedHolidays;
+  company.settings.leavePolicyDefaults = {
+    annualQuota,
+    casualQuota,
+    sickQuota,
+  };
+  company.onboardingSteps.officeConfigured = true;
   company.onboardingSteps.profileConfigured = true;
   advanceStep(company, 1);
   await company.save();
@@ -268,7 +324,7 @@ export const saveIdentityStep = asyncHandler(async (req, res) => {
   } else {
     await ShiftTemplate.create({
       companyId,
-      name: 'General Shift',
+      name: 'General Office Shift',
       startTime: shiftStart,
       endTime: shiftEnd,
       weeklyOffDays: offDays,
@@ -277,9 +333,20 @@ export const saveIdentityStep = asyncHandler(async (req, res) => {
     });
   }
 
+  await seedDefaultLeaveTypes(companyId);
+  const quotaMap = { ANNUAL: annualQuota, CASUAL: casualQuota, SICK: sickQuota };
+  for (const [code, allotment] of Object.entries(quotaMap)) {
+    const leaveType = await LeaveType.findOne({ companyId, code });
+    if (!leaveType) continue;
+    const previousAllotment = leaveType.defaultAllotment;
+    leaveType.defaultAllotment = allotment;
+    await leaveType.save();
+    await applyAllotmentChange(leaveType, previousAllotment);
+  }
+
   await invalidateTenantCache(companyId);
-  const state = await loadSetupState(companyId);
-  return res.status(200).json(new ApiResponse(200, state, 'Company identity and schedule saved.'));
+  const state = await loadSetupState(companyId, req);
+  return res.status(200).json(new ApiResponse(200, state, 'Company identity, office, and schedule saved.'));
 });
 
 /**
@@ -330,7 +397,7 @@ export const saveStructureStep = asyncHandler(async (req, res) => {
   advanceStep(company, 2);
   await company.save();
 
-  const state = await loadSetupState(companyId);
+  const state = await loadSetupState(companyId, req);
   return res.status(200).json(new ApiResponse(200, state, 'Departments and designations saved.'));
 });
 
@@ -419,11 +486,15 @@ export const savePayrollStep = asyncHandler(async (req, res) => {
     try {
       await autoSeedCompanyTaxPreset(companyId, company.country || 'PK', actorId(req), false);
     } catch (error) {
-      console.error('[Company Setup] Tax preset seeding failed:', error.message);
+      throw new ApiError(500, `Income-tax slabs could not be loaded: ${error.message}`);
+    }
+    const seeded = await TaxSlab.countDocuments({ companyId, isActive: true });
+    if (!seeded) {
+      throw new ApiError(500, 'Income-tax slabs could not be loaded. Try again, or add slabs later in Tax settings.');
     }
   }
 
-  const state = await loadSetupState(companyId);
+  const state = await loadSetupState(companyId, req);
   return res.status(200).json(new ApiResponse(200, state, 'Salary types and pay components saved.'));
 });
 
@@ -479,7 +550,7 @@ export const saveTeamStep = asyncHandler(async (req, res) => {
     await company.save();
   }
 
-  const state = await loadSetupState(companyId);
+  const state = await loadSetupState(companyId, req);
   const failed = results.filter((r) => !r.ok).length;
   return res.status(failed && failed === results.length ? 400 : 200).json(
     new ApiResponse(
@@ -506,6 +577,7 @@ export const completeSetup = asyncHandler(async (req, res) => {
   const steps = company.onboardingSteps || {};
   const missing = [
     !steps.profileConfigured && 'Company identity & schedule',
+    !officeHasCoordinates(company) && 'Main office map location',
     !steps.departmentsConfigured && 'Departments & designations',
     !steps.payrollConfigured && 'Salary types & pay components',
   ].filter(Boolean);

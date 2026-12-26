@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../lib/apiClient.js';
+import { brandSrc } from '../../lib/brandSrc.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import ProfileForm from '../onboarding/ProfileForm.jsx';
 import { fieldErrorsFrom, mergeProfile } from '../onboarding/profileFormUtils.js';
@@ -115,7 +116,7 @@ export default function AcceptInvite() {
       <form onSubmit={submit} className="mx-auto w-full max-w-3xl space-y-6" noValidate>
         <header className="flex items-center gap-4">
           {invite.company?.logo && (
-            <img src={invite.company.logo} alt="" className="h-12 w-12 rounded border border-[#E4E7EC] object-contain bg-white" />
+            <img src={brandSrc(invite.company.logo, invite.company._id)} alt="" className="h-12 w-12 rounded border border-[#E4E7EC] object-contain bg-white" />
           )}
           <div>
             <span className="text-[10px] font-mono uppercase tracking-widest text-[#475467]">Account activation</span>

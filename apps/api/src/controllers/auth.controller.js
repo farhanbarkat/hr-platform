@@ -8,7 +8,7 @@ import mongoose from 'mongoose';
 import { Company } from '../models/company.model.js';
 import { CustomRole } from '../models/customRole.model.js';
 import { ShiftTemplate } from '../models/shiftTemplate.model.js';
-import { LeaveType } from '../models/leaveType.model.js';
+import { ShiftAssignment } from '../models/shiftAssignment.model.js';
 import { getSaasPlanCatalog } from '../services/saasPlanCatalog.service.js';
 import { systemConfig } from '../services/systemConfig.service.js';
 import { rbacService } from '../services/rbac.service.js';
@@ -25,6 +25,9 @@ import {
 } from '../utils/token.util.js';
 import { acceptInvite, getInviteDetails } from '../services/invite.service.js';
 import { ensureEmployeeForUser } from '../services/teamMember.service.js';
+import { displayLogoUrl } from '../services/companyBrand.service.js';
+import { autoSeedCompanyTaxPreset } from '../services/taxCalculation.service.js';
+import { seedDefaultLeaveTypes, ensureEmployeeLeaveBalances } from '../services/leaveBalance.service.js';
 import { sendEmail } from '../utils/sendEmail.js';
 import {
   frontendUrl,
@@ -55,16 +58,21 @@ const PASSWORD_RESET_MESSAGE = 'If an active account matches that email, a passw
 const getChallengeUserId = (req) => req.challengeUser?._id;
 const getChallengeCompanyId = (req) => req.challengeUser?.companyId;
 
-const hydrateCompanySession = async (companyId) => {
+const hydrateCompanySession = async (companyId, req) => {
   if (!companyId) return null;
   const company = await Company.findById(companyId?._id || companyId).select(
-    'name slug logo country currency timezone defaultTimezone plan tier subscriptionPlan subscriptionStatus trialEndsAt maxEmployees maxSeats enabledModules monthlyPricePkr renewsAt onboardingCompleted onboardingSteps setupStep'
+    'name slug logo country currency timezone defaultTimezone plan tier subscriptionPlan subscriptionStatus trialEndsAt maxEmployees maxSeats enabledModules monthlyPricePkr renewsAt onboardingCompleted onboardingSteps setupStep worksiteLocation allowedRadiusMeters officialAddress updatedAt'
   );
   if (!company) return null;
   Company.normalizeSaasEntitlements(company);
   await expireCompanyTrialIfNeeded(company);
   if (company.isModified()) await company.save();
   const session = company.toObject();
+  session.logo = displayLogoUrl(company, req);
+  const officeLat = company.worksiteLocation?.latitude;
+  const officeLng = company.worksiteLocation?.longitude;
+  session.officeConfigured = officeLat !== null && officeLat !== undefined && officeLng !== null && officeLng !== undefined
+    && Number.isFinite(Number(officeLat)) && Number.isFinite(Number(officeLng));
   session.isSetupComplete = !!company.onboardingCompleted;
   session.trialExpired = String(session.subscriptionStatus || '').toUpperCase() === 'SUSPENDED'
     && !!session.trialEndsAt
@@ -146,8 +154,11 @@ export const checkWorkspaceSlug = asyncHandler(async (req, res) => {
 
 export const getPublicSaasPlans = asyncHandler(async (req, res) => {
   const plans = await getSaasPlanCatalog();
+  const systemStates = await systemConfig.getSetting('systemStates', {});
+  const defaultTrialDays = Number(systemStates.defaultTrialDays);
+  const trialDays = Number.isFinite(defaultTrialDays) && defaultTrialDays > 0 ? defaultTrialDays : 14;
   return res.status(200).json(
-    new ApiResponse(200, { plans }, 'Subscription plans retrieved successfully.')
+    new ApiResponse(200, { plans, trialDays }, 'Subscription plans retrieved successfully.')
   );
 });
 
@@ -213,9 +224,7 @@ export const registerCompany = asyncHandler(async (req, res) => {
     }
 
     await session.withTransaction(async () => {
-      const logoUrl = uploadedLogo?.s3Url.startsWith('/uploads/')
-        ? new URL(uploadedLogo.s3Url, `${req.protocol}://${req.get('host')}`).toString()
-        : uploadedLogo?.s3Url || '';
+      const logoUrl = uploadedLogo?.s3Url || '';
 
       [company] = await Company.create([{
         name: companyName.trim(),
@@ -289,12 +298,6 @@ export const registerCompany = asyncHandler(async (req, res) => {
         createdBy: adminUser._id,
       }], { session });
 
-      await LeaveType.insertMany([
-        { companyId: company._id, name: 'Annual Leave', code: 'ANNUAL', defaultAllotment: 20, isPaid: true, isDefault: true },
-        { companyId: company._id, name: 'Sick Leave', code: 'SICK', defaultAllotment: 10, isPaid: true, isDefault: true },
-        { companyId: company._id, name: 'Casual Leave', code: 'CASUAL', defaultAllotment: 7, isPaid: true, isDefault: true },
-      ], { session });
-
       permissions = await resolveUserPermissionsForToken(adminUser);
     });
   } catch (error) {
@@ -312,6 +315,29 @@ export const registerCompany = asyncHandler(async (req, res) => {
 
   if (!company || !adminUser) throw new ApiError(500, 'Workspace provisioning failed.');
 
+  await seedDefaultLeaveTypes(company._id);
+  try {
+    await autoSeedCompanyTaxPreset(company._id, company.country || 'PK', adminUser._id, false);
+  } catch (error) {
+    console.error('[Register] Tax preset seeding failed:', error.message);
+  }
+  const defaultShift = await ShiftTemplate.findOne({ companyId: company._id }).sort({ createdAt: 1 }).select('_id');
+  if (defaultShift && adminUser.employeeId) {
+    await Employee.updateOne({ _id: adminUser.employeeId }, { $set: { shiftId: defaultShift._id } });
+    await ShiftAssignment.create({
+      companyId: company._id,
+      employeeId: adminUser.employeeId,
+      shiftTemplateId: defaultShift._id,
+      startDate: new Date(),
+      endDate: null,
+      status: 'ACTIVE',
+      assignedBy: adminUser._id,
+    });
+  }
+  if (adminUser.employeeId) {
+    await ensureEmployeeLeaveBalances(company._id, adminUser.employeeId);
+  }
+
   adminUser.permissions = permissions || [];
   const accessToken = generateAccessToken(adminUser);
   const refreshToken = generateRefreshToken(adminUser);
@@ -321,7 +347,7 @@ export const registerCompany = asyncHandler(async (req, res) => {
 
   const userResponse = adminUser.toObject();
   userResponse.permissions = permissions || [];
-  userResponse.company = company.toObject();
+  userResponse.company = await hydrateCompanySession(company._id, req);
   delete userResponse.password;
   delete userResponse.refreshTokens;
 
@@ -334,10 +360,15 @@ export const registerCompany = asyncHandler(async (req, res) => {
     }),
   });
 
+  const companyPayload = userResponse.company || company.toObject();
   return res
     .status(201)
     .cookie('refreshToken', refreshToken, cookieOptions)
-    .json(new ApiResponse(201, { user: userResponse, company, token: accessToken }, 'Workspace created successfully.'));
+    .json(new ApiResponse(
+      201,
+      buildAuthSessionPayload(req, { user: userResponse, company: companyPayload, token: accessToken }, refreshToken),
+      'Workspace created successfully.'
+    ));
 });
 
 /**
@@ -373,6 +404,14 @@ export const login = asyncHandler(async (req, res) => {
     throw new ApiError(423, 'Account is temporarily locked due to repeated failed attempts. Please try again later.');
   }
 
+  const assertCompanyCanSignIn = async (account) => {
+    if (!account?.companyId || account.role === 'SUPER_ADMIN') return;
+    const tenant = await Company.findById(account.companyId).select('isActive').lean();
+    if (!tenant || tenant.isActive === false) {
+      throw new ApiError(403, 'This company workspace is deactivated. Contact OpsDeck support.');
+    }
+  };
+
   const isPasswordValid = await user.isPasswordCorrect(password);
 
   if (!isPasswordValid) {
@@ -388,6 +427,8 @@ export const login = asyncHandler(async (req, res) => {
   user.failedLoginAttempts = 0;
   user.lockUntil = null;
   await user.save();
+
+  await assertCompanyCanSignIn(user);
 
   const company = user.companyId
     ? await Company.findById(user.companyId).select('isDemoCompany settings.requireStaffTwoFactor').lean()
@@ -438,7 +479,7 @@ export const login = asyncHandler(async (req, res) => {
 
   const userResponse = user.toObject();
   userResponse.permissions = permissions;
-  userResponse.company = await hydrateCompanySession(user.companyId);
+  userResponse.company = await hydrateCompanySession(user.companyId, req);
   await attachProfileStatus(userResponse, user);
   delete userResponse.password;
   delete userResponse.twoFactorSecret;
@@ -758,6 +799,13 @@ export const verify2FALogin = asyncHandler(async (req, res) => {
     throw new ApiError(401, 'Invalid 2FA code or recovery code.');
   }
 
+  if (user.role !== 'SUPER_ADMIN' && user.companyId) {
+    const tenant = await Company.findById(user.companyId).select('isActive').lean();
+    if (!tenant || tenant.isActive === false) {
+      throw new ApiError(403, 'This company workspace is deactivated. Contact OpsDeck support.');
+    }
+  }
+
   const permissions = await resolveUserPermissionsForToken(user);
   user.permissions = permissions;
 
@@ -770,7 +818,7 @@ export const verify2FALogin = asyncHandler(async (req, res) => {
 
   const userResponse = user.toObject();
   userResponse.permissions = permissions;
-  userResponse.company = await hydrateCompanySession(user.companyId);
+  userResponse.company = await hydrateCompanySession(user.companyId, req);
   await attachProfileStatus(userResponse, user);
   delete userResponse.password;
   delete userResponse.twoFactorSecret;
@@ -820,6 +868,15 @@ export const refreshToken = asyncHandler(async (req, res) => {
     user.refreshTokens = [];
     await user.save();
     throw new ApiError(401, 'This account is no longer active. Please contact your company admin.');
+  }
+
+  if (user.role !== 'SUPER_ADMIN' && user.companyId) {
+    const tenant = await Company.findById(user.companyId).select('isActive').lean();
+    if (!tenant || tenant.isActive === false) {
+      user.refreshTokens = [];
+      await user.save();
+      throw new ApiError(403, 'This company workspace is deactivated. Contact OpsDeck support.');
+    }
   }
 
   const incomingHash = hashToken(incomingRefreshToken);
@@ -1045,7 +1102,13 @@ export const getCurrentUser = asyncHandler(async (req, res) => {
   }
 
   user.permissions = req.user.permissions || [];
-  user.company = await hydrateCompanySession(user.companyId);
+  const sessionCompanyId = req.user?.isImpersonating
+    ? (req.companyId || req.user.impersonatedCompanyId || req.user.companyId)
+    : user.companyId;
+  user.company = await hydrateCompanySession(sessionCompanyId, req);
+  user.companyId = sessionCompanyId;
+  user.isImpersonating = !!req.user?.isImpersonating;
+  user.isReadOnly = !!req.user?.isReadOnly;
   await attachProfileStatus(user, user);
 
   delete user.password;

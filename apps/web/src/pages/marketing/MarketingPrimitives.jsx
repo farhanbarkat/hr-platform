@@ -19,8 +19,29 @@ export function SectionOverline({ children }) {
   );
 }
 
-export function FaqSection({ faqs, title = 'Frequently asked questions' }) {
+export function FaqSection({ faqs, title = 'Frequently asked questions', variant = 'marketing' }) {
   if (!faqs?.length) return null;
+  if (variant === 'landing') {
+    return (
+      <section id="faq" className="ops-faq" aria-labelledby="faq-heading">
+        <div className="ops-faq-inner">
+          <span className="ops-section-number">06 / FAQ</span>
+          <h2 id="faq-heading">{title}</h2>
+          <div className="ops-faq-list">
+            {faqs.map((item) => (
+              <details key={item.question} className="ops-faq-item">
+                <summary>
+                  <span>{item.question}</span>
+                  <span aria-hidden="true">+</span>
+                </summary>
+                <p>{item.answer}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="border-t border-black/8 bg-[#F6F5F1]" aria-labelledby="faq-heading">
       <div className="mx-auto max-w-3xl px-5 py-16">

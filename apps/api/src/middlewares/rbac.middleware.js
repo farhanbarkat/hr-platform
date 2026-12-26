@@ -212,7 +212,10 @@ export const requireRole = (...args) => {
       throw new ApiError(401, 'Authentication required.');
     }
 
-    const hasRole = roles.includes(user.role);
+    const impersonatingRead = user.role === 'SUPER_ADMIN'
+      && user.isImpersonating
+      && ['GET', 'HEAD', 'OPTIONS'].includes(String(req.method || '').toUpperCase());
+    const hasRole = roles.includes(user.role) || impersonatingRead;
 
     if (!hasRole) {
       // Safely log access attempt without throwing if logger fails

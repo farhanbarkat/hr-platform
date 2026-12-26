@@ -250,7 +250,14 @@ export default function App() {
           <Route path="/blog/:slug" element={<BlogPostPage />} />
         </Route>
 
-        <Route path="/dev/components" element={<Lazy><ComponentShowcase /></Lazy>} />
+        <Route
+          path="/dev/components"
+          element={(
+            <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
+              <Lazy><ComponentShowcase /></Lazy>
+            </ProtectedRoute>
+          )}
+        />
 
         <Route
           path="/employee"

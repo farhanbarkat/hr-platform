@@ -1,6 +1,26 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { apiClient } from '../../../lib/apiClient.js';
 import { useAuth } from '../../../context/AuthContext.jsx';
+
+const readBrowserLocation = () => new Promise((resolve, reject) => {
+  if (!navigator.geolocation) {
+    reject(new Error('This browser cannot read GPS location, which attendance requires.'));
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (position) => resolve({
+      latitude: position.coords.latitude,
+      longitude: position.coords.longitude,
+    }),
+    (error) => {
+      const message = error.code === error.PERMISSION_DENIED
+        ? 'Allow location access to clock in or out.'
+        : 'Unable to read your GPS location. Try again near the office.';
+      reject(new Error(message));
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
+  );
+});
 
 export default function AttendanceClockWidget() {
   const { user } = useAuth();
@@ -14,13 +34,17 @@ export default function AttendanceClockWidget() {
       setStatus(null);
       setIsError(false);
 
-      // Resolve own employee ID from AuthContext session
       const targetEmpId = user?.employeeId || user?.employee?._id || user?._id;
+      const location = await readBrowserLocation();
 
       const payload = {
-        employeeId: targetEmpId, // Satisfies "employeeId is required for HR/Admin"
+        employeeId: targetEmpId,
         source: 'WEB',
         timestamp: new Date().toISOString(),
+        latitude: location.latitude,
+        longitude: location.longitude,
+        lat: location.latitude,
+        lng: location.longitude,
       };
 
       const res = await apiClient.post(`/attendance/${type}`, payload);
@@ -32,6 +56,7 @@ export default function AttendanceClockWidget() {
       const serverMsg =
         err.response?.data?.message ||
         err.response?.data?.error ||
+        err.message ||
         `Failed to ${type}. Please verify staff profile link.`;
       setStatus(serverMsg);
     } finally {

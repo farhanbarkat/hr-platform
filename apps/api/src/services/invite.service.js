@@ -9,6 +9,7 @@ import {
   validateEmployeeProfile,
 } from '../utils/profileValidation.js';
 import { ensureEmployeeForUser, STAFF_ROLES } from './teamMember.service.js';
+import { displayLogoUrl } from './companyBrand.service.js';
 import { sendEmail as dispatchEmail } from '../utils/sendEmail.js';
 import { employeeInviteEmail, frontendUrl } from '../utils/emailTemplates.js';
 
@@ -66,7 +67,7 @@ export async function getInviteDetails(token) {
   if (!user) throw new ApiError(400, 'This invite link is invalid or has expired. Ask your company admin to resend it.');
 
   const [company, employee] = await Promise.all([
-    Company.findById(user.companyId).select('name country logo').lean(),
+    Company.findById(user.companyId).select('name country logo updatedAt').lean(),
     Employee.findOne({ companyId: user.companyId, $or: [{ userId: user._id }, { email: user.email }] })
       .populate('departmentId', 'name')
       .lean(),
@@ -76,7 +77,12 @@ export async function getInviteDetails(token) {
     email: user.email,
     role: user.role,
     expiresAt: user.inviteExpiresAt,
-    company: { name: company?.name || '', country: company?.country || 'PK', logo: company?.logo || '' },
+    company: {
+      _id: company?._id || null,
+      name: company?.name || '',
+      country: company?.country || 'PK',
+      logo: company ? displayLogoUrl(company) : '',
+    },
     job: {
       designation: employee?.designation || '',
       department: employee?.departmentId?.name || '',

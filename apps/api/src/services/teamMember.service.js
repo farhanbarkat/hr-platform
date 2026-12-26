@@ -7,6 +7,9 @@ import { SalaryType } from '../models/salaryType.model.js';
 import { SalaryStructure } from '../models/salaryStructure.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { issueInvite } from './invite.service.js';
+import { ShiftTemplate } from '../models/shiftTemplate.model.js';
+import { ShiftAssignment } from '../models/shiftAssignment.model.js';
+import { ensureEmployeeLeaveBalances, seedDefaultLeaveTypes } from './leaveBalance.service.js';
 
 // Roles that are company staff and therefore must have an Employee record.
 export const STAFF_ROLES = ['HR', 'MANAGER', 'HELPDESK', 'EMPLOYEE'];
@@ -251,6 +254,8 @@ export async function provisionTeamMember({
 
   let employee;
   try {
+    const defaultShift = await ShiftTemplate.findOne({ companyId, isActive: { $ne: false } }).sort({ createdAt: 1 }).select('_id');
+    const joiningDate = dateOfJoining ? new Date(dateOfJoining) : new Date();
     employee = await Employee.create({
       companyId,
       userId: user._id,
@@ -262,12 +267,32 @@ export async function provisionTeamMember({
       designation: String(designation || '').trim() || defaultDesignationForRole(normalizedRole),
       managerId: managerId || null,
       reportingManagerId: managerId || null,
-      dateOfJoining: dateOfJoining ? new Date(dateOfJoining) : new Date(),
+      shiftId: defaultShift?._id || null,
+      dateOfJoining: joiningDate,
+      joiningDate,
       employmentStatus: 'PROBATION',
       isProfileComplete: false,
     });
     user.employeeId = employee._id;
     await user.save();
+    if (defaultShift) {
+      await ShiftAssignment.create({
+        companyId,
+        employeeId: employee._id,
+        shiftTemplateId: defaultShift._id,
+        startDate: joiningDate,
+        endDate: null,
+        status: 'ACTIVE',
+        assignedBy: invitedBy,
+      });
+    }
+    await seedDefaultLeaveTypes(companyId);
+    const joiningYear = joiningDate.getUTCFullYear();
+    const currentYear = new Date().getUTCFullYear();
+    const leaveYears = joiningYear === currentYear ? [currentYear] : [joiningYear, currentYear];
+    for (const year of leaveYears) {
+      await ensureEmployeeLeaveBalances(companyId, employee._id, year, { seedTypes: false });
+    }
     if (basicSalary) {
       await createInitialSalaryStructure({
         company,
@@ -280,6 +305,7 @@ export async function provisionTeamMember({
   } catch (error) {
     if (employee) {
       await SalaryStructure.deleteMany({ employeeId: employee._id });
+      await ShiftAssignment.deleteMany({ employeeId: employee._id });
       await Employee.deleteOne({ _id: employee._id });
     }
     await User.deleteOne({ _id: user._id });

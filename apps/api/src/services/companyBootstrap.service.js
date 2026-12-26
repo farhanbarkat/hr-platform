@@ -22,6 +22,12 @@ const DEFAULT_LEAVE_TYPES = [
   { name: 'Annual Leave', code: 'ANNUAL', defaultAllotment: 14 },
 ];
 
+const DEFAULT_SHIFT = {
+  name: 'General Office Shift',
+  startTime: '09:00',
+  endTime: '18:00',
+};
+
 export async function initializeCompanyDefaults(companyId, options = {}) {
   const { session, country = 'PK', currency = 'PKR', timezone = 'Asia/Karachi' } = options;
   const company = await Company.findById(companyId).session(session || null);
@@ -43,14 +49,14 @@ export async function initializeCompanyDefaults(companyId, options = {}) {
     }
   }
 
-  const shiftQuery = { companyId: company._id, name: 'Morning' };
-  const existingShift = await ShiftTemplate.findOne(shiftQuery).session(session || null);
+  const existingShift = await ShiftTemplate.findOne({ companyId: company._id }).session(session || null);
   if (!existingShift) {
     await ShiftTemplate.create([{
-      ...shiftQuery,
-      startTime: '09:00',
-      endTime: '17:00',
+      companyId: company._id,
+      ...DEFAULT_SHIFT,
       gracePeriodOverride: mergedSettings.gracePeriodMinutes,
+      weeklyOffDays: [0],
+      requiredWorkMinutes: 480,
       createdBy: options.createdBy || undefined,
     }], { session });
   }

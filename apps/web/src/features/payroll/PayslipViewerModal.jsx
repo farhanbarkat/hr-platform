@@ -2,20 +2,14 @@ import { useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { firstAmount, formatAmount, parseAmount } from '../../lib/money.js';
 import { useAuth } from '../../context/AuthContext.jsx';
-
-const apiOrigin = () => (apiClient.defaults.baseURL || '').replace(/\/api\/v1\/?$/, '');
-const brandSrc = (url) => {
-  if (!url) return '';
-  if (/^https?:\/\//i.test(url) || url.startsWith('data:')) return url;
-  return `${apiOrigin()}${url.startsWith('/') ? url : `/${url}`}`;
-};
+import { brandSrc } from '../../lib/brandSrc.js';
 
 export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggered }) {
   const { user } = useAuth();
   const [downloading, setDownloading] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const companyName = user?.company?.name || user?.companyName || 'Company';
-  const companyLogo = brandSrc(user?.company?.logo || '');
+  const companyLogo = brandSrc(user?.company?.logo || '', user?.companyId || user?.company?._id);
 
   if (!slip) return null;
 

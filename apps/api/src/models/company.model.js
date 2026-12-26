@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { CUSTOM_PRICE_PER_EMPLOYEE_PKR, PLAN_CONFIG } from '../constants/modules.js';
+import { CUSTOM_PRICE_PER_EMPLOYEE_PKR, MODULE_KEYS, PLAN_CONFIG } from '../constants/modules.js';
 
 const normalizeCompanyEntitlements = (company) => {
   if (!company) return company;
@@ -76,6 +76,16 @@ const normalizeCompanyEntitlements = (company) => {
   company.plan = label;
   company.tier = label;
   if (company.maxEmployees) company.maxSeats = company.maxEmployees;
+
+  if (PLAN_CONFIG[canonicalPlan]) {
+    company.enabledModules = [...PLAN_CONFIG[canonicalPlan].enabledModules];
+  } else {
+    const storedModules = Array.isArray(company.enabledModules) ? company.enabledModules : [];
+    company.enabledModules = [...new Set([
+      'CORE_HR',
+      ...storedModules.filter((key) => MODULE_KEYS.includes(key)),
+    ])];
+  }
 
   return company;
 };
@@ -236,7 +246,7 @@ const companySchema = new mongoose.Schema(
     },
     enabledModules: {
       type: [String],
-      default: ['CORE_HR', 'ATTENDANCE', 'LEAVES', 'EVENTS'],
+      default: () => [...MODULE_KEYS],
     },
 
     // Company Worksite / Geofence Settings

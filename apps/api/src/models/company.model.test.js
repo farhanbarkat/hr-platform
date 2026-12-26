@@ -112,7 +112,21 @@ describe('Company SaaS entitlement normalization', () => {
     expect(company.tier).toBe('Custom');
     expect(company.maxSeats).toBe(42);
     expect(company.monthlyPricePkr).toBe(42 * CUSTOM_PRICE_PER_EMPLOYEE_PKR);
-    expect(company.enabledModules).toEqual(['ATTENDANCE']);
+    expect(company.enabledModules).toEqual(['CORE_HR', 'ATTENDANCE']);
+  });
+
+  it('fills the full module set on a canonical plan that was stored short', () => {
+    const company = {
+      subscriptionPlan: 'STARTER',
+      maxEmployees: PLAN_CONFIG.STARTER.maxEmployees,
+      maxSeats: PLAN_CONFIG.STARTER.maxEmployees,
+      monthlyPricePkr: PLAN_CONFIG.STARTER.monthlyPricePkr,
+      enabledModules: ['CORE_HR', 'ATTENDANCE', 'LEAVES', 'EVENTS'],
+    };
+
+    Company.normalizeSaasEntitlements(company);
+
+    expect(company.enabledModules).toEqual(PLAN_CONFIG.STARTER.enabledModules);
   });
 
   it('hydrates a legacy custom seat limit and recalculates its monthly price', () => {

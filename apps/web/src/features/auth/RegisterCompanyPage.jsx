@@ -21,6 +21,7 @@ export default function RegisterCompanyPage() {
   const [planCatalog, setPlanCatalog] = useState(PLAN_CONFIG);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState('');
+  const [trialDays, setTrialDays] = useState(14);
 
   useEffect(() => {
     let active = true;
@@ -29,6 +30,7 @@ export default function RegisterCompanyPage() {
         const response = await apiClient.get('/auth/plan-catalog');
         const payload = response.data?.data || response.data;
         if (active && payload?.plans) setPlanCatalog(payload.plans);
+        if (active && Number(payload?.trialDays) > 0) setTrialDays(Number(payload.trialDays));
       } catch (requestError) {
         if (active) {
           setCatalogError(requestError.response?.data?.message || 'Unable to load current plan pricing.');
@@ -83,6 +85,7 @@ export default function RegisterCompanyPage() {
       });
       const payload = response.data?.data || response.data;
       tokenStorage.setAccessToken(payload.token);
+      if (payload.refreshToken) tokenStorage.setRefreshToken(payload.refreshToken);
       tokenStorage.setUser(payload.user);
       window.location.href = '/onboarding';
     } catch (err) {
@@ -98,7 +101,7 @@ export default function RegisterCompanyPage() {
         <button onClick={() => navigate('/login')} className="text-sm font-medium text-[#1570EF]">Back to sign in</button>
         <div className="mt-6 text-center">
           <span className="text-xs font-medium text-[#667085]">Step {step} of 2</span>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Start your 14-day free trial</h1>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Start your {trialDays}-day free trial</h1>
         </div>
 
         {error && <div className="mx-auto mt-4 max-w-2xl rounded border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
@@ -167,7 +170,7 @@ export default function RegisterCompanyPage() {
         ) : (
           <div className="mt-6">
             <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm text-emerald-900">
-              <strong>14 days free on every plan.</strong> Choose the plan that fits your company; your trial starts today.
+              <strong>{trialDays} days free on every plan.</strong> Choose the plan that fits your company; your trial starts today.
             </div>
             <div className="grid gap-4 md:grid-cols-3">
               {plans.map((plan) => {
@@ -182,7 +185,7 @@ export default function RegisterCompanyPage() {
                   >
                     {plan.popular && <span className="absolute right-3 top-3 rounded bg-[#1570EF] px-2 py-1 text-[9px] font-bold text-white">MOST POPULAR</span>}
                     <h2 className="text-lg font-bold">{plan.name}</h2>
-                    <p className="mt-1 text-xs font-bold text-emerald-700">14-day free trial</p>
+                    <p className="mt-1 text-xs font-bold text-emerald-700">{trialDays}-day free trial</p>
                     <p className="mt-1 text-xs text-[#475467]">{config.maxEmployees.toLocaleString()} employee seats</p>
                     {discount && (
                       <p className="mt-2 text-[10px] text-[#475467]">
@@ -192,6 +195,7 @@ export default function RegisterCompanyPage() {
                     <p className="mt-1 text-sm font-bold">
                       Then PKR {getPlanPricePerEmployee(config)?.toLocaleString()} / employee / month
                     </p>
+                    <p className="mt-2 text-[10px] text-[#475467]">Full module set included</p>
                   </button>
                 );
               })}

@@ -9,7 +9,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 
-export default function AttendanceTrendChart({ data = [], loading = false }) {
+export default function AttendanceTrendChart({ data = [], loading = false, onOpen }) {
   // Ensure we always have an array of 7 points even if loading
   const chartData = data && data.length > 0 ? data : [
     { day: 'Mon', present: 0, absent: 0 },
@@ -22,16 +22,28 @@ export default function AttendanceTrendChart({ data = [], loading = false }) {
   ];
 
   return (
-    <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-xs flex flex-col justify-between">
+    <div
+      role={onOpen ? 'button' : undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (!onOpen) return;
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
+      className={`bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-xs flex flex-col justify-between ${onOpen ? 'cursor-pointer hover:border-[#1570EF] transition-all' : ''}`}
+    >
       <div className="flex items-center justify-between pb-3 border-b border-[#F2F4F7]">
         <div>
-          <span className="text-[9.5px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
-            WORKFORCE TELEMETRY
+          <span className="text-[11px] font-medium text-[#475467] uppercase">
+            Last 7 days
           </span>
-          <h3 className="text-sm font-bold text-[#101828] mt-0.5">7-Day Attendance Velocity</h3>
+          <h3 className="text-sm font-bold text-[#101828] mt-0.5">Daily check-ins</h3>
         </div>
-        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#F8FAFC] border border-[#E4E7EC] text-[#1570EF]">
-          {loading ? 'SYNCING...' : 'LIVE SYNC ACTIVE'}
+        <span className="text-[11px] px-2 py-0.5 rounded bg-[#F8FAFC] border border-[#E4E7EC] text-[#1570EF]">
+          {loading ? 'Loading...' : 'Open attendance'}
         </span>
       </div>
 

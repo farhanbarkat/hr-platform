@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { PERMISSIONS } from '../../config/permissions.js';
 import { apiClient } from '../../lib/apiClient.js';
+import { zonedPlusDaysIso, zonedTodayIso } from '../../lib/localDate.js';
 
 import AttendanceClockWidget from './widgets/AttendanceClockWidget.jsx';
 import TeamAttendanceStatusWidget from './widgets/TeamAttendanceStatusWidget.jsx';
@@ -12,12 +13,24 @@ import PayrollSummaryWidget from './widgets/PayrollSummaryWidget.jsx';
 import AttendanceTrendChart from './widgets/AttendanceTrendChart.jsx';
 import SetupChecklistBanner from './SetupChecklistBanner.jsx';
 
+const INACTIVE_STATUSES = new Set(['TERMINATED', 'RESIGNED', 'INACTIVE']);
+
+const employeeKey = (record) => String(record?.employeeId?._id || record?.employeeId || record?._id || '');
+
+const attendancePercent = (present, headcount) => {
+  if (!headcount) return 0;
+  return Math.min(100, Math.round((present / headcount) * 100));
+};
+
 export default function ExecutiveOverview() {
   const { user, isSuperAdmin, hasPermission, hasAnyPermission } = useAuth();
   const navigate = useNavigate();
+  const timeZone = user?.company?.defaultTimezone || user?.company?.timezone || 'Asia/Karachi';
+  const today = zonedTodayIso(timeZone);
 
   const canReadEmployees = hasPermission(PERMISSIONS.EMPLOYEE.READ);
   const canReadAttendance = hasPermission(PERMISSIONS.ATTENDANCE.READ);
+  const canReadPayroll = hasPermission(PERMISSIONS.PAYROLL.READ);
   const canReadPendingLeaves = hasAnyPermission([
     PERMISSIONS.LEAVE.VIEW_TEAM,
     PERMISSIONS.LEAVE.READ,
@@ -26,78 +39,103 @@ export default function ExecutiveOverview() {
   const canAny = (perms) => hasAnyPermission(perms);
 
   const [totalEmployees, setTotalEmployees] = useState(0);
-  const [attendanceStats, setAttendanceStats] = useState({ onFloor: 0, absent: 0, missing: 0, ratio: 0 });
+  const [attendanceStats, setAttendanceStats] = useState({
+    present: 0,
+    onFloor: 0,
+    notCheckedIn: 0,
+    missingCheckout: 0,
+    ratio: 0,
+  });
   const [pendingLeaves, setPendingLeaves] = useState(0);
   const [trendData, setTrendData] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
-  // Load live data from your existing established routers
   useEffect(() => {
     let isMounted = true;
 
     const loadRealData = async () => {
       try {
         setLoading(true);
+        setError('');
 
-        const [empRes, attRes, leaveRes] = await Promise.allSettled([
-          canReadEmployees ? apiClient.get('/employees?limit=200') : Promise.resolve(null),
-          canReadAttendance ? apiClient.get('/attendance?limit=200') : Promise.resolve(null),
+        const trendDays = [6, 5, 4, 3, 2, 1, 0].map((offset) => zonedPlusDaysIso(-offset, timeZone));
+        const months = [...new Set(trendDays.map((day) => day.slice(0, 7)))];
+
+        const [empRes, leaveRes, ...attResults] = await Promise.allSettled([
+          canReadEmployees ? apiClient.get('/employees', { params: { limit: 200 } }) : Promise.resolve(null),
           canReadPendingLeaves ? apiClient.get('/leaves/pending-approvals') : Promise.resolve(null),
+          ...(canReadAttendance
+            ? months.map((month) => apiClient.get('/attendance', { params: { month } }))
+            : []),
         ]);
 
         if (!isMounted) return;
 
-        const rejected = [empRes, attRes, leaveRes].some(
-          (result) => result.status === 'rejected'
-        );
+        const rejected = [empRes, leaveRes, ...attResults].some((result) => result.status === 'rejected');
         if (rejected) setError('Unable to load this screen');
 
-        // 1. Live Employees Count
         let empCount = 0;
         if (empRes.status === 'fulfilled' && empRes.value?.data) {
-          const raw = empRes.value.data?.data || empRes.value.data || [];
-          empCount = Array.isArray(raw) ? raw.length : (raw.total || 0);
+          const payload = empRes.value.data?.data || empRes.value.data || {};
+          const employees = Array.isArray(payload) ? payload : (payload.employees || []);
+          const activeEmployees = employees.filter((employee) => !INACTIVE_STATUSES.has(String(employee.employmentStatus || '').toUpperCase()));
+          empCount = employees.length && Number(payload.total) === employees.length
+            ? activeEmployees.length
+            : Number(payload.total || activeEmployees.length || 0);
           setTotalEmployees(empCount);
         }
 
-        // 2. Live Today Attendance Stats
-        if (attRes.status === 'fulfilled' && attRes.value?.data) {
-          const rawAtt = attRes.value.data?.data || attRes.value.data || [];
-          const records = Array.isArray(rawAtt) ? rawAtt : [];
+        if (canReadAttendance) {
+          const records = attResults.flatMap((result) => {
+            if (result.status !== 'fulfilled' || !result.value?.data) return [];
+            const raw = result.value.data?.data || result.value.data || [];
+            return Array.isArray(raw) ? raw : [];
+          });
 
-          const onFloor = records.filter((r) => r.checkInTime && !r.checkOutTime).length;
-          const checkedOut = records.filter((r) => r.checkInTime && r.checkOutTime).length;
-          const missing = records.filter((r) => r.status === 'MISSING_CHECKOUT' || (r.checkInTime && !r.checkOutTime)).length;
-          const totalPresent = onFloor + checkedOut;
-          const absent = Math.max(0, empCount - totalPresent);
-          const ratio = empCount > 0 ? Math.round((totalPresent / empCount) * 100) : 0;
+          const todayRecords = records.filter((record) => String(record.date || '').slice(0, 10) === today);
+          const presentIds = new Set(
+            todayRecords.filter((record) => record.checkInTime).map(employeeKey).filter(Boolean)
+          );
+          const onFloorIds = new Set(
+            todayRecords
+              .filter((record) => record.checkInTime && !record.checkOutTime && record.status !== 'MISSING_CHECKOUT')
+              .map(employeeKey)
+              .filter(Boolean)
+          );
+          const missingIds = new Set(
+            todayRecords
+              .filter((record) => record.status === 'MISSING_CHECKOUT' || (record.checkInTime && !record.checkOutTime && String(record.date) < today))
+              .map(employeeKey)
+              .filter(Boolean)
+          );
+          const present = presentIds.size;
+          const notCheckedIn = Math.max(0, empCount - present);
 
-          setAttendanceStats({ onFloor, absent, missing, ratio });
+          setAttendanceStats({
+            present,
+            onFloor: onFloorIds.size,
+            notCheckedIn,
+            missingCheckout: missingIds.size,
+            ratio: attendancePercent(present, empCount),
+          });
 
-          // 3. Build 7-Day Velocity from existing attendance records
-          const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-          const past7 = [];
-          for (let i = 6; i >= 0; i--) {
-            const d = new Date();
-            d.setDate(d.getDate() - i);
-            const dayName = days[d.getDay()];
-
-            const count = records.filter((r) => {
-              const rDate = new Date(r.date || r.createdAt);
-              return rDate.toDateString() === d.toDateString();
-            }).length;
-
-            past7.push({
-              day: dayName,
-              present: count,
-              absent: Math.max(0, empCount - count),
-            });
-          }
-          setTrendData(past7);
+          setTrendData(trendDays.map((day) => {
+            const presentCount = new Set(
+              records
+                .filter((record) => String(record.date || '').slice(0, 10) === day && record.checkInTime)
+                .map(employeeKey)
+                .filter(Boolean)
+            ).size;
+            const weekday = new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' });
+            return {
+              day: weekday,
+              present: presentCount,
+              absent: Math.max(0, empCount - presentCount),
+            };
+          }));
         }
 
-        // 4. Live Pending Leaves Queue
         if (leaveRes.status === 'fulfilled' && leaveRes.value?.data) {
           const rawLeaves = leaveRes.value.data?.data || leaveRes.value.data || [];
           setPendingLeaves(Array.isArray(rawLeaves) ? rawLeaves.length : 0);
@@ -111,29 +149,29 @@ export default function ExecutiveOverview() {
     };
 
     loadRealData();
-
     return () => {
       isMounted = false;
     };
-  }, [canReadAttendance, canReadEmployees, canReadPendingLeaves]);
+  }, [canReadAttendance, canReadEmployees, canReadPendingLeaves, timeZone, today]);
 
-  const designation = user?.jobTitle || user?.designation || 'Operational Staff';
+  const designation = user?.jobTitle || user?.designation || 'Company administrator';
+  const openAttendance = () => navigate(`/company-admin/attendance?date=${today}`);
 
   return (
     <div className="space-y-6 max-w-[1440px] mx-auto select-none font-sans text-[#101828] pb-12">
-    {error && <div className="border border-[#EE0000] bg-[#F7D4D6] px-4 py-3 text-sm text-[#C50000]">{error}</div>}
+      {error && <div className="border border-[#EE0000] bg-[#F7D4D6] px-4 py-3 text-sm text-[#C50000]">{error}</div>}
       <SetupChecklistBanner canManage={canReadEmployees && hasPermission(PERMISSIONS.COMPANY.READ)} />
-      {/* 1. Header */}
+
       <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-[#E4E7EC] gap-4">
         <div>
           <span className="text-xs font-medium text-[#667085]">
-            {user?.companyName || 'Company workspace'}
+            {user?.company?.name || user?.companyName || 'Company workspace'}
           </span>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[#101828]">
             Welcome back, {user?.firstName || user?.email?.split('@')[0] || 'Administrator'}
           </h1>
           <p className="mt-1 text-sm text-[#475467]">
-            {designation}
+            {designation}. Open any card to go to that screen.
           </p>
         </div>
 
@@ -144,91 +182,94 @@ export default function ExecutiveOverview() {
         </div>
       </div>
 
-      {/* 2. Top Metric Ribbon */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {canReadEmployees && (
-          <div
+          <button
+            type="button"
             onClick={() => navigate('/company-admin/employees')}
-            className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#1570EF] transition-all"
+            className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#1570EF] transition-all text-left"
           >
-            <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">TOTAL ACTIVE HEADCOUNT</span>
-            <div className="text-xl font-bold font-mono text-[#101828] mt-1">
-              {loading ? '...' : totalEmployees} <span className="text-[10px] font-normal text-[#1570EF]">staff</span>
+            <span className="text-[11px] font-medium text-[#475467] block">People</span>
+            <div className="text-xl font-bold text-[#101828] mt-1">
+              {loading ? '...' : totalEmployees}
             </div>
-            <div className="text-[10px] text-[#475467] mt-0.5">Workforce active records</div>
-          </div>
+            <div className="text-[11px] text-[#475467] mt-0.5">Active employees. Opens Workforce Directory.</div>
+          </button>
         )}
 
         {canReadAttendance && (
-          <div
-            onClick={() => navigate('/company-admin/attendance')}
-            className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#1570EF] transition-all"
+          <button
+            type="button"
+            onClick={openAttendance}
+            className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#1570EF] transition-all text-left"
           >
-            <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">CURRENT SHIFT ATTENDANCE</span>
-            <div className="text-xl font-bold font-mono text-[#1570EF] mt-1">
+            <span className="text-[11px] font-medium text-[#475467] block">Today&apos;s attendance</span>
+            <div className="text-xl font-bold text-[#1570EF] mt-1">
               {loading ? '...' : `${attendanceStats.ratio}%`}
-              <span className="text-[10px] text-[#EE0000] font-normal ml-1">
-                ({attendanceStats.onFloor} on-floor)
-              </span>
             </div>
-            <div className="text-[10px] text-[#475467] mt-0.5">
-              {attendanceStats.absent} off-duty / absent
+            <div className="text-[11px] text-[#475467] mt-0.5">
+              {loading ? '...' : `${attendanceStats.present} of ${totalEmployees} checked in`}
             </div>
-          </div>
+          </button>
         )}
 
         {canReadPendingLeaves && (
-          <div
+          <button
+            type="button"
             onClick={() => navigate('/company-admin/leaves')}
-            className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#1570EF] transition-all"
+            className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#1570EF] transition-all text-left"
           >
-            <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">PENDING APPROVAL QUEUE</span>
-            <div className="text-xl font-bold font-mono text-[#1570EF] mt-1">
-              {loading ? '...' : pendingLeaves} <span className="text-[10px] font-normal text-[#475467]">requests</span>
+            <span className="text-[11px] font-medium text-[#475467] block">Leave requests</span>
+            <div className="text-xl font-bold text-[#1570EF] mt-1">
+              {loading ? '...' : pendingLeaves}
             </div>
-            <div className="text-[10px] text-[#1570EF] mt-0.5">
-              {pendingLeaves > 0 ? 'Requires attention' : 'Queue cleared'}
+            <div className="text-[11px] mt-0.5 text-[#475467]">
+              {pendingLeaves > 0 ? 'Waiting for approval. Opens Leave Operations.' : 'No leave waiting. Opens Leave Operations.'}
             </div>
-          </div>
+          </button>
         )}
 
-        <div
-          onClick={() => navigate('/company-admin/payroll')}
-          className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#1570EF] transition-all"
-        >
-          <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">PAYROLL CYCLE</span>
-          <div className="text-xl font-bold font-mono text-[#101828] mt-1">
-            {new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' }).toUpperCase()}
-          </div>
-          <div className="text-[10px] text-[#1570EF] mt-0.5">Active Cycle</div>
-        </div>
+        {canReadPayroll && (
+          <button
+            type="button"
+            onClick={() => navigate('/company-admin/payroll')}
+            className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs cursor-pointer hover:border-[#1570EF] transition-all text-left"
+          >
+            <span className="text-[11px] font-medium text-[#475467] block">Payroll</span>
+            <div className="text-xl font-bold text-[#101828] mt-1">
+              {new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })}
+            </div>
+            <div className="text-[11px] text-[#1570EF] mt-0.5">Opens Payroll & Compensation.</div>
+          </button>
+        )}
       </div>
 
-      {/* 3. Graph & Shift Telemetry */}
       {can(PERMISSIONS.ATTENDANCE.READ) && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div className="lg:col-span-2">
-            <AttendanceTrendChart data={trendData} loading={loading} />
+            <AttendanceTrendChart data={trendData} loading={loading} onOpen={openAttendance} />
           </div>
           <div className="lg:col-span-1">
             <TeamAttendanceStatusWidget
               metrics={{
+                presentCount: attendanceStats.present,
                 onFloorCount: attendanceStats.onFloor,
-                absentCount: attendanceStats.absent,
-                unflaggedMissing: attendanceStats.missing,
+                notCheckedInCount: attendanceStats.notCheckedIn,
+                missingCheckoutCount: attendanceStats.missingCheckout,
                 attendanceRatio: attendanceStats.ratio,
+                headcount: totalEmployees,
               }}
               loading={loading}
+              onOpen={openAttendance}
             />
           </div>
         </div>
       )}
 
-      {/* 4. Action Hubs */}
       <div>
         <div className="pb-2 border-b border-[#F2F4F7] mb-4">
-          <span className="text-[9.5px] font-mono tracking-widest text-[#475467] uppercase font-bold">
-            OPERATIONAL HUBS & ACTIONS
+          <span className="text-[11px] font-medium tracking-wide text-[#475467] uppercase">
+            Quick actions
           </span>
         </div>
 
@@ -246,17 +287,18 @@ export default function ExecutiveOverview() {
           {(isSuperAdmin || user?.role === 'COMPANY_ADMIN' || user?.role === 'ADMIN' || can(PERMISSIONS.COMPANY.CONFIGURE)) && (
             <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-xs flex flex-col justify-between">
               <div>
-                <span className="text-[9.5px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
-                  SECURITY & GOVERNANCE
+                <span className="text-[11px] font-medium text-[#475467] uppercase">
+                  Access
                 </span>
-                <h3 className="text-sm font-bold text-[#101828] mt-1">Roles & Custom Delegation</h3>
-                <p className="text-xs text-[#475467] mt-0.5">Assign powers to Floor Managers, Senior HR, or Interns dynamically.</p>
+                <h3 className="text-sm font-bold text-[#101828] mt-1">Roles and approvals</h3>
+                <p className="text-xs text-[#475467] mt-0.5">Give HR, managers, or a custom role the duties they need.</p>
               </div>
               <button
+                type="button"
                 onClick={() => navigate('/company-admin/roles-capabilities')}
-                className="mt-4 w-full py-2 bg-[#F8FAFC] hover:bg-[#EFF4FF] border border-[#E4E7EC] text-[#101828] hover:text-[#1570EF] text-xs font-mono font-bold rounded cursor-pointer transition-colors"
+                className="mt-4 w-full py-2 bg-[#F8FAFC] hover:bg-[#EFF4FF] border border-[#E4E7EC] text-[#101828] hover:text-[#1570EF] text-xs font-semibold rounded cursor-pointer transition-colors"
               >
-                MANAGE DELEGATIONS &rarr;
+                Open roles and delegation
               </button>
             </div>
           )}
@@ -264,17 +306,18 @@ export default function ExecutiveOverview() {
           {(isSuperAdmin || user?.role === 'COMPANY_ADMIN' || user?.role === 'ADMIN' || can(PERMISSIONS.SETTINGS.READ)) && (
             <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-xs flex flex-col justify-between">
               <div>
-                <span className="text-[9.5px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
-                  CONFIGURATION DESK
+                <span className="text-[11px] font-medium text-[#475467] uppercase">
+                  Company
                 </span>
-                <h3 className="text-sm font-bold text-[#101828] mt-1">Organization Settings</h3>
-                <p className="text-xs text-[#475467] mt-0.5">Configure tenant details, shift policies, and branding.</p>
+                <h3 className="text-sm font-bold text-[#101828] mt-1">Organization settings</h3>
+                <p className="text-xs text-[#475467] mt-0.5">Update office location, logo, holidays, and company details.</p>
               </div>
               <button
+                type="button"
                 onClick={() => navigate('/company-admin/settings')}
-                className="mt-4 w-full py-2 bg-[#F8FAFC] hover:bg-[#EFF4FF] border border-[#E4E7EC] text-[#101828] hover:text-[#1570EF] text-xs font-mono font-bold rounded cursor-pointer transition-colors"
+                className="mt-4 w-full py-2 bg-[#F8FAFC] hover:bg-[#EFF4FF] border border-[#E4E7EC] text-[#101828] hover:text-[#1570EF] text-xs font-semibold rounded cursor-pointer transition-colors"
               >
-                SYSTEM PREFERENCES &rarr;
+                Open company settings
               </button>
             </div>
           )}

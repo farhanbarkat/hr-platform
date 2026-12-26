@@ -12,7 +12,7 @@ export const seedDefaultLeaveTypes = async (companyId) => {
 
   const defaults = [
     { name: 'Casual Leave', code: 'CASUAL', defaultAllotment: 10, isPaid: true, isDefault: true },
-    { name: 'Sick Leave', code: 'SICK', defaultAllotment: 10, isPaid: true, isDefault: true },
+    { name: 'Sick Leave', code: 'SICK', defaultAllotment: 8, isPaid: true, isDefault: true },
     { name: 'Annual Leave', code: 'ANNUAL', defaultAllotment: 14, isPaid: true, isDefault: true },
   ];
 

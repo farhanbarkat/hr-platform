@@ -103,6 +103,16 @@ export default function SetupChecklistBanner({ canManage = true }) {
             tone: 'warning',
           });
         }
+        if (byKey.officeLocation?.status === 'warning') {
+          next.push({
+            key: 'office',
+            title: 'Pin the main office on the map',
+            detail: 'GPS attendance stays blocked until the office latitude and longitude are saved.',
+            cta: 'Open location settings',
+            to: '/company-admin/settings',
+            tone: 'blocking',
+          });
+        }
       }
       setItems(next);
     })();

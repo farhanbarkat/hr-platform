@@ -44,7 +44,7 @@ export default function SupportDesk() {
 
           // Extract requester from populated createdBy
           const requesterName =
-            t.createdBy?.name ||
+            [t.createdBy?.firstName, t.createdBy?.lastName].filter(Boolean).join(' ') ||
             t.createdBy?.email ||
             t.requesterName ||
             'Tenant Admin';
@@ -65,14 +65,16 @@ export default function SupportDesk() {
 
           // 2. Super Admin Resolution/Notes if already present in DB
           if (t.adminNotes) {
-            threadMessages.push({
-              id: `msg_admin_${t._id || idx}`,
-              sender: 'System Root (Super Admin)',
-              role: 'admin',
-              time: t.resolvedAt || t.updatedAt
-                ? new Date(t.resolvedAt || t.updatedAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-                : 'Recorded Note',
-              text: t.adminNotes,
+            String(t.adminNotes).split(/\n\n+/).filter(Boolean).forEach((note, noteIndex) => {
+              threadMessages.push({
+                id: `msg_admin_${t._id || idx}_${noteIndex}`,
+                sender: 'System Root (Super Admin)',
+                role: 'admin',
+                time: t.resolvedAt || t.updatedAt
+                  ? new Date(t.resolvedAt || t.updatedAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+                  : 'Recorded Note',
+                text: note,
+              });
             });
           }
 
@@ -362,14 +364,25 @@ export default function SupportDesk() {
                   <span className="text-[11px] font-mono text-[#475467]">
                     Saving updates `adminNotes` and marks status as IN_PROGRESS in MongoDB.
                   </span>
-                  <Button
-                    variant="primary"
-                    type="submit"
-                    disabled={submitting || !replyText.trim()}
-                    className="text-xs font-mono py-1.5 px-4 cursor-pointer"
-                  >
-                    {submitting ? 'Updating...' : 'Send Response'}
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="secondary"
+                      type="button"
+                      disabled={submitting || !activeTicket?.rawId}
+                      onClick={() => handleStatusChange('CLOSED')}
+                      className="text-xs font-mono py-1.5 px-4 cursor-pointer"
+                    >
+                      Close
+                    </Button>
+                    <Button
+                      variant="primary"
+                      type="submit"
+                      disabled={submitting || !replyText.trim()}
+                      className="text-xs font-mono py-1.5 px-4 cursor-pointer"
+                    >
+                      {submitting ? 'Updating...' : 'Send Response'}
+                    </Button>
+                  </div>
                 </div>
               </form>
             </>

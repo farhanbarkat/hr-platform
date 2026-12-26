@@ -106,6 +106,19 @@ export const putObjectBuffer = async (s3Key, buffer, contentType = 'application/
   return { s3Key, s3Url: buildObjectUrl(s3Key) };
 };
 
+/** Read a private object. Used to serve logos that browsers cannot fetch from the S3 API host. */
+export const getObjectBuffer = async (s3Key) => {
+  const response = await s3Client.send(new GetObjectCommand({
+    Bucket: BUCKET_NAME,
+    Key: s3Key,
+  }));
+  const bytes = await response.Body.transformToByteArray();
+  return {
+    buffer: Buffer.from(bytes),
+    contentType: response.ContentType || 'application/octet-stream',
+  };
+};
+
 /**
  * Delete object from bucket
  */
