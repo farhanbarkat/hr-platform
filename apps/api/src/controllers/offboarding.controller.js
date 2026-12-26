@@ -13,6 +13,7 @@ import { plainMoney } from '../utils/money.js';
 import { LetterTemplateService } from '../services/letterTemplate.service.js';
 import { NotificationService } from '../services/notification.service.js';
 import { freezePendingRequestsForExit, freezeOpenRequestsIfPastLastWorkingDay } from '../services/exitFreeze.service.js';
+import { closeShiftDutiesForExit } from '../services/shiftLifecycle.service.js';
 import { Company } from '../models/company.model.js';
 import { companyTodayDate } from '../utils/companyCalendar.js';
 import { EmployeeAsset } from '../models/employeeAsset.model.js';
@@ -489,9 +490,16 @@ export const completeExit = asyncHandler(async (req, res) => {
 
   // Use valid enum values: the old 'exited'/'inactive' values were not
   // recognised by login, so exited employees could still sign in.
+  const exitStatus = offboarding.initiatedType === 'self-resignation' ? 'RESIGNED' : 'TERMINATED';
+  const lastWorkingDate = offboarding.lastWorkingDate || new Date();
   await Employee.findOneAndUpdate({ _id: employee._id, companyId }, {
-    employmentStatus: offboarding.initiatedType === 'self-resignation' ? 'RESIGNED' : 'TERMINATED',
-    lastWorkingDate: offboarding.lastWorkingDate || new Date(),
+    employmentStatus: exitStatus,
+    lastWorkingDate,
+  });
+  await closeShiftDutiesForExit({
+    companyId,
+    employeeId: employee._id,
+    lastWorkingDate,
   });
 
   if (employee.userId) {

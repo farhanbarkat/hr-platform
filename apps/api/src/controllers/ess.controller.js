@@ -12,9 +12,12 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { DateTime } from 'luxon';
 import { ensureEmployeeLeaveBalances } from '../services/leaveBalance.service.js';
 import { plainMoney } from '../utils/money.js';
-import { ShiftRoster } from '../models/shiftRoster.model.js';
-import { ShiftTemplate } from '../models/shiftTemplate.model.js';
 import { calendarDateKey } from '../utils/attendanceReportWindow.js';
+import {
+  hydrateDefaultShifts,
+  loadScheduleContext,
+  resolveScheduleFromContext,
+} from '../utils/shiftResolver.js';
 import { flagPastOpenPunches, holidaySetForRange, isOpenPastPunch } from '../services/attendanceDisplay.service.js';
 
 /**
@@ -130,20 +133,11 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
     return dateKey >= start && dateKey <= end;
   });
 
-  const [rosters, defaultShift] = await Promise.all([
-    ShiftRoster.find({
-      companyId,
-      employeeId,
-      date: { $gte: startOfMonth, $lte: endOfMonth },
-    }).select('date isDayOff').lean(),
-    employee.shiftId
-      ? ShiftTemplate.findOne({ _id: employee.shiftId, companyId, isActive: true }).select('weeklyOffDays').lean()
-      : Promise.resolve(null),
-  ]);
-  const rosterByDate = new Map(rosters.map((roster) => [roster.date, roster]));
-  const offDays = Array.isArray(employee.weeklyOffDaysOverride) && employee.weeklyOffDaysOverride.length
+  const scheduleContext = await loadScheduleContext(companyId, [employee._id], startOfMonth, endOfMonth);
+  await hydrateDefaultShifts(companyId, [employee], scheduleContext);
+  const employeeOffDays = Array.isArray(employee.weeklyOffDaysOverride) && employee.weeklyOffDaysOverride.length
     ? employee.weeklyOffDaysOverride
-    : (Array.isArray(defaultShift?.weeklyOffDays) ? defaultShift.weeklyOffDays : []);
+    : null;
   const joinKey = calendarDateKey(employee.dateOfJoining || employee.joiningDate);
   const exitKey = calendarDateKey(employee.lastWorkingDate);
 
@@ -164,8 +158,12 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
       leaveDays += 1;
       continue;
     }
-    const roster = rosterByDate.get(key);
-    const weeklyOff = roster ? Boolean(roster.isDayOff) : offDays.includes(new Date(`${key}T00:00:00.000Z`).getUTCDay());
+    const schedule = resolveScheduleFromContext(scheduleContext, employee, key);
+    const weeklyOff = schedule.source === 'ROSTER'
+      ? Boolean(schedule.isDayOff)
+      : (employeeOffDays
+        ? employeeOffDays.includes(new Date(`${key}T00:00:00.000Z`).getUTCDay())
+        : Boolean(schedule.isDayOff));
     if (weeklyOff || holidays.has(key)) continue;
     const record = attendanceByDate.get(key);
     if (leave) leaveDays += 0.5;

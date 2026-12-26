@@ -2,13 +2,17 @@ import { ShiftAssignment } from '../models/shiftAssignment.model.js';
 import { AttendanceRecord } from '../models/attendance.model.js';
 import { Employee } from '../models/employee.model.js';
 import { LeaveRequest } from '../models/leaveRequest.model.js';
+import { Company } from '../models/company.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-
+import { companyTodayIso, isoToUtcDate } from '../utils/companyCalendar.js';
+import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
+import { ACTIVE_EMPLOYMENT_STATUSES, parseIsoDate } from '../utils/shiftDates.js';
+import { completeExpiredAssignments, repairExitedShiftDuties } from '../services/shiftLifecycle.service.js';
 
 /**
- * Helper: Parse "HH:mm" time string into a Date object for today
+ * Helper: Parse "HH:mm" time string into a Date object for the company-local day
  */
 const getTodayTimeDate = (timeStr = '09:00', baseDate = new Date()) => {
   const parts = String(timeStr).split(':');
@@ -25,23 +29,24 @@ const getTodayTimeDate = (timeStr = '09:00', baseDate = new Date()) => {
  */
 export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const company = await Company.findById(companyId).select('defaultTimezone timezone').lean();
+  const todayIso = companyTodayIso(company);
+  const today = isoToUtcDate(todayIso);
+  const endOfToday = new Date(`${todayIso}T23:59:59.999Z`);
 
-  const endOfToday = new Date(today);
-  endOfToday.setHours(23, 59, 59, 999);
+  await repairExitedShiftDuties(companyId);
+  await completeExpiredAssignments(companyId, todayIso);
 
   const role = req.user?.role?.toUpperCase();
   const isAdminOrHr = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HR', 'HR_MANAGER'].includes(role);
 
-  // 1. Base Boundary Query for Active Assignments
   const assignmentQuery = {
     companyId,
-    startDate: { $lte: endOfToday },
+    status: 'ACTIVE',
+    startDate: { $lte: parseIsoDate(todayIso) },
     $or: [{ endDate: null }, { endDate: { $gte: today } }],
   };
 
-  // 2. Role-based scoping
   if (isAdminOrHr) {
     if (req.query.inchargeId && req.query.inchargeId !== 'ALL') {
       assignmentQuery.inchargeId = req.query.inchargeId;
@@ -59,13 +64,17 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
     assignmentQuery.inchargeId = employee._id;
   }
 
-  // 3. Find shift assignments
   const assignments = await ShiftAssignment.find(assignmentQuery)
     .populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride isNightShift')
-    .populate('employeeId', 'firstName lastName email designation departmentId employeeCode avatar')
+    .populate('employeeId', 'firstName lastName email designation departmentId employeeCode avatar employmentStatus')
     .lean();
 
-  if (!assignments.length) {
+  const activeAssignments = assignments.filter((assignment) => (
+    assignment.employeeId
+    && ACTIVE_EMPLOYMENT_STATUSES.includes(String(assignment.employeeId.employmentStatus || '').toUpperCase())
+  ));
+
+  if (!activeAssignments.length) {
     return res.status(200).json(
       new ApiResponse(
         200,
@@ -84,14 +93,13 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
     );
   }
 
-  const assignedEmployeeIds = assignments.map((a) => a.employeeId?._id).filter(Boolean);
+  const assignedEmployeeIds = activeAssignments.map((assignment) => assignment.employeeId._id);
 
-  // 4. Lookups for Attendance & Approved Leaves
   const [attendanceLogs, activeLeaves] = await Promise.all([
     AttendanceRecord.find({
       companyId,
       employeeId: { $in: assignedEmployeeIds },
-      date: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
+      date: todayIso,
     }).lean(),
 
     LeaveRequest.find({
@@ -107,7 +115,7 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
     attendanceLogs.map((log) => [log.employeeId.toString(), log])
   );
   const leaveMap = new Map(
-    activeLeaves.map((l) => [l.employeeId.toString(), l])
+    activeLeaves.map((leave) => [leave.employeeId.toString(), leave])
   );
 
   let presentCount = 0;
@@ -117,10 +125,17 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
 
   const now = new Date();
 
-  // 5. Build dynamic status for each employee
-  const roster = assignments.map((item) => {
+  const roster = [];
+  for (const item of activeAssignments) {
     const emp = item.employeeId;
-    const shift = item.shiftTemplateId;
+    const schedule = await resolveEmployeeScheduleForDate(emp._id, todayIso, companyId);
+    const shift = {
+      _id: schedule?.shiftId || item.shiftTemplateId?._id,
+      name: schedule?.shiftName || item.shiftTemplateId?.name || 'General Shift',
+      startTime: schedule?.startTime || item.shiftTemplateId?.startTime || '09:00',
+      endTime: schedule?.endTime || item.shiftTemplateId?.endTime || '18:00',
+      gracePeriodOverride: schedule?.graceMinutes ?? item.shiftTemplateId?.gracePeriodOverride ?? 15,
+    };
     const empIdStr = emp?._id?.toString();
 
     const attendanceRecord = attendanceMap.get(empIdStr);
@@ -130,7 +145,9 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
     let checkInTime = attendanceRecord?.clockIn || attendanceRecord?.checkInTime || null;
     let checkOutTime = attendanceRecord?.clockOut || attendanceRecord?.checkOutTime || null;
 
-    if (leaveRecord) {
+    if (schedule?.isDayOff) {
+      status = 'WEEKLY_OFF';
+    } else if (leaveRecord) {
       status = 'ON_LEAVE';
       onLeaveCount++;
     } else if (attendanceRecord?.status === 'PRESENT' || checkInTime) {
@@ -161,7 +178,7 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
       }
     }
 
-    return {
+    roster.push({
       assignmentId: item._id,
       employee: {
         _id: emp?._id,
@@ -183,15 +200,15 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
         checkOutTime,
         durationMinutes: attendanceRecord?.totalWorkMinutes || 0,
       },
-    };
-  });
+    });
+  }
 
   return res.status(200).json(
     new ApiResponse(
       200,
       {
         shiftSummary: {
-          totalAssigned: assignments.length,
+          totalAssigned: roster.length,
           presentCount,
           lateCount,
           absentCount,
