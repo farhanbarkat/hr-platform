@@ -12,6 +12,9 @@ import { hasActiveDelegationAsDelegate } from '../services/approvalDelegation.se
 import { notifyEmployee, notifyManagerAndDelegate } from '../services/approvalNotify.service.js';
 import { calendarDateKey } from '../utils/attendanceReportWindow.js';
 import { freezeCompanyPastLastWorkingDay } from '../services/exitFreeze.service.js';
+import { companyTodayIso } from '../utils/companyCalendar.js';
+import { parseIsoDate } from '../utils/shiftDates.js';
+import { repairExitedShiftDuties } from '../services/shiftLifecycle.service.js';
 
 /**
  * 0. Get Peers and Logged-In User Active Shifts
@@ -30,10 +33,17 @@ export const getEligiblePeersAndMyShifts = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Employee profile not found for logged in user.');
   }
 
-  // Active shifts of logged-in employee
+  await repairExitedShiftDuties(companyId);
+  const company = await Company.findById(companyId).select('defaultTimezone timezone').lean();
+  const todayIso = companyTodayIso(company);
+  const today = parseIsoDate(todayIso);
+
   const myAssignments = await ShiftAssignment.find({
     companyId,
     employeeId: currentEmployee._id,
+    status: 'ACTIVE',
+    startDate: { $lte: today },
+    $or: [{ endDate: null }, { endDate: { $gte: today } }],
   })
     .populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride')
     .lean();
@@ -87,43 +97,54 @@ export const proposeShiftSwap = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'You cannot propose a shift swap with yourself.');
   }
 
-  const parsedSwapDate = new Date(swapDate);
-  const startOfDay = new Date(parsedSwapDate);
-  startOfDay.setHours(0, 0, 0, 0);
+  const swapDateKey = calendarDateKey(swapDate) || String(swapDate).slice(0, 10);
+  let parsedSwapDate;
+  try {
+    parsedSwapDate = parseIsoDate(swapDateKey, 'swapDate');
+  } catch {
+    throw new ApiError(400, 'swapDate must use YYYY-MM-DD format.');
+  }
+  const startOfDay = parsedSwapDate;
+  const endOfDay = new Date(`${swapDateKey}T23:59:59.999Z`);
 
-  const endOfDay = new Date(parsedSwapDate);
-  endOfDay.setHours(23, 59, 59, 999);
-
-  // Validate Requester's Assignment
-  const reqAssignment = await ShiftAssignment.findOne({
-    _id: requesterShiftAssignmentId,
+  const coveringAssignment = (employeeId, assignmentId = null) => ShiftAssignment.findOne({
+    ...(assignmentId ? { _id: assignmentId } : {}),
     companyId,
-    employeeId: requesterEmployee._id,
+    employeeId,
+    status: 'ACTIVE',
+    startDate: { $lte: parsedSwapDate },
+    $or: [{ endDate: null }, { endDate: { $gte: parsedSwapDate } }],
   });
+
+  const reqAssignment = await coveringAssignment(requesterEmployee._id, requesterShiftAssignmentId);
 
   if (!reqAssignment) {
     throw new ApiError(400, 'Invalid shift assignment for requester.');
   }
 
-  // Target assignment resolution (Find colleague assignment or fallback to colleague active assignment)
+  const targetEmployee = await Employee.findOne({
+    _id: targetEmployeeId,
+    companyId,
+    employmentStatus: { $nin: ['TERMINATED', 'RESIGNED'] },
+  });
+  if (!targetEmployee) {
+    throw new ApiError(404, 'Target employee was not found or has left the company.');
+  }
+
   let targetAssignment = null;
   if (targetShiftAssignmentId && targetShiftAssignmentId !== requesterShiftAssignmentId) {
-    targetAssignment = await ShiftAssignment.findOne({
-      _id: targetShiftAssignmentId,
-      companyId,
-      employeeId: targetEmployeeId,
-    });
+    targetAssignment = await coveringAssignment(targetEmployeeId, targetShiftAssignmentId);
   }
 
   if (!targetAssignment) {
-    targetAssignment = await ShiftAssignment.findOne({
-      companyId,
-      employeeId: targetEmployeeId,
-    });
+    targetAssignment = await coveringAssignment(targetEmployeeId);
   }
 
-  // Agar target colleague ki assignment na mile toh same template structure allocate karein
-  const finalTargetAssignmentId = targetAssignment?._id || requesterShiftAssignmentId;
+  if (!targetAssignment) {
+    throw new ApiError(400, 'The selected colleague has no active shift assignment for this date.');
+  }
+
+  const finalTargetAssignmentId = targetAssignment._id;
 
   // Duplicate active pending request check
   const existingPending = await ShiftSwapRequest.findOne({
@@ -293,24 +314,29 @@ export const reviewSwapRequestByManager = asyncHandler(async (req, res) => {
     companyId,
   });
 
-  if (reqAssignment && targetAssignment && swapDateKey) {
-    const writeRosterDay = async (employeeId, shiftId) => {
-      await ShiftRoster.findOneAndUpdate(
-        { companyId, employeeId, date: swapDateKey },
-        {
-          $set: {
-            shiftId,
-            isDayOff: false,
-            assignedBy: req.user._id,
-            notes: 'Shift swap',
-          },
-        },
-        { upsert: true, new: true }
-      );
-    };
-    await writeRosterDay(reqAssignment.employeeId, targetAssignment.shiftTemplateId);
-    await writeRosterDay(targetAssignment.employeeId, reqAssignment.shiftTemplateId);
+  if (!reqAssignment || !targetAssignment || !swapDateKey) {
+    throw new ApiError(400, 'Both employees need an active shift assignment before this swap can be approved.');
   }
+  if (String(reqAssignment._id) === String(targetAssignment._id)) {
+    throw new ApiError(400, 'This swap is missing a colleague shift assignment.');
+  }
+
+  const writeRosterDay = async (employeeId, shiftId) => {
+    await ShiftRoster.findOneAndUpdate(
+      { companyId, employeeId, date: swapDateKey },
+      {
+        $set: {
+          shiftId,
+          isDayOff: false,
+          assignedBy: req.user._id,
+          notes: 'Shift swap',
+        },
+      },
+      { upsert: true, new: true }
+    );
+  };
+  await writeRosterDay(reqAssignment.employeeId, targetAssignment.shiftTemplateId);
+  await writeRosterDay(targetAssignment.employeeId, reqAssignment.shiftTemplateId);
 
   swapRequest.status = 'APPROVED';
   swapRequest.approvedBy = req.user._id;

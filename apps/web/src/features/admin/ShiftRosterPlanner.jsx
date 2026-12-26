@@ -47,7 +47,7 @@ export default function ShiftRosterPlanner() {
       const [rosterResponse, shiftResponse, departmentResponse] = await Promise.all([
         apiClient.get(`/shifts/roster?startDate=${rangeStart}&endDate=${rangeEnd}${departmentId ? `&departmentId=${departmentId}` : ''}`),
         apiClient.get('/shifts/templates'),
-        apiClient.get('/departments'),
+        apiClient.get('/departments').catch(() => ({ data: { data: [] } })),
       ]);
       const payload = rosterResponse.data?.data || {};
       setRoster(payload);
@@ -125,8 +125,9 @@ export default function ShiftRosterPlanner() {
       await apiClient.post('/shifts/roster/copy-previous-week', {
         targetStartDate: rangeStart,
         employeeIds: selectedEmployeeIds,
+        period: viewMode,
       });
-      setFeedback({ ok: true, text: 'Previous week roster copied.' });
+      setFeedback({ ok: true, text: viewMode === 'MONTH' ? 'Previous month roster copied.' : 'Previous week roster copied.' });
       fetchRoster();
     } catch (error) {
       setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to copy previous week.' });
@@ -163,7 +164,7 @@ export default function ShiftRosterPlanner() {
         </select>
         <div className="flex gap-2">
           <button type="button" onClick={() => setBulkOpen(true)} className="rounded bg-[#1570EF] px-3 py-2 text-[10px] font-mono font-bold text-white">BULK ASSIGN ROSTER</button>
-          <button type="button" onClick={copyPreviousWeek} disabled={saving || viewMode !== 'WEEK'} className="rounded border border-[#E4E7EC] bg-white px-3 py-2 text-[10px] font-mono font-bold text-[#1570EF] disabled:opacity-50">COPY PREVIOUS WEEK</button>
+          <button type="button" onClick={copyPreviousWeek} disabled={saving} className="rounded border border-[#E4E7EC] bg-white px-3 py-2 text-[10px] font-mono font-bold text-[#1570EF] disabled:opacity-50">{viewMode === 'MONTH' ? 'COPY PREVIOUS MONTH' : 'COPY PREVIOUS WEEK'}</button>
         </div>
       </div>
 
@@ -180,7 +181,8 @@ export default function ShiftRosterPlanner() {
                 <td className="sticky left-0 z-10 border-r border-[#E4E7EC] bg-white px-3 py-3"><strong>{employeeName(employee)}</strong><span className="block text-[10px] text-[#475467]">{employee.designation || employee.employeeId}</span></td>
                 {(roster.dates || []).map((date) => {
                   const value = schedule[date] || {};
-                  return <td key={date} className="border-r border-[#F2F4F7] p-1.5"><button type="button" onClick={() => setCell({ employeeId: employee._id, date, shiftId: value.shiftId || '', isDayOff: value.isDayOff || false, customStartTime: value.startTime || '', customEndTime: value.endTime || '', notes: value.notes || '' })} className={`min-h-16 w-full rounded border p-2 text-left ${value.isDayOff ? 'border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]' : value.source === 'ROSTER' ? 'border-[#EFF4FF] bg-[#EFF4FF] text-[#1570EF]' : 'border-[#EFF4FF] bg-[#EFF4FF] text-[#175CD3]'}`}><span className="block text-[9px] font-mono font-bold">{value.isDayOff ? 'OFF' : value.shiftName || 'UNASSIGNED'}</span><span className="block text-[9px] font-mono">{value.isDayOff ? 'Chutti' : `${value.startTime || '--:--'}-${value.endTime || '--:--'}`}</span>{value.source === 'ROSTER' && <span className="mt-1 block text-[8px] uppercase">Override</span>}</button></td>;
+                  return <td key={date} className="border-r border-[#F2F4F7] p-1.5"><button type="button" onClick={() => setCell({ employeeId: employee._id, date, shiftId: value.shiftId || '', isDayOff: value.isDayOff || false, customStartTime: value.startTime || '', customEndTime: value.endTime || '', notes: value.notes || '' })} className={`min-h-16 w-full rounded border p-2 text-left ${value.isDayOff ? 'border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]' : value.source === 'ROSTER' ? 'border-[#EFF4FF] bg-[#EFF4FF] text-[#1570EF]' : 'border-[#EFF4FF] bg-[#EFF4FF] text-[#175CD3]'}`}><span className="block text-[9px] font-mono font-bold">{value.isDayOff ? 'OFF' : value.shiftName || 'UNASSIGNED'}</span><span className="block text-[9px] font-mono">{value.isDayOff ? 'Chutti' : `${value.startTime || '--:--'}-${value.endTime || '--:--'}`}</span>{value.source === 'ROSTER' && <span className="mt-1 block text-[8px] uppercase">Override</span>}
+                      {value.source === 'ASSIGNMENT' && <span className="mt-1 block text-[8px] uppercase">Assigned</span>}</button></td>;
                 })}
               </tr>
             ))}

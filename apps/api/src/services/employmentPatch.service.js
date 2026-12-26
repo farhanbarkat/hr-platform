@@ -279,7 +279,7 @@ export async function patchEmployeeEmployment({
         if (overlapping) {
           const closedEnd = new Date(start.getTime() - 86400000);
           overlapping.endDate = closedEnd < overlapping.startDate ? overlapping.startDate : closedEnd;
-          overlapping.status = 'COMPLETED';
+          overlapping.status = overlapping.endDate < asUtcDay(new Date()) ? 'COMPLETED' : 'ACTIVE';
           await overlapping.save({ session });
         }
 
@@ -289,6 +289,7 @@ export async function patchEmployeeEmployment({
           shiftTemplateId: nextShiftId,
           startDate: start,
           endDate: null,
+          inchargeId: overlapping?.inchargeId || null,
           status: 'ACTIVE',
           assignedBy: actorId,
         }], { session });

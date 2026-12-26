@@ -1,6 +1,6 @@
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export default function ShiftFormModal({ isOpen, form, onChange, onClose, onSubmit, submitting }) {
+export default function ShiftFormModal({ isOpen, form, onChange, onClose, onSubmit, submitting, title = 'Configure Shift Template', submitLabel = 'SAVE SHIFT TEMPLATE' }) {
   if (!isOpen) return null;
 
   const toggleDay = (day) => {
@@ -14,7 +14,7 @@ export default function ShiftFormModal({ isOpen, form, onChange, onClose, onSubm
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
       <div className="w-full max-w-lg overflow-hidden rounded-lg border border-[#E4E7EC] bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-[#E4E7EC] bg-[#F8FAFC] px-5 py-4">
-          <h2 className="text-sm font-bold text-[#101828]">Configure Shift Template</h2>
+          <h2 className="text-sm font-bold text-[#101828]">{title}</h2>
           <button type="button" onClick={onClose} className="text-lg text-[#475467]">&times;</button>
         </div>
         <form onSubmit={onSubmit} className="space-y-4 p-5 text-xs">
@@ -61,7 +61,7 @@ export default function ShiftFormModal({ isOpen, form, onChange, onClose, onSubm
           )}
           <div className="flex justify-end gap-2 border-t border-[#E4E7EC] pt-4">
             <button type="button" onClick={onClose} className="rounded border border-[#E4E7EC] px-4 py-2 font-mono">CANCEL</button>
-            <button type="submit" disabled={submitting} className="rounded bg-[#1570EF] px-5 py-2 font-mono font-bold text-white disabled:opacity-50">{submitting ? 'SAVING...' : 'SAVE SHIFT TEMPLATE'}</button>
+            <button type="submit" disabled={submitting} className="rounded bg-[#1570EF] px-5 py-2 font-mono font-bold text-white disabled:opacity-50">{submitting ? 'SAVING...' : submitLabel}</button>
           </div>
         </form>
       </div>

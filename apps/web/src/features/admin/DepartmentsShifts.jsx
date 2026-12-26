@@ -6,13 +6,52 @@ import { localTodayIso } from '../../lib/localDate.js';
 import ShiftFormModal from './ShiftFormModal.jsx';
 import ShiftRosterPlanner from './ShiftRosterPlanner.jsx';
 
+const EXITED_STATUSES = new Set(['TERMINATED', 'RESIGNED']);
+const isoDate = (value) => {
+  if (!value) return '';
+  const raw = String(value);
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
+};
+const isActiveEmployee = (employee) => !EXITED_STATUSES.has(String(employee?.employmentStatus || '').toUpperCase());
+const emptyShiftForm = () => ({
+  name: '',
+  startTime: '09:00',
+  endTime: '18:00',
+  gracePeriodOverride: 15,
+  isNightShift: false,
+  weeklyOffDays: [0],
+  isFlexibleTiming: false,
+  requiredWorkMinutes: 480,
+});
+
+async function fetchAllEmployees() {
+  const collected = [];
+  let page = 1;
+  let total = Infinity;
+  while (collected.length < total && page <= 20) {
+    const response = await apiClient.get(`/employees?limit=100&page=${page}`);
+    const raw = response.data?.data || {};
+    const list = raw.employees || (Array.isArray(raw) ? raw : []);
+    collected.push(...list);
+    total = Number(raw.total || collected.length);
+    if (!list.length) break;
+    page += 1;
+  }
+  return collected;
+}
+
 export default function DepartmentsShifts() {
   const { user, isSuperAdmin, hasPermission } = useAuth();
 
   const [activeTab, setActiveTab] = useState('ROSTER'); // ROSTER | PLANNER | SHIFTS | DEPARTMENTS
   const [departments, setDepartments] = useState([]);
   const [departmentFilter, setDepartmentFilter] = useState('ACTIVE');
+  const [assignmentFilter, setAssignmentFilter] = useState('ACTIVE');
   const [editingDepartment, setEditingDepartment] = useState(null);
+  const [editingShift, setEditingShift] = useState(null);
+  const [editingAssignment, setEditingAssignment] = useState(null);
   const [shifts, setShifts] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -27,16 +66,7 @@ export default function DepartmentsShifts() {
 
   // Forms
   const [deptForm, setDeptForm] = useState({ name: '', code: '', description: '', headOfDepartment: '' });
-  const [shiftForm, setShiftForm] = useState({
-    name: '',
-    startTime: '09:00',
-    endTime: '18:00',
-    gracePeriodOverride: 15,
-    isNightShift: false,
-    weeklyOffDays: [0],
-    isFlexibleTiming: false,
-    requiredWorkMinutes: 480,
-  });
+  const [shiftForm, setShiftForm] = useState(emptyShiftForm());
 
   const [assignForm, setAssignForm] = useState({
     employeeId: '',
@@ -46,7 +76,7 @@ export default function DepartmentsShifts() {
     endDate: '',
   });
 
-  const canManage =
+  const canManageDepartments =
     isSuperAdmin ||
     user?.role === 'COMPANY_ADMIN' ||
     user?.role === 'ADMIN' ||
@@ -54,14 +84,29 @@ export default function DepartmentsShifts() {
     hasPermission(PERMISSIONS.DEPARTMENT.UPDATE) ||
     hasPermission(PERMISSIONS.DEPARTMENT.DELETE);
 
+  const canManageShifts =
+    isSuperAdmin ||
+    user?.role === 'COMPANY_ADMIN' ||
+    user?.role === 'ADMIN' ||
+    hasPermission(PERMISSIONS.CALENDAR.MANAGE);
+
+  const activeEmployees = employees.filter(isActiveEmployee);
+  const activeShifts = shifts.filter((shift) => shift.isActive !== false);
+  const visibleAssignments = assignments.filter((assignment) => {
+    if (assignmentFilter === 'ALL') return true;
+    return assignmentFilter === 'ACTIVE'
+      ? assignment.status === 'ACTIVE' && isActiveEmployee(assignment.employeeId)
+      : assignment.status !== 'ACTIVE' || !isActiveEmployee(assignment.employeeId);
+  });
+
   const fetchData = async () => {
     try {
       setLoading(true);
       const [deptRes, shiftRes, assignRes, empRes] = await Promise.allSettled([
         apiClient.get('/departments?includeInactive=true'),
-        apiClient.get('/shifts/templates'),
-        apiClient.get('/shifts/assignments'),
-        apiClient.get('/employees?limit=200'),
+        apiClient.get('/shifts/templates?includeInactive=true'),
+        apiClient.get('/shifts/assignments?status=ALL'),
+        fetchAllEmployees(),
       ]);
 
       if (deptRes.status === 'fulfilled') {
@@ -79,9 +124,7 @@ export default function DepartmentsShifts() {
         setAssignments(list);
       }
       if (empRes.status === 'fulfilled') {
-        const raw = empRes.value.data?.data || empRes.value.data || [];
-        const list = raw.employees || (Array.isArray(raw) ? raw : []);
-        setEmployees(list);
+        setEmployees(empRes.value || []);
       }
     } catch (err) {
       console.error('Failed to load roster data:', err);
@@ -203,16 +246,8 @@ export default function DepartmentsShifts() {
       await apiClient.post('/shifts/templates', payload);
       setFeedback({ text: 'Shift template configured successfully.', ok: true });
       setIsShiftModalOpen(false);
-      setShiftForm({
-        name: '',
-        startTime: '09:00',
-        endTime: '18:00',
-        gracePeriodOverride: 15,
-        isNightShift: false,
-        weeklyOffDays: [0],
-        isFlexibleTiming: false,
-        requiredWorkMinutes: 480,
-      });
+      setEditingShift(null);
+      setShiftForm(emptyShiftForm());
       fetchData();
     } catch (err) {
       setFeedback({
@@ -222,6 +257,131 @@ export default function DepartmentsShifts() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSaveShift = async (e) => {
+    if (!editingShift) return handleCreateShift(e);
+    e.preventDefault();
+    try {
+      setSubmitting(true);
+      setFeedback(null);
+      await apiClient.patch(`/shifts/templates/${editingShift._id}`, {
+        name: shiftForm.name.trim(),
+        startTime: shiftForm.startTime,
+        endTime: shiftForm.endTime,
+        gracePeriodOverride: Number(shiftForm.gracePeriodOverride) || 0,
+        isNightShift: Boolean(shiftForm.isNightShift),
+        weeklyOffDays: shiftForm.weeklyOffDays,
+        isFlexibleTiming: Boolean(shiftForm.isFlexibleTiming),
+        requiredWorkMinutes: Number(shiftForm.requiredWorkMinutes) || 480,
+      });
+      setFeedback({ text: 'Shift template updated successfully.', ok: true });
+      setIsShiftModalOpen(false);
+      setEditingShift(null);
+      setShiftForm(emptyShiftForm());
+      fetchData();
+    } catch (err) {
+      setFeedback({
+        text: err.response?.data?.message || 'Failed to update shift template.',
+        ok: false,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openCreateShift = () => {
+    setEditingShift(null);
+    setShiftForm(emptyShiftForm());
+    setIsShiftModalOpen(true);
+  };
+
+  const openEditShift = (shift) => {
+    setEditingShift(shift);
+    setShiftForm({
+      name: shift.name || '',
+      startTime: shift.startTime || '09:00',
+      endTime: shift.endTime || '18:00',
+      gracePeriodOverride: shift.gracePeriodOverride ?? 15,
+      isNightShift: Boolean(shift.isNightShift),
+      weeklyOffDays: Array.isArray(shift.weeklyOffDays) ? shift.weeklyOffDays : [0],
+      isFlexibleTiming: Boolean(shift.isFlexibleTiming),
+      requiredWorkMinutes: shift.requiredWorkMinutes || 480,
+    });
+    setIsShiftModalOpen(true);
+  };
+
+  const handleDeactivateShift = async (shift) => {
+    if (!window.confirm(`Deactivate ${shift.name}? Existing history stays available, and new assignments will stop using it.`)) return;
+    try {
+      setSubmitting(true);
+      setFeedback(null);
+      await apiClient.patch(`/shifts/templates/${shift._id}`, { isActive: false });
+      setFeedback({ text: `${shift.name} was deactivated.`, ok: true });
+      fetchData();
+    } catch (err) {
+      setFeedback({
+        text: err.response?.data?.message || 'Failed to deactivate shift template.',
+        ok: false,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUpdateAssignment = async (e) => {
+    e.preventDefault();
+    if (!editingAssignment) return;
+    try {
+      setSubmitting(true);
+      setFeedback(null);
+      await apiClient.patch(`/shifts/assignments/${editingAssignment._id}`, {
+        inchargeId: assignForm.inchargeId || null,
+        endDate: assignForm.endDate || null,
+      });
+      setFeedback({ text: 'Shift assignment updated.', ok: true });
+      setEditingAssignment(null);
+      fetchData();
+    } catch (err) {
+      setFeedback({
+        text: err.response?.data?.message || 'Failed to update assignment.',
+        ok: false,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCloseAssignment = async (assignment) => {
+    if (!window.confirm('End this shift assignment today?')) return;
+    try {
+      setSubmitting(true);
+      setFeedback(null);
+      await apiClient.patch(`/shifts/assignments/${assignment._id}`, {
+        endDate: localTodayIso(),
+        status: 'COMPLETED',
+      });
+      setFeedback({ text: 'Shift assignment closed.', ok: true });
+      fetchData();
+    } catch (err) {
+      setFeedback({
+        text: err.response?.data?.message || 'Failed to close assignment.',
+        ok: false,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openEditAssignment = (assignment) => {
+    setEditingAssignment(assignment);
+    setAssignForm({
+      employeeId: assignment.employeeId?._id || assignment.employeeId || '',
+      shiftTemplateId: assignment.shiftTemplateId?._id || assignment.shiftTemplateId || '',
+      inchargeId: assignment.inchargeId?._id || assignment.inchargeId || '',
+      startDate: isoDate(assignment.startDate) || localTodayIso(),
+      endDate: isoDate(assignment.endDate),
+    });
   };
 
   const handleAssignShift = async (e) => {
@@ -276,8 +436,9 @@ export default function DepartmentsShifts() {
           </p>
         </div>
 
-        {canManage && (
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
+            {canManageShifts && (
+              <>
             <button
               onClick={() => setIsAssignModalOpen(true)}
               className="px-3.5 py-1.5 bg-[#1570EF] hover:bg-[#1570EF] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
@@ -285,19 +446,22 @@ export default function DepartmentsShifts() {
               + ASSIGN SHIFT & INCHARGE
             </button>
             <button
-              onClick={() => setIsShiftModalOpen(true)}
+              onClick={openCreateShift}
               className="px-3.5 py-1.5 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
             >
               + CONFIGURE SHIFT
             </button>
+              </>
+            )}
+            {canManageDepartments && (
             <button
               onClick={openCreateDepartment}
               className="px-3.5 py-1.5 bg-[#F8FAFC] hover:bg-[#EFF4FF] border border-[#E4E7EC] text-[#1570EF] text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
             >
               + NEW DEPARTMENT
             </button>
+            )}
           </div>
-        )}
       </div>
 
       {/* Feedback Banner */}
@@ -322,7 +486,7 @@ export default function DepartmentsShifts() {
               : 'border-transparent text-[#475467] hover:text-[#101828]'
           }`}
         >
-          ACTIVE ROSTER & INCHARGES ({assignments.length})
+          ACTIVE ROSTER & INCHARGES ({visibleAssignments.length})
         </button>
         <button
           onClick={() => setActiveTab('PLANNER')}
@@ -361,6 +525,24 @@ export default function DepartmentsShifts() {
       {/* Tab 1: Live Shift Assignments & Incharges */}
       {activeTab === 'ROSTER' && (
         <div className="bg-white border border-[#E4E7EC] rounded-lg overflow-hidden shadow-2xs">
+          <div className="flex items-center justify-end gap-1 border-b border-[#E4E7EC] bg-[#F8FAFC] p-3">
+            {[
+              ['ACTIVE', 'Active'],
+              ['HISTORY', 'History'],
+              ['ALL', 'All'],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setAssignmentFilter(value)}
+                className={`px-3 py-1.5 text-[10px] font-mono font-bold uppercase ${
+                  assignmentFilter === value ? 'bg-[#101828] text-white' : 'text-[#475467]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[10px] font-mono uppercase tracking-wider text-[#475467]">
@@ -369,23 +551,24 @@ export default function DepartmentsShifts() {
                 <th className="py-3 px-4">Designated Shift Incharge</th>
                 <th className="py-3 px-4">Effective Timeline</th>
                 <th className="py-3 px-4 text-right">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7] text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center font-mono text-xs text-[#475467]">
+                  <td colSpan={6} className="py-8 text-center font-mono text-xs text-[#475467]">
                     Loading shift roster assignments...
                   </td>
                 </tr>
-              ) : assignments.length === 0 ? (
+              ) : visibleAssignments.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center font-mono text-xs text-[#475467]">
+                  <td colSpan={6} className="py-8 text-center font-mono text-xs text-[#475467]">
                     No shift allocations recorded. Click "+ ASSIGN SHIFT & INCHARGE" to allocate personnel.
                   </td>
                 </tr>
               ) : (
-                assignments.map((item) => {
+                visibleAssignments.map((item) => {
                   const emp = item.employeeId;
                   const shift = item.shiftTemplateId;
                   const incharge = item.inchargeId;
@@ -416,13 +599,13 @@ export default function DepartmentsShifts() {
                       <td className="py-3.5 px-4">
                         {incharge ? (
                           <div className="flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#1570EF]"></span>
+                            <span className={`w-1.5 h-1.5 rounded-full ${isActiveEmployee(incharge) ? 'bg-[#1570EF]' : 'bg-[#EE0000]'}`}></span>
                             <div>
                               <div className="font-bold text-xs text-[#101828]">
                                 {incharge.firstName} {incharge.lastName}
                               </div>
                               <div className="text-[9px] font-mono text-[#1570EF]">
-                                {incharge.designation || 'Supervisor'}
+                                {isActiveEmployee(incharge) ? (incharge.designation || 'Supervisor') : 'Incharge left — reassign'}
                               </div>
                             </div>
                           </div>
@@ -435,9 +618,9 @@ export default function DepartmentsShifts() {
 
                       {/* Timeline */}
                       <td className="py-3.5 px-4 font-mono text-[11px] text-[#475467]">
-                        <div>From: {new Date(item.startDate).toLocaleDateString()}</div>
+                        <div>From: {isoDate(item.startDate) || '—'}</div>
                         <div className="text-[10px] text-[#667085]">
-                          {item.endDate ? `To: ${new Date(item.endDate).toLocaleDateString()}` : 'Continuous Schedule'}
+                          {item.endDate ? `To: ${isoDate(item.endDate)}` : 'Continuous Schedule'}
                         </div>
                       </td>
 
@@ -450,6 +633,18 @@ export default function DepartmentsShifts() {
                         }`}>
                           {item.status || 'ACTIVE'}
                         </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        {canManageShifts && item.status === 'ACTIVE' && (
+                          <div className="flex justify-end gap-2">
+                            <button type="button" onClick={() => openEditAssignment(item)} className="text-[10px] font-mono font-bold text-[#1570EF] hover:underline">
+                              EDIT
+                            </button>
+                            <button type="button" onClick={() => handleCloseAssignment(item)} className="text-[10px] font-mono font-bold text-[#EE0000] hover:underline">
+                              END
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -471,6 +666,7 @@ export default function DepartmentsShifts() {
                 <th className="py-3 px-4">Grace Override</th>
                 <th className="py-3 px-4">Type</th>
                 <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7] text-xs">
@@ -501,6 +697,20 @@ export default function DepartmentsShifts() {
                     <span className="inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold bg-[#EFF4FF] text-[#1570EF] border border-[#EFF4FF]">
                       {s.isActive ? 'ACTIVE' : 'INACTIVE'}
                     </span>
+                  </td>
+                  <td className="py-3.5 px-4 text-right">
+                    {canManageShifts && (
+                      <div className="flex justify-end gap-2">
+                        <button type="button" onClick={() => openEditShift(s)} className="text-[10px] font-mono font-bold text-[#1570EF] hover:underline">
+                          EDIT
+                        </button>
+                        {s.isActive !== false && (
+                          <button type="button" onClick={() => handleDeactivateShift(s)} className="text-[10px] font-mono font-bold text-[#EE0000] hover:underline">
+                            DEACTIVATE
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -573,6 +783,7 @@ export default function DepartmentsShifts() {
                   </td>
                   <td className="py-3.5 px-4 text-right">
                     <div className="flex justify-end gap-2">
+                      {canManageDepartments && (
                       <button
                         type="button"
                         onClick={() => openEditDepartment(dept)}
@@ -580,7 +791,8 @@ export default function DepartmentsShifts() {
                       >
                         EDIT
                       </button>
-                      {dept.isActive !== false && (
+                      )}
+                      {canManageDepartments && dept.isActive !== false && (
                         <button
                           type="button"
                           onClick={() => handleDeactivateDepartment(dept)}
@@ -629,7 +841,7 @@ export default function DepartmentsShifts() {
                   className="w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-sans text-xs"
                 >
                   <option value="">Select Employee...</option>
-                  {employees.map((emp) => (
+                  {activeEmployees.map((emp) => (
                     <option key={emp._id} value={emp._id}>
                       {emp.firstName} {emp.lastName} ({emp.designation || 'Staff'} - {emp.employeeId || emp.employeeCode})
                     </option>
@@ -649,7 +861,7 @@ export default function DepartmentsShifts() {
                   className="w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-sans text-xs"
                 >
                   <option value="">Select Shift Schedule...</option>
-                  {shifts.map((s) => (
+                  {activeShifts.map((s) => (
                     <option key={s._id} value={s._id}>
                       {s.name} ({s.startTime} - {s.endTime})
                     </option>
@@ -668,7 +880,7 @@ export default function DepartmentsShifts() {
                   className="w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-sans text-xs"
                 >
                   <option value="">Direct Admin Oversight (No Incharge)</option>
-                  {employees.map((emp) => (
+                  {activeEmployees.map((emp) => (
                     <option key={emp._id} value={emp._id}>
                       {emp.firstName} {emp.lastName} — {emp.designation || 'Supervisor'}
                     </option>
@@ -728,116 +940,62 @@ export default function DepartmentsShifts() {
         </div>
       )}
 
-      {/* Modal 2: Create Shift Template */}
-      {isShiftModalOpen && typeof window === 'undefined' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white border border-[#E4E7EC] rounded-lg shadow-xl w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#E4E7EC] flex justify-between items-center bg-[#F8FAFC]">
-              <h2 className="text-sm font-bold text-[#101828]">Configure Shift Template</h2>
-              <button
-                onClick={() => setIsShiftModalOpen(false)}
-                className="text-[#475467] hover:text-[#101828] text-lg font-mono leading-none cursor-pointer"
-              >
-                &times;
-              </button>
-            </div>
-            <form onSubmit={handleCreateShift} className="p-5 space-y-4 text-xs">
-              <div>
-                <label className="block text-[10px] font-mono uppercase text-[#475467] font-semibold mb-1">
-                  Shift Template Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={shiftForm.name}
-                  onChange={(e) => setShiftForm({ ...shiftForm, name: e.target.value })}
-                  placeholder="e.g. Night Operation Shift"
-                  className="w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-sans"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[10px] font-mono uppercase text-[#475467] font-semibold mb-1">
-                    Start Time *
-                  </label>
-                  <input
-                    type="time"
-                    required
-                    value={shiftForm.startTime}
-                    onChange={(e) => setShiftForm({ ...shiftForm, startTime: e.target.value })}
-                    className="w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-mono uppercase text-[#475467] font-semibold mb-1">
-                    End Time *
-                  </label>
-                  <input
-                    type="time"
-                    required
-                    value={shiftForm.endTime}
-                    onChange={(e) => setShiftForm({ ...shiftForm, endTime: e.target.value })}
-                    className="w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 items-center">
-                <div>
-                  <label className="block text-[10px] font-mono uppercase text-[#475467] font-semibold mb-1">
-                    Grace Override (Mins)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={shiftForm.gracePeriodOverride}
-                    onChange={(e) => setShiftForm({ ...shiftForm, gracePeriodOverride: e.target.value })}
-                    className="w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-mono"
-                  />
-                </div>
-                <div className="pt-4">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={shiftForm.isNightShift}
-                      onChange={(e) => setShiftForm({ ...shiftForm, isNightShift: e.target.checked })}
-                      className="rounded border-[#E4E7EC] text-[#1570EF] focus:ring-0"
-                    />
-                    <span className="text-[11px] font-mono text-[#101828] font-semibold">Overnight Shift</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-[#E4E7EC] flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsShiftModalOpen(false)}
-                  className="px-4 py-2 bg-white border border-[#E4E7EC] hover:bg-[#F8FAFC] text-xs font-mono rounded cursor-pointer"
-                >
-                  CANCEL
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded cursor-pointer disabled:opacity-50"
-                >
-                  {submitting ? 'SAVING...' : 'SAVE SHIFT TEMPLATE'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
       <ShiftFormModal
         isOpen={isShiftModalOpen}
         form={shiftForm}
         onChange={setShiftForm}
-        onClose={() => setIsShiftModalOpen(false)}
-        onSubmit={handleCreateShift}
+        onClose={() => {
+          setIsShiftModalOpen(false);
+          setEditingShift(null);
+          setShiftForm(emptyShiftForm());
+        }}
+        onSubmit={handleSaveShift}
         submitting={submitting}
+        title={editingShift ? 'Edit Shift Template' : 'Configure Shift Template'}
+        submitLabel={editingShift ? 'SAVE CHANGES' : 'SAVE SHIFT TEMPLATE'}
       />
+
+      {editingAssignment && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <form onSubmit={handleUpdateAssignment} className="w-full max-w-md space-y-4 rounded-lg border border-[#E4E7EC] bg-white p-5 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#101828]">Update Shift Incharge</h2>
+              <button type="button" onClick={() => setEditingAssignment(null)} className="text-lg text-[#475467]">&times;</button>
+            </div>
+            <label className="block text-[10px] font-mono uppercase text-[#475467] font-semibold">
+              Designated Shift Incharge
+              <select
+                value={assignForm.inchargeId}
+                onChange={(e) => setAssignForm({ ...assignForm, inchargeId: e.target.value })}
+                className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs"
+              >
+                <option value="">Direct Admin Oversight (No Incharge)</option>
+                {activeEmployees.map((emp) => (
+                  <option key={emp._id} value={emp._id}>
+                    {emp.firstName} {emp.lastName} — {emp.designation || 'Supervisor'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-[10px] font-mono uppercase text-[#475467] font-semibold">
+              End Date
+              <input
+                type="date"
+                min={assignForm.startDate}
+                value={assignForm.endDate}
+                onChange={(e) => setAssignForm({ ...assignForm, endDate: e.target.value })}
+                className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 font-mono text-xs"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setEditingAssignment(null)} className="rounded border border-[#E4E7EC] px-4 py-2 text-xs">CANCEL</button>
+              <button type="submit" disabled={submitting} className="rounded bg-[#1570EF] px-4 py-2 font-mono text-xs font-bold text-white disabled:opacity-50">
+                {submitting ? 'SAVING...' : 'SAVE ASSIGNMENT'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Modal 3: Create Department */}
       {isDeptModalOpen && (
@@ -894,7 +1052,7 @@ export default function DepartmentsShifts() {
                   className="w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-sans text-xs"
                 >
                   <option value="">No head assigned</option>
-                  {employees.map((employee) => (
+                  {activeEmployees.map((employee) => (
                     <option key={employee._id} value={employee._id}>
                       {employee.firstName} {employee.lastName} ({employee.designation || 'Employee'})
                     </option>

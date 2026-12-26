@@ -7,6 +7,7 @@ import {
   getShiftTemplates,
   updateShiftTemplate,
   assignShift,
+  updateShiftAssignment,
   getShiftAssignments,
   getRoster,
   bulkAssignRoster,
@@ -32,6 +33,8 @@ router.route('/templates/:id')
 router.route('/assignments')
   .post(requirePermission('calendar.manage'), assignShift)
   .get(getShiftAssignments);
+
+router.patch('/assignments/:id', requirePermission('calendar.manage'), updateShiftAssignment);
 
 router.get('/roster', getRoster);
 router.post('/roster/bulk-assign', bulkAssignRoster);
