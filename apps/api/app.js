@@ -7,6 +7,7 @@ import { swaggerSpec } from './src/config/swagger.js';
 import { enforceReadOnlyImpersonation } from './src/middlewares/readOnly.middleware.js';
 import { errorHandler } from './src/middlewares/error.middleware.js';
 import { getHealth } from './src/controllers/health.controller.js';
+import brandingRouter from './src/routes/branding.routes.js';
 
 // Routers Import
 import authRouter from './src/routes/auth.routes.js';
@@ -51,6 +52,7 @@ import promotionRouter from './src/routes/promotion.routes.js';
 import monthlyTelemetryRouter from './src/routes/monthlyTelemetry.routes.js';
 
 const app = express();
+app.set('trust proxy', 1);
 
 const allowedOrigins = [
   'http://localhost:5173',
@@ -68,7 +70,7 @@ const corsOptions = {
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-tenant-id'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-tenant-id', 'x-impersonated-company-id', 'x-opsdeck-client'],
 };
 
 // 1. CORS MIDDLEWARE SABSE PEHLE HONA CHAHIYE:
@@ -113,6 +115,7 @@ if (process.env.NODE_ENV !== 'production') {
 }
 
 // Auth & Super Admin routes
+app.use('/api/v1/branding', brandingRouter);
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/super-admin', superAdminRouter);
 app.use('/api/v1/super-admin/advanced', superAdminAdvancedRouter);

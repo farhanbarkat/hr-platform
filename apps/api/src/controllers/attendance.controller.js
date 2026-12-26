@@ -30,6 +30,12 @@ import { guardEmployeeCanPunch } from '../services/employmentGate.service.js';
 import { assertNotOnFullDayLeave } from '../services/leaveAttendance.service.js';
 import { isHrOrAdmin, resolveActorEmployee, coveredEmployeeIds } from '../services/teamScope.service.js';
 
+const punchCoordinate = (primary, alias) => {
+  if (primary !== undefined && primary !== null && primary !== '') return primary;
+  if (alias !== undefined && alias !== null && alias !== '') return alias;
+  return undefined;
+};
+
 const resolvePunchLocation = ({ employee, company, lat, lng, requireGps }) => {
   const remoteAllowed = isRemoteAttendanceCurrentlyAllowed(employee);
   let locationData = { latitude: null, longitude: null, distanceMeters: null };
@@ -167,13 +173,15 @@ export const checkIn = asyncHandler(async (req, res) => {
   const employee = await resolveEmployee(req, companyId);
   // Live punches use the server clock so a client cannot backfill a forgotten day.
   const checkInTime = new Date();
-  const checkInMethod = req.body.checkInMethod || (req.body.lat !== undefined ? 'GPS' : 'MANUAL');
-  const requireGps = checkInMethod === 'GPS' || req.body.lat !== undefined;
+  const lat = punchCoordinate(req.body.lat, req.body.latitude);
+  const lng = punchCoordinate(req.body.lng, req.body.longitude);
+  const checkInMethod = req.body.checkInMethod || (lat !== undefined ? 'GPS' : 'MANUAL');
+  const requireGps = checkInMethod === 'GPS' || lat !== undefined;
   const { locationData, locationMode } = resolvePunchLocation({
     employee,
     company,
-    lat: req.body.lat,
-    lng: req.body.lng,
+    lat,
+    lng,
     requireGps,
   });
 
@@ -271,13 +279,15 @@ export const checkOut = asyncHandler(async (req, res) => {
 
   const employee = await resolveEmployee(req, companyId);
   const checkOutTime = new Date();
-  const checkOutMethod = req.body.checkOutMethod || (req.body.lat !== undefined ? 'GPS' : 'MANUAL');
-  const requireGps = checkOutMethod === 'GPS' || req.body.lat !== undefined;
+  const lat = punchCoordinate(req.body.lat, req.body.latitude);
+  const lng = punchCoordinate(req.body.lng, req.body.longitude);
+  const checkOutMethod = req.body.checkOutMethod || (lat !== undefined ? 'GPS' : 'MANUAL');
+  const requireGps = checkOutMethod === 'GPS' || lat !== undefined;
   const { locationData, locationMode } = resolvePunchLocation({
     employee,
     company,
-    lat: req.body.lat,
-    lng: req.body.lng,
+    lat,
+    lng,
     requireGps,
   });
 

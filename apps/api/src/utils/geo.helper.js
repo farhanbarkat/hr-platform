@@ -64,8 +64,8 @@ export const validateGeofence = (userLat, userLng, company, employee = null) => 
   }
 
   const worksite = resolveWorksite(company, employee);
-  const officeLat = Number(worksite.latitude);
-  const officeLng = Number(worksite.longitude);
+  const officeLat = worksite.latitude == null || worksite.latitude === '' ? NaN : Number(worksite.latitude);
+  const officeLng = worksite.longitude == null || worksite.longitude === '' ? NaN : Number(worksite.longitude);
   if (!Number.isFinite(officeLat) || !Number.isFinite(officeLng)) {
     return {
       isValid: false,

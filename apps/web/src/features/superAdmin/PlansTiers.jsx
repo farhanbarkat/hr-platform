@@ -2,19 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import {
   CUSTOM_PRICE_PER_EMPLOYEE_PKR,
+  formatModuleList,
   getPlanDiscount,
+  getPlanLabel,
   getPlanPricePerEmployee,
   MODULE_CATALOG,
   MODULE_KEYS,
   PLAN_CONFIG,
+  PLAN_LABELS,
 } from '../../constants/modules.js';
-
-const PLAN_LABELS = {
-  STARTER: 'Starter',
-  BUSINESS_PRO: 'Business Pro',
-  ENTERPRISE: 'Enterprise',
-  CUSTOM: 'Custom (100+)',
-};
 
 const MODULE_META = Object.fromEntries(MODULE_CATALOG.map((module) => [module.key, module]));
 
@@ -281,7 +277,7 @@ export default function PlansTiers() {
                     </span>
                   )}
                   {request.requestedModules?.length > 0 && (
-                    <div className="mt-1 text-[10px] text-[#475467]">{request.requestedModules.join(', ')}</div>
+                    <div className="mt-1 text-[10px] text-[#475467]">{formatModuleList(request.requestedModules).join(', ')}</div>
                   )}
                   {request.note && <div className="mt-1 text-[10px] text-[#475467]">{request.note}</div>}
                 </div>
@@ -415,6 +411,7 @@ export default function PlansTiers() {
               <tr className="border-b border-[#E4E7EC] text-[10px] font-mono uppercase text-[#475467]">
                 <th className="px-3 py-2.5">Company</th>
                 <th className="px-4 py-2.5">Assigned Plan</th>
+                <th className="px-4 py-2.5">Modules</th>
                 <th className="px-4 py-2.5">Employee Seats</th>
                 <th className="px-4 py-2.5">Monthly Rate</th>
                 <th className="px-3 py-2.5 text-right">Actions</th>
@@ -422,9 +419,9 @@ export default function PlansTiers() {
             </thead>
             <tbody className="divide-y divide-[#F2F4F7] text-xs">
               {loading ? (
-                <tr><td colSpan="5" className="py-8 text-center text-[#475467]">Loading plan catalog and tenants...</td></tr>
+                <tr><td colSpan="6" className="py-8 text-center text-[#475467]">Loading plan catalog and tenants...</td></tr>
               ) : filteredAssignments.length === 0 ? (
-                <tr><td colSpan="5" className="py-8 text-center text-[#475467]">No tenant assignments found.</td></tr>
+                <tr><td colSpan="6" className="py-8 text-center text-[#475467]">No tenant assignments found.</td></tr>
               ) : filteredAssignments.map((tenant) => (
                 <tr key={tenant.id} className="hover:bg-[#F8FAFC]/80">
                   <td className="px-3 py-3.5">
@@ -433,9 +430,17 @@ export default function PlansTiers() {
                   </td>
                   <td className="px-4 py-3.5">
                     <span className="rounded border border-[#EFF4FF] bg-[#EFF4FF] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1570EF]">
-                      {PLAN_LABELS[tenant.subscriptionPlan] || tenant.subscriptionPlan}
+                      {getPlanLabel(tenant.subscriptionPlan)}
                     </span>
                     <div className="mt-1 text-[10px] text-[#475467]">{tenant.subscriptionStatus}</div>
+                  </td>
+                  <td className="min-w-[180px] px-4 py-3.5">
+                    <div className="text-[11px] font-bold text-[#101828]">
+                      {tenant.enabledModules.length} / {MODULE_KEYS.length} on
+                    </div>
+                    <div className="mt-1 text-[10px] text-[#475467]">
+                      {formatModuleList(tenant.enabledModules).join(', ')}
+                    </div>
                   </td>
                   <td className="min-w-[200px] px-4 py-3.5">
                     <div className="mb-1 flex justify-between font-mono text-[11px]">
@@ -565,14 +570,15 @@ export default function PlansTiers() {
                       </span>
                       <input
                         type="checkbox"
-                        checked={drawerForm.enabledModules.includes(module)}
+                        checked={module === 'CORE_HR' || drawerForm.enabledModules.includes(module)}
+                        disabled={module === 'CORE_HR'}
                         onChange={(event) => setDrawerForm((current) => ({
                           ...current,
                           subscriptionPlan: 'CUSTOM',
                           monthlyPricePkr: current.maxEmployees * CUSTOM_PRICE_PER_EMPLOYEE_PKR,
                           enabledModules: event.target.checked
-                            ? [...new Set([...current.enabledModules, module])]
-                            : current.enabledModules.filter((item) => item !== module),
+                            ? [...new Set([...current.enabledModules, module, 'CORE_HR'])]
+                            : current.enabledModules.filter((item) => item !== module && item !== 'CORE_HR').concat('CORE_HR'),
                         }))}
                         className="mt-0.5 accent-[#1570EF]"
                       />

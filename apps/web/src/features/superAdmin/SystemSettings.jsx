@@ -1,5 +1,39 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import { MODULE_CATALOG, PRODUCT_FEATURES } from '../../constants/modules.js';
+
+const ALL_PAID_PLANS = { starter: true, pro: true, enterprise: true };
+const LEGACY_MATRIX_IDS = new Set([
+  'mod_attendance_gps',
+  'mod_leave_complex',
+  'mod_sched_swap',
+  'mod_payroll_loans',
+  'mod_docs_letterhead',
+  'mod_finance_multicurrency',
+  'mod_tax_fbr_pk',
+  'mod_integration_api',
+]);
+
+const DEFAULT_MATRIX_FEATURES = [
+  ...MODULE_CATALOG.map((module) => ({
+    id: `mod_${module.key.toLowerCase()}`,
+    name: module.name,
+    description: module.blurb,
+    ...ALL_PAID_PLANS,
+  })),
+  ...PRODUCT_FEATURES.map((feature) => ({
+    id: `feat_${feature.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+    name: feature.name,
+    description: feature.blurb,
+    ...ALL_PAID_PLANS,
+  })),
+];
+
+const resolveMatrixFeatures = (loaded) => {
+  if (!Array.isArray(loaded) || loaded.length === 0) return DEFAULT_MATRIX_FEATURES;
+  const looksLegacy = loaded.some((item) => LEGACY_MATRIX_IDS.has(item?.id));
+  return looksLegacy ? DEFAULT_MATRIX_FEATURES : loaded;
+};
 
 export default function SystemSettings() {
   const [activeTab, setActiveTab] = useState('operational'); // 'operational' | 'matrix' | 'regional'
@@ -12,7 +46,7 @@ export default function SystemSettings() {
   // 1. Tab 1: Operational States Data
   const [systemStates, setSystemStates] = useState({
     globalMaintenance: false,
-    maintenanceNotice: 'Legacy Ledger platform is undergoing essential database schema upgrades.',
+    maintenanceNotice: 'OpsDeck is undergoing scheduled maintenance. Please try again shortly.',
     selfServiceRegistration: true,
     defaultTrialDays: 14,
     defaultTier: 'Starter Tier',
@@ -27,18 +61,9 @@ export default function SystemSettings() {
   // 2. Tab 2: Tier Feature Matrix (8 Core Modules as in Image 2)
   const [moduleFilter, setModuleFilter] = useState('');
   const [showAddFlagModal, setShowAddFlagModal] = useState(false);
-  const [newFlagForm, setNewFlagForm] = useState({ id: '', name: '', starter: false, pro: true, enterprise: true });
+  const [newFlagForm, setNewFlagForm] = useState({ id: '', name: '', starter: true, pro: true, enterprise: true });
 
-  const [matrixFeatures, setMatrixFeatures] = useState([
-    { id: 'mod_attendance_gps', name: 'GPS Geofenced Check-In', description: 'Require GPS at punch-in within defined work-site boundaries.', starter: true, pro: true, enterprise: true },
-    { id: 'mod_leave_complex', name: 'Multi-Stage Leave Approvals', description: 'Route leave through manager and HR approval steps.', starter: false, pro: true, enterprise: true },
-    { id: 'mod_sched_swap', name: 'Shift Swap Scheduling', description: 'Let staff request and approve shift swaps.', starter: false, pro: true, enterprise: true },
-    { id: 'mod_payroll_loans', name: 'Employee Salary Loans', description: 'Offer salary advance and loan deductions in payroll.', starter: false, pro: false, enterprise: true },
-    { id: 'mod_docs_letterhead', name: 'Custom Letterhead & PDF Signer', description: 'Generate HR letters on branded letterhead.', starter: false, pro: true, enterprise: true },
-    { id: 'mod_finance_multicurrency', name: 'Multi-Currency Subledger', description: 'Track expenses and payroll in multiple currencies.', starter: false, pro: false, enterprise: true },
-    { id: 'mod_tax_fbr_pk', name: 'Automated FBR Tax Engine', description: 'Apply Pakistan income tax slabs on payroll.', starter: true, pro: true, enterprise: true },
-    { id: 'mod_integration_api', name: 'REST API & Webhook Outlets', description: 'Integrate external systems via API and webhooks.', starter: false, pro: true, enterprise: true },
-  ]);
+  const [matrixFeatures, setMatrixFeatures] = useState(DEFAULT_MATRIX_FEATURES);
 
   // 3. Tab 3: Regional Presets, Tax Regimes & Thresholds (Image 3)
   const [regionalPresets, setRegionalPresets] = useState({
@@ -72,8 +97,8 @@ export default function SystemSettings() {
 
           if (map.systemStates) setSystemStates(map.systemStates);
           if (Array.isArray(map.matrixFeatures) && map.matrixFeatures.length > 0) {
-            loadedMatrix = map.matrixFeatures;
-            setMatrixFeatures(map.matrixFeatures);
+            loadedMatrix = resolveMatrixFeatures(map.matrixFeatures);
+            setMatrixFeatures(loadedMatrix);
           }
           if (map.regionalPresets) setRegionalPresets(map.regionalPresets);
         }
@@ -141,7 +166,7 @@ export default function SystemSettings() {
     const id = newFlagForm.id.trim() || `mod_${newFlagForm.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
     setMatrixFeatures((prev) => [...prev, { ...newFlagForm, id }]);
     setShowAddFlagModal(false);
-    setNewFlagForm({ id: '', name: '', starter: false, pro: true, enterprise: true });
+    setNewFlagForm({ id: '', name: '', starter: true, pro: true, enterprise: true });
     setHasUnsavedChanges(true);
   };
 
@@ -159,8 +184,8 @@ export default function SystemSettings() {
 
       const saveRes = await apiClient.post('/super-admin/advanced/settings', { settings: itemsToUpdate });
       const regionalApply = saveRes.data?.data?.regionalApply;
-      const regionalNote = regionalApply
-        ? ` Regional presets applied to ${regionalApply.modified || 0} companies.`
+      const regionalNote = regionalApply?.skipped
+        ? ' Regional presets saved as defaults for new companies only.'
         : '';
 
       setHasUnsavedChanges(false);
@@ -210,7 +235,7 @@ export default function SystemSettings() {
             Global Platform Configuration & Flags
           </h1>
           <p className="text-xs text-[#475467] mt-0.5 max-w-2xl leading-relaxed">
-            Manage platform operational modes, tier entitlement matrices, and system-wide regional defaults. Changes applied here affect all sub-tenants globally.
+            Manage platform operational modes, tier entitlement matrices, and regional defaults for newly created companies. Existing tenants keep their own currency and timezone.
           </p>
         </div>
 
@@ -385,7 +410,7 @@ export default function SystemSettings() {
                 <span>Latency: 28ms</span>
               </div>
               <p className="text-[10px] leading-tight">
-                99.98% uptime recorded in the trailing 30-day epoch.
+                Health figures on this page are operational settings, not a measured uptime SLA.
               </p>
             </div>
           </div>
@@ -424,7 +449,7 @@ export default function SystemSettings() {
                     <span className="text-xs font-sans text-[#475467] font-normal">Tenants</span>
                   </div>
                   <div className="text-[10.5px] text-[#475467] flex items-center gap-1">
-                    <span className="text-[#1570EF]">✓</span> Basic Payroll & Check-In
+                    <span className="text-[#1570EF]">✓</span> Full module set
                   </div>
                 </div>
 
@@ -441,7 +466,7 @@ export default function SystemSettings() {
                     <span className="text-xs font-sans text-[#475467] font-normal">Tenants</span>
                   </div>
                   <div className="text-[10.5px] text-[#475467] flex items-center gap-1">
-                    <span className="text-[#1570EF]">⚙</span> Shift Swapping & Approvals
+                    <span className="text-[#1570EF]">⚙</span> Full module set
                   </div>
                 </div>
 
@@ -456,7 +481,7 @@ export default function SystemSettings() {
                     <span className="text-xs font-sans text-[#475467] font-normal">Tenants</span>
                   </div>
                   <div className="text-[10.5px] text-[#475467] flex items-center gap-1">
-                    <span>⚡</span> Full API & Dedicated DB
+                    <span>⚡</span> Full module set
                   </div>
                 </div>
               </div>
@@ -577,15 +602,15 @@ export default function SystemSettings() {
                   <th className="py-3 px-5 text-[#475467]">FEATURE / MODULE FLAG</th>
                   <th className="py-3 px-4 text-center w-36 text-[#475467]">
                     <div>STARTER</div>
-                    <div className="text-[8.5px] font-normal normal-case text-[#667085]">Baseline tenant</div>
+                    <div className="text-[8.5px] font-normal normal-case text-[#667085]">Full module set</div>
                   </th>
                   <th className="py-3 px-4 text-center w-40 bg-[#EFF4FF]/60 text-[#1570EF] border-x border-[#EFF4FF]">
                     <div>BUSINESS PRO</div>
-                    <div className="text-[8.5px] font-normal normal-case text-[#1570EF]/80">Medium enterprise</div>
+                    <div className="text-[8.5px] font-normal normal-case text-[#1570EF]/80">Full module set</div>
                   </th>
                   <th className="py-3 px-4 text-center w-36 text-[#1570EF]">
                     <div>ENTERPRISE</div>
-                    <div className="text-[8.5px] font-normal normal-case text-[#667085]">Unrestricted suite</div>
+                    <div className="text-[8.5px] font-normal normal-case text-[#667085]">Full module set</div>
                   </th>
                 </tr>
               </thead>
@@ -666,7 +691,7 @@ export default function SystemSettings() {
           {/* Table Footer Helper */}
           <div className="pt-3 border-t border-[#F2F4F7] flex items-center justify-between text-[11px] font-mono text-[#475467]">
             <span>Tip: Click on any icon cell to toggle feature entitlement per tier.</span>
-            <span>Total Flags Configured: {matrixFeatures.length} Core Modules</span>
+            <span>Total flags configured: {matrixFeatures.length}. Starter, Business Pro and Enterprise include the same product set.</span>
           </div>
         </div>
       )}
@@ -682,7 +707,7 @@ export default function SystemSettings() {
               <div>
                 <h2 className="text-sm font-bold text-[#101828]">Regional Presets, Tax Regimes & Thresholds</h2>
                 <p className="text-[11.5px] text-[#475467] mt-0.5">
-                  Control global baseline tax formulas, default currencies, work-week schedules, and hardware tolerance thresholds.
+                  These values are defaults for new companies. Saving them does not rewrite currency or timezone on existing tenants.
                 </p>
               </div>
 
@@ -917,20 +942,20 @@ export default function SystemSettings() {
               {/* Statutory Deductions Badges */}
               <div className="p-4 bg-[#F8FAFC] border border-[#E4E7EC] rounded space-y-2">
                 <span className="text-[10px] font-mono uppercase font-bold text-[#475467] block">
-                  STATUTORY DEDUCTIONS & LEVIES ACTIVE
+                  PAYROLL TOOLS ON EVERY PAID PLAN
                 </span>
                 <div className="flex flex-wrap gap-2 pt-1">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#EFF4FF] border border-[#EFF4FF] text-[#1570EF] text-[10.5px] font-mono font-bold">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#1570EF]" />
-                    EOBI (Pakistan)
+                    Company tax slabs
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#EFF4FF] border border-[#EFF4FF] text-[#1570EF] text-[10.5px] font-mono font-bold">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#1570EF]" />
-                    Social Security (PESSI/SESSI)
+                    Salary structures
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#EFF4FF] border border-[#EFF4FF] text-[#1570EF] text-[10.5px] font-mono font-bold">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#1570EF]" />
-                    WHT Sec 149
+                    Payslips
                   </span>
                 </div>
                 <p className="text-[10px] text-[#475467] pt-1">

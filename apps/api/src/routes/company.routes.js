@@ -7,6 +7,7 @@ import {
   getCompanySubscription,
   requestSubscriptionUpgrade,
   saveOnboardingStep,
+  createPlatformSupportTicket,
 } from '../controllers/company.controller.js';
 import {
   getSetupState,
@@ -27,7 +28,7 @@ import { requireRole } from '../middlewares/rbac.middleware.js';
 const router = Router();
 
 // Route to onboard new tenant (Super Admin only or initial setup)
-router.route('/').post(verifyJWT, requirePermission('company.create'), createCompany);
+router.route('/').post(verifyJWT, requireRole(['SUPER_ADMIN']), createCompany);
 
 // FIX 1: verifyJWT must run BEFORE tenantMiddleware so req.user is hydrated
 router.route('/me').get(verifyJWT, tenantMiddleware, requirePermission(PERMISSIONS.COMPANY.READ), getCurrentCompany);
@@ -42,6 +43,13 @@ router.post(
   tenantMiddleware,
   requireRole(['COMPANY_ADMIN', 'ADMIN']),
   requestSubscriptionUpgrade
+);
+router.post(
+  '/support-tickets',
+  verifyJWT,
+  tenantMiddleware,
+  requireRole(['COMPANY_ADMIN', 'ADMIN']),
+  createPlatformSupportTicket
 );
 router.patch(
   '/onboarding/step',

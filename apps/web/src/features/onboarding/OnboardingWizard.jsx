@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { apiClient } from '../../lib/apiClient.js';
+import { brandSrc } from '../../lib/brandSrc.js';
 import { fieldErrorsFrom } from './profileFormUtils.js';
+import WorksiteMapPicker from '../admin/WorksiteMapPicker.jsx';
 
 const STEPS = [
   { key: 'identity', title: 'Company identity & schedule', blurb: 'Logo, contact details, working days and office hours.' },
@@ -79,7 +81,8 @@ function ChipPicker({ presets, selected, onChange, placeholder, error }) {
 export default function OnboardingWizard() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { refreshUser, logout } = useAuth();
+  const { refreshUser, logout, user } = useAuth();
+  const companyId = user?.companyId || user?.company?._id;
 
   const [state, setState] = useState(null);
   const [step, setStep] = useState(1);
@@ -107,7 +110,16 @@ export default function OnboardingWizard() {
 
   const hydrate = (data, { jump = false } = {}) => {
     setState(data);
-    setIdentity({ ...data.identity, office: { ...data.identity.office } });
+    setIdentity({
+      ...data.identity,
+      office: { ...data.identity.office },
+      holidays: Array.isArray(data.identity.holidays) ? data.identity.holidays : [],
+      leaveQuotas: {
+        annual: data.identity.leaveQuotas?.annual ?? 14,
+        casual: data.identity.leaveQuotas?.casual ?? 10,
+        sick: data.identity.leaveQuotas?.sick ?? 8,
+      },
+    });
     setDepartments(data.structure.departments.length ? data.structure.departments.map((d) => d.name) : ['Human Resources', 'Operations']);
     setDesignations(data.structure.designations.length ? data.structure.designations : ['HR Manager', 'Team Lead']);
     setPayroll({
@@ -169,6 +181,7 @@ export default function OnboardingWizard() {
       form.append('logo', file);
       const res = await apiClient.post('/company/setup/logo', form);
       setIdentity((cur) => ({ ...cur, logo: res.data.data.logo }));
+      await refreshUser();
     } catch (err) {
       setErrors({ logo: err.response?.data?.message || 'Logo upload failed.' });
     } finally {
@@ -183,13 +196,19 @@ export default function OnboardingWizard() {
         ...cur,
         office: { ...cur.office, latitude: pos.coords.latitude.toFixed(6), longitude: pos.coords.longitude.toFixed(6) },
       })),
-      () => setError('Unable to read your location. Enter the coordinates manually or skip this.')
+      () => setError('Unable to read your location. Pin the office on the map instead.')
     );
   };
 
   const saveCurrentStep = async () => {
     let res = null;
     if (step === 1) {
+      const latitude = identity.office?.latitude === '' || identity.office?.latitude == null ? NaN : Number(identity.office.latitude);
+      const longitude = identity.office?.longitude === '' || identity.office?.longitude == null ? NaN : Number(identity.office.longitude);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        setErrors({ office: 'Pin the main office on the map before continuing.' });
+        return;
+      }
       res = await run(() => apiClient.put('/company/setup/identity', identity));
     } else if (step === 2) {
       res = await run(() => apiClient.put('/company/setup/structure', { departments, designations }));
@@ -313,7 +332,7 @@ export default function OnboardingWizard() {
             <>
               <div className="flex items-center gap-4">
                 <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-lg border border-[#E4E7EC] bg-[#F8FAFC]">
-                  {identity.logo ? <img src={identity.logo} alt="Company logo" className="h-full w-full object-contain" /> : <span className="text-[10px] text-[#666666]">No logo</span>}
+                  {identity.logo ? <img src={brandSrc(identity.logo, companyId)} alt="Company logo" className="h-full w-full object-contain" /> : <span className="text-[10px] text-[#666666]">No logo</span>}
                 </div>
                 <label className={label}>
                   Company logo
@@ -382,14 +401,24 @@ export default function OnboardingWizard() {
                 </label>
               </div>
 
-              <details className="rounded border border-[#E4E7EC] p-4" open={!!identity.office.latitude}>
-                <summary className="cursor-pointer text-sm font-semibold">Office location for attendance check-in (optional)</summary>
-                <div className="mt-3 grid gap-3 sm:grid-cols-4">
+              <section className="space-y-3 rounded border border-[#E4E7EC] p-4">
+                <div>
+                  <h2 className="text-sm font-bold">Main office location <span className="text-red-600">*</span></h2>
+                  <p className="text-xs text-[#475467]">GPS attendance uses this pin. Extra offices can be added later in Company Settings.</p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-4">
                   <input placeholder="Office name" value={identity.office.name} onChange={(e) => setIdentity({ ...identity, office: { ...identity.office, name: e.target.value } })} className={`${input(false)} sm:col-span-2`} />
                   <input type="number" placeholder="Latitude" value={identity.office.latitude} onChange={(e) => setIdentity({ ...identity, office: { ...identity.office, latitude: e.target.value } })} className={input(errors.office)} />
                   <input type="number" placeholder="Longitude" value={identity.office.longitude} onChange={(e) => setIdentity({ ...identity, office: { ...identity.office, longitude: e.target.value } })} className={input(errors.office)} />
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-4">
+                <WorksiteMapPicker
+                  idPrefix="setup-office"
+                  latitude={identity.office.latitude}
+                  longitude={identity.office.longitude}
+                  radius={identity.office.radius}
+                  onChange={([latitude, longitude]) => setIdentity({ ...identity, office: { ...identity.office, latitude, longitude } })}
+                />
+                <div className="flex flex-wrap items-center gap-4">
                   <button type="button" onClick={useMyLocation} className="rounded border border-[#1570EF] px-3 py-1.5 text-xs font-semibold text-[#1570EF]">Use my current location</button>
                   <label className="flex-1 text-xs font-semibold">
                     Check-in radius: {identity.office.radius}m
@@ -397,7 +426,52 @@ export default function OnboardingWizard() {
                   </label>
                 </div>
                 <FieldError message={errors.office} />
-              </details>
+              </section>
+
+              <section className="space-y-3">
+                <div>
+                  <h2 className="text-sm font-bold">Public holidays</h2>
+                  <p className="text-xs text-[#475467]">Leave, attendance, and payroll treat these dates as holidays. You can change them later in Company Settings.</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {(identity.holidays || []).map((date) => (
+                    <button
+                      key={date}
+                      type="button"
+                      onClick={() => setIdentity({ ...identity, holidays: identity.holidays.filter((item) => item !== date) })}
+                      className={chip(true)}
+                    >
+                      {date} ×
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="date"
+                  className={input(errors.holidays)}
+                  onChange={(e) => {
+                    const date = e.target.value;
+                    if (!date) return;
+                    setIdentity((cur) => ({ ...cur, holidays: [...new Set([...(cur.holidays || []), date])].sort() }));
+                    e.target.value = '';
+                  }}
+                />
+                <FieldError message={errors.holidays} />
+              </section>
+
+              <section className="grid gap-3 sm:grid-cols-3">
+                <label className={label}>
+                  Annual leave days
+                  <input type="number" min="0" max="365" value={identity.leaveQuotas.annual} onChange={(e) => setIdentity({ ...identity, leaveQuotas: { ...identity.leaveQuotas, annual: Number(e.target.value) } })} className={input(false)} />
+                </label>
+                <label className={label}>
+                  Casual leave days
+                  <input type="number" min="0" max="365" value={identity.leaveQuotas.casual} onChange={(e) => setIdentity({ ...identity, leaveQuotas: { ...identity.leaveQuotas, casual: Number(e.target.value) } })} className={input(false)} />
+                </label>
+                <label className={label}>
+                  Sick leave days
+                  <input type="number" min="0" max="365" value={identity.leaveQuotas.sick} onChange={(e) => setIdentity({ ...identity, leaveQuotas: { ...identity.leaveQuotas, sick: Number(e.target.value) } })} className={input(false)} />
+                </label>
+              </section>
             </>
           )}
 

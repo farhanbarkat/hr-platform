@@ -23,9 +23,9 @@ export default function AuditLogs() {
 
   // Available Filter Pills from image
   const eventPillTypes = [
-    { label: 'IMPERSONATION_STARTED', value: 'IMPERSONATION', color: 'amber' },
+    { label: 'IMPERSONATION_STARTED', value: 'IMPERSONATION_STARTED', color: 'amber' },
     { label: 'TENANT_PROVISIONED', value: 'TENANT_PROVISIONED', color: 'blue' },
-    { label: 'SECURITY_ALERT', value: 'SECURITY_ALERT', color: 'red' },
+    { label: 'COMPANY_SUSPENDED', value: 'COMPANY_SUSPENDED', color: 'red' },
   ];
 
   // 1. Calculate Date Filters
@@ -81,7 +81,7 @@ export default function AuditLogs() {
     } finally {
       setLoading(false);
     }
-  }, [page, selectedCompanyId, selectedEventType, getDateRangeParams, inspectedLog]);
+  }, [page, selectedCompanyId, selectedEventType, getDateRangeParams]);
 
   // Fetch Companies for Filter Dropdown
   useEffect(() => {
@@ -105,7 +105,7 @@ export default function AuditLogs() {
     const q = actorQuery.toLowerCase();
     return logs.filter((l) => {
       const email = (l.performedBy?.email || l.actorEmail || '').toLowerCase();
-      const name = (l.performedBy?.name || l.actorName || '').toLowerCase();
+      const name = ([l.performedBy?.firstName, l.performedBy?.lastName].filter(Boolean).join(' ') || l.performedBy?.name || l.actorName || '').toLowerCase();
       const id = String(l.performedBy?._id || l.performedBy || '').toLowerCase();
       return email.includes(q) || name.includes(q) || id.includes(q);
     });
@@ -459,7 +459,7 @@ export default function AuditLogs() {
                     SESSION ID
                   </span>
                   <span className="text-[#475467] block mt-0.5 truncate">
-                    {inspectedLog.sessionId || 'ses_09K21LMN88'}
+                    {inspectedLog._id || '—'}
                   </span>
                 </div>
                 <div>
@@ -467,7 +467,7 @@ export default function AuditLogs() {
                     GEO LOCATION / IP
                   </span>
                   <span className="text-[#475467] block mt-0.5 truncate">
-                    {inspectedLog.ipAddress || 'Seattle, WA, US'}
+                    {inspectedLog.ipAddress || '—'}
                   </span>
                 </div>
               </div>

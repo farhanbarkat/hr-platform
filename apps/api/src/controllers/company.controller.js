@@ -19,6 +19,19 @@ import { expireCompanyTrialIfNeeded } from '../services/trialExpiry.service.js';
 import { LeaveType } from '../models/leaveType.model.js';
 import { applyAllotmentChange } from '../services/leaveBalance.service.js';
 import { companyTodayIso } from '../utils/companyCalendar.js';
+import { displayLogoUrl } from '../services/companyBrand.service.js';
+import { PlatformSupportTicket } from '../models/platformSupportTicket.model.js';
+
+const parseCoordinate = (value, min, max, label) => {
+  if (value === '' || value === null || value === undefined) {
+    throw new ApiError(400, `${label} is required.`);
+  }
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < min || number > max) {
+    throw new ApiError(400, `${label} must be between ${min} and ${max}.`);
+  }
+  return number;
+};
 
 async function syncOperatingRules(company, previous, settings) {
   if (!settings || typeof settings !== 'object') return;
@@ -199,11 +212,11 @@ export const saveOnboardingStep = asyncHandler(async (req, res) => {
 
   if (step === 'office') {
     const { name, address, latitude, longitude, geofenceRadiusMeters } = req.body;
-    const lat = Number(latitude);
-    const lng = Number(longitude);
-    if (!name?.trim() || !address?.trim() || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+    if (!name?.trim() || !address?.trim()) {
       throw new ApiError(400, 'Office name, address, latitude, and longitude are required.');
     }
+    const lat = parseCoordinate(latitude, -90, 90, 'Office latitude');
+    const lng = parseCoordinate(longitude, -180, 180, 'Office longitude');
     company.worksiteLocation = {
       name: name.trim(),
       address: address.trim(),
@@ -281,6 +294,9 @@ export const saveOnboardingStep = asyncHandler(async (req, res) => {
  * @access  Super-Admin / Admin
  */
 export const createCompany = asyncHandler(async (req, res) => {
+  if (String(req.user?.role || '').toUpperCase() !== 'SUPER_ADMIN') {
+    throw new ApiError(403, 'Only Super Admin can create a company from this endpoint.');
+  }
   const { name, slug, country, currency, defaultTimezone, settings } = req.body;
 
   if (!name || !slug) {
@@ -358,9 +374,15 @@ export const getCurrentCompany = asyncHandler(async (req, res) => {
   company.normalizeSaasEntitlements();
   if (company.isModified()) await company.save();
 
+  const payload = company.toObject();
+  payload.logo = displayLogoUrl(company, req);
+  const officeLat = company.worksiteLocation?.latitude;
+  const officeLng = company.worksiteLocation?.longitude;
+  payload.officeConfigured = officeLat !== null && officeLat !== undefined && officeLng !== null && officeLng !== undefined
+    && Number.isFinite(Number(officeLat)) && Number.isFinite(Number(officeLng));
   return res
     .status(200)
-    .json(new ApiResponse(200, company.toObject(), 'Company details fetched from DB.'));
+    .json(new ApiResponse(200, payload, 'Company details fetched from DB.'));
 });
 
 /**
@@ -401,16 +423,8 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
     }
 
     const { latitude, longitude, address } = worksiteLocation;
-    const latitudeNumber = Number(latitude);
-    const longitudeNumber = Number(longitude);
-
-    if (!Number.isFinite(latitudeNumber) || latitudeNumber < -90 || latitudeNumber > 90) {
-      throw new ApiError(400, 'Worksite latitude must be between -90 and 90.');
-    }
-
-    if (!Number.isFinite(longitudeNumber) || longitudeNumber < -180 || longitudeNumber > 180) {
-      throw new ApiError(400, 'Worksite longitude must be between -180 and 180.');
-    }
+    const latitudeNumber = parseCoordinate(latitude, -90, 90, 'Worksite latitude');
+    const longitudeNumber = parseCoordinate(longitude, -180, 180, 'Worksite longitude');
 
     if (typeof address !== 'string' || !address.trim()) {
       throw new ApiError(400, 'Worksite address is required.');
@@ -419,16 +433,16 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
     updateFields['worksiteLocation.latitude'] = latitudeNumber;
     updateFields['worksiteLocation.longitude'] = longitudeNumber;
     updateFields['worksiteLocation.address'] = address.trim();
+    updateFields['worksiteLocation.name'] = String(worksiteLocation.name || 'Main Office').trim() || 'Main Office';
+    updateFields['onboardingSteps.officeConfigured'] = true;
   }
 
   if (worksites !== undefined) {
     if (!Array.isArray(worksites)) throw new ApiError(400, 'Worksites must be a list.');
     updateFields.worksites = worksites.map((site) => {
-      const latitude = Number(site.latitude);
-      const longitude = Number(site.longitude);
       if (!site?.name || !String(site.name).trim()) throw new ApiError(400, 'Each worksite needs a name.');
-      if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) throw new ApiError(400, 'Worksite latitude must be between -90 and 90.');
-      if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) throw new ApiError(400, 'Worksite longitude must be between -180 and 180.');
+      const latitude = parseCoordinate(site.latitude, -90, 90, 'Worksite latitude');
+      const longitude = parseCoordinate(site.longitude, -180, 180, 'Worksite longitude');
       return {
         ...(site._id ? { _id: site._id } : {}),
         name: String(site.name).trim(),
@@ -505,7 +519,47 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
     console.warn('[Redis Del Error]:', cacheDelErr.message);
   }
 
+  const payload = company.toObject();
+  payload.logo = displayLogoUrl(company, req);
   return res.status(200).json(
-    new ApiResponse(200, company, 'Company settings updated successfully.')
+    new ApiResponse(200, payload, 'Company settings updated successfully.')
   );
+});
+
+const nextSupportTicketNumber = async () => {
+  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const ticketNumber = `PLT-${stamp}-${Math.floor(1000 + Math.random() * 9000)}`;
+    if (!(await PlatformSupportTicket.exists({ ticketNumber }))) return ticketNumber;
+  }
+  return `PLT-${Date.now()}`;
+};
+
+/** Company admin opens a platform support ticket for Super Admin. */
+export const createPlatformSupportTicket = asyncHandler(async (req, res) => {
+  const companyId = req.companyId || req.user?.companyId;
+  const subject = String(req.body?.subject || '').trim();
+  const description = String(req.body?.description || '').trim();
+  const category = String(req.body?.category || 'TECHNICAL').toUpperCase();
+  const priority = String(req.body?.priority || 'MEDIUM').toUpperCase();
+  if (subject.length < 4) throw new ApiError(400, 'Subject must be at least 4 characters.');
+  if (description.length < 10) throw new ApiError(400, 'Describe the issue in at least 10 characters.');
+  if (!['BILLING', 'TECHNICAL', 'FEATURE_REQUEST', 'ACCOUNT', 'OTHER'].includes(category)) {
+    throw new ApiError(400, 'Choose a valid support category.');
+  }
+  if (!['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(priority)) {
+    throw new ApiError(400, 'Choose a valid support priority.');
+  }
+
+  const ticket = await PlatformSupportTicket.create({
+    ticketNumber: await nextSupportTicketNumber(),
+    companyId,
+    createdBy: req.user._id || req.user.id,
+    subject,
+    description,
+    category,
+    priority,
+  });
+
+  return res.status(201).json(new ApiResponse(201, ticket, 'Support ticket sent to OpsDeck.'));
 });

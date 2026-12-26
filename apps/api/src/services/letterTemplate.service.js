@@ -241,9 +241,12 @@ export class LetterTemplateService {
 
     const compiledHtml = this.compileTemplate(sourceBody, enrichedContext);
     const letterTitle = String(title || template.title || 'Official letter').trim();
-    const logoMarkup = brand.logoUrl
-      ? `<img src="${escapeHtml(brand.logoUrl)}" alt="" style="height:52px;width:52px;object-fit:contain;" />`
-      : '';
+    const logoMime = brand.logoBuffer?.[0] === 0xff ? 'image/jpeg' : 'image/png';
+    const logoMarkup = brand.logoBuffer
+      ? `<img src="data:${logoMime};base64,${brand.logoBuffer.toString('base64')}" alt="" style="height:52px;width:52px;object-fit:contain;" />`
+      : /^https?:\/\//i.test(String(brand.logoUrl || ''))
+        ? `<img src="${escapeHtml(brand.logoUrl)}" alt="" style="height:52px;width:52px;object-fit:contain;" />`
+        : '';
 
     const fullHtmlDocument = `
       <!DOCTYPE html>

@@ -6,6 +6,27 @@ export function localTodayIso(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
+/** Company-local calendar day. Attendance dates are stored in this timezone. */
+export function zonedTodayIso(timeZone = 'Asia/Karachi', date = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: timeZone || 'Asia/Karachi',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+  } catch {
+    return localTodayIso(date);
+  }
+}
+
+export function zonedPlusDaysIso(days, timeZone = 'Asia/Karachi') {
+  const today = zonedTodayIso(timeZone);
+  const [year, month, day] = today.split('-').map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, day + Number(days || 0)));
+  return utc.toISOString().slice(0, 10);
+}
+
 export function localPlusDaysIso(days, date = new Date()) {
   const next = new Date(date);
   next.setDate(next.getDate() + Number(days || 0));

@@ -93,6 +93,13 @@ export const verifyJWT = asyncHandler(async (req, res, next) => {
       permissions: await rbacService.getEffectivePermissions(sessionUser, req.companyId),
     };
 
+    if (
+      (req.user.isImpersonating || req.user.isReadOnly)
+      && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(req.method || '').toUpperCase())
+    ) {
+      throw new ApiError(403, 'Read-Only Mode Active: You cannot modify data while impersonating a company.');
+    }
+
     next();
   } catch (error) {
     if (error instanceof ApiError) throw error;

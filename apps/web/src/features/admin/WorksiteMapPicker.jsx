@@ -45,11 +45,12 @@ export default function WorksiteMapPicker({ latitude, longitude, radius, onChang
   const [searching, setSearching] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationMessage, setLocationMessage] = useState('');
-  const numericLatitude = Number(latitude);
-  const numericLongitude = Number(longitude);
+  const numericLatitude = latitude === '' || latitude === null || latitude === undefined ? NaN : Number(latitude);
+  const numericLongitude = longitude === '' || longitude === null || longitude === undefined ? NaN : Number(longitude);
+  const hasPin = Number.isFinite(numericLatitude) && Number.isFinite(numericLongitude);
   const center = [
-    Number.isFinite(numericLatitude) ? numericLatitude : DEFAULT_CENTER[0],
-    Number.isFinite(numericLongitude) ? numericLongitude : DEFAULT_CENTER[1],
+    hasPin ? numericLatitude : DEFAULT_CENTER[0],
+    hasPin ? numericLongitude : DEFAULT_CENTER[1],
   ];
   const numericRadius = Number(radius);
 
@@ -168,30 +169,34 @@ export default function WorksiteMapPicker({ latitude, longitude, radius, onChang
         />
         <MapViewport center={center} />
         <MapClickHandler onChange={onChange} />
-        <Marker
-          position={center}
-          draggable
-          eventHandlers={{
-            dragend: (event) => {
-              const marker = event.target;
-              const position = marker.getLatLng();
-              onChange([position.lat, position.lng]);
-            },
-          }}
-        />
-        <Circle
-          center={center}
-          radius={Number.isFinite(numericRadius) ? numericRadius : 150}
-          pathOptions={{
-            color: '#1570EF',
-            fillColor: '#F5A623',
-            fillOpacity: 0.18,
-            weight: 2,
-          }}
-        />
+        {hasPin && (
+          <>
+            <Marker
+              position={center}
+              draggable
+              eventHandlers={{
+                dragend: (event) => {
+                  const marker = event.target;
+                  const position = marker.getLatLng();
+                  onChange([position.lat, position.lng]);
+                },
+              }}
+            />
+            <Circle
+              center={center}
+              radius={Number.isFinite(numericRadius) ? numericRadius : 150}
+              pathOptions={{
+                color: '#1570EF',
+                fillColor: '#F5A623',
+                fillOpacity: 0.18,
+                weight: 2,
+              }}
+            />
+          </>
+        )}
       </MapContainer>
       <div className="flex items-center justify-between gap-3 border-t border-[#E4E7EC] bg-white px-3 py-2 text-[10px] font-mono text-[#475467]">
-        <span>Click the map or drag the pin to set the office location.</span>
+        <span>{hasPin ? 'Click the map or drag the pin to set the office location.' : 'No office pin saved yet. Click the map to place one.'}</span>
         <span className="whitespace-nowrap text-[#1570EF]">{Math.round(Number.isFinite(numericRadius) ? numericRadius : 150)}m boundary</span>
       </div>
     </div>

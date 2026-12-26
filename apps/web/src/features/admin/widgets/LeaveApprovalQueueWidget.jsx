@@ -39,16 +39,16 @@ export default function LeaveApprovalQueueWidget({ count }) {
             </span>
           )}
         </div>
-        <h3 className="text-sm font-bold text-[#101828] mt-1">Pending Leave Requests</h3>
-        <div className="mt-2 text-2xl font-bold font-mono text-[#101828]">{pendingCount}</div>
-        <p className="text-[11px] text-[#475467]">Requests waiting for line or managerial review.</p>
+        <h3 className="text-sm font-bold text-[#101828] mt-1">Leave waiting for approval</h3>
+        <div className="mt-2 text-2xl font-bold text-[#101828]">{pendingCount}</div>
+        <p className="text-[11px] text-[#475467]">These requests still need a manager or HR decision.</p>
       </div>
 
       <button
         onClick={() => navigate('/company-admin/leaves')}
-        className="mt-4 w-full py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors"
+        className="mt-4 w-full py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-semibold rounded cursor-pointer transition-colors"
       >
-        REVIEW LEAVE QUEUE &rarr;
+        Open leave operations
       </button>
     </div>
   );

@@ -277,7 +277,7 @@ export default function BillingInvoices() {
           </div>
           <div>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-mono font-medium bg-[#1570EF]/10 text-[#1570EF] border border-[#1570EF]/30">
-              ↗ +18% vs Last YTD
+              Paid invoices in the loaded list
             </span>
           </div>
         </div>
@@ -417,12 +417,12 @@ export default function BillingInvoices() {
                   const rawId = r._id || r.id;
                   const invoiceId = r.invoiceNumber || `INV-${String(rawId).slice(-6).toUpperCase()}`;
                   const companyName = r.companyId?.name || r.companyName || 'Tenant Organization';
-                  const companyEmail = r.companyId?.email || r.contactEmail || 'billing@tenant.com';
+                  const companyEmail = r.companyId?.slug ? `/${r.companyId.slug}` : (r.contactEmail || 'No billing contact');
                   const amountNum = Number(r.amount) || 0;
                   const curr = r.currency || 'PKR';
                   const statusUpper = String(r.status || 'PENDING').toUpperCase();
                   const notesOrMethod = r.notes || (statusUpper === 'PAID' ? 'Bank Transfer' : 'Awaiting Payment');
-                  const settlementDate = r.updatedAt ? new Date(r.updatedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '04 APR 2026';
+                  const settlementDate = r.updatedAt ? new Date(r.updatedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
                   return (
                     <tr key={rawId} className="hover:bg-[#F8FAFC]/80 transition-colors">
