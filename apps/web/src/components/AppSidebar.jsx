@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { brandSrc } from '../lib/brandSrc.js';
 import { PERMISSIONS } from '../config/permissions.js';
 import useModuleAccess from '../hooks/useModuleAccess.js';
 
@@ -192,232 +193,58 @@ export default function AppSidebar() {
   }, [location.pathname, refreshUser, user?.companyId, user?.role]);
 
   const operationsNav = [
-    {
-      label: 'Executive Overview',
-      path: '/company-admin/overview',
-      Icon: Icons.Overview,
-      isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.READ),
-    },
-    {
-      label: 'My Dashboard',
-      path: '/employee/dashboard',
-      Icon: Icons.Overview,
-      isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.VIEW_OWN),
-    },
-    {
-      label: 'My Documents',
-      path: '/employee/documents',
-      Icon: Icons.Workforce,
-      isAccessible: checkAccess(PERMISSIONS.DOCUMENT.VIEW_OWN),
-    },
-    {
-      label: 'Attendance Requests',
-      path: '/employee/requests',
-      Icon: Icons.Attendance,
-      isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.CHECK_IN),
-    },
-    {
-      label: 'Delegated Approvals',
-      path: '/employee/delegated-approvals',
-      Icon: Icons.Roles,
-      isAccessible: true,
-    },
-    {
-      label: 'My Helpdesk',
-      path: myHelpdeskPath,
-      Icon: Icons.Chat,
-      moduleKey: 'HELPDESK',
-      isAccessible: true,
-    },
-    {
-      label: 'Workforce Directory',
-      path: '/company-admin/employees',
-      Icon: Icons.Workforce,
-      isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.READ),
-    },
-    {
-      label: 'Squads & Teams',
-      path: '/company-admin/teams',
-      Icon: Icons.Team,
-      isAccessible: checkAccess('tasks.read') || checkAccess('employee.read'),
-    },
-    {
-      label: 'Departments & Shifts',
-      path: '/company-admin/departments',
-      Icon: Icons.Departments,
-      moduleKey: 'SHIFTS_ROSTER',
-      isAccessible: checkAccess(PERMISSIONS.COMPANY.READ),
-    },
-    {
-      label: 'Shift Incharge Desk',
-      path: '/shift-incharge/dashboard',
-      Icon: Icons.Incharge,
-      isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.VIEW_TEAM),
-    },
-    {
-      label: 'Time & Attendance',
-      path: '/company-admin/attendance',
-      Icon: Icons.Attendance,
-      moduleKey: 'ATTENDANCE',
-      isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.READ),
-    },
-    {
-      label: 'Fingerprint Attendance',
-      path: usesCompanyWorkspace ? '/company-admin/attendance-kiosk' : '/employee/attendance-kiosk',
-      Icon: Icons.Attendance,
-      moduleKey: 'ATTENDANCE',
-      isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.CHECK_IN)
-        || checkAccess(PERMISSIONS.ATTENDANCE.MARK_FOR_OTHERS)
-        || checkAccess(PERMISSIONS.ATTENDANCE.UPDATE),
-    },
-    {
-      label: 'Gate Devices',
-      path: usesCompanyWorkspace ? '/company-admin/biometric-devices' : '/employee/biometric-devices',
-      Icon: Icons.Attendance,
-      moduleKey: 'ATTENDANCE',
-      isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.MANAGE_BIOMETRIC),
-    },
-    {
-      label: 'Monthly Reports',
-      path: '/company-admin/monthly-reports',
-      Icon: Icons.Ledger,
-      moduleKey: 'REPORTS',
-      isAccessible: checkAnyAccess([
-        PERMISSIONS.ATTENDANCE.READ,
-        PERMISSIONS.ATTENDANCE.VIEW_TEAM,
-        PERMISSIONS.ATTENDANCE.VIEW_OWN,
-      ]),
-    },
-    {
-      label: 'Task & Workspace',
-      path: usesCompanyWorkspace ? '/company-admin/tasks' : '/employee/tasks',
-      Icon: Icons.Tasks,
-      moduleKey: 'TASKS',
-      isAccessible: checkAnyAccess(['task.read', 'tasks.read']),
-    },
-    {
-      label: 'Direct Chat Desk',
-      path: '/company-admin/communication',
-      Icon: Icons.Chat,
-      isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.READ),
-    },
-    {
-      label: 'Company Calendar',
-      path: usesCompanyWorkspace ? '/company-admin/calendar' : '/employee/calendar',
-      Icon: Icons.Calendar,
-      moduleKey: 'EVENTS',
-      isAccessible: checkAccess(PERMISSIONS.CALENDAR.READ),
-    },
-    {
-      label: 'Asset Register',
-      path: '/company-admin/assets',
-      Icon: Icons.Workforce,
-      isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.UPDATE),
-    },
-    {
-      label: 'Exit & Offboarding',
-      path: '/company-admin/offboarding',
-      Icon: Icons.SignOut,
-      isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.UPDATE),
-    },
-    {
-      label: 'Helpdesk Triage',
-      path: '/company-admin/helpdesk',
-      Icon: Icons.Chat,
-      moduleKey: 'HELPDESK',
-      isAccessible: checkAccess('helpdesk.read'),
-    },
-    {
-      label: 'Leave Operations',
-      path: '/company-admin/leaves',
-      Icon: Icons.Leaves,
-      moduleKey: 'LEAVES',
-      isAccessible: checkAccess(PERMISSIONS.LEAVE.READ),
-    },
-    {
-      label: 'Payroll & Compensation',
-      path: '/company-admin/payroll',
-      Icon: Icons.Payroll,
-      moduleKey: 'PAYROLL',
-      isAccessible: checkAccess(PERMISSIONS.PAYROLL.READ),
-    },
-    {
-      label: 'Salary Structures',
-      path: '/company-admin/salary-structures',
-      Icon: Icons.Payroll,
-      isAccessible: checkAccess(PERMISSIONS.PAYROLL.READ),
-    },
-    {
-      label: 'Promotion Workflow',
-      path: '/company-admin/promotions',
-      Icon: Icons.Workforce,
-      isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.READ),
-    },
-    {
-      label: 'Loan & Advances',
-      path: usesCompanyWorkspace ? '/company-admin/loans' : '/employee/loans',
-      Icon: Icons.Loan,
-      moduleKey: 'LOANS_ADVANCES',
-      isAccessible: checkAnyAccess([
-        PERMISSIONS.FINANCE.VIEW_DASHBOARD,
-        PERMISSIONS.FINANCE.VIEW_OWN,
-      ]),
-    },
-  ];
-
-  const platformNav = [
-    {
-      label: 'Expense Claims',
-      path: usesCompanyWorkspace ? '/company-admin/finance' : '/employee/expenses',
-      Icon: Icons.Ledger,
-      moduleKey: 'EXPENSES',
-      isAccessible: checkAnyAccess([
-        PERMISSIONS.FINANCE.VIEW_DASHBOARD,
-        PERMISSIONS.FINANCE.VIEW_OWN,
-        PERMISSIONS.FINANCE.CREATE_EXPENSE,
-      ]),
-    },
-    {
-      label: 'Roles & Delegation',
-      path: '/company-admin/roles-capabilities',
-      Icon: Icons.Roles,
-      isAccessible: checkAccess(PERMISSIONS.COMPANY.MANAGE_ROLES),
-    },
-    {
-      label: 'Income Tax & Presets',
-      path: '/company-admin/tax',
-      Icon: Icons.Tax,
-      isAccessible: checkAccess(PERMISSIONS.PAYROLL.READ),
-    },
-    {
-      label: 'Organization Settings',
-      path: '/company-admin/settings',
-      Icon: Icons.Settings,
-      isAccessible: checkAccess(PERMISSIONS.SETTINGS.READ),
-    },
-    {
-      label: 'Subscription & Billing',
-      path: '/company-admin/subscription',
-      Icon: Icons.Finance,
-      isAccessible: ['COMPANY_ADMIN', 'ADMIN'].includes(String(user?.role || '').toUpperCase()),
-    },
+    { group: 'Today', label: 'Executive Overview', path: '/company-admin/overview', Icon: Icons.Overview, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.READ) },
+    { group: 'Today', label: 'Time & Attendance', path: '/company-admin/attendance', Icon: Icons.Attendance, moduleKey: 'ATTENDANCE', isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.READ) },
+    { group: 'Today', label: 'Leave Operations', path: '/company-admin/leaves', Icon: Icons.Leaves, moduleKey: 'LEAVES', isAccessible: checkAccess(PERMISSIONS.LEAVE.READ) },
+    { group: 'Today', label: 'Shift Incharge Desk', path: '/shift-incharge/dashboard', Icon: Icons.Incharge, isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.VIEW_TEAM) },
+    { group: 'People', label: 'Workforce Directory', path: '/company-admin/employees', Icon: Icons.Workforce, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.READ) },
+    { group: 'People', label: 'Departments & Shifts', path: '/company-admin/departments', Icon: Icons.Departments, moduleKey: 'SHIFTS_ROSTER', isAccessible: checkAccess(PERMISSIONS.COMPANY.READ) },
+    { group: 'People', label: 'Squads & Teams', path: '/company-admin/teams', Icon: Icons.Team, isAccessible: checkAccess('tasks.read') || checkAccess('employee.read') },
+    { group: 'People', label: 'Promotion Workflow', path: '/company-admin/promotions', Icon: Icons.Workforce, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.READ) },
+    { group: 'People', label: 'Asset Register', path: '/company-admin/assets', Icon: Icons.Workforce, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.UPDATE) },
+    { group: 'People', label: 'Exit & Offboarding', path: '/company-admin/offboarding', Icon: Icons.SignOut, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.UPDATE) },
+    { group: 'Pay', label: 'Payroll & Compensation', path: '/company-admin/payroll', Icon: Icons.Payroll, moduleKey: 'PAYROLL', isAccessible: checkAccess(PERMISSIONS.PAYROLL.READ) },
+    { group: 'Pay', label: 'Salary Structures', path: '/company-admin/salary-structures', Icon: Icons.Payroll, isAccessible: checkAccess(PERMISSIONS.PAYROLL.READ) },
+    { group: 'Pay', label: 'Income Tax & Presets', path: '/company-admin/tax', Icon: Icons.Tax, isAccessible: checkAccess(PERMISSIONS.PAYROLL.READ) },
+    { group: 'Pay', label: 'Loan & Advances', path: usesCompanyWorkspace ? '/company-admin/loans' : '/employee/loans', Icon: Icons.Loan, moduleKey: 'LOANS_ADVANCES', isAccessible: checkAnyAccess([PERMISSIONS.FINANCE.VIEW_DASHBOARD, PERMISSIONS.FINANCE.VIEW_OWN]) },
+    { group: 'Pay', label: 'Expense Claims', path: usesCompanyWorkspace ? '/company-admin/finance' : '/employee/expenses', Icon: Icons.Ledger, moduleKey: 'EXPENSES', isAccessible: checkAnyAccess([PERMISSIONS.FINANCE.VIEW_DASHBOARD, PERMISSIONS.FINANCE.VIEW_OWN, PERMISSIONS.FINANCE.CREATE_EXPENSE]) },
+    { group: 'Workplace', label: 'Company Calendar', path: usesCompanyWorkspace ? '/company-admin/calendar' : '/employee/calendar', Icon: Icons.Calendar, moduleKey: 'EVENTS', isAccessible: checkAccess(PERMISSIONS.CALENDAR.READ) },
+    { group: 'Workplace', label: 'Task & Workspace', path: usesCompanyWorkspace ? '/company-admin/tasks' : '/employee/tasks', Icon: Icons.Tasks, moduleKey: 'TASKS', isAccessible: checkAnyAccess(['task.read', 'tasks.read']) },
+    { group: 'Workplace', label: 'Direct Chat Desk', path: '/company-admin/communication', Icon: Icons.Chat, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.READ) },
+    { group: 'Workplace', label: 'Helpdesk Triage', path: '/company-admin/helpdesk', Icon: Icons.Chat, moduleKey: 'HELPDESK', isAccessible: checkAccess('helpdesk.read') },
+    { group: 'Workplace', label: 'Monthly Reports', path: '/company-admin/monthly-reports', Icon: Icons.Ledger, moduleKey: 'REPORTS', isAccessible: checkAnyAccess([PERMISSIONS.ATTENDANCE.READ, PERMISSIONS.ATTENDANCE.VIEW_TEAM, PERMISSIONS.ATTENDANCE.VIEW_OWN]) },
+    { group: 'Workplace', label: 'Fingerprint Attendance', path: usesCompanyWorkspace ? '/company-admin/attendance-kiosk' : '/employee/attendance-kiosk', Icon: Icons.Attendance, moduleKey: 'ATTENDANCE', isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.CHECK_IN) || checkAccess(PERMISSIONS.ATTENDANCE.MARK_FOR_OTHERS) || checkAccess(PERMISSIONS.ATTENDANCE.UPDATE) },
+    { group: 'Workplace', label: 'Gate Devices', path: usesCompanyWorkspace ? '/company-admin/biometric-devices' : '/employee/biometric-devices', Icon: Icons.Attendance, moduleKey: 'ATTENDANCE', isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.MANAGE_BIOMETRIC) },
+    { group: 'My account', label: 'My Dashboard', path: '/employee/dashboard', Icon: Icons.Overview, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.VIEW_OWN) },
+    { group: 'My account', label: 'My Documents', path: '/employee/documents', Icon: Icons.Workforce, isAccessible: checkAccess(PERMISSIONS.DOCUMENT.VIEW_OWN) },
+    { group: 'My account', label: 'Attendance Requests', path: '/employee/requests', Icon: Icons.Attendance, isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.CHECK_IN) },
+    { group: 'My account', label: 'My Helpdesk', path: myHelpdeskPath, Icon: Icons.Chat, moduleKey: 'HELPDESK', isAccessible: true },
+    { group: 'My account', label: 'Delegated Approvals', path: '/employee/delegated-approvals', Icon: Icons.Roles, isAccessible: true },
+    { group: 'Company', label: 'Organization Settings', path: '/company-admin/settings', Icon: Icons.Settings, isAccessible: checkAccess(PERMISSIONS.SETTINGS.READ) },
+    { group: 'Company', label: 'Roles & Delegation', path: '/company-admin/roles-capabilities', Icon: Icons.Roles, isAccessible: checkAccess(PERMISSIONS.COMPANY.MANAGE_ROLES) },
+    { group: 'Company', label: 'Subscription & Billing', path: '/company-admin/subscription', Icon: Icons.Finance, isAccessible: ['COMPANY_ADMIN', 'ADMIN'].includes(String(user?.role || '').toUpperCase()) },
   ];
 
   const helpdeskNav = [
-    { label: 'Help Desk Queue', path: '/helpdesk', Icon: Icons.Chat, isAccessible: true },
-    { label: 'My Helpdesk', path: '/helpdesk/my-tickets', Icon: Icons.Chat, moduleKey: 'HELPDESK', isAccessible: true },
-    { label: 'My Attendance & Leaves', path: '/employee/dashboard', Icon: Icons.Attendance, isAccessible: true },
-    { label: 'Fingerprint Attendance', path: '/employee/attendance-kiosk', Icon: Icons.Attendance, isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.CHECK_IN) },
-    { label: 'My Payslips', path: '/employee/dashboard', Icon: Icons.Payroll, isAccessible: true },
-    { label: 'Company Events', path: '/helpdesk/calendar', Icon: Icons.Calendar, isAccessible: true },
+    { group: 'Help desk', label: 'Help Desk Queue', path: '/helpdesk', Icon: Icons.Chat, isAccessible: true },
+    { group: 'Help desk', label: 'My Helpdesk', path: '/helpdesk/my-tickets', Icon: Icons.Chat, moduleKey: 'HELPDESK', isAccessible: true },
+    { group: 'My account', label: 'My Attendance & Leaves', path: '/employee/dashboard', Icon: Icons.Attendance, isAccessible: true },
+    { group: 'My account', label: 'Fingerprint Attendance', path: '/employee/attendance-kiosk', Icon: Icons.Attendance, isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.CHECK_IN) },
+    { group: 'My account', label: 'Company Events', path: '/helpdesk/calendar', Icon: Icons.Calendar, isAccessible: true },
   ];
 
   const visibleOperations = (isHelpdesk ? helpdeskNav : operationsNav).filter((i) => i.isAccessible);
-  const visiblePlatform = isHelpdesk ? [] : platformNav.filter((i) => i.isAccessible);
+  const navGroups = visibleOperations.reduce((groups, item) => {
+    const title = item.group || 'Workspace';
+    const current = groups[groups.length - 1];
+    if (!current || current.title !== title) groups.push({ title, items: [item] });
+    else current.items.push(item);
+    return groups;
+  }, []);
 
   const renderItem = ({ label, path, Icon, moduleKey }) => (
     <NavLink
-      key={path}
+      key={`${path}-${label}`}
       to={path}
       onClick={() => setMobileOpen(false)}
       className={({ isActive }) =>
@@ -449,8 +276,12 @@ export default function AppSidebar() {
       <div className="min-h-0 overflow-y-auto">
         <div className="border-b border-white/10 px-4 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1570EF] text-sm font-semibold text-white">
-              {resolvedCompanyName.charAt(0).toUpperCase()}
+            <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-[#1570EF] text-sm font-semibold text-white">
+              {user?.company?.logo ? (
+                <img src={brandSrc(user.company.logo, user?.companyId || user?.company?._id)} alt="" className="h-full w-full object-contain bg-white" />
+              ) : (
+                resolvedCompanyName.charAt(0).toUpperCase()
+              )}
             </div>
 
             <div className="overflow-hidden">
@@ -467,33 +298,18 @@ export default function AppSidebar() {
           </div>
         </div>
 
-        {visibleOperations.length > 0 && (
-          <>
+        {navGroups.map((group) => (
+          <div key={group.title}>
             <div className="px-4 pb-1 pt-4">
               <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#98A2B3]">
-                Workspace
+                {group.title}
               </span>
             </div>
-
-            <nav className="space-y-0.5 px-3">
-              {visibleOperations.map(renderItem)}
+            <nav className="space-y-0.5 px-3 pb-1">
+              {group.items.map(renderItem)}
             </nav>
-          </>
-        )}
-
-        {visiblePlatform.length > 0 && (
-          <>
-            <div className="px-4 pb-1 pt-4">
-              <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#98A2B3]">
-                Company
-              </span>
-            </div>
-
-            <nav className="space-y-0.5 px-3 pb-3">
-              {visiblePlatform.map(renderItem)}
-            </nav>
-          </>
-        )}
+          </div>
+        ))}
       </div>
 
       <div className="space-y-3 border-t border-white/10 px-4 py-4">

@@ -3,6 +3,9 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { Company } from '../models/company.model.js';
 import { User } from '../models/user.model.js';
+import { Employee } from '../models/employee.model.js';
+import { CustomRole } from '../models/customRole.model.js';
+import { systemConfig } from '../services/systemConfig.service.js';
 import { AccessLog } from '../models/accessLog.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
@@ -28,6 +31,9 @@ import {
   saveSaasPlan,
 } from '../services/saasPlanCatalog.service.js';
 import { expireCompanyTrialIfNeeded } from '../services/trialExpiry.service.js';
+import { ShiftAssignment } from '../models/shiftAssignment.model.js';
+import { ensureEmployeeLeaveBalances } from '../services/leaveBalance.service.js';
+import { displayLogoUrl } from '../services/companyBrand.service.js';
 
 const planLabelFor = (planKey) =>
   planKey === 'BUSINESS_PRO' ? 'Business Pro' : planKey === 'CUSTOM' ? 'Custom' : planKey;
@@ -133,8 +139,8 @@ export const createCompany = asyncHandler(async (req, res) => {
   const {
     name,
     slug,
-    currency = 'USD',
-    timezone = 'UTC',
+    currency = 'PKR',
+    timezone = 'Asia/Karachi',
     adminEmail,
     adminFirstName,
     adminLastName,
@@ -182,15 +188,24 @@ export const createCompany = asyncHandler(async (req, res) => {
       ? 'Custom'
       : resolvedPlan;
 
-  // Create Company
+  const systemStates = await systemConfig.getSetting('systemStates', {});
+  const defaultTrialDays = Number(systemStates.defaultTrialDays);
+  const trialDays = Number.isFinite(defaultTrialDays) && defaultTrialDays > 0 ? defaultTrialDays : 14;
+  const resolvedStatus = ['TRIAL', 'ACTIVE', 'PAST_DUE', 'SUSPENDED'].includes(subscriptionStatus)
+    ? subscriptionStatus
+    : 'TRIAL';
+
   const company = await Company.create({
     name,
     slug: slug.toLowerCase(),
     currency,
+    timezone,
     defaultTimezone: timezone,
+    country: 'PK',
     isActive: true,
     subscriptionPlan: resolvedPlan,
-    subscriptionStatus: ['TRIAL','ACTIVE','PAST_DUE','SUSPENDED'].includes(subscriptionStatus) ? subscriptionStatus : 'TRIAL',
+    subscriptionStatus: resolvedStatus,
+    trialEndsAt: resolvedStatus === 'TRIAL' ? new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000) : null,
     maxEmployees: seatLimit,
     enabledModules: Array.isArray(enabledModules)
       ? ['CORE_HR', ...enabledModules.filter((key) => key !== 'CORE_HR')]
@@ -201,10 +216,16 @@ export const createCompany = asyncHandler(async (req, res) => {
     monthlyPricePkr: resolvedPlan === 'CUSTOM'
       ? getCustomMonthlyPricePkr(seatLimit)
       : planDefaults.monthlyPricePkr,
+    onboardingCompleted: false,
+    onboardingSteps: {
+      profileConfigured: false,
+      officeConfigured: false,
+      departmentsConfigured: false,
+      payrollConfigured: false,
+      teamInvited: false,
+    },
   });
 
-  // Seed the same defaults self-signup gets (shift, leave types, tax preset);
-  // without them payroll readiness is blocked from day one.
   try {
     await initializeCompanyDefaults(company._id, {
       country: company.country || 'PK',
@@ -214,13 +235,12 @@ export const createCompany = asyncHandler(async (req, res) => {
     });
     await autoSeedCompanyTaxPreset(company._id, company.country || 'PK', req.user?._id || req.user?.id, false);
   } catch (error) {
-    console.error('[SuperAdmin] Failed to seed company defaults:', error.message);
+    await Company.deleteOne({ _id: company._id });
+    throw new ApiError(500, `Company defaults could not be created: ${error.message}`);
   }
 
-  // Generate temporary password for admin
   const tempPassword = crypto.randomBytes(6).toString('hex') + 'A1!';
 
-  // Create Initial Company Admin
   const adminUser = await User.create({
     firstName: adminFirstName,
     lastName: adminLastName,
@@ -230,7 +250,46 @@ export const createCompany = asyncHandler(async (req, res) => {
     companyId: company._id,
     isEmailVerified: true,
     mustChangePassword: true,
+    status: 'active',
   });
+
+  const adminEmployee = await Employee.create({
+    companyId: company._id,
+    userId: adminUser._id,
+    firstName: adminUser.firstName,
+    lastName: adminUser.lastName,
+    email: adminUser.email,
+    cnic: `SIGNUP-${company._id.toString()}`,
+    employeeId: `ADMIN-${company._id.toString().slice(-8).toUpperCase()}`,
+    designation: 'Company Administrator',
+    dateOfJoining: new Date(),
+    joiningDate: new Date(),
+    employmentStatus: 'ACTIVE',
+  });
+  adminUser.employeeId = adminEmployee._id;
+  await adminUser.save();
+  const { ShiftTemplate } = await import('../models/shiftTemplate.model.js');
+  const defaultShift = await ShiftTemplate.findOne({ companyId: company._id }).sort({ createdAt: 1 }).select('_id');
+  if (defaultShift) {
+    await Employee.updateOne({ _id: adminEmployee._id }, { $set: { shiftId: defaultShift._id } });
+    await ShiftAssignment.create({
+      companyId: company._id,
+      employeeId: adminEmployee._id,
+      shiftTemplateId: defaultShift._id,
+      startDate: new Date(),
+      endDate: null,
+      status: 'ACTIVE',
+      assignedBy: adminUser._id,
+    });
+  }
+  await ensureEmployeeLeaveBalances(company._id, adminEmployee._id);
+
+  await CustomRole.insertMany([
+    { companyId: company._id, name: 'Starter Template: HR Operations', description: 'Manage employee directory, attendance, shifts, and leave approvals.', basedOnSystemRole: 'HR', permissions: ['employee.read', 'employee.create', 'attendance.read', 'leave.read', 'leave.approve_hr', 'company.read'], createdBy: adminUser._id, isSystemTemplate: true },
+    { companyId: company._id, name: 'Starter Template: Payroll & Finance Officer', description: 'Execute monthly payroll and manage finance operations.', basedOnSystemRole: 'EMPLOYEE', permissions: ['payroll.read', 'payroll.run', 'finance.read_expense', 'finance.approve_expense'], createdBy: adminUser._id, isSystemTemplate: true },
+    { companyId: company._id, name: 'Starter Template: Department Team Lead', description: 'Approve direct reports, assign rosters, and manage team tasks.', basedOnSystemRole: 'MANAGER', permissions: ['leave.view_team', 'leave.approve_manager', 'attendance.view_team', 'task.read', 'task.create'], createdBy: adminUser._id, isSystemTemplate: true },
+    { companyId: company._id, name: 'Starter Template: Help Desk Support', description: 'Triage, assign, and resolve employee support tickets.', basedOnSystemRole: 'EMPLOYEE', permissions: ['helpdesk.read', 'helpdesk.update', 'helpdesk.comment'], createdBy: adminUser._id, isSystemTemplate: true },
+  ]);
 
   const welcomeEmail = await sendEmail({
     to: adminUser.email,
@@ -242,6 +301,21 @@ export const createCompany = asyncHandler(async (req, res) => {
     }),
   });
 
+  await AuditLog.create({
+    companyId: company._id,
+    performedBy: req.user._id || req.user.id,
+    action: 'TENANT_PROVISIONED',
+    targetResource: 'Company',
+    targetId: company._id,
+    details: {
+      adminEmail: adminUser.email,
+      welcomeEmailSent: !!welcomeEmail?.success,
+      subscriptionPlan: resolvedPlan,
+    },
+    ipAddress: req.ip,
+    userAgent: req.get('user-agent'),
+  });
+
   return res.status(201).json(
     new ApiResponse(
       201,
@@ -251,11 +325,13 @@ export const createCompany = asyncHandler(async (req, res) => {
           _id: adminUser._id,
           email: adminUser.email,
           role: adminUser.role,
-          tempPassword, // Return for initial onboard dispatch
-          welcomeEmailSent: welcomeEmail.success,
+          tempPassword,
+          welcomeEmailSent: !!welcomeEmail?.success,
         },
       },
-      'Company and Company Admin created successfully.'
+      welcomeEmail?.success
+        ? 'Company and Company Admin created successfully.'
+        : 'Company created, but the welcome email was not sent. Copy the temporary password now.'
     )
   );
 });
@@ -265,8 +341,30 @@ export const createCompany = asyncHandler(async (req, res) => {
  * @route   GET /api/v1/super-admin/companies
  */
 export const listCompanies = asyncHandler(async (req, res) => {
-  const companies = await Company.aggregate([
-    { $match: { slug: { $ne: 'system-root' } } },
+  const search = String(req.query.search || '').trim();
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limitRaw = Number(req.query.limit);
+  const limit = Number.isInteger(limitRaw) && limitRaw > 0 ? Math.min(limitRaw, 200) : 0;
+  const match = { slug: { $ne: 'system-root' } };
+  if (search) {
+    match.$or = [
+      { name: new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') },
+      { slug: new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') },
+    ];
+  }
+
+  const expiredTrials = await Company.find({
+    slug: { $ne: 'system-root' },
+    subscriptionStatus: 'TRIAL',
+    trialEndsAt: { $lte: new Date() },
+  });
+  for (const company of expiredTrials) {
+    await expireCompanyTrialIfNeeded(company);
+    if (company.isModified()) await company.save();
+  }
+
+  const pipeline = [
+    { $match: match },
     {
       $lookup: {
         from: 'employees',
@@ -280,10 +378,23 @@ export const listCompanies = asyncHandler(async (req, res) => {
       },
     },
     {
+      $lookup: {
+        from: 'users',
+        let: { companyId: '$_id' },
+        pipeline: [
+          { $match: { $expr: { $eq: ['$companyId', '$$companyId'] }, role: 'COMPANY_ADMIN' } },
+          { $project: { email: 1, firstName: 1, lastName: 1 } },
+          { $limit: 1 },
+        ],
+        as: 'admins',
+      },
+    },
+    {
       $project: {
         name: 1,
         slug: 1,
         currency: 1,
+        timezone: 1,
         defaultTimezone: 1,
         isActive: 1,
         createdAt: 1,
@@ -297,28 +408,41 @@ export const listCompanies = asyncHandler(async (req, res) => {
         renewsAt: 1,
         plan: 1,
         tier: 1,
+        logo: 1,
+        onboardingCompleted: 1,
+        worksiteLocation: 1,
+        adminEmail: { $ifNull: [{ $arrayElemAt: ['$admins.email', 0] }, ''] },
         employeeCount: {
           $ifNull: [{ $arrayElemAt: ['$activeEmployeeCounts.count', 0] }, 0],
         },
       },
     },
     { $sort: { createdAt: -1 } },
-  ]);
+  ];
+
+  const total = await Company.countDocuments(match);
+  if (limit) {
+    pipeline.push({ $skip: (page - 1) * limit }, { $limit: limit });
+  }
+  const companies = await Company.aggregate(pipeline);
 
   for (const company of companies) {
     Company.normalizeSaasEntitlements(company);
-    const persisted = await Company.findById(company._id);
-    if (persisted) {
-      Company.normalizeSaasEntitlements(persisted);
-      await expireCompanyTrialIfNeeded(persisted);
-      if (persisted.isModified()) await persisted.save();
-      company.subscriptionStatus = persisted.subscriptionStatus;
-    }
+    const officeLat = company.worksiteLocation?.latitude;
+    const officeLng = company.worksiteLocation?.longitude;
+    company.officeConfigured = officeLat != null && officeLng != null
+      && Number.isFinite(Number(officeLat)) && Number.isFinite(Number(officeLng));
+    company.logoConfigured = !!company.logo;
+    company.logo = displayLogoUrl(company, req);
+    company.displayStatus = company.isActive === false
+      ? 'SUSPENDED'
+      : company.subscriptionStatus || 'ACTIVE';
   }
 
-  return res
-    .status(200)
-    .json(new ApiResponse(200, { companies }, 'Companies retrieved successfully.'));
+  return res.status(200).json(new ApiResponse(200, {
+    companies,
+    pagination: { total, page, limit: limit || total, pages: limit ? Math.ceil(total / limit) : 1 },
+  }, 'Companies retrieved successfully.'));
 });
 
 /**
@@ -403,7 +527,16 @@ export const updateCompanyEntitlements = asyncHandler(async (req, res) => {
       }
 
       if (subscriptionStatus !== undefined) company.subscriptionStatus = subscriptionStatus;
-      if (seatLimit !== undefined) company.maxEmployees = seatLimit;
+      if (seatLimit !== undefined) {
+        const activeEmployees = await Employee.countDocuments({
+          companyId: company._id,
+          employmentStatus: { $nin: ['TERMINATED', 'RESIGNED'] },
+        }).session(session);
+        if (seatLimit < activeEmployees) {
+          throw new ApiError(400, `Seat limit cannot be lower than the current headcount (${activeEmployees}).`);
+        }
+        company.maxEmployees = seatLimit;
+      }
       if (normalizedModules !== undefined) {
         company.enabledModules = normalizedModules;
       }
@@ -658,10 +791,15 @@ export const toggleCompanyStatus = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Company not found.');
   }
 
-  console.log('✅ Updated Company in DB:', {
-    id: company._id,
-    isActive: company.isActive,
-    status: company.status,
+  await AuditLog.create({
+    companyId: company._id,
+    performedBy: req.user._id || req.user.id,
+    action: isActive ? 'TENANT_ACTIVATED' : 'COMPANY_SUSPENDED',
+    targetResource: 'Company',
+    targetId: company._id,
+    details: { isActive },
+    ipAddress: req.ip,
+    userAgent: req.get('user-agent'),
   });
 
   return res.status(200).json(
@@ -696,6 +834,17 @@ export const impersonateCompany = asyncHandler(async (req, res) => {
   if (!targetCompany) {
     throw new ApiError(404, 'Target company not found.');
   }
+
+  await AuditLog.create({
+    companyId: targetCompany._id,
+    performedBy: req.user._id,
+    action: 'IMPERSONATION_STARTED',
+    targetResource: 'Company',
+    targetId: targetCompany._id,
+    details: { reason: reason.trim(), targetCompanyName: targetCompany.name },
+    ipAddress: req.ip,
+    userAgent: req.get('User-Agent'),
+  });
 
   // 1. Audit Log Entry
   await AccessLog.logAttempt({

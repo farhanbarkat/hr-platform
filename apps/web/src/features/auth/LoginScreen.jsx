@@ -27,6 +27,7 @@ export default function LoginScreen() {
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [trialDays, setTrialDays] = useState(14);
 
   // Live Real Telemetry States
   const [nodeRegion, setNodeRegion] = useState('SYNCING...');
@@ -34,6 +35,15 @@ export default function LoginScreen() {
   const [cipherSuite, setCipherSuite] = useState('TLS 1.3 / AES-256-GCM');
 
   const returnTo = location.state?.from?.pathname;
+
+  useEffect(() => {
+    apiClient.get('/auth/plan-catalog')
+      .then((response) => {
+        const days = Number(response.data?.data?.trialDays);
+        if (days > 0) setTrialDays(days);
+      })
+      .catch(() => {});
+  }, []);
 
   // Real Health & Region Detection Hook
   useEffect(() => {
@@ -384,7 +394,7 @@ export default function LoginScreen() {
                 onClick={() => navigate('/signup')}
                 className="mt-2 w-full rounded-xl border border-[#D0D5DD] bg-white px-4 py-3 text-sm font-semibold text-[#344054] hover:bg-[#F8FAFC]"
               >
-                Start 14-day free trial
+                Start {trialDays}-day free trial
               </button>
             </form>
           )}

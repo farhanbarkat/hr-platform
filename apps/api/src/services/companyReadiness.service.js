@@ -140,6 +140,17 @@ export async function getCompanyReadiness(companyId, periodEnd = new Date()) {
 
   const items = [
     { key: 'settings', label: 'Company payroll settings', status: settings.workingDaysPerMonth > 0 && settings.workingHoursPerDay > 0 ? 'ok' : 'blocking' },
+    {
+      key: 'officeLocation',
+      label: company?.worksiteLocation?.latitude != null && company?.worksiteLocation?.longitude != null
+        && Number.isFinite(Number(company.worksiteLocation.latitude)) && Number.isFinite(Number(company.worksiteLocation.longitude))
+        ? 'Main office map location is set'
+        : 'Main office map location is missing',
+      hint: 'GPS attendance needs the office pin. Set it in Company Settings → Location.',
+      status: company?.worksiteLocation?.latitude != null && company?.worksiteLocation?.longitude != null
+        && Number.isFinite(Number(company.worksiteLocation.latitude)) && Number.isFinite(Number(company.worksiteLocation.longitude)) ? 'ok' : 'warning',
+      missing: [],
+    },
     { key: 'leaveTypes', label: 'Active leave types', status: leaveTypes > 0 ? 'ok' : 'warning' },
     { key: 'taxSlabs', label: 'Active tax slabs', status: taxSlabs > 0 ? 'ok' : 'warning' },
     { key: 'defaultShift', label: 'Default shift', status: shift > 0 ? 'ok' : 'blocking' },

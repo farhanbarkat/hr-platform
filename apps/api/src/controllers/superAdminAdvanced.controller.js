@@ -130,7 +130,7 @@ export const getAllBillingRecords = asyncHandler(async (req, res) => {
   if (status) filter.status = status;
 
   const records = await BillingRecord.find(filter)
-    .populate('companyId', 'name email')
+    .populate('companyId', 'name slug')
     .populate('planId', 'name price currency')
     .sort({ createdAt: -1 });
 
@@ -171,12 +171,20 @@ export const updateBillingRecordStatus = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const { status, notes } = req.body;
 
+  const nextStatus = String(status || '').toUpperCase() === 'VOID' ? 'CANCELLED' : status;
   const record = await BillingRecord.findByIdAndUpdate(
     id,
-    { status, ...(notes && { notes }) },
+    { status: nextStatus, ...(notes && { notes }) },
     { new: true, runValidators: true }
   );
   if (!record) throw new ApiError(404, 'Billing record not found.');
+
+  if (String(record.status).toUpperCase() === 'PAID') {
+    await Company.updateOne(
+      { _id: record.companyId, subscriptionStatus: { $in: ['TRIAL', 'PAST_DUE', 'SUSPENDED'] } },
+      { $set: { subscriptionStatus: 'ACTIVE' } }
+    );
+  }
 
   return res.status(200).json(new ApiResponse(200, record, 'Billing record updated.'));
 });
@@ -193,15 +201,19 @@ export const getPlatformAnalytics = asyncHandler(async (req, res) => {
     companiesByPlan,
     recentRegistrations,
   ] = await Promise.all([
-    Company.countDocuments(),
-    Company.countDocuments({ isActive: true }),
-    Company.countDocuments({ isActive: false }),
-    Employee.countDocuments(),
+    Company.countDocuments({ slug: { $ne: 'system-root' } }),
+    Company.countDocuments({ slug: { $ne: 'system-root' }, isActive: true }),
+    Company.countDocuments({ slug: { $ne: 'system-root' }, isActive: false }),
+    Employee.countDocuments({
+      companyId: { $in: await Company.find({ slug: { $ne: 'system-root' } }).distinct('_id') },
+    }),
     Company.aggregate([
+      { $match: { slug: { $ne: 'system-root' } } },
       { $group: { _id: '$subscriptionPlan', count: { $sum: 1 } } },
       { $project: { plan: { $ifNull: ['$_id', 'Unassigned'] }, count: 1, _id: 0 } },
     ]),
     Company.aggregate([
+      { $match: { slug: { $ne: 'system-root' } } },
       {
         $group: {
           _id: {
@@ -216,12 +228,20 @@ export const getPlatformAnalytics = asyncHandler(async (req, res) => {
     ]),
   ]);
 
+  const runRateRows = await Company.aggregate([
+    { $match: { slug: { $ne: 'system-root' }, isActive: { $ne: false }, subscriptionStatus: { $in: ['ACTIVE', 'TRIAL', 'PAST_DUE'] } } },
+    { $group: { _id: null, monthlyPricePkr: { $sum: { $ifNull: ['$monthlyPricePkr', 0] } } } },
+  ]);
+  const openTickets = await PlatformSupportTicket.countDocuments({ status: { $in: ['OPEN', 'IN_PROGRESS'] } });
+
   const analyticsData = {
     overview: {
       totalCompanies,
       activeCompanies,
       inactiveCompanies,
       totalEmployees,
+      monthlyRunRatePkr: runRateRows[0]?.monthlyPricePkr || 0,
+      openSupportTickets: openTickets,
     },
     companiesByPlan,
     growthOverTime: recentRegistrations.map((r) => ({
@@ -254,7 +274,7 @@ export const getAuditLogs = asyncHandler(async (req, res) => {
   const [logs, total] = await Promise.all([
     AuditLog.find(filter)
       .populate('companyId', 'name')
-      .populate('performedBy', 'name email role')
+      .populate('performedBy', 'firstName lastName email role')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(Number(limit)),
@@ -287,7 +307,7 @@ export const getSupportTickets = asyncHandler(async (req, res) => {
 
   const tickets = await PlatformSupportTicket.find(filter)
     .populate('companyId', 'name email')
-    .populate('createdBy', 'name email role')
+    .populate('createdBy', 'firstName lastName email role')
     .sort({ createdAt: -1 });
 
   return res.status(200).json(new ApiResponse(200, tickets, 'Support tickets retrieved.'));
@@ -312,7 +332,14 @@ export const updateSupportTicket = asyncHandler(async (req, res) => {
     }
   }
   if (priority) updateData.priority = priority;
-  if (adminNotes !== undefined) updateData.adminNotes = adminNotes;
+  if (adminNotes !== undefined) {
+    const incoming = String(adminNotes || '').trim();
+    const existing = await PlatformSupportTicket.findById(id).select('adminNotes').lean();
+    if (!existing) throw new ApiError(404, 'Support ticket not found.');
+    updateData.adminNotes = existing.adminNotes
+      ? `${existing.adminNotes}\n\n[${new Date().toISOString()}] ${incoming}`
+      : incoming;
+  }
 
   if (Object.keys(updateData).length === 0) {
     throw new ApiError(400, 'At least one support ticket field is required.');
@@ -335,33 +362,10 @@ export const getPlatformSettings = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, settings, 'Platform settings retrieved.'));
 });
 
-const applyRegionalPresetsToAllCompanies = async (presets) => {
-  if (!presets || typeof presets !== 'object') return { matched: 0, modified: 0 };
-
-  const currency = String(presets.currency || '').trim().toUpperCase();
-  const timezoneRaw = String(presets.timezone || '').trim();
-  const timezone = timezoneRaw.split('(')[0].trim(); // "Asia/Karachi (UTC+05:00...)" → "Asia/Karachi"
-
-  const $set = {};
-  if (currency) {
-    $set.currency = currency;
-    $set['settings.currency'] = currency;
-  }
-  if (timezone) {
-    $set.defaultTimezone = timezone;
-    $set.timezone = timezone;
-    $set['settings.timezone'] = timezone;
-  }
-  if (!Object.keys($set).length) return { matched: 0, modified: 0 };
-
-  const result = await Company.updateMany(
-    { slug: { $ne: 'system-root' } },
-    { $set }
-  );
-  return {
-    matched: result.matchedCount ?? result.n ?? 0,
-    modified: result.modifiedCount ?? result.nModified ?? 0,
-  };
+const applyRegionalPresetsToAllCompanies = async () => {
+  // Regional presets are defaults for new companies only.
+  // Existing tenants keep the currency and timezone they already operate in.
+  return { matched: 0, modified: 0, skipped: true };
 };
 
 export const updatePlatformSetting = asyncHandler(async (req, res) => {

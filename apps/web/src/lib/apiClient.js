@@ -86,6 +86,20 @@ apiClient.interceptors.response.use(
     isRefreshing = true;
 
     try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('impersonation_active')) {
+        const previousToken = sessionStorage.getItem('impersonation_previous_token');
+        sessionStorage.removeItem('impersonation_active');
+        sessionStorage.removeItem('impersonated_company_name');
+        sessionStorage.removeItem('impersonation_previous_token');
+        if (previousToken) {
+          tokenStorage.setAccessToken(previousToken);
+          window.dispatchEvent(new CustomEvent('auth:impersonation-ended'));
+          window.location.assign('/super-admin/companies');
+          return Promise.reject(new Error('Impersonation session ended.'));
+        }
+        throw new Error('Impersonation session ended. Sign in again.');
+      }
+
       const storedRefreshToken = tokenStorage.getRefreshToken();
 
       const response = await axios.post(

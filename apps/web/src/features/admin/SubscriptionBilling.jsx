@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import {
   CUSTOM_PRICE_PER_EMPLOYEE_PKR,
+  formatModuleList,
+  getModuleMeta,
   getPlanDiscount,
+  getPlanLabel,
   MODULE_KEYS,
   PLAN_CONFIG,
 } from '../../constants/modules.js';
@@ -11,6 +14,9 @@ export default function SubscriptionBilling() {
   const [data, setData] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [selectedAddonModules, setSelectedAddonModules] = useState([]);
+  const [supportForm, setSupportForm] = useState({ subject: '', description: '', category: 'TECHNICAL', priority: 'MEDIUM' });
+  const [supportNotice, setSupportNotice] = useState('');
+  const [supportError, setSupportError] = useState('');
 
   useEffect(() => {
     const timeout = window.setTimeout(async () => {
@@ -31,6 +37,7 @@ export default function SubscriptionBilling() {
       const response = await apiClient.post('/companies/subscription/request-upgrade', {
         requestedPlan: plan,
         requestedModules: requestedModules || config?.enabledModules || [],
+        note: `Upgrade request for ${plan}`,
         ...((requestedSeats ?? config?.maxEmployees) ? {
           requestedSeats: requestedSeats ?? config.maxEmployees,
         } : {}),
@@ -56,13 +63,13 @@ export default function SubscriptionBilling() {
   const maxEmployees = data.maxEmployees ?? company.maxEmployees ?? company.maxSeats ?? planConfig.STARTER.maxEmployees;
   const seatPercent = Math.min(100, (activeEmployees / maxEmployees) * 100);
   const pendingRequest = data.pendingRequest;
-  const activePlanLabel = company.subscriptionPlan === 'BUSINESS_PRO'
-    ? 'Business Pro'
-    : company.subscriptionPlan === 'CUSTOM'
-      ? 'Custom'
-      : company.subscriptionPlan || 'STARTER';
-  const customMonthlyTotal = company.monthlyPricePkr
-    ?? maxEmployees * CUSTOM_PRICE_PER_EMPLOYEE_PKR;
+  const activePlanLabel = getPlanLabel(company.subscriptionPlan);
+  const enabledModules = company.enabledModules || [];
+  const missingModules = MODULE_KEYS.filter((key) => !enabledModules.includes(key));
+  const monthlyPrice = company.monthlyPricePkr
+    ?? (company.subscriptionPlan === 'CUSTOM'
+      ? maxEmployees * CUSTOM_PRICE_PER_EMPLOYEE_PKR
+      : planConfig[company.subscriptionPlan]?.monthlyPricePkr);
 
   return (
     <div className="space-y-5 pb-20">
@@ -89,13 +96,30 @@ export default function SubscriptionBilling() {
       {pendingRequest && (
         <div className="rounded-lg border border-[#EFF4FF] bg-[#EFF4FF] p-4 text-xs text-[#1570EF]">
           <strong>Upgrade Request Pending Super Admin Approval</strong>
-          <div className="mt-1 font-mono text-[10px]">
-            {pendingRequest.currentPlan} → {pendingRequest.requestedPlan}
+          <div className="mt-1 text-[11px]">
+            {getPlanLabel(pendingRequest.currentPlan)} → {getPlanLabel(pendingRequest.requestedPlan)}
             {pendingRequest.requestedSeats ? ` · ${pendingRequest.requestedSeats} seats` : ''}
-            {pendingRequest.requestedModules?.length ? ` · ${pendingRequest.requestedModules.join(', ')}` : ''}
+            {pendingRequest.requestedModules?.length ? ` · ${formatModuleList(pendingRequest.requestedModules).join(', ')}` : ''}
           </div>
         </div>
       )}
+
+      <div className="rounded-lg border border-[#1570EF] bg-[#EFF4FF] p-5">
+        <span className="text-[10px] font-mono uppercase text-[#1570EF]">Current subscription</span>
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold text-[#101828]">{activePlanLabel}</h2>
+            <p className="mt-1 text-xs text-[#475467]">
+              {company.subscriptionStatus || 'TRIAL'}
+              {monthlyPrice != null ? ` · PKR ${Number(monthlyPrice).toLocaleString()} / month` : ''}
+              {` · ${maxEmployees} seats`}
+            </p>
+          </div>
+          <p className="text-xs font-bold text-[#101828]">
+            {enabledModules.length} of {MODULE_KEYS.length} modules on
+          </p>
+        </div>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-lg border border-[#E4E7EC] bg-white p-4">
@@ -109,23 +133,27 @@ export default function SubscriptionBilling() {
           <p className="mt-2 text-xs text-[#475467]">{data.trialDaysRemaining} trial days remaining</p>
         </div>
         <div className="rounded-lg border border-[#E4E7EC] bg-white p-4 lg:col-span-2">
-          <span className="text-[10px] font-mono uppercase text-[#475467]">Enabled Modules</span>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <span className="text-[10px] font-mono uppercase text-[#475467]">Modules on this plan</span>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {MODULE_KEYS.map((key) => {
-              const enabled = (company.enabledModules || []).includes(key);
+              const meta = getModuleMeta(key);
+              const enabled = enabledModules.includes(key);
               return (
-                <span key={key} className={`rounded border px-2 py-1.5 text-[10px] font-mono ${enabled ? 'border-[#EFF4FF] bg-[#EFF4FF] text-[#1570EF]' : 'border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]'}`}>
-                  {enabled ? '✓' : '—'} {key}
-                </span>
+                <div key={key} className={`rounded border px-3 py-2 ${enabled ? 'border-[#EFF4FF] bg-[#EFF4FF]' : 'border-[#E4E7EC] bg-[#F8FAFC]'}`}>
+                  <div className={`text-xs font-bold ${enabled ? 'text-[#1570EF]' : 'text-[#475467]'}`}>
+                    {enabled ? 'On' : 'Off'} · {meta.name}
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-[#475467]">{meta.blurb}</p>
+                </div>
               );
             })}
           </div>
-          {MODULE_KEYS.some((key) => !(company.enabledModules || []).includes(key)) && (
+          {missingModules.length > 0 && (
             <div className="mt-4 border-t border-[#E4E7EC] pt-3">
               <span className="text-[10px] font-mono uppercase text-[#475467]">Request Add-on Modules</span>
-              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {MODULE_KEYS.filter((key) => !(company.enabledModules || []).includes(key)).map((key) => (
-                  <label key={key} className="flex items-center gap-2 rounded border border-[#E4E7EC] px-2 py-1.5 text-[10px] font-mono">
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {missingModules.map((key) => (
+                  <label key={key} className="flex items-center gap-2 rounded border border-[#E4E7EC] px-2 py-1.5 text-xs">
                     <input
                       type="checkbox"
                       checked={selectedAddonModules.includes(key)}
@@ -136,7 +164,7 @@ export default function SubscriptionBilling() {
                           : current.filter((module) => module !== key)
                       ))}
                     />
-                    {key}
+                    {getModuleMeta(key).name}
                   </label>
                 ))}
               </div>
@@ -156,10 +184,11 @@ export default function SubscriptionBilling() {
       <div className="grid gap-4 md:grid-cols-3">
         {Object.entries(planConfig).map(([plan, config]) => {
           const discount = getPlanDiscount(config);
+          const planModules = config.enabledModules || [];
           return (
             <div key={plan} className={`rounded-lg border p-5 ${company.subscriptionPlan === plan ? 'border-[#1570EF] bg-[#EFF4FF]' : 'border-[#E4E7EC] bg-white'}`}>
               <span className="text-[10px] font-mono text-[#475467]">{config.maxEmployees.toLocaleString()} seats</span>
-              <h3 className="mt-1 text-lg font-bold text-[#101828]">{plan === 'BUSINESS_PRO' ? 'Business Pro' : plan}</h3>
+              <h3 className="mt-1 text-lg font-bold text-[#101828]">{getPlanLabel(plan)}</h3>
               <p className="mt-1 text-sm font-bold text-[#101828]">
                 PKR {config.monthlyPricePkr.toLocaleString()} <span className="text-[10px] font-normal text-[#475467]">/ month after discount</span>
               </p>
@@ -168,7 +197,11 @@ export default function SubscriptionBilling() {
                   PKR {discount.seatValue.toLocaleString()} seat value · save PKR {discount.discountAmount.toLocaleString()}
                 </p>
               )}
-              <p className="mt-1 text-[10px] text-[#475467]">{config.enabledModules.join(' · ')}</p>
+              <p className="mt-2 text-[11px] text-[#475467]">
+                {planModules.length === MODULE_KEYS.length ? 'Full module set' : `${planModules.length} modules`}
+                {': '}
+                {formatModuleList(planModules).join(', ')}
+              </p>
               <button
                 type="button"
                 disabled={submitting || pendingRequest?.requestedPlan === plan || company.subscriptionPlan === plan}
@@ -179,7 +212,7 @@ export default function SubscriptionBilling() {
                   ? 'Current Active Plan'
                   : pendingRequest?.requestedPlan === plan
                     ? 'Request Pending'
-                    : `Request ${plan === 'BUSINESS_PRO' ? 'Business Pro' : plan}`}
+                    : `Request ${getPlanLabel(plan)}`}
               </button>
             </div>
           );
@@ -191,13 +224,13 @@ export default function SubscriptionBilling() {
             </span>
             <h3 className="mt-1 text-lg font-bold text-[#101828]">Custom</h3>
             <p className="mt-1 text-sm font-bold text-[#101828]">
-              PKR {Number(customMonthlyTotal).toLocaleString()} <span className="text-[10px] font-normal text-[#475467]">/ month</span>
+              PKR {Number(monthlyPrice).toLocaleString()} <span className="text-[10px] font-normal text-[#475467]">/ month</span>
             </p>
             <p className="mt-1 text-[10px] text-[#475467]">
               PKR {CUSTOM_PRICE_PER_EMPLOYEE_PKR} per employee / month
             </p>
-            <p className="mt-2 text-[10px] text-[#475467]">
-              {(company.enabledModules || []).join(' · ') || 'Modules to be configured by your platform administrator'}
+            <p className="mt-2 text-[11px] text-[#475467]">
+              {formatModuleList(enabledModules).join(', ') || 'Modules to be configured by your platform administrator'}
             </p>
             <span className="mt-4 block rounded bg-[#1570EF] px-3 py-2 text-center text-xs font-bold text-white">
               Current Active Plan
@@ -205,6 +238,60 @@ export default function SubscriptionBilling() {
           </div>
         )}
       </div>
+
+      <section className="rounded-lg border border-[#E4E7EC] bg-white p-5">
+        <h2 className="text-sm font-bold text-[#101828]">Contact OpsDeck support</h2>
+        <p className="mt-1 text-xs text-[#475467]">Billing, access, or product issues go to the platform support desk.</p>
+        <form
+          className="mt-3 grid gap-3"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setSupportError('');
+            setSupportNotice('');
+            try {
+              await apiClient.post('/companies/support-tickets', supportForm);
+              setSupportNotice('Support ticket sent.');
+              setSupportForm({ subject: '', description: '', category: 'TECHNICAL', priority: 'MEDIUM' });
+            } catch (error) {
+              setSupportError(error.response?.data?.message || 'Unable to send the support ticket.');
+            }
+          }}
+        >
+          <input
+            required
+            value={supportForm.subject}
+            onChange={(event) => setSupportForm({ ...supportForm, subject: event.target.value })}
+            placeholder="Subject"
+            className="rounded border border-[#E4E7EC] p-2 text-sm"
+          />
+          <textarea
+            required
+            rows={3}
+            value={supportForm.description}
+            onChange={(event) => setSupportForm({ ...supportForm, description: event.target.value })}
+            placeholder="Describe the issue"
+            className="rounded border border-[#E4E7EC] p-2 text-sm"
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <select value={supportForm.category} onChange={(event) => setSupportForm({ ...supportForm, category: event.target.value })} className="rounded border border-[#E4E7EC] p-2 text-sm">
+              <option value="BILLING">Billing</option>
+              <option value="TECHNICAL">Technical</option>
+              <option value="FEATURE_REQUEST">Feature request</option>
+              <option value="ACCOUNT">Account</option>
+              <option value="OTHER">Other</option>
+            </select>
+            <select value={supportForm.priority} onChange={(event) => setSupportForm({ ...supportForm, priority: event.target.value })} className="rounded border border-[#E4E7EC] p-2 text-sm">
+              <option value="LOW">Low</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="HIGH">High</option>
+              <option value="CRITICAL">Critical</option>
+            </select>
+          </div>
+          {supportError && <p className="text-xs text-red-700">{supportError}</p>}
+          {supportNotice && <p className="text-xs text-emerald-700">{supportNotice}</p>}
+          <button type="submit" className="w-fit rounded bg-[#101828] px-3 py-2 text-xs font-bold text-white">Send ticket</button>
+        </form>
+      </section>
     </div>
   );
 }

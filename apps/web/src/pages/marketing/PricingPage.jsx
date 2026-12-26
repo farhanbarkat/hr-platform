@@ -9,6 +9,7 @@ import {
   LIST_PRICE_PER_EMPLOYEE_PKR,
   MODULE_CATALOG,
   PLAN_CONFIG,
+  PRODUCT_FEATURES,
 } from '../../constants/modules.js';
 import { HOME_FAQS } from '../../seo/faqContent.js';
 import {
@@ -136,6 +137,7 @@ export default function PricingPage() {
             'Web workspace for HR and managers',
             'Android mobile app for punch, leave and everyday HR',
             'Full module set: people, attendance, leave, payroll, tasks, helpdesk and more',
+            ...PRODUCT_FEATURES.map((feature) => `${feature.name}: ${feature.blurb}`),
             'Guided onboarding and human support on WhatsApp',
           ]}
         />

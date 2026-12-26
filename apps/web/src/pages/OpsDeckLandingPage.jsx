@@ -25,6 +25,7 @@ import {
   getPlanPricePerEmployee,
   MODULE_CATALOG,
   PLAN_CONFIG,
+  PRODUCT_FEATURES,
 } from '../constants/modules.js';
 import { Link } from 'react-router-dom';
 import SeoHead from '../components/seo/SeoHead.jsx';
@@ -42,17 +43,17 @@ const PLAN_CARDS = [
   {
     id: 'STARTER',
     name: 'Starter',
-    description: 'Everything a small team needs to run people work clearly.',
+    description: 'Full OpsDeck module set for smaller teams, priced per employee.',
   },
   {
     id: 'BUSINESS_PRO',
     name: 'Business Pro',
-    description: 'More tools for growing teams that need connected day-to-day operations.',
+    description: 'The same full module set, with more seats for growing teams.',
   },
   {
     id: 'ENTERPRISE',
     name: 'Enterprise',
-    description: 'Full OpsDeck toolkit for larger companies that need every module.',
+    description: 'The same full module set, with the lowest per-employee rate.',
   },
   {
     id: 'CUSTOM_QUOTE',
@@ -69,6 +70,31 @@ const modulesForPlan = (planId, catalog) => {
   const keys = catalog[planId]?.enabledModules || PLAN_CONFIG[planId]?.enabledModules || [];
   return MODULE_CATALOG.filter((module) => keys.includes(module.key));
 };
+
+const FEATURE_GROUPS = [
+  { group: 'People', copy: 'Records, letters, promotions, assets and exits in one directory.' },
+  { group: 'Time', copy: 'GPS, kiosk, gate devices, corrections, leave and shifts.' },
+  { group: 'Pay', copy: 'Payroll, tax slabs, expenses and loans with a clear approval path.' },
+  { group: 'Workplace', copy: 'Calendar, tasks, helpdesk, chat and monthly reports.' },
+  { group: 'Access', copy: 'Roles, delegation, the Android app and company setup.' },
+].map((group) => ({
+  ...group,
+  items: PRODUCT_FEATURES.filter((feature) => feature.group === group.group),
+}));
+
+const PLAN_HIGHLIGHTS = [
+  'Full module set included',
+  'People, attendance, leave and shifts',
+  'Payroll, expenses, loans and reports',
+  'Web workspace and Android app',
+];
+
+const CUSTOM_PLAN_HIGHLIGHTS = [
+  'Seats confirmed for your company',
+  'Modules agreed on WhatsApp',
+  'People, attendance, leave and payroll',
+  'Web workspace and Android app',
+];
 
 function ProductPreview() {
   return (
@@ -182,9 +208,11 @@ function ProductPreview() {
 
 function PlanInterestModal({ plan, catalog, onClose }) {
   const included = useMemo(() => modulesForPlan(plan.id, catalog), [plan.id, catalog]);
+  const isCustomQuote = plan.id === 'CUSTOM_QUOTE';
   const [selected, setSelected] = useState(() => included.map((module) => module.key));
 
   const toggle = (key) => {
+    if (!isCustomQuote) return;
     setSelected((current) => (
       current.includes(key)
         ? current.filter((item) => item !== key)
@@ -199,13 +227,13 @@ function PlanInterestModal({ plan, catalog, onClose }) {
     .filter((module) => selected.includes(module.key))
     .map((module) => module.name);
 
-  const seatsLabel = plan.id === 'CUSTOM_QUOTE'
+  const seatsLabel = isCustomQuote
     ? '100+ employees'
     : `${(catalog[plan.id] || PLAN_CONFIG[plan.id])?.maxEmployees || 0} employee seats`;
 
-  const message = plan.id === 'CUSTOM_QUOTE'
+  const message = isCustomQuote
     ? `Hi OpsDeck, we have 100+ employees and want a Custom Quote.\n\nModules we want:\n- ${selectedNames.join('\n- ') || 'Please advise'}`
-    : `Hi OpsDeck, I'm interested in the ${plan.name} plan (${seatsLabel}).\n\nModules I want:\n- ${selectedNames.join('\n- ') || 'Please advise'}`;
+    : `Hi OpsDeck, I'm interested in the ${plan.name} plan (${seatsLabel}). Every paid plan includes the full module set. Please help us get started.`;
 
   return (
     <div className="ops-plan-modal" role="dialog" aria-modal="true" aria-labelledby="ops-plan-modal-title">
@@ -213,20 +241,26 @@ function PlanInterestModal({ plan, catalog, onClose }) {
       <div className="ops-plan-modal-panel">
         <header className="ops-plan-modal-header">
           <div>
-            <span className="ops-overline">CHOOSE YOUR MODULES</span>
+            <span className="ops-overline">{isCustomQuote ? 'CUSTOM QUOTE' : 'FULL MODULE SET'}</span>
             <h3 id="ops-plan-modal-title">Ask about {plan.name}</h3>
-            <p>Tap the modules you need. Then send us a WhatsApp message — we will help you set them up.</p>
+            <p>
+              {isCustomQuote
+                ? 'Tell us which modules you need. We will confirm seats, price, and setup on WhatsApp.'
+                : 'Starter, Business Pro and Enterprise include the same modules. Seats and the per-employee rate change by plan.'}
+            </p>
           </div>
           <button type="button" className="ops-plan-modal-close" onClick={onClose} aria-label="Close dialog">
             <X size={18} />
           </button>
         </header>
 
-        <div className="ops-plan-modal-actions">
-          <button type="button" onClick={selectAll}>Select all in this plan</button>
-          <button type="button" onClick={clearAll}>Clear</button>
-          <span>{selected.length} selected</span>
-        </div>
+        {isCustomQuote && (
+          <div className="ops-plan-modal-actions">
+            <button type="button" onClick={selectAll}>Select all</button>
+            <button type="button" onClick={clearAll}>Clear</button>
+            <span>{selected.length} selected</span>
+          </div>
+        )}
 
         <div className="ops-plan-modal-grid">
           {included.map((module) => {
@@ -238,6 +272,7 @@ function PlanInterestModal({ plan, catalog, onClose }) {
                 className={`ops-plan-modal-module${isOn ? ' is-selected' : ''}`}
                 onClick={() => toggle(module.key)}
                 aria-pressed={isOn}
+                disabled={!isCustomQuote}
               >
                 <span className="ops-plan-modal-check" aria-hidden="true">
                   {isOn ? <Check size={14} /> : null}
@@ -252,7 +287,7 @@ function PlanInterestModal({ plan, catalog, onClose }) {
         </div>
 
         <footer className="ops-plan-modal-footer">
-          <p>We reply on WhatsApp and help you pick the right setup.</p>
+          <p>We reply on WhatsApp and help you set up the workspace.</p>
           <a
             className="ops-button ops-button-dark"
             href={whatsappHref(message)}
@@ -273,8 +308,10 @@ function PlanCard({ plan, catalog, index, onAsk }) {
   const discount = config ? getPlanDiscount(config) : null;
   const pricePerEmployee = config ? getPlanPricePerEmployee(config) : null;
   const seats = config ? Number(config.maxEmployees || 0) : null;
-  const includedModules = modulesForPlan(plan.id, catalog);
-
+  const monthlyPrice = config
+    ? Number(config.monthlyPricePkr || (Number(pricePerEmployee || 0) * seats) || 0)
+    : null;
+  const highlights = isCustomQuote ? CUSTOM_PLAN_HIGHLIGHTS : PLAN_HIGHLIGHTS;
   return (
     <article className={`ops-plan-card${plan.id === 'BUSINESS_PRO' ? ' ops-plan-featured' : ''}${isCustomQuote ? ' ops-plan-custom-quote' : ''}`}>
       {plan.id === 'BUSINESS_PRO' && <span className="ops-plan-tag">MOST POPULAR</span>}
@@ -299,13 +336,16 @@ function PlanCard({ plan, catalog, index, onAsk }) {
             <strong>{Number(pricePerEmployee || 0).toLocaleString('en-PK')}</strong>
             <small>/ employee / month</small>
           </div>
+          <p className="ops-plan-monthly">
+            PKR {Number(monthlyPrice || 0).toLocaleString('en-PK')} / month for {seats.toLocaleString('en-PK')} seats
+          </p>
           {discount && (
             <div className="ops-plan-save-row">
               <span className="ops-plan-off-badge">↓ {discount.percentOff}% OFF</span>
               <span className="ops-plan-save-copy">
                 Save PKR {discount.perEmployeeSave.toLocaleString('en-PK')} / employee
                 {' · '}
-                PKR {discount.discountAmount.toLocaleString('en-PK')} / month on {seats} seats
+                PKR {discount.discountAmount.toLocaleString('en-PK')} / month
               </span>
             </div>
           )}
@@ -322,12 +362,11 @@ function PlanCard({ plan, catalog, index, onAsk }) {
       <div className="ops-plan-divider" />
       <span className="ops-overline">INCLUDED IN THIS PLAN</span>
       <ul className="ops-plan-modules">
-        {includedModules.map((module) => (
-          <li key={module.key}>
+        {highlights.map((item) => (
+          <li key={item}>
             <Check size={14} aria-hidden="true" />
             <span>
-              <strong>{module.name}</strong>
-              <small>{module.blurb}</small>
+              <strong>{item}</strong>
             </span>
           </li>
         ))}
@@ -385,58 +424,59 @@ export default function OpsDeckLandingPage() {
   const customSeats = Number(customEmployeeCount);
   const customSeatsValid = Number.isInteger(customSeats) && customSeats >= 1 && customSeats <= 10000;
   const customMonthlyTotal = customSeatsValid ? customSeats * CUSTOM_PRICE_PER_EMPLOYEE_PKR : 0;
-  const customPlanMessage = `Hi OpsDeck, I'm interested in a custom plan for ${customSeats} employees at about PKR ${customMonthlyTotal.toLocaleString('en-PK')} per month. Please help me choose modules.`;
+  const customPlanMessage = `Hi OpsDeck, I'm interested in a custom plan for ${customSeats} employees at about PKR ${customMonthlyTotal.toLocaleString('en-PK')} per month. Please confirm seats, modules and setup.`;
 
   return (
-    <main className="ops-landing">
+    <main className="ops-landing" id="top">
       <SeoHead path="/" />
       <JsonLd data={[organizationJsonLd(), softwareApplicationJsonLd(), faqPageJsonLd(HOME_FAQS)]} />
       <a className="ops-skip-link" href="#main-content">Skip to content</a>
-      <div className="ops-stage" id="top">
-        <header className="ops-header">
-          <a className="ops-brand" href="#top" aria-label="OpsDeck home">
-            <img src="/opsdeck-logo-transparent.png" alt="OpsDeck" className="ops-brand-logo" />
+      <header className="ops-header">
+        <a className="ops-brand" href="#top" aria-label="OpsDeck home">
+          <img src="/opsdeck-logo-transparent.png" alt="OpsDeck" className="ops-brand-logo" />
+        </a>
+        <nav
+          id="landing-navigation"
+          className={`ops-nav${mobileMenuOpen ? ' ops-nav-open' : ''}`}
+          aria-label="Main navigation"
+        >
+          <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)}>How it works</a>
+          <a href="#product-features" onClick={() => setMobileMenuOpen(false)}>Features</a>
+          <a href="#plans" onClick={() => setMobileMenuOpen(false)}>Plans</a>
+          <Link to="/features/attendance" onClick={() => setMobileMenuOpen(false)}>Attendance</Link>
+          <Link to="/pricing" onClick={() => setMobileMenuOpen(false)}>Pricing</Link>
+          <Link to="/blog" onClick={() => setMobileMenuOpen(false)}>Blog</Link>
+          <Link to="/contact" onClick={() => setMobileMenuOpen(false)}>Contact</Link>
+        </nav>
+        <div className="ops-header-actions">
+          <a className="ops-signin" href="/login">Log in</a>
+          <a
+            className="ops-button ops-button-dark ops-header-cta"
+            href={whatsappHref('Hi OpsDeck, I would like to book a product demo.')}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Talk to us
           </a>
-          <nav
-            id="landing-navigation"
-            className={`ops-nav${mobileMenuOpen ? ' ops-nav-open' : ''}`}
-            aria-label="Main navigation"
-          >
-            <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)}>How it works</a>
-            <Link to="/features/attendance" onClick={() => setMobileMenuOpen(false)}>Attendance</Link>
-            <Link to="/pricing" onClick={() => setMobileMenuOpen(false)}>Pricing</Link>
-            <Link to="/blog" onClick={() => setMobileMenuOpen(false)}>Blog</Link>
-            <Link to="/contact" onClick={() => setMobileMenuOpen(false)}>Contact</Link>
-          </nav>
-          <div className="ops-header-actions">
-            <a className="ops-signin" href="/login">Log in</a>
-            <a
-              className="ops-button ops-button-dark ops-header-cta"
-              href={whatsappHref('Hi OpsDeck, I would like to book a product demo.')}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Talk to us
-            </a>
-          </div>
-          <button
-            type="button"
-            className="ops-menu-toggle"
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileMenuOpen}
-            aria-controls="landing-navigation"
-            onClick={() => setMobileMenuOpen((open) => !open)}
-          >
-            {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
-        </header>
-
+        </div>
+        <button
+          type="button"
+          className="ops-menu-toggle"
+          aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="landing-navigation"
+          onClick={() => setMobileMenuOpen((open) => !open)}
+        >
+          {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
+      </header>
+      <div className="ops-stage">
         <section className="ops-hero" aria-labelledby="hero-title">
           <div className="ops-hero-copy" id="main-content" tabIndex="-1">
             <div className="ops-kicker"><span /> PEOPLE OPERATIONS, CONNECTED</div>
             <h1 id="hero-title">Your people work,<br />in one clear place.</h1>
             <p className="ops-hero-description">
-              Run employee records, attendance, payroll and everyday team operations from one connected workspace — on the web and the OpsDeck mobile app. Less chasing. A clearer view of what needs attention.
+              Run employee records, GPS and biometric attendance, leave, payroll and everyday team operations from one workspace — on the web and the OpsDeck mobile app.
             </p>
             <div className="ops-hero-actions">
               <a
@@ -481,57 +521,45 @@ export default function OpsDeckLandingPage() {
             <span className="ops-step-index">02</span>
             <Clock3 size={21} />
             <h3>Make time easier to track.</h3>
-            <p>Bring attendance, leave and shift workflows into the same picture — including mobile punch.</p>
+            <p>Bring attendance, leave, GPS punch, fingerprint kiosk, and shifts into the same picture — including mobile.</p>
           </article>
           <article>
             <span className="ops-step-index">03</span>
             <WalletCards size={21} />
             <h3>Move payroll work forward.</h3>
-            <p>Keep pay records connected to your employee data, so month-end is clearer.</p>
+            <p>Keep salary structures, tax slabs, payslips, loans and expenses connected to employee data.</p>
           </article>
         </div>
       </section>
 
-      <section id="capabilities" className="ops-capabilities">
-        <div className="ops-capabilities-heading">
-          <span className="ops-section-number">02 / ONE COMMAND DECK</span>
-          <h2>Useful tools.<br /><em>Connected work.</em></h2>
-          <p>Start with the workflows your team needs. Unlock more as you grow — including the OpsDeck mobile app.</p>
-          <a className="ops-text-link" href="#modules">See every module <ArrowRight size={15} /></a>
+      <section id="product-features" className="ops-section ops-product-features">
+        <div className="ops-section-intro">
+          <span className="ops-section-number">02 / FEATURES</span>
+          <h2>Every feature your team needs,<br /><em>on every paid plan.</em></h2>
+          <p>People, time, pay, workplace and access tools sit in one product. Starter, Business Pro and Enterprise include the same set. Seats and price change as you grow.</p>
         </div>
-        <div className="ops-capabilities-list">
-          <article>
-            <span className="ops-capability-icon"><UsersRound size={19} /></span>
-            <div><span className="ops-overline">01 / PEOPLE</span><h3>Employee records & access</h3><p>Keep workforce information organized, with role-based access for the people who use it.</p></div>
-            <span className="ops-capability-count">CORE HR</span>
-          </article>
-          <article>
-            <span className="ops-capability-icon"><CalendarCheck2 size={19} /></span>
-            <div><span className="ops-overline">02 / TIME</span><h3>Attendance, leave & shifts</h3><p>Bring time tracking, leave requests, events and team schedules into everyday workflows.</p></div>
-            <span className="ops-capability-count">TIME</span>
-          </article>
-          <article>
-            <span className="ops-capability-icon"><WalletCards size={19} /></span>
-            <div><span className="ops-overline">03 / PAY</span><h3>Payroll & compensation</h3><p>Manage compensation information and payroll workflows alongside your people records.</p></div>
-            <span className="ops-capability-count">PAYROLL</span>
-          </article>
-          <article>
-            <span className="ops-capability-icon"><Smartphone size={19} /></span>
-            <div><span className="ops-overline">04 / MOBILE</span><h3>OpsDeck mobile app</h3><p>Employees punch in, request leave, and stay connected from the phone — same workspace as the web.</p></div>
-            <span className="ops-capability-count">APP</span>
-          </article>
-          <article>
-            <span className="ops-capability-icon"><ClipboardList size={19} /></span>
-            <div><span className="ops-overline">05 / OPERATIONS</span><h3>Tasks, expenses & helpdesk</h3><p>Give routine requests and team operations a clear place to land and move forward.</p></div>
-            <span className="ops-capability-count">OPS</span>
-          </article>
+        <div className="ops-feature-groups">
+          {FEATURE_GROUPS.map((group) => (
+            <article key={group.group}>
+              <h3>{group.group}</h3>
+              <p className="ops-feature-group-copy">{group.copy}</p>
+              <ul>
+                {group.items.map((feature) => (
+                  <li key={feature.name}>
+                    <strong>{feature.name}</strong>
+                    <span>{feature.blurb}</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
         </div>
       </section>
 
       <section className="ops-approach">
         <div className="ops-approach-stamp"><LockKeyhole size={18} /><span>BUILT FOR<br />REAL TEAMS</span></div>
         <div className="ops-approach-copy">
-          <span className="ops-section-number">03 / A BETTER WAY TO START</span>
+          <span className="ops-section-number">03 / SETUP</span>
           <h2>People-first software.<br /><em>Human-first setup.</em></h2>
           <p>Choosing HR software should not mean figuring everything out alone. Talk through your team, see the product, and get help setting up a workspace that fits.</p>
         </div>
@@ -551,18 +579,30 @@ export default function OpsDeckLandingPage() {
             <span className="ops-section-number">04 / STRAIGHTFORWARD PLANS</span>
             <h2>Clear plans.<br /><em>Clear savings.</em></h2>
           </div>
-          <p>Pay per employee in PKR. Every plan includes the full module set — seats and per-employee price change as you grow.</p>
+          <p>Pay per employee in PKR. Starter, Business Pro and Enterprise include the full module set — seats and per-employee price change as you grow.</p>
         </div>
         {catalogError && <p className="ops-catalog-notice" role="status">{catalogError}</p>}
+
+        <div className="ops-plans-grid ops-plans-grid-four">
+          {PLAN_CARDS.map((plan, index) => (
+            <PlanCard
+              key={plan.id}
+              plan={plan}
+              catalog={planCatalog}
+              index={index}
+              onAsk={setInterestPlan}
+            />
+          ))}
+        </div>
 
         <article className="ops-custom-plan">
           <div className="ops-custom-plan-copy">
             <span className="ops-section-number">A PLAN THAT FITS YOUR TEAM</span>
-            <h3>Only need a few seats?<br /><em>Make it your own.</em></h3>
+            <h3>Need a different seat count?<br /><em>Estimate it here.</em></h3>
             <p>
-              Choose the employee capacity that suits your company. Custom plans are PKR {CUSTOM_PRICE_PER_EMPLOYEE_PKR.toLocaleString('en-PK')} per employee, per month, with modules configured for your needs.
+              Custom plans are PKR {CUSTOM_PRICE_PER_EMPLOYEE_PKR.toLocaleString('en-PK')} per employee, per month. We confirm seats, modules and setup with you on WhatsApp.
             </p>
-            <span className="ops-custom-plan-note"><Check size={14} /> No need to pay for a larger seat tier</span>
+            <span className="ops-custom-plan-note"><Check size={14} /> No need to jump to a larger published seat tier</span>
           </div>
           <div className="ops-custom-plan-estimator">
             <label htmlFor="custom-seat-count">HOW MANY EMPLOYEE SEATS?</label>
@@ -605,18 +645,6 @@ export default function OpsDeckLandingPage() {
           </div>
         </article>
 
-        <div className="ops-plans-grid ops-plans-grid-four">
-          {PLAN_CARDS.map((plan, index) => (
-            <PlanCard
-              key={plan.id}
-              plan={plan}
-              catalog={planCatalog}
-              index={index}
-              onAsk={setInterestPlan}
-            />
-          ))}
-        </div>
-
         <div className="ops-founding-offer">
           <div>
             <span className="ops-section-number">EARLY ACCESS / FOUNDING CUSTOMER OFFER</span>
@@ -636,28 +664,21 @@ export default function OpsDeckLandingPage() {
 
       <section id="modules" className="ops-section ops-modules">
         <div className="ops-section-intro">
-          <span className="ops-section-number">05 / MODULES INCLUDED ON EVERY PLAN</span>
-          <h2>Every capability,<br /><em>explained simply.</em></h2>
-          <p>Here is what each module does. Starter, Business Pro, Enterprise and Custom Quote all include the same full module set — you choose seats and pricing.</p>
+          <span className="ops-section-number">05 / MODULES</span>
+          <h2>The full module set,<br /><em>explained simply.</em></h2>
+          <p>These 11 modules are included on Starter, Business Pro and Enterprise. You choose seats and the per-employee PKR rate.</p>
         </div>
-        <div className="ops-modules-grid">
+        <ul className="ops-module-list">
           {MODULE_CATALOG.map((module) => (
-            <article key={module.key}>
-              <span className="ops-overline">{module.key.replaceAll('_', ' ')}</span>
-              <h3>{module.name}</h3>
-              <p>{module.blurb}</p>
-              <ul className="ops-module-plan-tags">
-                <li>Starter</li>
-                <li>Business Pro</li>
-                <li>Enterprise</li>
-                <li>Custom</li>
-              </ul>
-            </article>
+            <li key={module.key}>
+              <strong>{module.name}</strong>
+              <span>{module.blurb}</span>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
 
-      <FaqSection faqs={HOME_FAQS} title="Frequently asked questions" />
+      <FaqSection faqs={HOME_FAQS} title="Frequently asked questions" variant="landing" />
 
       <section className="ops-final-cta">
         <span className="ops-section-number">YOUR NEXT STEP / A CONVERSATION</span>

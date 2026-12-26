@@ -2,7 +2,7 @@ export const HOME_FAQS = [
   {
     question: 'What is OpsDeck?',
     answer:
-      'OpsDeck is HR, payroll and attendance software for Pakistan SMEs. It brings employee records, attendance, leave, payroll and day-to-day operations into one web workspace with a mobile app.',
+      'OpsDeck is HR, payroll and attendance software for Pakistan SMEs. It brings employee records, GPS and biometric attendance, leave, shifts, payroll, expenses, loans, helpdesk and day-to-day operations into one web workspace with a mobile app.',
   },
   {
     question: 'Who is OpsDeck for?',

@@ -11,21 +11,16 @@ export default function PlatformTelemetry() {
   // Default visual baseline
   const [metrics, setMetrics] = useState({
     totalActiveTenants: 0,
-    tenantGrowth: '+12% vs last month',
+    tenantGrowth: 'Live tenant count',
     totalHeadcount: 0,
-    grossRunRate: 'PKR 1,450,000',
-    platformHealth: '99.98%',
-    activeIncidents: '0 Critical Incidents',
-    months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    grossRunRate: 'PKR 0',
+    platformHealth: '—',
+    activeIncidents: '0 open tickets',
+    months: [],
     trendSeries: [
-      { name: 'Active Companies', color: '#1570EF', data: [15, 18, 22, 26, 30, 34, 38, 41, 44, 46, 47, 48] },
-      { name: 'Total Headcount', color: '#101828', data: [800, 950, 1200, 1500, 1900, 2300, 2700, 3100, 3400, 3650, 3750, 3842] },
+      { name: 'New Companies', color: '#1570EF', data: [] },
     ],
-    planDistribution: [
-      { label: 'Starter', value: 25, percent: '25%', color: '#475467' },
-      { label: 'Business Pro', value: 55, percent: '55%', color: '#1570EF' },
-      { label: 'Custom Enterprise', value: 20, percent: '20%', color: '#101828' },
-    ],
+    planDistribution: [],
     auditLogs: [],
   });
 
@@ -47,52 +42,47 @@ export default function PlatformTelemetry() {
     const fetchLiveData = async () => {
       try {
         setLoading(true);
-        const response = await apiClient.get('/super-admin/companies', {
-          params: { page: 1, limit: 50, search: '' }
-        });
-
-        if (!response?.data) {
-          throw new Error('Access denied or data unavailable');
-        }
-
-        const payload = response.data?.data || response.data;
-        let companiesList = [];
-        if (Array.isArray(payload)) {
-          companiesList = payload;
-        } else if (Array.isArray(payload.companies)) {
-          companiesList = payload.companies;
-        } else if (Array.isArray(payload.docs)) {
-          companiesList = payload.docs;
-        }
-
-        companiesList = companiesList.filter((c) => c.slug !== 'system-root');
-
-        const activeCount = companiesList.filter(
-          (c) => (c.isActive ?? c.status === 'ACTIVE')
-        ).length;
-
-        const totalHeadcount = companiesList.reduce(
-          (sum, c) => sum + Number(c.employeeCount ?? c.headcount ?? 0),
-          0
-        );
-
-        // Real audit log entries based on actual companies
-        const dynamicLogs = companiesList.slice(0, 5).map((comp, idx) => ({
-          id: comp._id || String(idx + 1),
-          timestamp: comp.createdAt 
-            ? new Date(comp.createdAt).toISOString().replace('T', ' ').substring(0, 19)
-            : '2026-09-05 12:00:00',
-          actorName: comp.contactEmail || 'superadmin@hrplatform.com',
-          actorInitials: (comp.name || 'CP').substring(0, 2).toUpperCase(),
-          tenant: comp.name || 'Tenant Organization',
-          event: comp.isActive ? 'TENANT_PROVISIONED' : 'COMPANY_SUSPENDED',
-        }));
+        const [analyticsRes, auditRes] = await Promise.all([
+          apiClient.get('/super-admin/advanced/analytics'),
+          apiClient.get('/super-admin/advanced/audit-logs', { params: { page: 1, limit: 8 } }),
+        ]);
+        const analytics = analyticsRes.data?.data || {};
+        const overview = analytics.overview || {};
+        const growth = Array.isArray(analytics.growthOverTime) ? analytics.growthOverTime : [];
+        const plans = Array.isArray(analytics.companiesByPlan) ? analytics.companiesByPlan : [];
+        const planTotal = plans.reduce((sum, row) => sum + Number(row.count || 0), 0) || 1;
+        const auditPayload = auditRes.data?.data || {};
+        const logs = Array.isArray(auditPayload.logs) ? auditPayload.logs : [];
 
         setMetrics((prev) => ({
           ...prev,
-          totalActiveTenants: activeCount,
-          totalHeadcount,
-          auditLogs: dynamicLogs.length > 0 ? dynamicLogs : prev.auditLogs,
+          totalActiveTenants: Number(overview.activeCompanies || 0),
+          totalHeadcount: Number(overview.totalEmployees || 0),
+          grossRunRate: `PKR ${Number(overview.monthlyRunRatePkr || 0).toLocaleString()}`,
+          platformHealth: `${Number(overview.activeCompanies || 0)}/${Number(overview.totalCompanies || 0)} active`,
+          activeIncidents: `${Number(overview.openSupportTickets || 0)} open tickets`,
+          tenantGrowth: `${Number(overview.inactiveCompanies || 0)} suspended`,
+          months: growth.map((row) => row.period),
+          trendSeries: [{ name: 'New Companies', color: '#1570EF', data: growth.map((row) => Number(row.companies || 0)) }],
+          planDistribution: plans.map((row, index) => ({
+            label: row.plan || 'Unassigned',
+            value: Number(row.count || 0),
+            percent: `${Math.round((Number(row.count || 0) / planTotal) * 100)}%`,
+            color: ['#475467', '#1570EF', '#101828', '#F5A623'][index % 4],
+          })),
+          auditLogs: logs.map((log) => {
+            const actor = [log.performedBy?.firstName, log.performedBy?.lastName].filter(Boolean).join(' ')
+              || log.performedBy?.email
+              || 'System';
+            return {
+              id: log._id,
+              timestamp: log.createdAt ? new Date(log.createdAt).toISOString().replace('T', ' ').substring(0, 19) : '',
+              actorName: actor,
+              actorInitials: actor.substring(0, 2).toUpperCase(),
+              tenant: log.companyId?.name || 'Platform',
+              event: log.action,
+            };
+          }),
         }));
       } catch (err) {
         console.warn('Fallback: Keeping UI intact, error:', err);

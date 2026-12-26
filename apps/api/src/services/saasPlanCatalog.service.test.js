@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { PLAN_CONFIG } from '../constants/modules.js';
+import { MODULE_KEYS, PLAN_CONFIG } from '../constants/modules.js';
 
 const systemConfig = {
   setSetting: jest.fn(),
@@ -32,10 +32,11 @@ describe('SaaS plan catalog', () => {
 
   it('returns the three canonical defaults as detached configuration', async () => {
     const catalog = await getSaasPlanCatalog();
-    catalog.STARTER.enabledModules.push('PAYROLL');
+    catalog.STARTER.enabledModules.push('NOT_A_MODULE');
 
     expect(Object.keys(catalog)).toEqual(['STARTER', 'BUSINESS_PRO', 'ENTERPRISE']);
-    expect(PLAN_CONFIG.STARTER.enabledModules).not.toContain('PAYROLL');
+    expect(PLAN_CONFIG.STARTER.enabledModules).not.toContain('NOT_A_MODULE');
+    expect(catalog.STARTER.enabledModules).toEqual(expect.arrayContaining([...MODULE_KEYS]));
     expect(catalog.STARTER.pricePerEmployeePkr).toBe(250);
     expect(catalog.ENTERPRISE.maxEmployees).toBe(100);
   });
@@ -61,7 +62,7 @@ describe('SaaS plan catalog', () => {
       maxEmployees: 210,
       monthlyPricePkr: 42000,
       pricePerEmployeePkr: 200,
-      enabledModules: ['CORE_HR', 'PAYROLL'],
+      enabledModules: [...MODULE_KEYS],
     });
   });
 
@@ -110,10 +111,14 @@ describe('SaaS plan catalog', () => {
     const starter = {
       maxEmployees: 25,
       monthlyPricePkr: 6250,
-      enabledModules: ['CORE_HR', 'ATTENDANCE', 'LEAVES', 'EVENTS'],
+      enabledModules: [...PLAN_CONFIG.STARTER.enabledModules],
     };
 
     expect(matchesCanonicalPlanEntitlements(starter, starter)).toBe(true);
+    expect(matchesCanonicalPlanEntitlements({
+      ...starter,
+      enabledModules: ['CORE_HR', 'ATTENDANCE', 'LEAVES', 'EVENTS'],
+    }, PLAN_CONFIG.STARTER)).toBe(false);
     expect(matchesCanonicalPlanEntitlements({
       ...starter,
       maxEmployees: 10,
@@ -131,7 +136,7 @@ describe('SaaS plan catalog', () => {
       maxEmployees: 210,
       monthlyPricePkr: 42000,
       pricePerEmployeePkr: PLAN_CONFIG.BUSINESS_PRO.pricePerEmployeePkr,
-      enabledModules: ['CORE_HR', 'PAYROLL'],
+      enabledModules: [...MODULE_KEYS],
     });
     expect(systemConfig.setSetting).toHaveBeenCalledWith(
       'saasPlanCatalog',

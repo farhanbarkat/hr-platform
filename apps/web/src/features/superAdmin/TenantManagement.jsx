@@ -4,7 +4,10 @@ import { apiClient } from '../../lib/apiClient.js';
 import { tokenStorage } from '../../lib/tokenStorage.js';
 import {
   CUSTOM_PRICE_PER_EMPLOYEE_PKR,
+  formatModuleList,
+  getModuleMeta,
   getPlanDiscount,
+  getPlanLabel,
   MODULE_KEYS,
   PLAN_CONFIG,
   PLAN_PRESETS,
@@ -156,9 +159,15 @@ export default function TenantManagement() {
     setSubmitting(true);
 
     try {
-      await apiClient.post('/super-admin/companies', payload);
-
-      setSuccessNotice(`Tenant "${formData.legalName}" provisioned successfully!`);
+      const response = await apiClient.post('/super-admin/companies', payload);
+      const created = response.data?.data || {};
+      const tempPassword = created.adminUser?.tempPassword;
+      const emailSent = created.adminUser?.welcomeEmailSent;
+      setSuccessNotice(
+        tempPassword
+          ? `Tenant "${formData.legalName}" provisioned. Temporary password: ${tempPassword}${emailSent ? '' : ' (welcome email was not sent)'}`
+          : `Tenant "${formData.legalName}" provisioned successfully!`
+      );
       setShowProvisionModal(false);
       setFormData({
         legalName: '',
@@ -375,7 +384,7 @@ export default function TenantManagement() {
                 <th className="py-3 px-4">Base Currency</th>
                 <th className="py-3 px-4">Timezone</th>
                 <th className="py-3 px-4">Employees</th>
-                <th className="py-3 px-4">Plan Tier</th>
+                <th className="py-3 px-4">Plan & modules</th>
                 <th className="py-3 px-4 text-right">Status / Access</th>
               </tr>
             </thead>
@@ -395,35 +404,49 @@ export default function TenantManagement() {
               ) : (
                 filteredTenants.map((t) => {
                   const isActive = t.isActive ?? t.status === 'ACTIVE';
+                  const statusLabel = !isActive
+                    ? 'SUSPENDED'
+                    : (t.subscriptionStatus === 'SUSPENDED' ? 'TRIAL ENDED' : (t.subscriptionStatus || 'ACTIVE'));
                   return (
                     <tr key={t._id} className={`${isActive ? 'hover:bg-[#F8FAFC]/80' : 'bg-[#F7D4D6]/60 opacity-80'} transition-colors`}>
                       <td className="py-3.5 px-4">
                         <div className="font-bold text-[#101828]">{t.name}</div>
                         <div className="text-[10px] font-mono text-[#475467]">
-                          {t.contactEmail || t.adminEmail || 'admin@organization.com'}
+                          {t.adminEmail || t.contactEmail || 'No company admin email'}
+                        </div>
+                        <div className="text-[10px] font-mono text-[#475467]">
+                          {t.onboardingCompleted ? 'Setup complete' : 'Setup incomplete'}
+                          {t.officeConfigured ? '' : ' · Office not set'}
+                          {t.logoConfigured ? '' : ' · No logo'}
                         </div>
                       </td>
                       <td className="py-3.5 px-4 font-mono text-[11px] text-[#475467]">
                         /{t.slug || 'tenant'}
                       </td>
                       <td className="py-3.5 px-4 font-mono text-[11px] text-[#101828]">
-                        {t.currency || 'USD'}
+                        {t.currency || 'PKR'}
                       </td>
                       <td className="py-3.5 px-4 font-mono text-[11px] text-[#475467]">
-                        {t.defaultTimezone || t.timezone || 'America/New_York'}
+                        {t.defaultTimezone || t.timezone || 'Asia/Karachi'}
                       </td>
                       <td className="py-3.5 px-4 font-mono text-[11px] text-[#101828]">
                         {t.employeeCount ?? t.headcount ?? 0}
                       </td>
                       <td className="py-3.5 px-4">
                         <span className="px-2 py-0.5 rounded bg-[#FFEFCF] border border-[#FFEFCF] text-[#1570EF] font-mono text-[10px] font-bold uppercase">
-                          {t.subscriptionPlan || t.plan || t.tier || 'STARTER'}
+                            {getPlanLabel(t.subscriptionPlan || t.plan || t.tier || 'STARTER')}
                         </span>
+                        <div className="mt-1 max-w-[220px] text-[10px] text-[#475467]">
+                          {(t.enabledModules || []).length} / {MODULE_KEYS.length} modules
+                          {(t.enabledModules || []).length
+                            ? ` · ${formatModuleList(t.enabledModules).join(', ')}`
+                            : ''}
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-3">
                           <span className={`text-[9px] font-mono font-bold ${isActive ? 'text-[#1570EF]' : 'text-[#EE0000]'}`}>
-                            {isActive ? 'ACTIVE' : 'SUSPENDED'}
+                            {statusLabel}
                           </span>
                           <label className="relative inline-flex items-center cursor-pointer">
                             <input
@@ -768,7 +791,10 @@ export default function TenantManagement() {
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {MODULE_KEYS.map((key) => (
                   <label key={key} className="flex items-center justify-between rounded border border-[#E4E7EC] p-2.5 text-xs">
-                    <span className="font-mono font-bold text-[#101828]">{key}</span>
+                    <span>
+                      <span className="block font-bold text-[#101828]">{getModuleMeta(key).name}</span>
+                      <span className="mt-0.5 block text-[10px] text-[#475467]">{getModuleMeta(key).blurb}</span>
+                    </span>
                     <input
                       type="checkbox"
                       checked={entitlementForm.enabledModules.includes(key)}

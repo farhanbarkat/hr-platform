@@ -1,14 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import { brandSrc } from '../../lib/brandSrc.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import WorksiteMapPicker from './WorksiteMapPicker.jsx';
-
-const apiOrigin = () => (apiClient.defaults.baseURL || '').replace(/\/api\/v1\/?$/, '');
-const brandSrc = (url) => {
-  if (!url) return '';
-  if (/^https?:\/\//i.test(url) || String(url).startsWith('data:')) return url;
-  return `${apiOrigin()}${String(url).startsWith('/') ? url : `/${url}`}`;
-};
 
 const PREVIEW_SAMPLES = {
   offerLetter: {
@@ -62,9 +56,11 @@ const PREVIEW_SAMPLES = {
 };
 
 export default function OrganizationSettings() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const companyName = user?.company?.name || user?.companyName || 'Company';
-  const companyLogo = brandSrc(user?.company?.logo || '');
+  const companyId = user?.companyId || user?.company?._id;
+  const companyLogo = brandSrc(user?.company?.logo || '', companyId);
+  const [logoUploading, setLogoUploading] = useState(false);
   const [activeTab, setActiveTab] = useState('templates'); // 'templates' | 'tax' | 'hours' | 'announcements' | 'location'
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -129,11 +125,12 @@ export default function OrganizationSettings() {
 
   const [worksiteSettings, setWorksiteSettings] = useState({
     address: '',
-    latitude: 31.5204,
-    longitude: 74.3587,
+    latitude: '',
+    longitude: '',
     allowedRadiusMeters: 150,
     redisQueuePrefix: 'hr-platform:attendance',
     worksites: [],
+    officeConfigured: false,
   });
 
   // 1. Load Letter Templates
@@ -267,13 +264,19 @@ export default function OrganizationSettings() {
         throw new Error('Access denied or data unavailable');
       }
       const company = res.data.data;
+      const latitude = company.worksiteLocation?.latitude;
+      const longitude = company.worksiteLocation?.longitude;
+      const officeConfigured = latitude !== null && latitude !== undefined && latitude !== ''
+        && longitude !== null && longitude !== undefined && longitude !== ''
+        && Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude));
       setWorksiteSettings({
-        address: company.worksiteLocation?.address || '',
-        latitude: company.worksiteLocation?.latitude ?? 31.5204,
-        longitude: company.worksiteLocation?.longitude ?? 74.3587,
+        address: company.worksiteLocation?.address || company.officialAddress || '',
+        latitude: officeConfigured ? Number(latitude) : '',
+        longitude: officeConfigured ? Number(longitude) : '',
         allowedRadiusMeters: company.allowedRadiusMeters ?? 150,
         redisQueuePrefix: company.settings?.attendance?.redisQueuePrefix || 'hr-platform:attendance',
         worksites: Array.isArray(company.worksites) ? company.worksites : [],
+        officeConfigured,
       });
     } catch (err) {
       setActionError(err.response?.data?.message || 'Failed to load worksite settings.');
@@ -508,8 +511,47 @@ export default function OrganizationSettings() {
     }
   };
 
+  const uploadCompanyLogo = async (file) => {
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      setActionError('Logo must be a PNG, JPEG or WebP image up to 2 MB.');
+      return;
+    }
+    try {
+      setLogoUploading(true);
+      setActionError('');
+      const form = new FormData();
+      form.append('logo', file);
+      await apiClient.post('/company/setup/logo', form);
+      await refreshUser();
+      setActionStatus('Company logo updated.');
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Logo upload failed.');
+    } finally {
+      setLogoUploading(false);
+    }
+  };
+
   const handleSaveWorksiteSettings = async (event) => {
     event?.preventDefault();
+    const latitude = worksiteSettings.latitude === '' ? NaN : Number(worksiteSettings.latitude);
+    const longitude = worksiteSettings.longitude === '' ? NaN : Number(worksiteSettings.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      setActionError('Pin the office on the map before saving. Attendance cannot use a blank location.');
+      return;
+    }
+    if (!worksiteSettings.address.trim()) {
+      setActionError('Office address is required before saving the worksite.');
+      return;
+    }
+    for (const site of worksiteSettings.worksites || []) {
+      const siteLat = site.latitude === '' || site.latitude == null ? NaN : Number(site.latitude);
+      const siteLng = site.longitude === '' || site.longitude == null ? NaN : Number(site.longitude);
+      if (!String(site.name || '').trim() || !Number.isFinite(siteLat) || !Number.isFinite(siteLng)) {
+        setActionError('Each extra office needs a name and its own map pin before saving.');
+        return;
+      }
+    }
     try {
       setActionLoading(true);
       setActionError('');
@@ -517,8 +559,8 @@ export default function OrganizationSettings() {
       await apiClient.put('/companies/settings', {
         worksiteLocation: {
           address: worksiteSettings.address.trim(),
-          latitude: Number(worksiteSettings.latitude),
-          longitude: Number(worksiteSettings.longitude),
+          latitude,
+          longitude,
         },
         allowedRadiusMeters: Number(worksiteSettings.allowedRadiusMeters),
         worksites: worksiteSettings.worksites,
@@ -750,6 +792,11 @@ export default function OrganizationSettings() {
             <p className="text-[11px] text-[#475467]">
               Configure the office coordinates used for GPS attendance validation and the queue namespace used by attendance workers.
             </p>
+            {!worksiteSettings.officeConfigured && (
+              <p className="text-[11px] font-semibold text-amber-800">
+                Office location is not saved yet. The map is only a starting view until you click a pin and save.
+              </p>
+            )}
           </div>
 
           {loading ? (
@@ -799,7 +846,7 @@ export default function OrganizationSettings() {
                     id="worksite-latitude"
                     type="text"
                     readOnly
-                    value={Number(worksiteSettings.latitude).toFixed(6)}
+                    value={worksiteSettings.latitude === '' || worksiteSettings.latitude === null ? 'Not set' : Number(worksiteSettings.latitude).toFixed(6)}
                     className="w-full bg-[#F2F4F7] border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#475467] outline-none"
                   />
                 </div>
@@ -812,7 +859,7 @@ export default function OrganizationSettings() {
                     id="worksite-longitude"
                     type="text"
                     readOnly
-                    value={Number(worksiteSettings.longitude).toFixed(6)}
+                    value={worksiteSettings.longitude === '' || worksiteSettings.longitude === null ? 'Not set' : Number(worksiteSettings.longitude).toFixed(6)}
                     className="w-full bg-[#F2F4F7] border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#475467] outline-none"
                   />
                 </div>
@@ -844,7 +891,7 @@ export default function OrganizationSettings() {
                     type="button"
                     onClick={() => setWorksiteSettings({
                       ...worksiteSettings,
-                      worksites: [...(worksiteSettings.worksites || []), { name: '', address: '', latitude: worksiteSettings.latitude, longitude: worksiteSettings.longitude, allowedRadiusMeters: 150 }],
+                      worksites: [...(worksiteSettings.worksites || []), { name: '', address: '', latitude: '', longitude: '', allowedRadiusMeters: 150 }],
                     })}
                     className="text-[10px] font-bold text-[#1570EF]"
                   >
@@ -1198,6 +1245,16 @@ export default function OrganizationSettings() {
                   {companyLogo ? (
                     <img src={companyLogo} alt="" className="h-12 w-12 rounded border border-[#E4E7EC] bg-white object-contain" />
                   ) : null}
+                  <label className="text-[10px] font-mono text-[#1570EF]">
+                    {logoUploading ? 'Uploading logo...' : 'Replace logo'}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="sr-only"
+                      disabled={logoUploading}
+                      onChange={(event) => uploadCompanyLogo(event.target.files?.[0])}
+                    />
+                  </label>
                   <div>
                     <h2 className="text-xl font-serif font-bold text-[#101828] tracking-tight">
                       {companyName}

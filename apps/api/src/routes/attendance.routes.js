@@ -17,7 +17,6 @@ import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
 import { requirePermission, requireAnyPermission } from '../middlewares/rbac.middleware.js';
 import { enforceReadOnlyImpersonation } from '../middlewares/readOnly.middleware.js';
-import { requireEntitlement } from '../middlewares/entitlement.middleware.js';
 import { requireModule } from '../middlewares/entitlement.middleware.js';
 import { PERMISSIONS } from '../config/permissions.js';
 
@@ -34,14 +33,12 @@ router.use(enforceReadOnlyImpersonation);
 router.post(
   '/check-in',
   requirePermission(PERMISSIONS.ATTENDANCE.CHECK_IN),
-  // requireEntitlement('mod_attendance_gps'),
   checkIn
 );
 
 router.post(
   '/check-out',
   requirePermission(PERMISSIONS.ATTENDANCE.CHECK_OUT),
-  requireEntitlement('mod_attendance_gps'),
   checkOut
 );
 

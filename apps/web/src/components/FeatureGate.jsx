@@ -9,9 +9,9 @@ export default function FeatureGate({ moduleKey, title, children }) {
   const requestUpgrade = async () => {
     try {
       await apiClient.post('/companies/subscription/request-upgrade', {
-        requestedPlan: 'BUSINESS_PRO',
+        requestedPlan: 'CUSTOM_ADDON',
         requestedModules: [moduleKey],
-        message: `Upgrade request for ${moduleKey}`,
+        note: `Upgrade request for ${moduleKey}`,
       });
       window.alert('Upgrade request submitted to billing support.');
     } catch (error) {

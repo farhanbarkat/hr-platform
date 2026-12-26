@@ -36,7 +36,7 @@ export const softwareApplicationJsonLd = () => ({
   operatingSystem: 'Web, Android',
   url: SITE_ORIGIN,
   description:
-    'OpsDeck is HR, payroll and attendance software for Pakistan SMEs — people records, leave, payroll and mobile punch in one workspace.',
+    'OpsDeck is HR, payroll and attendance software for Pakistan SMEs — people records, GPS and biometric attendance, leave, payroll and mobile punch in one workspace.',
   offers: {
     '@type': 'AggregateOffer',
     priceCurrency: 'PKR',

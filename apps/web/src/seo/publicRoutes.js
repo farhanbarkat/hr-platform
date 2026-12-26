@@ -7,7 +7,7 @@ export const PUBLIC_SEO_ROUTES = [
     path: '/',
     title: 'HR Software Pakistan | OpsDeck Payroll & Attendance',
     description:
-      'OpsDeck is HR, payroll and attendance software for Pakistan SMEs. Run people ops in one place — web and mobile. Book a demo.',
+      'OpsDeck is HR, payroll and attendance software for Pakistan SMEs. Run people, biometric attendance, leave, payroll and operations in one place — web and mobile. Book a demo.',
     h1: 'HR, payroll and attendance software for Pakistan SMEs',
   },
   {
