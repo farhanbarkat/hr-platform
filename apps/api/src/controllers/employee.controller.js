@@ -20,6 +20,7 @@ import { SalaryType } from '../models/salaryType.model.js';
 import { CustomRole } from '../models/customRole.model.js';
 import { rbacService } from '../services/rbac.service.js';
 import { ensureEmployeeLeaveBalances, seedDefaultLeaveTypes } from '../services/leaveBalance.service.js';
+import { closeShiftDutiesForExit } from '../services/shiftLifecycle.service.js';
 import {
   applyProfileToEmployee,
   profileFormValues,
@@ -978,6 +979,13 @@ export const updateEmployee = asyncHandler(async (req, res) => {
   // Deactivating an employee disables their login (and reinstating restores it).
   if (updates.employmentStatus !== undefined) {
     await syncLoginAccessForEmployee(updatedEmployee);
+    if (INACTIVE_EMPLOYMENT_STATUSES.includes(String(updatedEmployee.employmentStatus || '').toUpperCase())) {
+      await closeShiftDutiesForExit({
+        companyId,
+        employeeId: updatedEmployee._id,
+        lastWorkingDate: updatedEmployee.lastWorkingDate,
+      });
+    }
   }
 
   return res.status(200).json(

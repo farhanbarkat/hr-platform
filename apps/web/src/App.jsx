@@ -421,7 +421,7 @@ export default function App() {
           <Route
             path="departments"
             element={(
-              <ProtectedRoute requiredPermission={PERMISSIONS.DEPARTMENT.READ}>
+              <ProtectedRoute requiredPermissions={[PERMISSIONS.DEPARTMENT.READ, PERMISSIONS.CALENDAR.MANAGE]}>
                 <FeatureGate moduleKey="SHIFTS_ROSTER" title="Shift & Roster Management">
                   <DepartmentsShifts />
                 </FeatureGate>
@@ -432,7 +432,9 @@ export default function App() {
             path="shift-incharge"
             element={(
               <ProtectedRoute requiredPermission={PERMISSIONS.ATTENDANCE.VIEW_TEAM}>
-                <ShiftInchargeDashboard />
+                <FeatureGate moduleKey="SHIFTS_ROSTER" title="Shift Incharge Desk">
+                  <ShiftInchargeDashboard />
+                </FeatureGate>
               </ProtectedRoute>
             )}
           />
@@ -629,7 +631,16 @@ export default function App() {
             </ProtectedRoute>
           )}
         >
-          <Route index element={<ShiftInchargeDashboard />} />
+          <Route
+            index
+            element={(
+              <ProtectedRoute requiredPermission={PERMISSIONS.ATTENDANCE.VIEW_TEAM}>
+                <FeatureGate moduleKey="SHIFTS_ROSTER" title="Shift Incharge Desk">
+                  <ShiftInchargeDashboard />
+                </FeatureGate>
+              </ProtectedRoute>
+            )}
+          />
         </Route>
 
         <Route

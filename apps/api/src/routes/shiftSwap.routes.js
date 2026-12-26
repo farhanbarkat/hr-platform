@@ -9,11 +9,13 @@ import {
 import { verifyJWT, authorizePermission } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
 import { PERMISSIONS } from '../config/permissions.js';
+import { requireModule } from '../middlewares/entitlement.middleware.js';
 
 const router = Router();
 
 router.use(verifyJWT);
 router.use(tenantMiddleware);
+router.use(requireModule('SHIFTS_ROSTER'));
 
 // 0. Eligible peers & logged-in employee shifts
 router.get('/peers', getEligiblePeersAndMyShifts);

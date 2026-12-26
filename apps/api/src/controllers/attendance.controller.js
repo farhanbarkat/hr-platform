@@ -4,8 +4,6 @@ import { AttendanceRecord } from '../models/attendance.model.js';
 import { Employee } from '../models/employee.model.js';
 import { Company } from '../models/company.model.js';
 import { LeaveRequest } from '../models/leaveRequest.model.js';
-import { ShiftRoster } from '../models/shiftRoster.model.js';
-import { ShiftTemplate } from '../models/shiftTemplate.model.js';
 import {
   calculateCheckIn,
   calculateAttendanceRecord,
@@ -17,7 +15,12 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { validateGeofence } from '../utils/geo.helper.js';
 import { PERMISSIONS } from '../config/permissions.js';
-import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
+import {
+  hydrateDefaultShifts,
+  loadScheduleContext,
+  resolveEmployeeScheduleForDate,
+  resolveScheduleFromContext,
+} from '../utils/shiftResolver.js';
 import { isRemoteAttendanceCurrentlyAllowed } from './employee.controller.js';
 import { calendarDateKey } from '../utils/attendanceReportWindow.js';
 import { DateTime } from 'luxon';
@@ -429,7 +432,7 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
   const monthStart = new Date(`${startDate}T00:00:00.000Z`);
   const monthEnd = new Date(`${endDate}T23:59:59.999Z`);
 
-  const [records, leaves, rosters, defaultShift] = await Promise.all([
+  const [records, leaves] = await Promise.all([
     AttendanceRecord.find({
       companyId,
       employeeId: employee._id,
@@ -444,33 +447,22 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
     })
       .populate('leaveTypeId', 'name code isPaid')
       .lean(),
-    ShiftRoster.find({
-      companyId,
-      employeeId: employee._id,
-      date: { $gte: startDate, $lte: endDate },
-    })
-      .select('date isDayOff')
-      .lean(),
-    employee.shiftId
-      ? ShiftTemplate.findOne({ _id: employee.shiftId, companyId, isActive: true })
-        .select('weeklyOffDays')
-        .lean()
-      : Promise.resolve(null),
   ]);
+  const scheduleContext = await loadScheduleContext(companyId, [employee._id], startDate, endDate);
+  await hydrateDefaultShifts(companyId, [employee], scheduleContext);
 
   const holidaySet = await holidaySetForRange(company, startDate, endDate);
   const attendanceByDate = new Map(records.map((record) => [record.date, record]));
-  const rosterByDate = new Map(rosters.map((roster) => [roster.date, roster]));
   const employeeOffDays = Array.isArray(employee.weeklyOffDaysOverride) && employee.weeklyOffDaysOverride.length > 0
     ? employee.weeklyOffDaysOverride
     : null;
-  const shiftOffDays = Array.isArray(defaultShift?.weeklyOffDays) ? defaultShift.weeklyOffDays : [];
 
   const isWeeklyOffDay = (dateKey) => {
-    const roster = rosterByDate.get(dateKey);
-    if (roster) return Boolean(roster.isDayOff);
+    const schedule = resolveScheduleFromContext(scheduleContext, employee, dateKey);
+    if (schedule.source === 'ROSTER') return Boolean(schedule.isDayOff);
     const weekday = new Date(`${dateKey}T00:00:00.000Z`).getUTCDay();
-    return (employeeOffDays ?? shiftOffDays).includes(weekday);
+    if (employeeOffDays) return employeeOffDays.includes(weekday);
+    return Boolean(schedule.isDayOff);
   };
 
   const days = [];
@@ -704,33 +696,22 @@ async function appendUnmarkedAttendanceRows({ companyId, date, employeeId, recor
   const missingIds = missingEmployees.map((employee) => employee._id);
   const dayStart = new Date(`${date}T00:00:00.000Z`);
   const dayEnd = new Date(`${date}T23:59:59.999Z`);
-  const [leaves, rosters, shifts] = await Promise.all([
-    LeaveRequest.find({
-      companyId,
-      employeeId: { $in: missingIds },
-      status: 'APPROVED',
-      startDate: { $lte: dayEnd },
-      endDate: { $gte: dayStart },
-    }).select('employeeId dayType').lean(),
-    ShiftRoster.find({ companyId, employeeId: { $in: missingIds }, date }).select('employeeId isDayOff').lean(),
-    ShiftTemplate.find({
-      companyId,
-      _id: { $in: missingEmployees.map((employee) => employee.shiftId).filter(Boolean) },
-    }).select('weeklyOffDays').lean(),
-  ]);
+  const leaves = await LeaveRequest.find({
+    companyId,
+    employeeId: { $in: missingIds },
+    status: 'APPROVED',
+    startDate: { $lte: dayEnd },
+    endDate: { $gte: dayStart },
+  }).select('employeeId dayType').lean();
+  const scheduleContext = await loadScheduleContext(companyId, missingIds, date, date);
+  await hydrateDefaultShifts(companyId, missingEmployees, scheduleContext);
 
   const leaveByEmployee = new Map(leaves.map((leave) => [String(leave.employeeId), leave]));
-  const rosterByEmployee = new Map(rosters.map((roster) => [String(roster.employeeId), roster]));
-  const shiftById = new Map(shifts.map((shift) => [String(shift._id), shift]));
-  const weekday = new Date(`${date}T00:00:00.000Z`).getUTCDay();
 
   const unmarked = missingEmployees.map((employee) => {
     const leave = leaveByEmployee.get(String(employee._id));
-    const roster = rosterByEmployee.get(String(employee._id));
-    const shiftOffDays = Array.isArray(shiftById.get(String(employee.shiftId))?.weeklyOffDays)
-      ? shiftById.get(String(employee.shiftId)).weeklyOffDays
-      : [];
-    const weeklyOff = roster ? Boolean(roster.isDayOff) : shiftOffDays.includes(weekday);
+    const schedule = resolveScheduleFromContext(scheduleContext, employee, date);
+    const weeklyOff = Boolean(schedule?.isDayOff);
     let status = 'ABSENT';
     if (leave && (!leave.dayType || leave.dayType === 'FULL')) status = 'ON_LEAVE';
     else if (weeklyOff) status = 'WEEKLY_OFF';

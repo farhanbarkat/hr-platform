@@ -72,7 +72,7 @@ export default function ShiftInchargeDashboard() {
       setActionLoadingId(id);
       await apiClient.put(`/shift-swaps/${id}/manager-approval`, { action, comments });
       fetchSwapRequests();
-      fetchInchargeData(); // Refresh roster because shift assignments change on approval
+      fetchInchargeData();
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to process swap request.');
     } finally {
@@ -279,6 +279,7 @@ export default function ShiftInchargeDashboard() {
                 <option value="EXPECTED">EXPECTED (PENDING)</option>
                 <option value="ABSENT">ABSENT</option>
                 <option value="ON_LEAVE">ON LEAVE</option>
+                <option value="WEEKLY_OFF">WEEKLY OFF</option>
               </select>
             </div>
           </div>
@@ -332,6 +333,7 @@ export default function ShiftInchargeDashboard() {
                       EXPECTED: 'bg-[#EFF4FF] text-[#175CD3] border-[#EFF4FF]',
                       ABSENT: 'bg-[#F7D4D6] text-[#EE0000] border-[#F7D4D6]',
                       ON_LEAVE: 'bg-[#D8CCF1] text-[#7928CA] border-[#D8CCF1]',
+                      WEEKLY_OFF: 'bg-[#F8FAFC] text-[#475467] border-[#E4E7EC]',
                     };
 
                     return (

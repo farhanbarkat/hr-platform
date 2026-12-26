@@ -1,5 +1,6 @@
 import { Department } from '../models/department.model.js';
 import { Employee } from '../models/employee.model.js';
+import { assertActiveCompanyEmployee, repairExitedShiftDuties } from '../services/shiftLifecycle.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -10,6 +11,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 export const getDepartments = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   const { includeInactive } = req.query;
+  await repairExitedShiftDuties(companyId);
 
   const query = { companyId };
   if (includeInactive !== 'true') {
@@ -66,6 +68,9 @@ export const createDepartment = asyncHandler(async (req, res) => {
 
   // Head resolution (model me field name 'headOfDepartment' hai)
   const resolvedHeadId = headOfDepartment || headEmployeeId || null;
+  if (resolvedHeadId) {
+    await assertActiveCompanyEmployee(companyId, resolvedHeadId, 'Department head');
+  }
 
   const department = await Department.create({
     companyId,
@@ -102,8 +107,10 @@ export const updateDepartment = asyncHandler(async (req, res) => {
   }
 
   if (description !== undefined) department.description = description;
-  if (headEmployeeId !== undefined)
+  if (headEmployeeId !== undefined) {
+    if (headEmployeeId) await assertActiveCompanyEmployee(companyId, headEmployeeId, 'Department head');
     department.headOfDepartment = headEmployeeId || null;
+  }
 
   await department.save();
 
