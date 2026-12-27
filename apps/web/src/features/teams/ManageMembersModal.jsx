@@ -34,7 +34,7 @@ export default function ManageMembersModal({
           setEmployees(Array.isArray(list) ? list : []);
         }
       } catch (err) {
-        console.warn('Failed to load employee directory:', err);
+        console.warn('Employee directory could not be loaded. Refresh the page and try again.', err);
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -69,7 +69,7 @@ export default function ManageMembersModal({
       if (onMembersUpdated) onMembersUpdated();
       onClose();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to update squad members.');
+      setError(err.response?.data?.message || 'Squad members could not be updated. Check the details and try again.');
     } finally {
       setSaving(false);
     }

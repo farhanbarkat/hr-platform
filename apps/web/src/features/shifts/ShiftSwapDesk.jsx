@@ -58,7 +58,7 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
       }
       setIsProposeModalOpen(true);
     } catch (err) {
-      alert('Failed to load colleague list.');
+      alert('Colleagues could not be loaded. Refresh the page and try again.');
     }
   };
 
@@ -69,7 +69,7 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
       await apiClient.put(`/shift-swaps/${id}/peer-response`, { action });
       loadSwaps();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to process peer response.');
+      alert(err.response?.data?.message || 'The swap response could not be saved. Refresh the page and try again.');
     } finally {
       setActionLoadingId(null);
     }
@@ -83,7 +83,7 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
       await apiClient.put(`/shift-swaps/${id}/manager-approval`, { action, comments });
       loadSwaps();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to process manager review.');
+      alert(err.response?.data?.message || 'The shift swap review could not be saved. Refresh the page and try again.');
     } finally {
       setActionLoadingId(null);
     }
@@ -104,7 +104,7 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
       });
       loadSwaps();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to propose swap.');
+      alert(err.response?.data?.message || 'The shift swap could not be proposed. Choose a colleague and date, then try again.');
     }
   };
 

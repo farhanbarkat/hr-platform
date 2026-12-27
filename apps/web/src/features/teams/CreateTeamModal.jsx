@@ -93,7 +93,7 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
       if (onTeamCreated) onTeamCreated();
       onClose();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to form team.');
+      setError(err.response?.data?.message || 'The team could not be created. Check the manager and members, then try again.');
     } finally {
       setLoading(false);
     }

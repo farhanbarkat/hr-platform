@@ -45,8 +45,8 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
           }
         }
       } catch (err) {
-        console.warn('Failed to load peer telemetry:', err);
-        setError(err.response?.data?.message || 'Failed to load colleagues for shift swap.');
+        console.warn('Peer telemetry could not be loaded. Refresh the page and try again.', err);
+        setError(err.response?.data?.message || 'Colleagues for shift swap could not be loaded. Refresh the page and try again.');
       } finally {
         if (isMounted) setFetching(false);
       }
@@ -91,7 +91,7 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
       if (onSwapProposed) onSwapProposed();
       onClose();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to submit shift swap proposal.');
+      setError(err.response?.data?.message || 'Shift swap proposal could not be submitted. Check the details and try again.');
     } finally {
       setLoading(false);
     }

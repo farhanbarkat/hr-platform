@@ -23,7 +23,7 @@ export default function LeaveTypesManager() {
       const list = res.data?.data || res.data || [];
       setTypes(Array.isArray(list) ? list : []);
     } catch (err) {
-      setMessage({ ok: false, text: err.response?.data?.message || 'Could not load leave types.' });
+      setMessage({ ok: false, text: err.response?.data?.message || 'Leave types could not be loaded. Refresh the page and try again.' });
     } finally {
       setLoading(false);
     }
@@ -39,7 +39,7 @@ export default function LeaveTypesManager() {
         setTypes(Array.isArray(list) ? list : []);
       })
       .catch((err) => {
-        if (active) setMessage({ ok: false, text: err.response?.data?.message || 'Could not load leave types.' });
+        if (active) setMessage({ ok: false, text: err.response?.data?.message || 'Leave types could not be loaded. Refresh the page and try again.' });
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -68,7 +68,7 @@ export default function LeaveTypesManager() {
       setMessage({ ok: true, text: res.data?.message || 'Leave type created.' });
       await load();
     } catch (err) {
-      setMessage({ ok: false, text: err.response?.data?.message || 'Could not create the leave type.' });
+      setMessage({ ok: false, text: err.response?.data?.message || 'The leave type could not be created. Check the name and yearly days, then try again.' });
     } finally {
       setSaving(false);
     }
@@ -94,7 +94,7 @@ export default function LeaveTypesManager() {
       setEditingId(null);
       await load();
     } catch (err) {
-      setMessage({ ok: false, text: err.response?.data?.message || 'Could not update the leave type.' });
+      setMessage({ ok: false, text: err.response?.data?.message || 'The leave type could not be updated. Check the details and try again.' });
     } finally {
       setSaving(false);
     }

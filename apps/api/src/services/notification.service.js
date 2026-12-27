@@ -157,8 +157,6 @@ export class NotificationService {
     employees.forEach((emp) => {
       if (emp.userId) {
         recipientUserIds.add(emp.userId.toString());
-      } else {
-        recipientUserIds.add(emp._id.toString());
       }
     });
 

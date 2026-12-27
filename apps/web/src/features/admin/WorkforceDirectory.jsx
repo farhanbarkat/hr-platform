@@ -62,7 +62,7 @@ export default function WorkforceDirectory() {
       const list = Array.isArray(raw) ? raw : raw.employees || [];
       setEmployees(list);
     } catch (err) {
-      console.error('Failed to fetch workforce records:', err);
+      console.error('Workforce records could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -74,7 +74,7 @@ export default function WorkforceDirectory() {
       const deptList = deptRes.data?.data || deptRes.data || [];
       setDepartments(Array.isArray(deptList) ? deptList : []);
     } catch {
-      console.warn('Failed to load departments');
+      console.warn('Departments could not be loaded. Refresh the page and try again.');
     }
   };
 
@@ -165,7 +165,7 @@ export default function WorkforceDirectory() {
       });
     } catch (err) {
       setDetailError(
-        err.response?.data?.message || 'Unable to load employee profile.'
+        err.response?.data?.message || 'Employee profile could not be loaded. Refresh the page and try again.'
       );
     } finally {
       setDetailLoading(false);
@@ -223,7 +223,7 @@ export default function WorkforceDirectory() {
       );
     } catch (err) {
       setDetailError(
-        err.response?.data?.message || 'Unable to save employee profile.'
+        err.response?.data?.message || 'Employee profile could not be saved. Check the details and try again.'
       );
     } finally {
       setSavingEmployee(false);
@@ -244,7 +244,7 @@ export default function WorkforceDirectory() {
           : (res.data?.message || 'Invite renewed, but email could not be sent. Copy the invite link instead.')
       );
     } catch (err) {
-      setDetailError(err.response?.data?.message || 'Could not resend invite.');
+      setDetailError(err.response?.data?.message || 'The invite could not be resent. Check the employee email and try again.');
     } finally {
       setResendingInvite(false);
     }
@@ -275,7 +275,7 @@ export default function WorkforceDirectory() {
       });
       setInviteFeedback('2FA reset. The user must enroll again on next login if policy requires it.');
     } catch (err) {
-      setDetailError(err.response?.data?.message || 'Could not reset 2FA.');
+      setDetailError(err.response?.data?.message || 'Two-factor authentication could not be reset. Try again.');
     } finally {
       setResetting2FA(false);
     }
@@ -373,7 +373,7 @@ export default function WorkforceDirectory() {
                       fetchEmployees();
                     }
                   } catch (importError) {
-                    setImportFeedback(importError.response?.data?.message || 'Employee import failed.');
+                    setImportFeedback(importError.response?.data?.message || 'Employees could not be imported. Check the file columns and try again.');
                   } finally {
                     setImportBusy(false);
                   }

@@ -57,7 +57,7 @@ export default function ShiftRosterPlanner() {
       setDepartments(Array.isArray(departmentsPayload) ? departmentsPayload : departmentsPayload.departments || []);
       setSelectedEmployeeIds((payload.employees || []).map((entry) => entry.employee._id));
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to load roster.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'Roster could not be loaded. Refresh the page and try again.' });
     } finally {
       setLoading(false);
     }
@@ -93,7 +93,7 @@ export default function ShiftRosterPlanner() {
       setFeedback({ ok: true, text: 'Roster day override saved.' });
       fetchRoster();
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to save day override.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'Day override could not be saved. Check the details and try again.' });
     } finally {
       setSaving(false);
     }
@@ -111,10 +111,10 @@ export default function ShiftRosterPlanner() {
         isDayOff: bulkDayOff,
       });
       setBulkOpen(false);
-      setFeedback({ ok: true, text: 'Roster range assigned successfully.' });
+      setFeedback({ ok: true, text: 'The roster was saved for the selected dates.' });
       fetchRoster();
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to bulk assign roster.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'The roster could not be assigned. Check the employees and dates, then try again.' });
     } finally {
       setSaving(false);
     }
@@ -131,7 +131,7 @@ export default function ShiftRosterPlanner() {
       setFeedback({ ok: true, text: viewMode === 'MONTH' ? 'Previous month roster copied.' : 'Previous week roster copied.' });
       fetchRoster();
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to copy previous week.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'Last week roster could not be copied. Try again.' });
     } finally {
       setSaving(false);
     }

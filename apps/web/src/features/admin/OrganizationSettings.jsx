@@ -153,7 +153,7 @@ export default function OrganizationSettings() {
         }
       }
     } catch (err) {
-      console.error('Failed to load letter templates:', err);
+      console.error('Letter templates could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -190,7 +190,7 @@ export default function OrganizationSettings() {
         setSlabs([]);
       }
     } catch (err) {
-      console.error('Failed to load tax slabs:', err);
+      console.error('Tax slabs could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -228,7 +228,7 @@ export default function OrganizationSettings() {
       }));
       setOriginalTimezone(timezone);
     } catch (err) {
-      setActionError(err.response?.data?.message || 'Failed to load company settings.');
+      setActionError(err.response?.data?.message || 'Company settings could not be loaded. Refresh the page and try again.');
     }
   }, []);
 
@@ -251,7 +251,7 @@ export default function OrganizationSettings() {
         setDepartments(Array.isArray(depts) ? depts : []);
       }
     } catch (err) {
-      console.error('Failed to load announcements feed:', err);
+      console.error('Announcements feed could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -280,7 +280,7 @@ export default function OrganizationSettings() {
         officeConfigured,
       });
     } catch (err) {
-      setActionError(err.response?.data?.message || 'Failed to load worksite settings.');
+      setActionError(err.response?.data?.message || 'Worksite settings could not be loaded. Refresh the page and try again.');
     } finally {
       setLoading(false);
     }
@@ -357,10 +357,10 @@ export default function OrganizationSettings() {
         title: templateTitle || activeTemplate?.title || selectedType,
         bodyContent: finalHtml,
       });
-      setActionStatus('Template document saved successfully.');
+      setActionStatus('The letter template was saved.');
       loadTemplates();
     } catch (err) {
-      setActionError(err.response?.data?.message || 'Failed to save template.');
+      setActionError(err.response?.data?.message || 'Template could not be saved. Check the details and try again.');
     } finally {
       setActionLoading(false);
     }
@@ -380,7 +380,7 @@ export default function OrganizationSettings() {
       setActionStatus('Template reset to system default.');
       loadTemplates();
     } catch (err) {
-      setActionError(err.response?.data?.message || 'Failed to reset template.');
+      setActionError(err.response?.data?.message || 'The letter template could not be reset. Try again.');
     } finally {
       setActionLoading(false);
     }
@@ -399,7 +399,7 @@ export default function OrganizationSettings() {
       if (fileUrl) window.open(brandSrc(fileUrl), '_blank', 'noopener,noreferrer');
       else setActionError('The letter PDF was not returned.');
     } catch (err) {
-      setActionError(err.response?.data?.message || 'Failed to preview the letter PDF.');
+      setActionError(err.response?.data?.message || 'The letter preview could not be opened. Save the template and try again.');
     } finally {
       setActionLoading(false);
     }
@@ -414,7 +414,7 @@ export default function OrganizationSettings() {
       setActionStatus(res.data?.message || 'Tax tables synchronized from official FBR presets.');
       await loadTaxSlabs();
     } catch (err) {
-      setActionError(err.response?.data?.message || 'Failed to sync tax tables.');
+      setActionError(err.response?.data?.message || 'Tax tables could not be synced. Try again.');
     } finally {
       setActionLoading(false);
     }
@@ -436,10 +436,10 @@ export default function OrganizationSettings() {
         })),
         isActive: true,
       });
-      setActionStatus('Tax brackets and rates successfully stored in database.');
+      setActionStatus('Tax slabs were saved. Future payroll will use these rates.');
       loadTaxSlabs();
     } catch (err) {
-      setActionError(err.response?.data?.message || 'Failed to save tax slabs.');
+      setActionError(err.response?.data?.message || 'Tax slabs could not be saved. Check the details and try again.');
     } finally {
       setActionLoading(false);
     }
@@ -456,7 +456,7 @@ export default function OrganizationSettings() {
       if (!res?.data) throw new Error('Access denied or data unavailable');
       setSimulationResult(res.data?.data || null);
     } catch (err) {
-      alert(err.response?.data?.message || 'Simulation test failed.');
+      alert(err.response?.data?.message || 'The tax simulation could not run. Save the slabs and try again.');
     } finally {
       setSimulating(false);
     }
@@ -504,9 +504,9 @@ export default function OrganizationSettings() {
         },
       });
       setOriginalTimezone(operatingParams.timezone);
-      setActionStatus('Operating parameters and attendance thresholds successfully updated.');
+      setActionStatus('Company attendance and weekly-off settings were saved.');
     } catch (err) {
-      setActionError(err.response?.data?.message || 'Failed to update operating parameters.');
+      setActionError(err.response?.data?.message || 'Operating parameters could not be updated. Check the details and try again.');
     } finally {
       setActionLoading(false);
     }
@@ -527,7 +527,7 @@ export default function OrganizationSettings() {
       await refreshUser();
       setActionStatus('Company logo updated.');
     } catch (err) {
-      setActionError(err.response?.data?.message || 'Logo upload failed.');
+      setActionError(err.response?.data?.message || 'The logo could not be uploaded. Use a PNG or JPG and try again.');
     } finally {
       setLogoUploading(false);
     }
@@ -571,10 +571,10 @@ export default function OrganizationSettings() {
           },
         },
       });
-      setActionStatus('Worksite geofence and attendance queue settings updated successfully.');
+      setActionStatus('Office location and punch radius were saved.');
       await loadWorksiteSettings();
     } catch (err) {
-      setActionError(err.response?.data?.message || 'Failed to update worksite settings.');
+      setActionError(err.response?.data?.message || 'Worksite settings could not be updated. Check the details and try again.');
     } finally {
       setActionLoading(false);
     }
@@ -610,7 +610,7 @@ export default function OrganizationSettings() {
       setActionStatus('Announcement published and notification dispatched.');
       loadAnnouncements();
     } catch (err) {
-      setActionError(err.response?.data?.message || 'Failed to publish announcement.');
+      setActionError(err.response?.data?.message || 'The announcement could not be published. Check the title and message, then try again.');
     } finally {
       setActionLoading(false);
     }
@@ -626,7 +626,7 @@ export default function OrganizationSettings() {
         await apiClient.delete(`/announcements/${id}`);
         loadAnnouncements();
       } catch (archiveErr) {
-        alert(archiveErr.response?.data?.message || 'Failed to archive announcement.');
+        alert(archiveErr.response?.data?.message || 'The announcement could not be archived. Try again.');
       }
     } finally {
       setActionLoading(false);

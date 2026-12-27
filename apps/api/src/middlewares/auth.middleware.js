@@ -57,7 +57,7 @@ export const verifyJWT = asyncHandler(async (req, res, next) => {
   const token = req.cookies?.accessToken || getBearerToken(req);
 
   if (!token) {
-    throw new ApiError(401, 'Unauthorized: access token missing.');
+    throw new ApiError(401, 'Sign in to continue. Your session is missing.');
   }
 
   try {
@@ -75,7 +75,7 @@ export const verifyJWT = asyncHandler(async (req, res, next) => {
       const live = await getCachedLiveUser(userId);
       if (live?.role) liveRole = live.role;
       if (live?.status && live.status !== 'active' && live.status !== 'invited') {
-        throw new ApiError(401, 'Unauthorized: account is not active.');
+        throw new ApiError(401, 'This account is not active. Ask HR to restore access, then sign in again.');
       }
       decoded.employeeId = live?.employeeId || decoded.employeeId || null;
       decoded.departmentId = live?.departmentId || decoded.departmentId || null;
@@ -103,7 +103,7 @@ export const verifyJWT = asyncHandler(async (req, res, next) => {
     next();
   } catch (error) {
     if (error instanceof ApiError) throw error;
-    throw new ApiError(401, 'Unauthorized: Token expired or invalid.');
+    throw new ApiError(401, 'Your session expired. Sign in again to continue.');
   }
 });
 

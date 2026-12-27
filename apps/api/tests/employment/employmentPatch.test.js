@@ -220,7 +220,11 @@ describe('employmentPatch / salary floor / tenancy', () => {
       message: expect.stringMatching(/manager does not exist in this company/i),
     });
 
-    expect(Employee.exists).toHaveBeenCalledWith({ _id: managerB, companyId: companyA });
+    expect(Employee.exists).toHaveBeenCalledWith({
+      _id: managerB,
+      companyId: companyA,
+      employmentStatus: { $nin: ['TERMINATED', 'RESIGNED'] },
+    });
     expect(mongoose.startSession).not.toHaveBeenCalled();
   });
 

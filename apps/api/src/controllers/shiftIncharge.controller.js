@@ -6,7 +6,7 @@ import { Company } from '../models/company.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { companyTodayIso, isoToUtcDate } from '../utils/companyCalendar.js';
+import { companyTimeZone, companyTodayIso, isoToUtcDate, parseCompanyLocalDateTime } from '../utils/companyCalendar.js';
 import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { ACTIVE_EMPLOYMENT_STATUSES, parseIsoDate } from '../utils/shiftDates.js';
 import { completeExpiredAssignments, repairExitedShiftDuties } from '../services/shiftLifecycle.service.js';
@@ -14,14 +14,9 @@ import { completeExpiredAssignments, repairExitedShiftDuties } from '../services
 /**
  * Helper: Parse "HH:mm" time string into a Date object for the company-local day
  */
-const getTodayTimeDate = (timeStr = '09:00', baseDate = new Date()) => {
-  const parts = String(timeStr).split(':');
-  const hours = Number(parts[0]) || 0;
-  const minutes = Number(parts[1]) || 0;
-  const date = new Date(baseDate);
-  date.setHours(hours, minutes, 0, 0);
-  return date;
-};
+const getTodayTimeDate = (timeStr = '09:00', todayIso, timezone) => (
+  parseCompanyLocalDateTime(timeStr || '09:00', timezone, todayIso) || new Date(`${todayIso}T09:00:00.000Z`)
+);
 
 /**
  * 1. Get Real-Time Live Shift Monitoring Dashboard for Incharge
@@ -31,6 +26,7 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   const company = await Company.findById(companyId).select('defaultTimezone timezone').lean();
   const todayIso = companyTodayIso(company);
+  const timezone = companyTimeZone(company);
   const today = isoToUtcDate(todayIso);
   const endOfToday = new Date(`${todayIso}T23:59:59.999Z`);
 
@@ -58,7 +54,7 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
     });
 
     if (!employee) {
-      throw new ApiError(404, 'Employee record not found for logged-in user.');
+      throw new ApiError(404, 'Your employee profile was not found. Ask HR to link your login to an employee record.');
     }
 
     assignmentQuery.inchargeId = employee._id;
@@ -153,7 +149,7 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
       status = 'ON_LEAVE';
       onLeaveCount++;
     } else if (attendanceRecord?.status === 'PRESENT' || checkInTime) {
-      const shiftStartTime = getTodayTimeDate(shift?.startTime || '09:00', today);
+      const shiftStartTime = getTodayTimeDate(shift?.startTime || '09:00', todayIso, timezone);
       const graceMinutes = shift?.gracePeriodOverride ?? 15;
       const lateThreshold = new Date(shiftStartTime.getTime() + graceMinutes * 60000);
 
@@ -168,7 +164,7 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
         presentCount++;
       }
     } else {
-      const shiftStartTime = getTodayTimeDate(shift?.startTime || '09:00', today);
+      const shiftStartTime = getTodayTimeDate(shift?.startTime || '09:00', todayIso, timezone);
       const graceMinutes = shift?.gracePeriodOverride ?? 15;
       const lateThreshold = new Date(shiftStartTime.getTime() + graceMinutes * 60000);
 

@@ -4,7 +4,7 @@ import SearchableSelect from '../../components/SearchableSelect.jsx';
 const emptyForm = {
   title: '',
   description: '',
-  type: 'HOLIDAY',
+  type: 'MEETING',
   startDate: '',
   endDate: '',
   location: '',

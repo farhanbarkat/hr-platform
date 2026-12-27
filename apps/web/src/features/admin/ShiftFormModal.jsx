@@ -41,6 +41,7 @@ export default function ShiftFormModal({ isOpen, form, onChange, onClose, onSubm
           </div>
           <div className="border-t border-[#E4E7EC] pt-3">
             <p className="mb-2 text-[10px] font-mono font-semibold uppercase text-[#475467]">Weekly Off Days</p>
+            <p className="mb-2 text-[11px] text-[#475467]">These days stay Weekly Off for this shift. A weekend shift can work Saturday and Sunday and take other days off.</p>
             <div className="flex flex-wrap gap-2">
               {DAYS.map((label, day) => (
                 <button type="button" key={label} onClick={() => toggleDay(day)} className={`rounded-full border px-3 py-1 font-mono text-[10px] font-bold ${form.weeklyOffDays.includes(day) ? 'border-[#1570EF] bg-[#1570EF] text-white' : 'border-[#E4E7EC] bg-white text-[#475467]'}`}>

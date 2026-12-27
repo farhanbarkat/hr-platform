@@ -60,7 +60,7 @@ export default function PasswordRecoveryScreen({ mode = 'request' }) {
       setErrorMessage(
         error.response?.data?.message ||
         error.message ||
-        'Unable to complete password recovery. Please try again.'
+        'The password could not be reset. Request a new reset link and try again.'
       );
     } finally {
       setLoading(false);

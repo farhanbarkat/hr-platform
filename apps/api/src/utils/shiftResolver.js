@@ -1,3 +1,4 @@
+import { Company } from '../models/company.model.js';
 import { Employee } from '../models/employee.model.js';
 import { ShiftAssignment } from '../models/shiftAssignment.model.js';
 import { ShiftRoster } from '../models/shiftRoster.model.js';
@@ -5,6 +6,24 @@ import { ShiftTemplate } from '../models/shiftTemplate.model.js';
 import { assignmentCoversDate, isIsoDate, parseIsoDate, toIsoDate } from './shiftDates.js';
 
 const SHIFT_FIELDS = 'name startTime endTime gracePeriodOverride weeklyOffDays isFlexibleTiming requiredWorkMinutes isActive';
+const companyOffCache = new Map();
+
+export function normalizeWeeklyOffDays(days, fallback = []) {
+  if (!Array.isArray(days)) return [...fallback];
+  return [...new Set(days.map(Number).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6))].sort((left, right) => left - right);
+}
+
+export async function loadCompanyWeeklyOffDays(companyId) {
+  const key = String(companyId || '');
+  const cached = companyOffCache.get(key);
+  if (cached && cached.expires > Date.now()) return cached.days;
+  const company = await Company.findById(companyId).select('settings.weeklyOffDays').lean();
+  const days = Array.isArray(company?.settings?.weeklyOffDays)
+    ? normalizeWeeklyOffDays(company.settings.weeklyOffDays, [])
+    : [0, 6];
+  companyOffCache.set(key, { days, expires: Date.now() + 30000 });
+  return days;
+}
 
 const assignmentQueryForDate = (companyId, employeeId, dateString) => {
   const targetDate = parseIsoDate(dateString);
@@ -27,12 +46,14 @@ function pickAssignment(assignments, dateString) {
   return covering[0] || null;
 }
 
-export function scheduleFromParts({ dateString, roster, assignment, defaultShift }) {
+export function scheduleFromParts({ dateString, roster, assignment, defaultShift, companyWeeklyOffDays = null }) {
   const shift = roster?.shiftId || assignment?.shiftTemplateId || defaultShift || null;
   const weekday = new Date(`${dateString}T00:00:00.000Z`).getUTCDay();
+  const shiftOffDays = Array.isArray(shift?.weeklyOffDays) ? normalizeWeeklyOffDays(shift.weeklyOffDays, []) : null;
+  const fallbackOffDays = normalizeWeeklyOffDays(companyWeeklyOffDays, [0]);
   const isDayOff = roster
     ? Boolean(roster.isDayOff)
-    : Boolean(shift?.weeklyOffDays?.includes(weekday));
+    : (shiftOffDays ? shiftOffDays.includes(weekday) : fallbackOffDays.includes(weekday));
   const source = roster ? 'ROSTER' : assignment?.shiftTemplateId ? 'ASSIGNMENT' : 'DEFAULT_SHIFT';
 
   return {
@@ -84,13 +105,19 @@ export async function resolveEmployeeScheduleForDate(employeeId, dateString, com
     roster,
     assignment,
     defaultShift,
+    companyWeeklyOffDays: await loadCompanyWeeklyOffDays(companyId),
   });
 }
 
 export async function loadScheduleContext(companyId, employeeIds, startDate, endDate) {
   const ids = (employeeIds || []).filter(Boolean);
   if (!ids.length) {
-    return { rosterByKey: new Map(), assignmentsByEmployee: new Map(), shiftById: new Map() };
+    return {
+      rosterByKey: new Map(),
+      assignmentsByEmployee: new Map(),
+      shiftById: new Map(),
+      companyWeeklyOffDays: await loadCompanyWeeklyOffDays(companyId),
+    };
   }
 
   const rangeStart = parseIsoDate(startDate, 'startDate');
@@ -124,7 +151,13 @@ export async function loadScheduleContext(companyId, employeeIds, startDate, end
     if (assignment.shiftTemplateId?._id) shiftIds.add(String(assignment.shiftTemplateId._id));
   }
 
-  return { rosterByKey, assignmentsByEmployee, shiftById: new Map(), shiftIds };
+  return {
+    rosterByKey,
+    assignmentsByEmployee,
+    shiftById: new Map(),
+    shiftIds,
+    companyWeeklyOffDays: await loadCompanyWeeklyOffDays(companyId),
+  };
 }
 
 export async function hydrateDefaultShifts(companyId, employees, context) {
@@ -151,7 +184,13 @@ export function resolveScheduleFromContext(context, employee, dateString) {
   const defaultShift = employee.shiftId
     ? context.shiftById.get(String(employee.shiftId._id || employee.shiftId)) || null
     : null;
-  return scheduleFromParts({ dateString, roster, assignment, defaultShift });
+  return scheduleFromParts({
+    dateString,
+    roster,
+    assignment,
+    defaultShift,
+    companyWeeklyOffDays: context.companyWeeklyOffDays,
+  });
 }
 
 export async function getEmployeeMonthlyScheduledDays(employeeId, year, month, companyId) {

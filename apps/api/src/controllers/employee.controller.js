@@ -21,6 +21,10 @@ import { CustomRole } from '../models/customRole.model.js';
 import { rbacService } from '../services/rbac.service.js';
 import { ensureEmployeeLeaveBalances, seedDefaultLeaveTypes } from '../services/leaveBalance.service.js';
 import { closeShiftDutiesForExit } from '../services/shiftLifecycle.service.js';
+import { freezePendingRequestsForExit } from '../services/exitFreeze.service.js';
+import { releaseTeamAndDelegationDuties } from '../services/exitDuty.service.js';
+import { isHrOrAdmin, resolveActorEmployee, coveredEmployeeIds } from '../services/teamScope.service.js';
+import { isExitedEmployment } from '../utils/shiftDates.js';
 import {
   applyProfileToEmployee,
   profileFormValues,
@@ -207,7 +211,7 @@ export const createEmployee = asyncHandler(async (req, res) => {
   const actorRole = String(req.user?.role || '').toUpperCase();
   const assignableRoles = ['EMPLOYEE', 'HELPDESK', 'MANAGER', 'HR'];
   if (!assignableRoles.includes(requestedRole)) {
-    throw new ApiError(400, 'Invalid employee role.');
+    throw new ApiError(400, 'Choose a valid role for this person.');
   }
   if (requestedRole !== 'EMPLOYEE' && !['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN'].includes(actorRole)) {
     throw new ApiError(403, 'Only Company Admin or HR can assign this role.');
@@ -247,9 +251,15 @@ export const createEmployee = asyncHandler(async (req, res) => {
   }
 
   if (managerId) {
-    if (!mongoose.Types.ObjectId.isValid(managerId)
-      || !(await Employee.exists({ _id: managerId, companyId }))) {
+    if (!mongoose.Types.ObjectId.isValid(managerId)) {
+      throw new ApiError(400, 'Choose a manager from this company.');
+    }
+    const manager = await Employee.findOne({ _id: managerId, companyId }).select('employmentStatus');
+    if (!manager) {
       throw new ApiError(400, 'Assigned manager does not exist in this company.');
+    }
+    if (isExitedEmployment(manager.employmentStatus)) {
+      throw new ApiError(400, 'That manager has left the company. Choose an active manager.');
     }
   }
 
@@ -377,6 +387,7 @@ export const createEmployee = asyncHandler(async (req, res) => {
           shiftTemplateId: resolvedShiftId,
           startDate: joiningDate,
           endDate: null,
+          inchargeId: managerId || null,
           status: 'ACTIVE',
           assignedBy: req.user._id || req.user.id,
         }], { session });
@@ -456,14 +467,12 @@ export const getEmployees = asyncHandler(async (req, res) => {
     delete query.userId;
     query.$and.push(selfId ? { _id: selfId } : { userId: req.user._id });
   } else if (viewerRole === 'MANAGER') {
-    // Managers see their department plus anyone who reports to them.
     const self = await Employee.findOne({
       companyId,
       $or: [{ userId: req.user._id }, { email: req.user.email }],
-    }).select('_id departmentId');
+    }).select('_id');
     delete query.departmentId;
     const visible = [];
-    if (self?.departmentId) visible.push({ departmentId: self.departmentId });
     if (self) visible.push({ managerId: self._id }, { reportingManagerId: self._id }, { _id: self._id });
     query.$and.push(visible.length ? { $or: visible } : { _id: new mongoose.Types.ObjectId() });
   }
@@ -552,7 +561,7 @@ export const getManagerDirectReports = asyncHandler(async (req, res) => {
   const { managerId } = req.params;
 
   if (!mongoose.Types.ObjectId.isValid(managerId)) {
-    throw new ApiError(400, 'Invalid manager ID.');
+    throw new ApiError(400, 'Choose a manager from the employee list.');
   }
 
   const manager = await Employee.exists({ _id: managerId, companyId });
@@ -703,7 +712,7 @@ export const getEmployeeById = asyncHandler(async (req, res) => {
 
   // 🛡️ Guard: Check valid 24-character ObjectId
   if (!mongoose.Types.ObjectId.isValid(id)) {
-    throw new ApiError(400, `Invalid employee ID format: ${id}`);
+    throw new ApiError(400, 'This employee could not be opened. Refresh the page and try again.');
   }
 
   const employee = await Employee.findOne({ _id: id, companyId })
@@ -712,6 +721,15 @@ export const getEmployeeById = asyncHandler(async (req, res) => {
 
   if (!employee) {
     throw new ApiError(404, 'Employee profile not found.');
+  }
+
+  if (!isHrOrAdmin(req.user)) {
+    const actor = await resolveActorEmployee(req);
+    const allowed = new Set(actor ? await coveredEmployeeIds(companyId, actor._id) : []);
+    if (actor?._id) allowed.add(String(actor._id));
+    if (!allowed.has(String(employee._id))) {
+      throw new ApiError(403, 'You can open only your own profile or the profiles of people who report to you.');
+    }
   }
 
   // Get direct reports for this employee
@@ -785,6 +803,7 @@ export const updateEmployee = asyncHandler(async (req, res) => {
     const company = await Company.findById(companyId).select('country');
     updates.cnic = normalizeHireCnic(updates.cnic, company?.country || 'PK');
     const cnicTaken = await Employee.exists({
+      companyId,
       cnic: updates.cnic,
       _id: { $ne: employee._id },
     });
@@ -867,9 +886,15 @@ export const updateEmployee = asyncHandler(async (req, res) => {
     }
   }
   if (updates.managerId) {
-    if (!mongoose.Types.ObjectId.isValid(updates.managerId) ||
-      !(await Employee.exists({ _id: updates.managerId, companyId }))) {
+    if (!mongoose.Types.ObjectId.isValid(updates.managerId)) {
+      throw new ApiError(400, 'Choose a manager from this company.');
+    }
+    const manager = await Employee.findOne({ _id: updates.managerId, companyId }).select('employmentStatus');
+    if (!manager) {
       throw new ApiError(400, 'Selected manager does not exist in this company.');
+    }
+    if (isExitedEmployment(manager.employmentStatus)) {
+      throw new ApiError(400, 'That manager has left the company. Choose an active manager.');
     }
   }
   if ('customRoleId' in updates) {
@@ -900,7 +925,7 @@ export const updateEmployee = asyncHandler(async (req, res) => {
     const requestedRole = String(req.body.role || '').toUpperCase();
     const actorRole = String(req.user?.role || '').toUpperCase();
     if (!['EMPLOYEE', 'HELPDESK', 'MANAGER', 'HR'].includes(requestedRole)) {
-      throw new ApiError(400, 'Invalid employee role.');
+      throw new ApiError(400, 'Choose a valid role for this person.');
     }
     if (!['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN'].includes(actorRole)) {
       throw new ApiError(403, 'Only Company Admin or HR can update roles.');
@@ -985,6 +1010,8 @@ export const updateEmployee = asyncHandler(async (req, res) => {
         employeeId: updatedEmployee._id,
         lastWorkingDate: updatedEmployee.lastWorkingDate,
       });
+      await freezePendingRequestsForExit(companyId, updatedEmployee._id);
+      await releaseTeamAndDelegationDuties(companyId, updatedEmployee._id);
     }
   }
 

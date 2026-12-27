@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
 import { requireModule } from '../middlewares/entitlement.middleware.js';
-import { requirePermission } from '../middlewares/rbac.middleware.js';
+import { requireAnyPermission, requirePermission } from '../middlewares/rbac.middleware.js';
 import { PERMISSIONS } from '../config/permissions.js';
 import { ApiError } from '../utils/ApiError.js';
 import {
@@ -50,11 +50,13 @@ router.get(
 // ==========================================
 router.get(
   '/pre-approval-check/:loanId',
+  requireAnyPermission(['finance.approve_expense', 'finance.approve_loan', 'payroll.run', 'finance.read_expense']),
   checkLoanPreApproval
 );
 
 router.patch(
   '/:loanId/approval',
+  requireAnyPermission(['finance.approve_expense', 'finance.approve_loan', 'payroll.run']),
   processLoanApproval
 );
 
@@ -63,6 +65,7 @@ router.patch(
 // ==========================================
 router.get(
   '/',
+  requireAnyPermission(['finance.read_expense', 'finance.approve_loan', 'payroll.read', 'payroll.run']),
   getAllCompanyLoans
 );
 

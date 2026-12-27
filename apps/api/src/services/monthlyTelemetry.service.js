@@ -64,11 +64,7 @@ export function buildEmployeeReport({
 }) {
   const attendanceByDate = new Map(attendance.map((record) => [record.date, record]));
   const approvedLeaves = leaves.filter((leave) => leave.status === 'APPROVED');
-  const leaveDaysInMonth = approvedLeaves.reduce((total, leave) => {
-    const start = Math.max(leave.startDate.getTime(), bounds.start.getTime());
-    const end = Math.min(leave.endDate.getTime(), bounds.end.getTime());
-    return total + Math.max(0, Math.round((end - start) / 86400000) + 1) * (leave.dayType === 'FULL' ? 1 : 0.5);
-  }, 0);
+  let leaveDaysInMonth = 0;
 
   const dailyTimeline = [];
   let scheduledWorkingDays = 0;
@@ -95,6 +91,8 @@ export function buildEmployeeReport({
     }
     if (!resolved.include) continue;
     const status = resolved.status;
+    if (status === 'ON_LEAVE') leaveDaysInMonth += leave?.dayType && leave.dayType !== 'FULL' ? 0.5 : 1;
+    else if (status === 'HALF_DAY_LEAVE') leaveDaysInMonth += 0.5;
     if (status === 'WEEKLY_OFF') weeklyOffDays += 1;
     else if (status !== 'HOLIDAY') scheduledWorkingDays += 1;
     if (!includeDetails) {

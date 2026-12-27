@@ -40,7 +40,7 @@ export default function LeaveOperations() {
       const departmentPayload = departmentResponse.data?.data || departmentResponse.data || [];
       setDepartments(Array.isArray(departmentPayload) ? departmentPayload : []);
     } catch (err) {
-      console.error('Failed to load leave approvals queue:', err);
+      console.error('Leave approvals queue could not be loaded. Refresh the page and try again.', err);
       setPendingRequests([]);
     } finally {
       setLoading(false);
@@ -75,7 +75,9 @@ export default function LeaveOperations() {
       });
 
       setFeedback({
-        text: `Request successfully ${decision === 'APPROVE' ? 'approved' : 'rejected'}.`,
+        text: decision === 'APPROVE'
+          ? 'Leave approved. If this was the manager step, HR still needs to review it.'
+          : 'Leave rejected. The employee can see this decision.',
         ok: true,
       });
 
@@ -83,7 +85,7 @@ export default function LeaveOperations() {
       setSelectedRequest(null);
       await fetchPendingQueue();
     } catch (err) {
-      const message = err.response?.data?.message || `Failed to process ${decision.toLowerCase()}.`;
+      const message = err.response?.data?.message || `This leave request could not be updated. Refresh the page and try again.`;
       if (decision === 'APPROVE' && !approveAsUnpaid && /balance|negative|insufficient|quota/i.test(message)) {
         setUnpaidPrompt(requestId);
       }
@@ -109,7 +111,7 @@ export default function LeaveOperations() {
       setSelectedRequest(payload.leaveRequest || (typeof request === 'object' ? request : null));
       setTimeline(Array.isArray(payload.timeline) ? payload.timeline : []);
     } catch (err) {
-      setFeedback({ ok: false, text: err.response?.data?.message || 'Unable to load leave request timeline.' });
+      setFeedback({ ok: false, text: err.response?.data?.message || 'Leave request timeline could not be loaded. Refresh the page and try again.' });
     } finally {
       setTimelineLoading(false);
     }

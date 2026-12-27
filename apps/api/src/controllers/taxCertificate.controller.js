@@ -27,11 +27,16 @@ export const requestTaxCertificate = asyncHandler(async (req, res) => {
   }
 
   // Authorization Guard: Regular employees can only request their own certificate
-  const isPrivileged = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR', 'ADMIN', 'HR_MANAGER'].includes(req.user?.role);
-  const currentEmpId = req.user?.employeeId ? req.user.employeeId.toString() : null;
+  const isPrivileged = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR', 'ADMIN', 'HR_MANAGER'].includes(req.user?.role)
+    || (Array.isArray(req.user?.permissions) && (req.user.permissions.includes('*') || req.user.permissions.includes('payroll.run')));
+  let currentEmpId = req.user?.employeeId ? req.user.employeeId.toString() : null;
+  if (!currentEmpId && req.user?._id) {
+    const userDoc = await User.findById(req.user._id).select('employeeId');
+    currentEmpId = userDoc?.employeeId ? userDoc.employeeId.toString() : null;
+  }
 
-  if (!isPrivileged && currentEmpId && currentEmpId !== targetEmployeeId.toString()) {
-    throw new ApiError(403, 'Forbidden: You can only request your own tax certificate.');
+  if (!isPrivileged && (!currentEmpId || currentEmpId !== targetEmployeeId.toString())) {
+    throw new ApiError(403, 'You can request a tax certificate only for your own payroll record.');
   }
 
   const selectedTaxYear = taxYear || '2026-2027';
@@ -91,7 +96,8 @@ export const getTaxCertificates = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   const { employeeId, taxYear } = req.query;
 
-  const isPrivileged = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR', 'ADMIN', 'HR_MANAGER'].includes(req.user?.role);
+  const isPrivileged = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR', 'ADMIN', 'HR_MANAGER'].includes(req.user?.role)
+    || (Array.isArray(req.user?.permissions) && (req.user.permissions.includes('*') || req.user.permissions.includes('payroll.read') || req.user.permissions.includes('payroll.run')));
   const query = { companyId };
 
   if (!isPrivileged) {
@@ -100,9 +106,10 @@ export const getTaxCertificates = asyncHandler(async (req, res) => {
       const userDoc = await User.findById(req.user._id).select('employeeId');
       empId = userDoc?.employeeId;
     }
-    if (empId) {
-      query.employeeId = empId;
+    if (!empId) {
+      throw new ApiError(403, 'Your login is not linked to an employee record, so tax certificates cannot be listed.');
     }
+    query.employeeId = empId;
   } else if (employeeId) {
     query.employeeId = employeeId;
   }
@@ -132,7 +139,8 @@ export const downloadTaxCertificate = asyncHandler(async (req, res) => {
   }
 
   // 1. Authorization / Ownership Guard (Must run FIRST)
-  const isPrivileged = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR', 'ADMIN', 'HR_MANAGER'].includes(req.user?.role);
+  const isPrivileged = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR', 'ADMIN', 'HR_MANAGER'].includes(req.user?.role)
+    || (Array.isArray(req.user?.permissions) && (req.user.permissions.includes('*') || req.user.permissions.includes('payroll.read') || req.user.permissions.includes('payroll.run')));
   let userEmpId = req.user?.employeeId ? req.user.employeeId.toString() : null;
 
   if (!userEmpId && req.user?._id) {

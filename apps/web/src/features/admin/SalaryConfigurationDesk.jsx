@@ -54,7 +54,7 @@ export default function SalaryConfigurationDesk() {
       setSalaryTypes(Array.isArray(typePayload) ? typePayload : []);
       if (!selectedEmployeeId && employeeList[0]?._id) setSelectedEmployeeId(employeeList[0]._id);
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to load salary configuration data.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'Salary configuration data could not be loaded. Refresh the page and try again.' });
     } finally {
       setLoading(false);
     }
@@ -73,7 +73,7 @@ export default function SalaryConfigurationDesk() {
       setHistory([]);
       // Agar 404 hai (yani record nahi mila), toh error banner mat dikhayein balki khali list rakhein
       if (error.response?.status !== 404) {
-        setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to load salary history.' });
+        setFeedback({ ok: false, text: error.response?.data?.message || 'Salary history could not be loaded. Refresh the page and try again.' });
       }
     } finally {
       setHistoryLoading(false);
@@ -136,7 +136,7 @@ export default function SalaryConfigurationDesk() {
 
       const response = await apiClient.post('/salary-structures', payload);
 
-      setFeedback({ ok: true, text: 'New salary revision created successfully.' });
+      setFeedback({ ok: true, text: 'The new salary is saved. Payroll will use it from the effective date.' });
       setStructureForm((current) => ({ ...current, allowances: [], notes: '', basicPay: '' }));
       await loadHistory(selectedEmployeeId);
     } catch (error) {
@@ -170,7 +170,7 @@ export default function SalaryConfigurationDesk() {
       setTypeForm({ name: '', type: 'FIXED', unitLabel: 'unit', ratePerUnit: '', basePay: '', bonusPercent: '', metricSource: 'sales' });
       await loadMetadata();
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to create salary type.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'Salary type could not be created. Check the details and try again.' });
     } finally {
       setTypeSaving(false);
     }

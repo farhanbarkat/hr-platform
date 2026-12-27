@@ -56,7 +56,7 @@ export default function MyHelpdeskDesk() {
         return list[0]?._id || null;
       });
     } catch (err) {
-      setFeedback({ ok: false, text: err.response?.data?.message || 'Unable to load your tickets.' });
+      setFeedback({ ok: false, text: err.response?.data?.message || 'Your tickets could not be loaded. Refresh the page and try again.' });
     } finally {
       setLoading(false);
     }
@@ -75,7 +75,7 @@ export default function MyHelpdeskDesk() {
       setTicketDetail(data.ticket || null);
       setComments(data.comments || []);
     } catch (err) {
-      setFeedback({ ok: false, text: err.response?.data?.message || 'Unable to open this ticket.' });
+      setFeedback({ ok: false, text: err.response?.data?.message || 'This ticket could not be opened. Refresh the page and try again.' });
     } finally {
       setLoadingDetail(false);
     }
@@ -110,7 +110,7 @@ export default function MyHelpdeskDesk() {
       setFeedback({ ok: true, text: `Ticket ${created?.ticketNumber || ''} submitted. HR or Help Desk will review it.` });
       await fetchMyTickets(created?._id);
     } catch (err) {
-      setFeedback({ ok: false, text: err.response?.data?.message || 'Unable to submit this ticket.' });
+      setFeedback({ ok: false, text: err.response?.data?.message || 'This ticket could not be submitted. Check the details and try again.' });
     } finally {
       setSaving(false);
     }
@@ -125,7 +125,7 @@ export default function MyHelpdeskDesk() {
       setCommentText('');
       await fetchTicketDetails(selectedTicketId);
     } catch (err) {
-      setFeedback({ ok: false, text: err.response?.data?.message || 'Unable to send your reply.' });
+      setFeedback({ ok: false, text: err.response?.data?.message || 'Your reply could not be sent. Write a message and try again.' });
     } finally {
       setSaving(false);
     }

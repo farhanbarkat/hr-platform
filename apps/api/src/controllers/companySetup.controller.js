@@ -90,7 +90,7 @@ async function loadSetupState(companyId, req) {
   ]);
   if (!company) throw new ApiError(404, 'Company not found.');
 
-  const offDays = company.settings?.weeklyOffDays?.length ? company.settings.weeklyOffDays : [0];
+  const offDays = company.settings?.weeklyOffDays?.length ? company.settings.weeklyOffDays : [0, 6];
   const steps = company.onboardingSteps || {};
   const quotaByCode = Object.fromEntries(leaveTypes.map((item) => [item.code, item.defaultAllotment]));
   const officeReady = officeHasCoordinates(company);
@@ -271,6 +271,9 @@ export const saveIdentityStep = asyncHandler(async (req, res) => {
   const casualQuota = quotaValue(leaveQuotas?.casual, company.settings?.leavePolicyDefaults?.casualQuota ?? 10);
   const sickQuota = quotaValue(leaveQuotas?.sick, company.settings?.leavePolicyDefaults?.sickQuota ?? 8);
 
+  const previousOffDays = Array.isArray(company.settings?.weeklyOffDays)
+    ? company.settings.weeklyOffDays.map(Number)
+    : [0];
   const offDays = [0, 1, 2, 3, 4, 5, 6].filter((d) => !days.includes(d));
   const startMinutes = minutesOf(shiftStart);
   let endMinutes = minutesOf(shiftEnd);
@@ -331,6 +334,20 @@ export const saveIdentityStep = asyncHandler(async (req, res) => {
       isNightShift,
       createdBy: actorId(req),
     });
+  }
+
+  const sameDays = (left, right) => JSON.stringify([...(left || [])].map(Number).sort((a, b) => a - b))
+    === JSON.stringify([...(right || [])].map(Number).sort((a, b) => a - b));
+  const laterShifts = await ShiftTemplate.find({
+    companyId,
+    isActive: true,
+    ...(defaultShift?._id ? { _id: { $ne: defaultShift._id } } : {}),
+  }).select('weeklyOffDays');
+  for (const shift of laterShifts) {
+    if (sameDays(shift.weeklyOffDays, previousOffDays)) {
+      shift.weeklyOffDays = offDays;
+      await shift.save();
+    }
   }
 
   await seedDefaultLeaveTypes(companyId);

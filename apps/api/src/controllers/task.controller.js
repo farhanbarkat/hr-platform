@@ -85,7 +85,7 @@ export const createTask = asyncHandler(async (req, res) => {
   const { title, description, assignedTo, teamId, priority, deadline } = req.body;
 
   if (!title || !assignedTo || !teamId || !deadline) {
-    throw new ApiError(400, 'Title, assignedTo employee, teamId, and deadline are required.');
+    throw new ApiError(400, 'Add a title, choose the employee and team, and pick a due date.');
   }
 
   const userRole = typeof user.role === 'object' ? user.role.name || user.role.code : user.role;
@@ -128,7 +128,9 @@ export const createTask = asyncHandler(async (req, res) => {
     assignedBy: user._id || user.id,
     teamId,
     priority: priority ? priority.toUpperCase() : 'MEDIUM',
-    deadline: new Date(deadline),
+    deadline: /^\d{4}-\d{2}-\d{2}$/.test(String(deadline))
+      ? new Date(`${deadline}T23:59:59.999Z`)
+      : new Date(deadline),
     status: 'TODO',
   });
 

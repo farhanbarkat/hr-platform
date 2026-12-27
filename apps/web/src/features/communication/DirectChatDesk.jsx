@@ -31,7 +31,7 @@ export default function DirectChatDesk() {
       const list = res.data?.data || res.data || [];
       setConversations(Array.isArray(list) ? list : []);
     } catch (err) {
-      console.warn('Failed to load conversations:', err);
+      console.warn('Conversations could not be loaded. Refresh the page and try again.', err);
     }
   }, []);
 
@@ -68,7 +68,7 @@ export default function DirectChatDesk() {
       await apiClient.patch(`/chat/${peer._id}/read`);
       fetchConversations();
     } catch (err) {
-      console.warn('Failed to load chat thread:', err);
+      console.warn('Chat thread could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -146,7 +146,7 @@ export default function DirectChatDesk() {
       }
       fetchConversations();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to send message.');
+      alert(err.response?.data?.message || 'The message could not be sent. Try again.');
     }
   };
 

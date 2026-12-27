@@ -23,7 +23,7 @@ export default function PromotionOffersPanel() {
       const payload = response.data?.data || response.data || [];
       setPromotions(Array.isArray(payload) ? payload : []);
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to load promotion offers.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'Promotion offers could not be loaded. Refresh the page and try again.' });
     } finally { setLoading(false); }
   };
 
@@ -36,7 +36,7 @@ export default function PromotionOffersPanel() {
       setFeedback({ ok: true, text: response === 'accept' ? 'Promotion accepted. Your profile and salary revision were updated.' : 'Promotion offer declined.' });
       await loadPromotions();
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to respond to promotion offer.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'Your promotion response could not be saved. Refresh the page and try again.' });
     } finally { setWorkingId(null); }
   };
 

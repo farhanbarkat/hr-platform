@@ -92,13 +92,13 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
         teamId: formData.teamId,
         assignedTo: formData.assignedTo,
         priority: formData.priority || 'MEDIUM',
-        deadline: new Date(formData.deadline).toISOString(),
+        deadline: formData.deadline,
       });
 
       if (onTaskCreated) onTaskCreated();
       onClose();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to create task.');
+      setError(err.response?.data?.message || 'Task could not be created. Check the details and try again.');
     } finally {
       setLoading(false);
     }

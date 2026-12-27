@@ -293,7 +293,7 @@ export const registerCompany = asyncHandler(async (req, res) => {
         startTime: '09:00',
         endTime: '18:00',
         gracePeriodOverride: 15,
-        weeklyOffDays: [0],
+        weeklyOffDays: [0, 6],
         requiredWorkMinutes: 480,
         createdBy: adminUser._id,
       }], { session });
@@ -732,7 +732,7 @@ export const confirm2FASetup = asyncHandler(async (req, res) => {
   });
 
   if (!isValid) {
-    throw new ApiError(400, 'Invalid TOTP code provided.');
+    throw new ApiError(400, 'The authenticator code is incorrect. Enter the current 6-digit code.');
   }
 
   user.isTwoFactorEnabled = true;
@@ -755,7 +755,7 @@ export const verify2FALogin = asyncHandler(async (req, res) => {
 
   const userId = getChallengeUserId(req);
   if (!userId) {
-    throw new ApiError(401, 'Invalid or expired 2FA challenge session. Please log in again.');
+    throw new ApiError(401, 'This verification step expired. Sign in again.');
   }
 
   const user = await User.findOne({
@@ -796,7 +796,7 @@ export const verify2FALogin = asyncHandler(async (req, res) => {
   }
 
   if (!isValid) {
-    throw new ApiError(401, 'Invalid 2FA code or recovery code.');
+    throw new ApiError(401, 'The verification code is incorrect. Try the current authenticator code or a recovery code.');
   }
 
   if (user.role !== 'SUPER_ADMIN' && user.companyId) {
@@ -853,7 +853,7 @@ export const refreshToken = asyncHandler(async (req, res) => {
     // Fixed: Enforce strict TOKEN_TYPES.REFRESH validation via shared verifyToken utility
     decoded = verifyToken(incomingRefreshToken, process.env.JWT_REFRESH_SECRET, TOKEN_TYPES.REFRESH);
   } catch (err) {
-    throw new ApiError(401, 'Invalid or expired refresh token.');
+    throw new ApiError(401, 'Your session expired. Sign in again to continue.');
   }
 
   const user = await User.findOne({
@@ -885,7 +885,7 @@ export const refreshToken = asyncHandler(async (req, res) => {
   if (tokenIndex === -1) {
     user.refreshTokens = [];
     await user.save();
-    throw new ApiError(403, 'Invalid refresh token detected.');
+    throw new ApiError(403, 'Your session is no longer valid. Sign in again.');
   }
 
   user.refreshTokens.splice(tokenIndex, 1);

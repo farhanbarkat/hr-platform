@@ -51,7 +51,6 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
         endTime: shiftForm.endTime,
         gracePeriodOverride: Number(shiftForm.gracePeriodOverride) || 0,
         isNightShift: false,
-        weeklyOffDays: [0],
         isFlexibleTiming: false,
         requiredWorkMinutes: 480,
       });
@@ -62,7 +61,7 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
       setShowNewShift(false);
       setShiftForm({ name: '', startTime: '09:00', endTime: '18:00', gracePeriodOverride: 15 });
     } catch (err) {
-      setLocalError(err.response?.data?.message || 'Failed to create shift.');
+      setLocalError(err.response?.data?.message || 'Shift could not be created. Check the details and try again.');
     } finally {
       setCreatingShift(false);
     }

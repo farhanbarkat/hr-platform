@@ -149,7 +149,7 @@ export default function EditPersonWizard({
     setError('');
     setSuccessNote('');
     loadLookups(employee).catch((err) => {
-      setError(err.response?.data?.message || 'Could not load employee for editing.');
+      setError(err.response?.data?.message || 'Employee for editing could not be loaded. Refresh the page and try again.');
     });
   }, [isOpen, employee?._id]);
 
@@ -259,7 +259,7 @@ export default function EditPersonWizard({
       onSuccess?.(data.employee || data);
       setTimeout(() => onClose?.(), 600);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to save employment changes.');
+      setError(err.response?.data?.message || 'Employment changes could not be saved. Check the details and try again.');
     } finally {
       setSubmitting(false);
     }

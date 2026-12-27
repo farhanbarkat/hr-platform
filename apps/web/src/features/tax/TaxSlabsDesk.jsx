@@ -26,7 +26,7 @@ export default function TaxSlabsDesk() {
       setActiveConfig(slabData.length > 0 ? slabData[0] : null);
       setPresets(presetsRes.data?.data || []);
     } catch (err) {
-      console.warn('Failed to load tax configuration:', err);
+      console.warn('Tax configuration could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -46,10 +46,10 @@ export default function TaxSlabsDesk() {
         country: countryCode,
         force: true,
       });
-      setFeedback({ text: res.data?.message || 'Tax preset applied successfully.', ok: true });
+      setFeedback({ text: res.data?.message || 'The tax preset was applied. Review the slabs before running payroll.', ok: true });
       fetchData();
     } catch (err) {
-      setFeedback({ text: err.response?.data?.message || 'Failed to apply preset.', ok: false });
+      setFeedback({ text: err.response?.data?.message || 'The tax preset could not be applied. Try again.', ok: false });
     } finally {
       setApplyingPreset(false);
     }

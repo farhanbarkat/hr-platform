@@ -14,6 +14,19 @@ import { scanUploadedFile } from '../services/scanner.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { coveredEmployeeIds, isHrOrAdmin, resolveActorEmployee } from '../services/teamScope.service.js';
+
+async function assertCanReadEmployeeDocuments(req, companyId, employeeId) {
+  if (isHrOrAdmin(req.user)) return;
+  const actor = await resolveActorEmployee(req);
+  if (actor && String(actor._id) === String(employeeId)) return;
+  const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+  if (actor && (permissions.includes('document.read') || permissions.includes('*'))) {
+    const team = await coveredEmployeeIds(companyId, actor._id);
+    if (team.map(String).includes(String(employeeId))) return;
+  }
+  throw new ApiError(403, 'You can open only your own documents, or documents for people who report to you.');
+}
 
 const assertCanUploadForEmployee = async (req, companyId, employeeId) => {
   const employee = await Employee.findOne({ _id: employeeId, companyId });
@@ -148,7 +161,7 @@ export const confirmUpload = asyncHandler(async (req, res) => {
   // Enforce path scoping integrity
   const expectedPrefix = `companies/${companyId}/employees/${employeeId}/documents/`;
   if (!s3Key.startsWith(expectedPrefix)) {
-    throw new ApiError(403, 'Invalid S3 key scoping. File path violates tenant boundary.');
+    throw new ApiError(403, 'You cannot open this file.');
   }
 
   // 1. Run Malware Scan
@@ -210,20 +223,7 @@ export const getDownloadUrl = asyncHandler(async (req, res) => {
   }
 
   // Access Control: Allow Admin/HR or Owning Employee
-  const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
-  const canReadAll = permissions.includes('*') || permissions.includes('document.read')
-    || ['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN', 'ADMIN'].includes(String(req.user.role || '').toUpperCase());
-  if (!canReadAll) {
-    const employee = await Employee.findOne({ _id: document.employeeId, companyId });
-    const isSelf = employee && (
-      employee.userId?.toString() === req.user._id.toString() ||
-      employee.email.toLowerCase() === req.user.email.toLowerCase()
-    );
-
-    if (!isSelf) {
-      throw new ApiError(403, 'Access denied: You do not have permission to download this document.');
-    }
-  }
+  await assertCanReadEmployeeDocuments(req, companyId, document.employeeId);
 
   // Prefer a private R2/S3 object URL. Local disk is only the development fallback.
   const localFilePath = path.resolve(process.cwd(), 'public/uploads', document.s3Key);
@@ -265,18 +265,7 @@ export const getEmployeeDocuments = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   const { employeeId } = req.params;
 
-  // Authorization check for employees
-  if (req.user.role === 'EMPLOYEE') {
-    const employee = await Employee.findOne({ _id: employeeId, companyId });
-    const isSelf = employee && (
-      employee.userId?.toString() === req.user._id.toString() ||
-      employee.email.toLowerCase() === req.user.email.toLowerCase()
-    );
-
-    if (!isSelf) {
-      throw new ApiError(403, 'Access denied: You can only view your own documents.');
-    }
-  }
+  await assertCanReadEmployeeDocuments(req, companyId, employeeId);
 
   const documents = await Document.find({ companyId, employeeId })
     .populate('uploadedBy', 'firstName lastName email')

@@ -173,7 +173,7 @@ describe('RBACService', () => {
     it('should deny when actor and target are the same', () => {
       const result = rbacService.checkSelfApproval('emp123', 'emp123', 'leave.approve_manager');
       expect(result.allowed).toBe(false);
-      expect(result.reason).toBe('Self-approval not allowed for leave.approve_manager');
+      expect(result.reason).toBe('You cannot approve or review your own request. Ask another manager or HR to do it.');
     });
 
     it('should allow when actorEmployeeId is missing', () => {

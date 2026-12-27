@@ -65,4 +65,37 @@ describe('scheduleFromParts', () => {
     expect(overridden.source).toBe('ROSTER');
     expect(overridden.isDayOff).toBe(true);
   });
+
+  test('uses company weekly offs when the employee has no shift', () => {
+    const sunday = scheduleFromParts({
+      dateString: '2026-12-27',
+      roster: null,
+      assignment: null,
+      defaultShift: null,
+      companyWeeklyOffDays: [0, 6],
+    });
+    expect(sunday.isDayOff).toBe(true);
+
+    const monday = scheduleFromParts({
+      dateString: '2026-12-28',
+      roster: null,
+      assignment: null,
+      defaultShift: null,
+      companyWeeklyOffDays: [0, 6],
+    });
+    expect(monday.isDayOff).toBe(false);
+  });
+
+  test('lets a shift weekly off replace the company weekend', () => {
+    const sundayOnWeekendShift = scheduleFromParts({
+      dateString: '2026-12-27',
+      roster: null,
+      assignment: {
+        shiftTemplateId: { _id: 'wk', name: 'Weekend', startTime: '10:00', endTime: '19:00', weeklyOffDays: [1, 2] },
+      },
+      defaultShift: null,
+      companyWeeklyOffDays: [0, 6],
+    });
+    expect(sundayOnWeekendShift.isDayOff).toBe(false);
+  });
 });

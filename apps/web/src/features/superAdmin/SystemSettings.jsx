@@ -132,7 +132,7 @@ export default function SystemSettings() {
         });
       }
     } catch (err) {
-      console.error('Failed to load settings:', err);
+      console.error('Settings could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -194,7 +194,7 @@ export default function SystemSettings() {
       setTimeout(() => setSaveNotice(''), 4000);
     } catch (err) {
       console.error('Save failed:', err);
-      setErrorMessage(err.response?.data?.message || 'Failed to save system settings to database.');
+      setErrorMessage(err.response?.data?.message || 'System settings could not be saved. Check the values and try again.');
     } finally {
       setSaving(false);
     }

@@ -49,7 +49,7 @@ export default function TimeAttendance() {
       setCorrections(correctionRes.data?.data || []);
       setOvertimeRows(overtimeRes.data?.data || []);
     } catch (err) {
-      console.error('Failed to load attendance ledger:', err);
+      console.error('Attendance ledger could not be loaded. Refresh the page and try again.', err);
       setRecords([]);
     } finally {
       setLoading(false);
@@ -94,7 +94,7 @@ export default function TimeAttendance() {
       }
       await fetchAttendance();
     } catch (err) {
-      setFeedback(err.response?.data?.message || 'Could not review this correction.');
+      setFeedback(err.response?.data?.message || 'This attendance correction could not be reviewed. Refresh the page and try again.');
     }
   };
   const reviewOvertime = async (id, action) => {
@@ -103,7 +103,7 @@ export default function TimeAttendance() {
       await apiClient.patch(`/attendance/${id}/overtime`, { action });
       await fetchAttendance();
     } catch (err) {
-      setFeedback(err.response?.data?.message || 'Could not review this overtime.');
+      setFeedback(err.response?.data?.message || 'This overtime could not be reviewed. Refresh the page and try again.');
     }
   };
 
@@ -229,6 +229,7 @@ export default function TimeAttendance() {
             <option value="ON_LEAVE">ON LEAVE</option>
             <option value="HALF_DAY_LEAVE">HALF DAY LEAVE</option>
             <option value="HOLIDAY">HOLIDAY</option>
+            <option value="WEEKLY_OFF">WEEKLY OFF</option>
           </SearchableSelect>
         </div>
       </div>

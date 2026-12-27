@@ -15,7 +15,7 @@ const RELEASED_STATUSES = ['APPROVED', 'RETURNED', 'PAID', 'PUBLISHED'];
 export const getPayslip = asyncHandler(async (req, res) => {
   const { payslipId } = req.params;
   if (!mongoose.Types.ObjectId.isValid(payslipId)) {
-    throw new ApiError(400, 'Invalid payslip ID.');
+    throw new ApiError(400, 'This payslip could not be opened. Refresh the page and try again.');
   }
 
   const payslip = await Payslip.findOne({ _id: payslipId, companyId: req.companyId })
@@ -70,7 +70,7 @@ export const createAdjustment = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'payslipId, type, amount, and reason are mandatory.');
   }
   if (!mongoose.Types.ObjectId.isValid(payslipId)) {
-    throw new ApiError(400, 'Invalid payslip ID.');
+    throw new ApiError(400, 'This payslip could not be opened. Refresh the page and try again.');
   }
 
   const payslip = await Payslip.findOne({ _id: payslipId, companyId: req.companyId });
@@ -126,7 +126,7 @@ export const createAdjustment = asyncHandler(async (req, res) => {
 export const generatePdf = asyncHandler(async (req, res) => {
   const { payslipId } = req.params;
   if (!mongoose.Types.ObjectId.isValid(payslipId)) {
-    throw new ApiError(400, 'Invalid payslip ID.');
+    throw new ApiError(400, 'This payslip could not be opened. Refresh the page and try again.');
   }
   const result = await PayslipPdfService.generateAndUploadPayslip(payslipId, req.companyId);
   return res.status(200).json(new ApiResponse(200, result, 'Payslip PDF generated successfully.'));
@@ -135,7 +135,7 @@ export const generatePdf = asyncHandler(async (req, res) => {
 export const getDownloadUrl = asyncHandler(async (req, res) => {
   const { payslipId } = req.params;
   if (!mongoose.Types.ObjectId.isValid(payslipId)) {
-    throw new ApiError(400, 'Invalid payslip ID.');
+    throw new ApiError(400, 'This payslip could not be opened. Refresh the page and try again.');
   }
   const result = await PayslipPdfService.getDownloadUrl(payslipId, req.user, req.companyId);
   if (result.downloadUrl && result.downloadUrl.startsWith('/')) {
@@ -161,7 +161,7 @@ export const explainPayslip = asyncHandler(async (req, res) => {
 export const reviewPayslip = asyncHandler(async (req, res) => {
   const { payslipId } = req.params;
   if (!mongoose.Types.ObjectId.isValid(payslipId)) {
-    throw new ApiError(400, 'Invalid payslip ID.');
+    throw new ApiError(400, 'This payslip could not be opened. Refresh the page and try again.');
   }
 
   const note = String(req.body?.note || '').trim();
@@ -202,7 +202,7 @@ export const reviewPayslip = asyncHandler(async (req, res) => {
 export const updatePayslip = asyncHandler(async (req, res) => {
   const { payslipId } = req.params;
   if (!mongoose.Types.ObjectId.isValid(payslipId)) {
-    throw new ApiError(400, 'Invalid payslip ID.');
+    throw new ApiError(400, 'This payslip could not be opened. Refresh the page and try again.');
   }
 
   const payslip = await Payslip.findOne({ _id: payslipId, companyId: req.companyId });

@@ -53,7 +53,7 @@ export default function TaskWorkspaceDesk() {
       const response = await apiClient.get('/tasks', { params });
       setTasks(response.data?.data || []);
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to load tasks.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'Tasks could not be loaded. Refresh the page and try again.' });
     } finally {
       setLoading(false);
     }
@@ -66,7 +66,7 @@ export default function TaskWorkspaceDesk() {
       setActiveTimer(timer);
       if (timer?.startedAt) setTimerSeconds(Math.max(0, Math.floor((Date.now() - new Date(timer.startedAt).getTime()) / 1000)));
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to check active timer.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'The active timer could not be checked. Refresh the page and try again.' });
     }
   }, []);
 
@@ -93,7 +93,7 @@ export default function TaskWorkspaceDesk() {
     } catch (error) {
       setTasks(previousTasks);
       setSelectedTask(previousSelected);
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Status update failed. Changes were rolled back.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'The task status could not be saved. The previous status was restored.' });
     }
   };
 
@@ -117,7 +117,7 @@ export default function TaskWorkspaceDesk() {
       await fetchActiveTimer();
       setFeedback({ ok: true, text: 'Timer started.' });
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Failed to start timer.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'The timer could not be started. Refresh the page and try again.' });
     }
   };
   const stopTimer = async () => {
@@ -127,7 +127,7 @@ export default function TaskWorkspaceDesk() {
       setActiveTimer(null);
       setFeedback({ ok: true, text: 'Time log saved.' });
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Failed to stop timer.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'The timer could not be stopped. Refresh the page and try again.' });
     }
   };
 

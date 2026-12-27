@@ -46,7 +46,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess }) {
       const types = typesRes.status === 'fulfilled'
         ? listFrom(typesRes.value).filter((t) => t.isActive !== false)
         : [];
-      if (typesRes.status === 'rejected') setError('Could not load leave types.');
+      if (typesRes.status === 'rejected') setError('Leave types could not be loaded. Refresh the page and try again.');
 
       const byType = {};
       if (balancesRes.status === 'fulfilled') {
@@ -126,7 +126,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess }) {
       setError(
         err.response?.data?.message ||
         err.response?.data?.error ||
-        'Failed to submit leave application.'
+        'The leave request could not be submitted. Check the leave type, dates, and remaining balance, then try again.'
       );
     } finally {
       setLoading(false);

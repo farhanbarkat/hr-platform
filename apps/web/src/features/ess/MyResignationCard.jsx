@@ -72,7 +72,7 @@ export default function MyResignationCard() {
       setFormOpen(false);
       await load();
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not submit your resignation.');
+      setError(err.response?.data?.message || 'Your resignation could not be submitted. Check the last working date and reason.');
     } finally {
       setBusy(false);
     }
@@ -87,7 +87,7 @@ export default function MyResignationCard() {
       setNotice('Your resignation has been withdrawn.');
       await load();
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not withdraw your resignation.');
+      setError(err.response?.data?.message || 'Your resignation could not be withdrawn. Refresh the page and try again.');
     } finally {
       setBusy(false);
     }

@@ -2,19 +2,28 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../lib/apiClient.js';
 import { useLiveRefresh } from '../hooks/useLiveRefresh.js';
+import { useAuth } from '../context/AuthContext.jsx';
 
-const getNotificationRoute = (notification) => {
+const getNotificationRoute = (notification, user) => {
   const data = notification.data || {};
   if (typeof data.route === 'string' && data.route.startsWith('/')) return data.route;
   if (data.announcementId) return '/employee/dashboard';
   if (notification.category === 'LEAVE') return '/employee/dashboard';
-  if (notification.category === 'TASK') return '/company-admin/tasks';
+  if (notification.category === 'TASK') {
+    const role = String(user?.role || '').toUpperCase();
+    const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
+    const companyWorkspace = ['COMPANY_ADMIN', 'ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN'].includes(role)
+      || permissions.includes('*')
+      || permissions.includes('employee.read');
+    return companyWorkspace ? '/company-admin/tasks' : '/employee/tasks';
+  }
   if (notification.category === 'PAYROLL') return '/employee/dashboard';
   return null;
 };
 
 export default function NotificationCenter() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
@@ -50,7 +59,7 @@ export default function NotificationCenter() {
       }
     }
 
-    const route = getNotificationRoute(notification);
+    const route = getNotificationRoute(notification, user);
     if (route) {
       setOpen(false);
       navigate(route);

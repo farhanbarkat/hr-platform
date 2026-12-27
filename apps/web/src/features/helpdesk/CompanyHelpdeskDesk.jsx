@@ -28,7 +28,7 @@ export default function CompanyHelpdeskDesk() {
       if (statusFilter) params.status = statusFilter;
       if (priorityFilter) params.priority = priorityFilter;
 
-      const res = await apiClient.get('/helpdesk/tickets', { params });
+      const res = await apiClient.get('/helpdesk/tickets', { params: { ...params, limit: 100 } });
       const payload = res.data?.data || res.data;
       const list = Array.isArray(payload) ? payload : payload.tickets || [];
       
@@ -37,7 +37,7 @@ export default function CompanyHelpdeskDesk() {
         setSelectedTicketId(list[0]._id);
       }
     } catch (err) {
-      console.error('Failed to fetch triage queue:', err);
+      console.error('Triage queue could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -53,7 +53,7 @@ export default function CompanyHelpdeskDesk() {
         const payload = res.data?.data || res.data;
         setAgents(Array.isArray(payload) ? payload : []);
       })
-      .catch((err) => console.error('Failed to load helpdesk agents:', err));
+      .catch((err) => console.error('Helpdesk agents could not be loaded. Refresh the page and try again.', err));
   }, []);
 
   // 2. Fetch Ticket Details & Thread Comments
@@ -66,7 +66,7 @@ export default function CompanyHelpdeskDesk() {
       setTicketDetail(data.ticket);
       setComments(data.comments || []);
     } catch (err) {
-      console.error('Failed to load ticket details:', err);
+      console.error('Ticket details could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoadingDetail(false);
     }
@@ -87,7 +87,7 @@ export default function CompanyHelpdeskDesk() {
       fetchTicketDetails(selectedTicketId);
       fetchTriageQueue();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update ticket status.');
+      alert(err.response?.data?.message || 'Ticket status could not be updated. Check the details and try again.');
     } finally {
       setUpdating(false);
     }
@@ -101,7 +101,7 @@ export default function CompanyHelpdeskDesk() {
       await fetchTicketDetails(selectedTicketId);
       await fetchTriageQueue();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to assign ticket.');
+      alert(err.response?.data?.message || 'The ticket could not be assigned. Choose an agent and try again.');
     } finally {
       setUpdating(false);
     }
@@ -122,7 +122,7 @@ export default function CompanyHelpdeskDesk() {
       setIsInternal(false);
       fetchTicketDetails(selectedTicketId);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to post comment.');
+      alert(err.response?.data?.message || 'The comment could not be posted. Write a message and try again.');
     } finally {
       setUpdating(false);
     }

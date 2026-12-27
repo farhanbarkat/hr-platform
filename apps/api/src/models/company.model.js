@@ -323,7 +323,7 @@ const companySchema = new mongoose.Schema(
 
       weeklyOff: {
         type: [String],
-        default: ['SUN'],
+        default: ['SUN', 'SAT'],
       },
 
       overtimeMultiplier: {
@@ -367,7 +367,7 @@ const companySchema = new mongoose.Schema(
 
       weeklyOffDays: {
         type: [Number],
-        default: [0],
+        default: [0, 6],
         set(value) {
           if (Array.isArray(value)) {
             return value
