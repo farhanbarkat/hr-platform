@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { zonedTodayIso } from '../../lib/localDate.js';
 import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const pad = (value) => String(value).padStart(2, '0');
@@ -10,8 +12,20 @@ const addDays = (date, amount) => {
   return next;
 };
 const employeeName = (employee) => `${employee.firstName || ''} ${employee.lastName || ''}`.trim();
+const formatRangeLabel = (start, end, viewMode) => {
+  const startDate = new Date(`${start}T00:00:00`);
+  const endDate = new Date(`${end}T00:00:00`);
+  if (viewMode === 'MONTH') {
+    return startDate.toLocaleDateString([], { month: 'long', year: 'numeric' });
+  }
+  const startLabel = startDate.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  const endLabel = endDate.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+  return `Week ${startLabel} – ${endLabel}`;
+};
 
 export default function ShiftRosterPlanner() {
+  const { user } = useAuth();
+  const companyToday = zonedTodayIso(user?.company?.defaultTimezone || user?.company?.timezone || 'Asia/Karachi');
   const [viewMode, setViewMode] = useState('WEEK');
   const [anchorDate, setAnchorDate] = useState(new Date());
   const [departmentId, setDepartmentId] = useState('');
@@ -24,6 +38,9 @@ export default function ShiftRosterPlanner() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkShiftId, setBulkShiftId] = useState('');
   const [bulkDayOff, setBulkDayOff] = useState(false);
+  const [bulkStart, setBulkStart] = useState('');
+  const [bulkEnd, setBulkEnd] = useState('');
+  const [includePast, setIncludePast] = useState(false);
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState([]);
   const [saving, setSaving] = useState(false);
 
@@ -99,19 +116,28 @@ export default function ShiftRosterPlanner() {
     }
   };
 
+  const openBulkAssign = () => {
+    setIncludePast(false);
+    const assignFrom = rangeStart < companyToday && rangeEnd >= companyToday ? companyToday : rangeStart;
+    setBulkStart(assignFrom);
+    setBulkEnd(rangeEnd);
+    setBulkOpen(true);
+  };
+
   const bulkAssign = async (event) => {
     event.preventDefault();
     try {
       setSaving(true);
-      await apiClient.post('/shifts/roster/bulk-assign', {
+      const response = await apiClient.post('/shifts/roster/bulk-assign', {
         employeeIds: selectedEmployeeIds,
-        startDate: rangeStart,
-        endDate: rangeEnd,
+        startDate: bulkStart,
+        endDate: bulkEnd,
         shiftId: bulkDayOff ? null : bulkShiftId,
         isDayOff: bulkDayOff,
+        includePast,
       });
       setBulkOpen(false);
-      setFeedback({ ok: true, text: 'The roster was saved for the selected dates.' });
+      setFeedback({ ok: true, text: response.data?.message || 'The roster was saved for the selected dates.' });
       fetchRoster();
     } catch (error) {
       setFeedback({ ok: false, text: error.response?.data?.message || 'The roster could not be assigned. Check the employees and dates, then try again.' });
@@ -143,6 +169,7 @@ export default function ShiftRosterPlanner() {
         <div>
           <span className="text-[10px] font-mono uppercase tracking-widest text-[#475467]">ATTENDANCE & SHIFTS // RESOLVED ROSTER</span>
           <h2 className="mt-1 text-xl font-serif font-bold text-[#101828]">Shift Roster Planner</h2>
+          <p className="mt-1 text-xs font-mono text-[#475467]">{formatRangeLabel(rangeStart, rangeEnd, viewMode)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded border border-[#E4E7EC] bg-[#F8FAFC] p-1">
@@ -164,7 +191,7 @@ export default function ShiftRosterPlanner() {
           {departments.map((department) => <option key={department._id} value={department._id}>{department.name}</option>)}
         </SearchableSelect>
         <div className="flex gap-2">
-          <button type="button" onClick={() => setBulkOpen(true)} className="rounded bg-[#1570EF] px-3 py-2 text-[10px] font-mono font-bold text-white">BULK ASSIGN ROSTER</button>
+          <button type="button" onClick={openBulkAssign} className="rounded bg-[#1570EF] px-3 py-2 text-[10px] font-mono font-bold text-white">BULK ASSIGN ROSTER</button>
           <button type="button" onClick={copyPreviousWeek} disabled={saving} className="rounded border border-[#E4E7EC] bg-white px-3 py-2 text-[10px] font-mono font-bold text-[#1570EF] disabled:opacity-50">{viewMode === 'MONTH' ? 'COPY PREVIOUS MONTH' : 'COPY PREVIOUS WEEK'}</button>
         </div>
       </div>
@@ -206,11 +233,29 @@ export default function ShiftRosterPlanner() {
       {bulkOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <form onSubmit={bulkAssign} className="w-full max-w-md space-y-4 rounded-lg border border-[#E4E7EC] bg-white p-5 shadow-2xl">
-            <h3 className="font-serif font-bold text-[#101828]">Bulk Assign {rangeStart} to {rangeEnd}</h3>
+            <h3 className="font-serif font-bold text-[#101828]">Bulk Assign</h3>
+            <p className="text-xs text-[#475467]">Showing {formatRangeLabel(rangeStart, rangeEnd, viewMode)}. Assignment starts from today unless you include past days.</p>
+            {!includePast && rangeEnd < companyToday ? (
+              <p className="text-xs text-[#EE0000]">This view is already past. Open the current week or month, or turn on past-day updates.</p>
+            ) : null}
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">From
+                <input type="date" value={bulkStart} min={includePast || rangeEnd < companyToday ? rangeStart : (companyToday > rangeStart ? companyToday : rangeStart)} max={rangeEnd} onChange={(event) => setBulkStart(event.target.value)} className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs" />
+              </label>
+              <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">To
+                <input type="date" value={bulkEnd} min={bulkStart || rangeStart} max={rangeEnd} onChange={(event) => setBulkEnd(event.target.value)} className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs" />
+              </label>
+            </div>
+            <label className="flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={includePast} onChange={(event) => {
+              const next = event.target.checked;
+              setIncludePast(next);
+              if (!next && bulkStart < companyToday) setBulkStart(companyToday > rangeEnd ? rangeStart : companyToday);
+              if (next && bulkStart !== rangeStart) setBulkStart(rangeStart);
+            }} /> Also update past days in this view</label>
             <SearchableSelect value={bulkShiftId} disabled={bulkDayOff} onChange={(event) => setBulkShiftId(event.target.value)} className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs"><option value="">Select shift...</option>{shifts.map((shift) => <option key={shift._id} value={shift._id}>{shift.name}</option>)}</SearchableSelect>
             <label className="flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={bulkDayOff} onChange={(event) => setBulkDayOff(event.target.checked)} /> Mark selected employees OFF</label>
             <div className="max-h-40 overflow-y-auto rounded border border-[#E4E7EC]">{(roster.employees || []).map(({ employee }) => <label key={employee._id} className="flex gap-2 border-b border-[#F2F4F7] px-3 py-2 text-xs"><input type="checkbox" checked={selectedEmployeeIds.includes(employee._id)} onChange={() => setSelectedEmployeeIds((current) => current.includes(employee._id) ? current.filter((id) => id !== employee._id) : [...current, employee._id])} />{employeeName(employee)}</label>)}</div>
-            <div className="flex justify-end gap-2"><button type="button" onClick={() => setBulkOpen(false)} className="rounded border border-[#E4E7EC] px-4 py-2 text-xs">CANCEL</button><button type="submit" disabled={saving || selectedEmployeeIds.length === 0 || (!bulkShiftId && !bulkDayOff)} className="rounded bg-[#1570EF] px-4 py-2 font-mono text-xs font-bold text-white disabled:opacity-50">ASSIGN ROSTER</button></div>
+            <div className="flex justify-end gap-2"><button type="button" onClick={() => setBulkOpen(false)} className="rounded border border-[#E4E7EC] px-4 py-2 text-xs">CANCEL</button><button type="submit" disabled={saving || selectedEmployeeIds.length === 0 || (!bulkShiftId && !bulkDayOff) || !bulkStart || !bulkEnd || bulkEnd < bulkStart || (!includePast && bulkEnd < companyToday)} className="rounded bg-[#1570EF] px-4 py-2 font-mono text-xs font-bold text-white disabled:opacity-50">ASSIGN ROSTER</button></div>
           </form>
         </div>
       )}

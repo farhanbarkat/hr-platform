@@ -478,20 +478,18 @@ export const getEmployees = asyncHandler(async (req, res) => {
     query.$and.push(visible.length ? { $or: visible } : { _id: new mongoose.Types.ObjectId() });
   }
 
-  // ✅ ROBUST DEPARTMENT FILTER (Handles both ObjectId and String stored in DB)
   if (department && department.trim() !== '' && department !== 'ALL') {
     const trimmedDept = department.trim();
-    const isObjectId = mongoose.Types.ObjectId.isValid(trimmedDept);
-
-    const conditions = [{ department: trimmedDept }];
-    if (isObjectId) {
-      conditions.push({ department: new mongoose.Types.ObjectId(trimmedDept) });
-      conditions.push({ departmentId: new mongoose.Types.ObjectId(trimmedDept) });
+    const conditions = [];
+    if (/^[a-fA-F0-9]{24}$/.test(trimmedDept)) {
       conditions.push({ departmentId: trimmedDept });
     }
-
-    // $or se match karega chahay DB mein string ho ya ObjectId
-    query.$and.push({ $or: conditions });
+    const namedDepartment = await Department.findOne({
+      companyId,
+      name: new RegExp(`^${trimmedDept.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+    }).select('_id').lean();
+    if (namedDepartment?._id) conditions.push({ departmentId: namedDepartment._id });
+    query.$and.push(conditions.length ? { $or: conditions } : { _id: null });
   }
 
   // ✅ Status Filter
