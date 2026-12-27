@@ -16,7 +16,7 @@ export default function TaskAttachmentDrawer({ task, onClose }) {
       const res = await apiClient.get(`/task-attachments/task/${task._id}`);
       setAttachments(res.data?.data || []);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to retrieve attachments.');
+      setError(err.response?.data?.message || 'Attachments could not be loaded. Refresh the page and try again.');
     } finally {
       setLoading(false);
     }
@@ -69,7 +69,7 @@ export default function TaskAttachmentDrawer({ task, onClose }) {
       e.target.value = '';
       fetchAttachments();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to upload attachment.');
+      setError(err.response?.data?.message || 'The attachment could not be uploaded. Check the file type and size.');
     } finally {
       setUploading(false);
     }
@@ -83,7 +83,7 @@ export default function TaskAttachmentDrawer({ task, onClose }) {
       await apiClient.delete(`/task-attachments/${id}`);
       fetchAttachments();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to delete attachment.');
+      setError(err.response?.data?.message || 'Attachment could not be deleted. Refresh the page and try again.');
     }
   };
 

@@ -61,7 +61,7 @@ export default function HireEmployeeWizard({ isOpen, onClose, onSuccess }) {
         empList.filter((e) => !['TERMINATED', 'RESIGNED', 'INACTIVE'].includes(String(e.employmentStatus || '').toUpperCase()))
       );
     } catch {
-      setError('Could not load company directories for hiring.');
+      setError('Company directories for hiring could not be loaded. Refresh the page and try again.');
     }
   };
 
@@ -163,7 +163,7 @@ export default function HireEmployeeWizard({ isOpen, onClose, onSuccess }) {
       setError(
         err.response?.data?.message
           || err.response?.data?.error
-          || 'Failed to hire employee.'
+          || 'The employee could not be hired. Check the required details and try again.'
       );
     } finally {
       setSubmitting(false);
@@ -180,7 +180,7 @@ export default function HireEmployeeWizard({ isOpen, onClose, onSuccess }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError('Could not generate invite link. Use Resend invite from their profile.');
+      setError('The invite link could not be created. Open the employee profile and use Resend invite.');
     }
   };
 

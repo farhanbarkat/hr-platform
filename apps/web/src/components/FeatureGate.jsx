@@ -15,7 +15,7 @@ export default function FeatureGate({ moduleKey, title, children }) {
       });
       window.alert('Upgrade request submitted to billing support.');
     } catch (error) {
-      window.alert(error.response?.data?.message || 'Unable to submit upgrade request.');
+      window.alert(error.response?.data?.message || 'Upgrade request could not be submitted. Check the details and try again.');
     }
   };
 

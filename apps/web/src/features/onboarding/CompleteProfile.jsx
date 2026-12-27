@@ -28,7 +28,7 @@ export default function CompleteProfile() {
         setProfile(mergeProfile(res.data?.data?.profile));
       })
       .catch((err) => {
-        if (active) setFormError(err.response?.data?.message || 'Unable to load your profile.');
+        if (active) setFormError(err.response?.data?.message || 'Your profile could not be loaded. Refresh the page and try again.');
       });
     return () => {
       active = false;
@@ -51,7 +51,7 @@ export default function CompleteProfile() {
       navigate(resolveHomeRoute(fresh || { ...user, profileComplete: true }), { replace: true });
     } catch (err) {
       setErrors(fieldErrorsFrom(err));
-      setFormError(err.response?.data?.message || 'Unable to save your profile.');
+      setFormError(err.response?.data?.message || 'Your profile could not be saved. Check the details and try again.');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSaving(false);

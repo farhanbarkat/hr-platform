@@ -26,6 +26,15 @@ export const calculateHaversineDistanceMeters = (lat1, lon1, lat2, lon2) => {
 export const resolveWorksite = (company, employee) => {
   const assignedId = employee?.worksiteId ? String(employee.worksiteId) : '';
   const extra = (company?.worksites || []).find((site) => String(site._id) === assignedId);
+  if (assignedId && !extra) {
+    return {
+      missing: true,
+      latitude: null,
+      longitude: null,
+      allowedRadiusMeters: null,
+      name: 'Assigned office',
+    };
+  }
   if (extra) {
     return {
       latitude: extra.latitude,
@@ -64,6 +73,13 @@ export const validateGeofence = (userLat, userLng, company, employee = null) => 
   }
 
   const worksite = resolveWorksite(company, employee);
+  if (worksite.missing) {
+    return {
+      isValid: false,
+      reason: 'Your assigned office is no longer on the company map. Ask HR to assign a current office, then punch again.',
+      distanceMeters: null,
+    };
+  }
   const officeLat = worksite.latitude == null || worksite.latitude === '' ? NaN : Number(worksite.latitude);
   const officeLng = worksite.longitude == null || worksite.longitude === '' ? NaN : Number(worksite.longitude);
   if (!Number.isFinite(officeLat) || !Number.isFinite(officeLng)) {

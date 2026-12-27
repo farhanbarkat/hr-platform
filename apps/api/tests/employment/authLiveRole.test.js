@@ -20,6 +20,21 @@ jest.unstable_mockModule('../src/models/user.model.js', () => ({
   },
 }));
 
+jest.unstable_mockModule('../src/models/employee.model.js', () => ({
+  Employee: {
+    findById: jest.fn(() => ({
+      select: jest.fn().mockReturnValue({
+        lean: jest.fn().mockResolvedValue(null),
+      }),
+    })),
+    findOne: jest.fn(() => ({
+      select: jest.fn().mockReturnValue({
+        lean: jest.fn().mockResolvedValue(null),
+      }),
+    })),
+  },
+}));
+
 jest.unstable_mockModule('../src/services/rbac.service.js', () => ({
   rbacService: {
     getEffectivePermissions: jest.fn(async (user) => {

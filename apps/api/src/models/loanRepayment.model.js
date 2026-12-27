@@ -63,5 +63,6 @@ const loanRepaymentSchema = new Schema(
 );
 
 loanRepaymentSchema.index({ companyId: 1, loanId: 1, repaymentDate: -1 });
+loanRepaymentSchema.index({ companyId: 1, employeeId: 1, repaymentDate: 1 });
 
 export const LoanRepayment = mongoose.model('LoanRepayment', loanRepaymentSchema);

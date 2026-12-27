@@ -34,7 +34,7 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
           setGeoError(
             err.code === 1
               ? 'Location permission denied. GPS check-in may fail geofence check.'
-              : 'Unable to retrieve GPS coordinates.'
+              : 'Your GPS location could not be read. Allow location access and try again.'
           );
         },
         { enableHighAccuracy: true, timeout: 10000 }
@@ -60,7 +60,7 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
         return null;
       }
     } catch (err) {
-      console.warn('Failed to fetch today attendance record:', err);
+      console.warn('Today attendance record could not be loaded. Refresh the page and try again.', err);
     }
   }, []);
 
@@ -105,7 +105,7 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
 
       const res = await apiClient.post('/attendance/check-in', payload);
       setTodayRecord(res.data?.data);
-      setFeedback({ type: 'success', text: 'Checked in successfully.' });
+      setFeedback({ type: 'success', text: 'Check-in saved. Your attendance for today is now marked.' });
       if (onRecordUpdated) onRecordUpdated();
     } catch (err) {
       if (err.response?.status === 409) {
@@ -121,7 +121,7 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
 
       setFeedback({
         type: 'error',
-        text: err.response?.data?.message || 'Check-in failed.',
+        text: err.response?.data?.message || err.message || 'Check-in could not be saved. Confirm you are at the office, then try again.',
       });
     } finally {
       setLoading(false);
@@ -143,12 +143,12 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
 
       const res = await apiClient.post('/attendance/check-out', payload);
       setTodayRecord(res.data?.data);
-      setFeedback({ type: 'success', text: 'Checked out successfully.' });
+      setFeedback({ type: 'success', text: 'Check-out saved. Today\'s attendance is complete.' });
       if (onRecordUpdated) onRecordUpdated();
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err.response?.data?.message || 'Check-out failed.',
+        text: err.response?.data?.message || err.message || 'Check-out could not be saved. Confirm you already checked in, then try again.',
       });
     } finally {
       setLoading(false);

@@ -146,7 +146,7 @@ export default function OnboardingWizard() {
     apiClient
       .get('/company/setup')
       .then((res) => hydrate(res.data.data, { jump: true }))
-      .catch((err) => setError(err.response?.data?.message || 'Unable to load your workspace setup.'));
+      .catch((err) => setError(err.response?.data?.message || 'Your workspace setup could not be loaded. Refresh the page and try again.'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -160,7 +160,7 @@ export default function OnboardingWizard() {
       return res;
     } catch (err) {
       setErrors(fieldErrorsFrom(err));
-      setError(err.response?.data?.message || 'Unable to save this step.');
+      setError(err.response?.data?.message || 'This step could not be saved. Check the details and try again.');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return null;
     } finally {
@@ -184,7 +184,7 @@ export default function OnboardingWizard() {
       setIdentity((cur) => ({ ...cur, logo: res.data.data.logo }));
       await refreshUser();
     } catch (err) {
-      setErrors({ logo: err.response?.data?.message || 'Logo upload failed.' });
+      setErrors({ logo: err.response?.data?.message || 'The logo could not be uploaded. Use a PNG or JPG and try again.' });
     } finally {
       setLogoUploading(false);
     }
@@ -197,7 +197,7 @@ export default function OnboardingWizard() {
         ...cur,
         office: { ...cur.office, latitude: pos.coords.latitude.toFixed(6), longitude: pos.coords.longitude.toFixed(6) },
       })),
-      () => setError('Unable to read your location. Pin the office on the map instead.')
+      () => setError('Your location could not be read. Pin the office on the map instead.')
     );
   };
 
@@ -247,7 +247,7 @@ export default function OnboardingWizard() {
         setInviteResults(payload.data.results);
         if (payload.data.state) hydrate(payload.data.state);
       }
-      setError(payload?.message || 'Unable to send invites.');
+      setError(payload?.message || 'Invites could not be sent. Check the email addresses and try again.');
     } finally {
       setSaving(false);
     }

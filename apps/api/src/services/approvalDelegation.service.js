@@ -146,8 +146,11 @@ export async function assertDelegationPayload({ companyId, delegatorEmployeeId, 
     Employee.findOne({ _id: delegateEmployeeId, companyId }).select('_id employmentStatus'),
   ]);
   if (!delegator || !delegate) throw new ApiError(404, 'Both people must belong to this company.');
+  if (['TERMINATED', 'RESIGNED'].includes(delegator.employmentStatus)) {
+    throw new ApiError(400, 'This manager has left the company, so their approvals cannot be delegated.');
+  }
   if (['TERMINATED', 'RESIGNED'].includes(delegate.employmentStatus)) {
-    throw new ApiError(400, 'Approvals cannot be delegated to an inactive employee.');
+    throw new ApiError(400, 'Approvals cannot be delegated to someone who has left the company.');
   }
 
   const existing = await ApprovalDelegation.find({

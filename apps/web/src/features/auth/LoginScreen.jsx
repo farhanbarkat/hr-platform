@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth, resolveHomeRoute } from '../../context/AuthContext.jsx';
 import { apiClient } from '../../lib/apiClient.js';
+import { readApiError } from '../../lib/apiMessage.js';
 
 export default function LoginScreen() {
   const navigate = useNavigate();
@@ -113,7 +114,7 @@ export default function LoginScreen() {
           } catch (setupError) {
             setErrorMessage(
               setupError.response?.data?.message ||
-              'Unable to initialize two-factor setup. Please try again.'
+              'Two-factor setup could not start. Sign in again and retry.'
             );
           } finally {
             setSetupLoading(false);
@@ -137,8 +138,8 @@ export default function LoginScreen() {
         setStep('OTP');
       } else {
         setErrorMessage(err.response?.status === 401
-          ? 'Email or password is incorrect.'
-          : err.response?.data?.message || err.message || 'Unable to sign in. Please try again.');
+          ? (err.response?.data?.message || 'Email or password is incorrect. Check both and try again.')
+          : readApiError(err, 'Sign-in could not be completed. Check your email and password, then try again.'));
       }
     } finally {
       setLoading(false);
@@ -226,7 +227,7 @@ export default function LoginScreen() {
       setSetupData(setupResponse.data?.data || setupResponse.data || {});
       setOtpCode(['', '', '', '', '', '']);
     } catch (error) {
-      setErrorMessage(error.response?.data?.message || 'Unable to regenerate the authenticator QR code.');
+      setErrorMessage(error.response?.data?.message || 'A new authenticator QR code could not be created. Sign in again and retry.');
     } finally {
       setSetupLoading(false);
     }

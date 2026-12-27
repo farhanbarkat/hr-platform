@@ -5,11 +5,23 @@ import { ApiError } from '../utils/ApiError.js';
 import { HelpdeskTicket } from '../models/helpdeskTicket.model.js';
 import { TicketComment } from '../models/ticketComment.model.js';
 import { User } from '../models/user.model.js';
+import { CustomRole } from '../models/customRole.model.js';
 
-const isHelpdeskOperator = (user) =>
-  ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HR', 'HELPDESK'].includes(
-    String(user?.role || '').toUpperCase()
-  );
+async function userHasHelpdeskDuty(user) {
+  if (isHelpdeskOperator(user)) return true;
+  if (!user?.customRoleId) return false;
+  const customRole = await CustomRole.findById(user.customRoleId).select('permissions').lean();
+  const permissions = customRole?.permissions || [];
+  return permissions.includes('helpdesk.update') || permissions.includes('helpdesk.read');
+}
+
+const isHelpdeskOperator = (user) => {
+  const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
+  return ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HR', 'HELPDESK'].includes(String(user?.role || '').toUpperCase())
+    || permissions.includes('*')
+    || permissions.includes('helpdesk.update')
+    || permissions.includes('helpdesk.read');
+};
 
 /**
  * Helper: Generate Tenant-Scoped Unique Ticket Identifier
@@ -44,7 +56,7 @@ export const raiseTicket = asyncHandler(async (req, res) => {
 
   const validRecordTypes = ['PAYSLIP', 'ATTENDANCE', 'LEAVE_REQUEST', 'LOAN', 'NONE'];
   if (attachedRecord?.recordType && !validRecordTypes.includes(attachedRecord.recordType)) {
-    throw new ApiError(400, 'Invalid attached record type.');
+    throw new ApiError(400, 'This ticket is linked to a record type that is not supported.');
   }
 
   const ticket = await HelpdeskTicket.create({
@@ -93,7 +105,7 @@ export const getMyTickets = asyncHandler(async (req, res) => {
  */
 export const getTriageQueue = asyncHandler(async (req, res) => {
   const companyId = new mongoose.Types.ObjectId(req.companyId);
-  const { status, category, priority, assignedTo, page = 1, limit = 20 } = req.query;
+  const { status, category, priority, assignedTo, page = 1, limit = 100 } = req.query;
 
   const query = { companyId };
   if (status) query.status = status;
@@ -141,7 +153,7 @@ export const getTicketDetails = asyncHandler(async (req, res) => {
   const user = req.user;
 
   if (!mongoose.Types.ObjectId.isValid(ticketId)) {
-    throw new ApiError(400, 'Invalid ticket ID.');
+    throw new ApiError(400, 'This ticket could not be opened. Refresh the page and try again.');
   }
 
   const ticket = await HelpdeskTicket.findOne({
@@ -189,7 +201,7 @@ export const updateTicketTriage = asyncHandler(async (req, res) => {
   const { status, assignedTo, priority, resolutionNotes } = req.body;
 
   if (!mongoose.Types.ObjectId.isValid(ticketId)) {
-    throw new ApiError(400, 'Invalid ticket ID.');
+    throw new ApiError(400, 'This ticket could not be opened. Refresh the page and try again.');
   }
 
   const ticket = await HelpdeskTicket.findOne({
@@ -206,7 +218,7 @@ export const updateTicketTriage = asyncHandler(async (req, res) => {
       ticket.assignedTo = null;
     } else {
     if (!mongoose.Types.ObjectId.isValid(assignedTo)) {
-      throw new ApiError(400, 'Invalid assigned user ID.');
+      throw new ApiError(400, 'Choose a helpdesk agent from the list.');
     }
     const assignee = await User.findOne({
       _id: new mongoose.Types.ObjectId(assignedTo),
@@ -215,8 +227,8 @@ export const updateTicketTriage = asyncHandler(async (req, res) => {
     if (!assignee) {
       throw new ApiError(404, 'Assigned user does not exist in your company.');
     }
-    if (!['HELPDESK', 'COMPANY_ADMIN', 'HR'].includes(String(assignee.role || '').toUpperCase())) {
-      throw new ApiError(400, 'Tickets can only be assigned to Help Desk, HR, or Company Admin staff.');
+    if (!(await userHasHelpdeskDuty(assignee))) {
+      throw new ApiError(400, 'Assign this ticket to Help Desk, HR, Company Admin, or someone with helpdesk duty.');
     }
     ticket.assignedTo = new mongoose.Types.ObjectId(assignedTo);
     }
@@ -225,7 +237,7 @@ export const updateTicketTriage = asyncHandler(async (req, res) => {
   if (status) {
     const validStatuses = ['OPEN', 'IN_PROGRESS', 'WAITING_ON_USER', 'RESOLVED', 'CLOSED'];
     if (!validStatuses.includes(status)) {
-      throw new ApiError(400, 'Invalid ticket status.');
+      throw new ApiError(400, 'Choose a valid ticket status.');
     }
     ticket.status = status;
     if (status === 'RESOLVED' || status === 'CLOSED') {
@@ -266,7 +278,7 @@ export const addTicketComment = asyncHandler(async (req, res) => {
   }
 
   if (!mongoose.Types.ObjectId.isValid(ticketId)) {
-    throw new ApiError(400, 'Invalid ticket ID.');
+    throw new ApiError(400, 'This ticket could not be opened. Refresh the page and try again.');
   }
 
   const ticket = await HelpdeskTicket.findOne({
@@ -305,15 +317,18 @@ export const addTicketComment = asyncHandler(async (req, res) => {
 });
 
 export const getHelpdeskAgents = asyncHandler(async (req, res) => {
-  const agents = await User.find({
+  const users = await User.find({
     companyId: req.companyId,
-    role: { $in: ['HELPDESK', 'COMPANY_ADMIN', 'HR'] },
     status: { $ne: 'disabled' },
   })
-    .select('firstName lastName email role employeeId')
+    .select('firstName lastName email role employeeId customRoleId')
     .populate('employeeId', 'firstName lastName employeeId departmentId')
     .sort({ firstName: 1, lastName: 1 })
     .lean();
+  const agents = [];
+  for (const user of users) {
+    if (await userHasHelpdeskDuty(user)) agents.push(user);
+  }
 
   return res.status(200).json(
     new ApiResponse(200, agents, 'Helpdesk agent directory retrieved.')

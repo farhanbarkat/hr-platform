@@ -45,7 +45,7 @@ export default function ShiftInchargeDashboard() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        'Failed to load incharge monitoring roster.'
+        'Incharge monitoring roster could not be loaded. Refresh the page and try again.'
       );
     } finally {
       setLoading(false);
@@ -84,7 +84,7 @@ export default function ShiftInchargeDashboard() {
       fetchSwapRequests();
       fetchInchargeData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to process swap request.');
+      alert(err.response?.data?.message || 'The swap request could not be reviewed. Refresh the page and try again.');
     } finally {
       setActionLoadingId(null);
     }
@@ -97,7 +97,7 @@ export default function ShiftInchargeDashboard() {
       await apiClient.put(`/shift-swaps/${id}/peer-response`, { action });
       fetchSwapRequests();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to process peer response.');
+      alert(err.response?.data?.message || 'The swap response could not be saved. Refresh the page and try again.');
     } finally {
       setActionLoadingId(null);
     }

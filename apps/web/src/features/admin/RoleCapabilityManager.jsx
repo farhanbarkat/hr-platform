@@ -300,7 +300,7 @@ export default function RoleCapabilityManager() {
       }
     } catch (err) {
       console.error('Data load exception:', err);
-      setFeedback({ type: 'error', text: 'Failed to load employee directory and custom roles.' });
+      setFeedback({ type: 'error', text: 'Employee directory and custom roles could not be loaded. Refresh the page and try again.' });
     } finally {
       setLoading(false);
     }
@@ -421,7 +421,7 @@ export default function RoleCapabilityManager() {
 
       setFeedback({
         type: 'success',
-        text: `Permissions & Role bundle successfully updated for ${selectedEmployee.firstName} ${selectedEmployee.lastName}!`,
+        text: `Access was saved for ${selectedEmployee.firstName} ${selectedEmployee.lastName}!`,
       });
 
       // ✅ If the admin is updating their own permissions, refresh session context immediately
@@ -433,7 +433,7 @@ export default function RoleCapabilityManager() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err.response?.data?.message || 'Failed to save role capabilities.',
+        text: err.response?.data?.message || 'Role capabilities could not be saved. Check the details and try again.',
       });
     } finally {
       setSaving(false);
@@ -452,17 +452,17 @@ export default function RoleCapabilityManager() {
       setSaving(true);
       if (editingRoleId) {
         await apiClient.put(`/custom-roles/${editingRoleId}`, roleForm);
-        setFeedback({ type: 'success', text: `Custom Role '${roleForm.name}' updated successfully.` });
+        setFeedback({ type: 'success', text: `Custom role '${roleForm.name}' was saved.` });
       } else {
         await apiClient.post('/custom-roles', roleForm);
-        setFeedback({ type: 'success', text: `Custom Role '${roleForm.name}' created successfully.` });
+        setFeedback({ type: 'success', text: `Custom role '${roleForm.name}' was created.` });
       }
 
       setIsRoleModalOpen(false);
       resetRoleForm();
       loadData(selectedEmployee?._id);
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to save custom role.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Custom role could not be saved. Check the details and try again.' });
     } finally {
       setSaving(false);
     }
@@ -966,10 +966,10 @@ export default function RoleCapabilityManager() {
                         if (!window.confirm(`Delete custom role '${r.name}'?`)) return;
                         try {
                           await apiClient.delete(`/custom-roles/${r._id}`);
-                          setFeedback({ type: 'success', text: `Custom role '${r.name}' deleted successfully.` });
+                          setFeedback({ type: 'success', text: `Custom role '${r.name}' was deleted.` });
                           loadData(selectedEmployee?._id);
                         } catch (err) {
-                          setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to delete custom role.' });
+                          setFeedback({ type: 'error', text: err.response?.data?.message || 'Custom role could not be deleted. Refresh the page and try again.' });
                         }
                       }}
                       className="text-xs font-mono font-bold text-[#EE0000] hover:underline cursor-pointer"
@@ -1158,7 +1158,7 @@ export default function RoleCapabilityManager() {
                 setFeedback({ type: 'success', text: 'Approval delegation saved. The substitute can approve that manager’s pending leave, expenses, loans, overtime, shift swaps, and attendance corrections on those dates.' });
                 loadData(selectedEmployee?._id);
               } catch (err) {
-                setFeedback({ type: 'error', text: err.response?.data?.message || 'Could not save delegation.' });
+                setFeedback({ type: 'error', text: err.response?.data?.message || 'The delegation could not be saved. Check the people and dates, then try again.' });
               } finally {
                 setSaving(false);
               }
@@ -1215,7 +1215,7 @@ export default function RoleCapabilityManager() {
                         await apiClient.patch(`/approval-delegations/${row._id}/cancel`);
                         loadData(selectedEmployee?._id);
                       } catch (err) {
-                        setFeedback({ type: 'error', text: err.response?.data?.message || 'Could not cancel delegation.' });
+                        setFeedback({ type: 'error', text: err.response?.data?.message || 'The delegation could not be cancelled. Refresh the page and try again.' });
                       }
                     }}
                   >

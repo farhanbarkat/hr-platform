@@ -11,6 +11,15 @@ export function holidayDateKey(value, timeZone = 'Asia/Karachi') {
   if (plain) return plain;
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return null;
+  // Stored holidays use UTC midnight of the chosen calendar day.
+  if (
+    date.getUTCHours() === 0
+    && date.getUTCMinutes() === 0
+    && date.getUTCSeconds() === 0
+    && date.getUTCMilliseconds() === 0
+  ) {
+    return date.toISOString().slice(0, 10);
+  }
   try {
     return new Intl.DateTimeFormat('en-CA', {
       timeZone: timeZone || 'Asia/Karachi',

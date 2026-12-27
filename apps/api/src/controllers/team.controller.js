@@ -6,6 +6,11 @@ import { Team } from '../models/team.model.js';
 import { TeamDiscussion } from '../models/teamDiscussion.model.js';
 import { Employee } from '../models/employee.model.js';
 import { Task } from '../models/task.model.js';
+import { assignTeamManagerAsShiftIncharge, clearTeamManagerShiftIncharge } from '../services/teamShift.service.js';
+import { AttendanceRecord } from '../models/attendance.model.js';
+import { Company } from '../models/company.model.js';
+import { companyTodayIso } from '../utils/companyCalendar.js';
+import { isHrOrAdmin } from '../services/teamScope.service.js';
 import '../models/attendance.model.js';
 
 
@@ -17,7 +22,7 @@ export const getTeams = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
   const user = req.user;
 
-  const isPrivileged = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR'].includes(user.role);
+  const isPrivileged = isHrOrAdmin(user);
 
   let query = { companyId, isActive: true };
 
@@ -69,6 +74,8 @@ export const createTeam = asyncHandler(async (req, res) => {
     createdBy: req.user._id,
   });
 
+  await assignTeamManagerAsShiftIncharge(companyId, managerId, members);
+
   const populatedTeam = await Team.findById(team._id)
     .populate('managerId', 'firstName lastName email employeeId designation')
     .populate('members', 'firstName lastName email employeeId designation');
@@ -107,7 +114,7 @@ export const postTeamDiscussion = asyncHandler(async (req, res) => {
 
   const isManager = team.managerId.toString() === employee._id.toString();
   const isMember = team.members.some((m) => m.toString() === employee._id.toString());
-  const isPrivileged = ['COMPANY_ADMIN', 'SUPER_ADMIN', 'HR'].includes(req.user.role);
+  const isPrivileged = isHrOrAdmin(req.user);
 
   if (!isManager && !isMember && !isPrivileged) {
     throw new ApiError(403, 'Access denied. You are neither a member nor the manager of this team.');
@@ -140,7 +147,7 @@ export const getTeamDashboard = asyncHandler(async (req, res) => {
   const { teamId } = req.params;
 
   if (!mongoose.Types.ObjectId.isValid(teamId)) {
-    throw new ApiError(400, 'Invalid team ID.');
+    throw new ApiError(400, 'This team could not be opened. Refresh the page and try again.');
   }
 
   const team = await Team.findOne({ _id: teamId, companyId, isActive: true })
@@ -149,6 +156,16 @@ export const getTeamDashboard = asyncHandler(async (req, res) => {
 
   if (!team) {
     throw new ApiError(404, 'Team not found.');
+  }
+
+  const viewer = await Employee.findOne({
+    companyId,
+    $or: [{ userId: req.user._id }, { _id: req.user.employeeId || req.user._id }],
+  }).select('_id');
+  const isManager = viewer && String(team.managerId?._id || team.managerId) === String(viewer._id);
+  const isMember = viewer && (team.members || []).some((member) => String(member._id || member) === String(viewer._id));
+  if (!isHrOrAdmin(req.user) && !isManager && !isMember) {
+    throw new ApiError(403, 'You can open this team dashboard only if you manage or belong to the team.');
   }
 
   const allTeamMemberIds = [
@@ -191,11 +208,19 @@ export const getTeamDashboard = asyncHandler(async (req, res) => {
     tasks,
   };
 
+  const company = await Company.findById(req.companyId).select('defaultTimezone timezone').lean();
+  const today = companyTodayIso(company);
+  const todayRecords = allTeamMemberIds.length
+    ? await AttendanceRecord.find({ companyId: req.companyId, employeeId: { $in: allTeamMemberIds }, date: today })
+      .select('employeeId status checkInTime checkOutTime')
+      .lean()
+    : [];
+  const presentToday = todayRecords.filter((record) => record.checkInTime).length;
   const attendanceSnapshot = {
     totalTeamSize: allTeamMemberIds.length,
-    presentToday: allTeamMemberIds.length > 0 ? 1 : 0,
-    absentToday: 0,
-    records: [],
+    presentToday,
+    absentToday: Math.max(0, allTeamMemberIds.length - presentToday),
+    records: todayRecords,
   };
 
   return res.status(200).json(
@@ -225,7 +250,7 @@ export const updateTeamMembers = asyncHandler(async (req, res) => {
   const { memberIds } = req.body; // Array of employee ObjectIds
 
   if (!mongoose.Types.ObjectId.isValid(teamId)) {
-    throw new ApiError(400, 'Invalid Team ID format.');
+    throw new ApiError(400, 'This team could not be opened. Refresh the page and try again.');
   }
 
   const team = await Team.findOne({ _id: teamId, companyId, isActive: true });
@@ -233,9 +258,15 @@ export const updateTeamMembers = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Team not found.');
   }
 
-  // Update members list
+  const previousMembers = (team.members || []).map((id) => String(id));
   team.members = Array.isArray(memberIds) ? memberIds : [];
   await team.save();
+  const nextMembers = team.members.map((id) => String(id));
+  const removed = previousMembers.filter((id) => !nextMembers.includes(id));
+  if (removed.length) {
+    await clearTeamManagerShiftIncharge(companyId, team.managerId, removed);
+  }
+  await assignTeamManagerAsShiftIncharge(companyId, team.managerId, team.members);
 
   const updatedTeam = await Team.findOne({ _id: teamId, companyId })
     .populate('managerId', 'firstName lastName email designation')

@@ -46,7 +46,7 @@ export const generateTaxCertificatePdfBuffer = async ({
       // Left Column - Company
       doc.fontSize(9).font('Helvetica-Bold').text('EMPLOYER / ISSUING AUTHORITY', 50, metaTop + 10);
       doc.font('Helvetica').text(`Company: ${companyName || 'N/A'}`, 50, metaTop + 25);
-      doc.text(`NTN / Reg No: ${companyNTN || '1002341-9'}`, 50, metaTop + 40);
+      doc.text(`NTN / Reg No: ${companyNTN || 'Not set'}`, 50, metaTop + 40);
       doc.text(`Date of Issue: ${issueDate}`, 50, metaTop + 55);
 
       // Right Column - Employee

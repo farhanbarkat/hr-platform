@@ -46,6 +46,19 @@ describe('resolveReportDay', () => {
     });
   });
 
+  test('shows weekly off instead of a leave row on an off day', () => {
+    expect(resolveReportDay({
+      ...base,
+      date: '2026-12-19',
+      isWeeklyOff: true,
+      recordStatus: 'ON_LEAVE',
+      hasLeave: true,
+    })).toEqual({
+      include: true,
+      status: 'WEEKLY_OFF',
+    });
+  });
+
   test('shows a holiday instead of absent when there is no punch', () => {
     expect(resolveReportDay({ ...base, date: '2026-12-18', hasHoliday: true })).toEqual({
       include: true,

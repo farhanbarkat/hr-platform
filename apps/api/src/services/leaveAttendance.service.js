@@ -5,6 +5,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { companyTimeZone, companyTodayIso } from '../utils/companyCalendar.js';
 import { calculateAttendanceRecord, calculateCheckIn } from './attendanceCalculations.js';
 import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
+import { holidaySetForRange } from './attendanceDisplay.service.js';
 
 const DAY_MS = 86400000;
 
@@ -24,6 +25,20 @@ export function eachLeaveDate(startDate, endDate) {
   return days;
 }
 
+async function countableLeaveDates(request) {
+  const dates = eachLeaveDate(request.startDate, request.endDate);
+  if (!dates.length) return [];
+  const company = await Company.findById(request.companyId);
+  const holidays = await holidaySetForRange(company, dates[0], dates[dates.length - 1]);
+  const working = [];
+  for (const date of dates) {
+    const schedule = await resolveEmployeeScheduleForDate(request.employeeId, date, request.companyId);
+    if (schedule?.isDayOff || holidays.has(date)) continue;
+    working.push(date);
+  }
+  return working;
+}
+
 export async function findApprovedLeaveOnDate(companyId, employeeId, dateStr) {
   const dayStart = new Date(`${dateStr}T00:00:00.000Z`);
   const dayEnd = new Date(`${dateStr}T23:59:59.999Z`);
@@ -38,17 +53,19 @@ export async function findApprovedLeaveOnDate(companyId, employeeId, dateStr) {
 
 export async function assertNotOnFullDayLeave(companyId, employeeId, dateStr) {
   const leave = await findApprovedLeaveOnDate(companyId, employeeId, dateStr);
-  if (leave && (!leave.dayType || leave.dayType === 'FULL')) {
-    throw new ApiError(400, `You are on approved leave on ${dateStr}. Check-in is closed for that day.`);
-  }
-  return leave;
+  if (!leave || (leave.dayType && leave.dayType !== 'FULL')) return leave;
+  const schedule = await resolveEmployeeScheduleForDate(employeeId, dateStr, companyId);
+  const company = await Company.findById(companyId);
+  const holidays = await holidaySetForRange(company, dateStr, dateStr);
+  if (schedule?.isDayOff || holidays.has(dateStr)) return leave;
+  throw new ApiError(400, `You are on approved leave on ${dateStr}. Check-in is closed for that working day.`);
 }
 
 export async function markApprovedLeaveAttendance(request) {
   if (!request || request.status !== 'APPROVED') return;
   if (request.dayType && request.dayType !== 'FULL') return;
 
-  const dates = eachLeaveDate(request.startDate, request.endDate);
+  const dates = await countableLeaveDates(request);
   for (const date of dates) {
     const existing = await AttendanceRecord.findOne({
       companyId: request.companyId,

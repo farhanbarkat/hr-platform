@@ -19,7 +19,7 @@ export default function AssetRegisterDesk() {
   };
 
   useEffect(() => {
-    load().catch((err) => setFeedback(err.response?.data?.message || 'Could not load assets.'));
+    load().catch((err) => setFeedback(err.response?.data?.message || 'Assets could not be loaded. Refresh the page and try again.'));
   }, []);
 
   const assign = async (event) => {
@@ -29,7 +29,7 @@ export default function AssetRegisterDesk() {
       setForm({ employeeId: '', name: '', assetType: 'LAPTOP', serialNumber: '' });
       await load();
     } catch (err) {
-      setFeedback(err.response?.data?.message || 'Could not assign the asset.');
+      setFeedback(err.response?.data?.message || 'The asset could not be assigned. Check the employee, then try again.');
     }
   };
 

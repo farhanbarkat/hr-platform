@@ -78,7 +78,7 @@ export default function AuditLogs() {
         setInspectedLog(list[0]);
       }
     } catch (err) {
-      console.error('Failed to load audit logs:', err);
+      console.error('Audit logs could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }

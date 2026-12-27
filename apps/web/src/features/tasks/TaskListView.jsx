@@ -6,7 +6,13 @@ const priorityClasses = {
   URGENT: 'bg-[#F7D4D6] text-[#EE0000]',
 };
 
-const isOverdue = (task) => task.status !== 'COMPLETED' && task.deadline && new Date(task.deadline) < new Date();
+const isOverdue = (task) => {
+  if (task.status === 'COMPLETED' || !task.deadline) return false;
+  const due = String(task.deadline).slice(0, 10);
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  return due < todayKey;
+};
 
 export default function TaskListView({ tasks, canUpdate, onStatusChange, onSelectTask }) {
   return (

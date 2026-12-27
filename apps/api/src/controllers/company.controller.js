@@ -40,10 +40,20 @@ async function syncOperatingRules(company, previous, settings) {
   const nextSettings = company.settings || {};
 
   if (Array.isArray(settings.weeklyOffDays)) {
-    await ShiftTemplate.updateMany(
-      { companyId, isActive: true },
-      { $set: { weeklyOffDays: settings.weeklyOffDays } }
-    );
+    const previousOffDays = Array.isArray(prevSettings.weeklyOffDays) ? prevSettings.weeklyOffDays.map(Number) : [0];
+    const nextOffDays = settings.weeklyOffDays.map(Number);
+    const sameDays = (left, right) => JSON.stringify([...left].map(Number).sort((a, b) => a - b))
+      === JSON.stringify([...right].map(Number).sort((a, b) => a - b));
+    const templates = await ShiftTemplate.find({ companyId, isActive: true }).select('weeklyOffDays').lean();
+    const staleIds = templates
+      .filter((template) => sameDays(template.weeklyOffDays || [0], previousOffDays))
+      .map((template) => template._id);
+    if (staleIds.length) {
+      await ShiftTemplate.updateMany(
+        { _id: { $in: staleIds } },
+        { $set: { weeklyOffDays: nextOffDays } }
+      );
+    }
   }
 
   const prevStart = prevSettings.attendance?.shiftStart || prevSettings.workingHours?.start;
@@ -127,7 +137,7 @@ export const requestSubscriptionUpgrade = asyncHandler(async (req, res) => {
     note = '',
   } = req.body;
   if (!['STARTER', 'BUSINESS_PRO', 'ENTERPRISE', 'CUSTOM_ADDON'].includes(requestedPlan)) {
-    throw new ApiError(400, 'Invalid requested plan.');
+    throw new ApiError(400, 'Choose a valid plan.');
   }
   if (!Array.isArray(requestedModules)) {
     throw new ApiError(400, 'requestedModules must be an array.');
@@ -190,7 +200,7 @@ export const saveOnboardingStep = asyncHandler(async (req, res) => {
 
   const { step } = req.body;
   if (!['profile', 'office', 'departments', 'invites'].includes(step)) {
-    throw new ApiError(400, 'Invalid onboarding step.');
+    throw new ApiError(400, 'This setup step is not valid. Refresh and continue from the current step.');
   }
 
   if (step === 'profile') {
@@ -476,6 +486,15 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
         settings.weeklyOffDays.some((day) => !Number.isInteger(Number(day)) || Number(day) < 0 || Number(day) > 6))) {
       throw new ApiError(400, 'Weekly off days must be weekday numbers from 0 (Sunday) to 6 (Saturday).');
     }
+    if (Array.isArray(settings.weeklyOffDays)) {
+      const dayCodes = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+      const offDays = [...new Set(settings.weeklyOffDays.map(Number))].sort((left, right) => left - right);
+      const workingDays = Math.max(1, 7 - offDays.length);
+      settings.weeklyOffDays = offDays;
+      settings.weeklyOff = offDays.map((day) => dayCodes[day]);
+      settings.workingDaysPerMonth = Math.max(1, Math.round(workingDays * 4.33));
+      settings.deductionDivisor = settings.workingDaysPerMonth;
+    }
     if (settings.unpaidLeaveFixedFine !== undefined &&
       (!Number.isFinite(Number(settings.unpaidLeaveFixedFine)) || Number(settings.unpaidLeaveFixedFine) < 0)) {
       throw new ApiError(400, 'Fixed unpaid leave fine must be a non-negative number.');
@@ -511,6 +530,14 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
   }
 
   await syncOperatingRules(company, previous, settings);
+
+  if (worksites !== undefined) {
+    const remainingIds = (company.worksites || []).map((site) => site._id).filter(Boolean);
+    await Employee.updateMany(
+      { companyId, worksiteId: { $nin: remainingIds } },
+      { $set: { worksiteId: null } }
+    );
+  }
 
   // FIX 2: Invalidate stale Redis cache on mutation
   try {

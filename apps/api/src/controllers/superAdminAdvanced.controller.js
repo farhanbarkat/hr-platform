@@ -300,7 +300,7 @@ export const getSupportTickets = asyncHandler(async (req, res) => {
   if (priority) filter.priority = priority;
   if (companyId) {
     if (!mongoose.Types.ObjectId.isValid(companyId)) {
-      throw new ApiError(400, 'Invalid company ID.');
+      throw new ApiError(400, 'This company could not be opened. Refresh the page and try again.');
     }
     filter.companyId = new mongoose.Types.ObjectId(companyId);
   }
@@ -318,13 +318,13 @@ export const updateSupportTicket = asyncHandler(async (req, res) => {
   const { status, priority, adminNotes } = req.body;
 
   if (!mongoose.Types.ObjectId.isValid(id)) {
-    throw new ApiError(400, 'Invalid support ticket ID.');
+    throw new ApiError(400, 'This support ticket could not be opened. Refresh the page and try again.');
   }
 
   const updateData = {};
   if (status) {
     if (!['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].includes(status)) {
-      throw new ApiError(400, 'Invalid support ticket status.');
+      throw new ApiError(400, 'Choose a valid support ticket status.');
     }
     updateData.status = status;
     if (status === 'RESOLVED' || status === 'CLOSED') {

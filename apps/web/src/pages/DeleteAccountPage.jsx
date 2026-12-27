@@ -39,7 +39,7 @@ export default function DeleteAccountPage() {
 
       const token = payload.accessToken || payload.token;
       if (!token) {
-        setError('Could not start a deletion session. Check your email and password.');
+        setError('Account deletion could not start. Check your email and password, then try again.');
         return;
       }
 
@@ -50,7 +50,7 @@ export default function DeleteAccountPage() {
       );
       setDone(true);
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Account deletion failed.');
+      setError(err.response?.data?.message || err.message || 'The account could not be deleted. Sign in again and retry.');
     } finally {
       setBusy(false);
     }

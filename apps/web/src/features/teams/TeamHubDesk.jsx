@@ -86,7 +86,7 @@ export default function TeamHubDesk() {
       setDiscussionBody('');
       loadDashboard(selectedTeamId);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to post message.');
+      alert(err.response?.data?.message || 'The message could not be posted. Write a message and try again.');
     } finally {
       setPostingMessage(false);
     }

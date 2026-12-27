@@ -12,7 +12,7 @@ export default function MyDocumentsDesk() {
     if (!employeeId) return;
     apiClient.get(`/documents/employee/${employeeId}`)
       .then((res) => setDocuments(res.data?.data || []))
-      .catch((err) => setError(err.response?.data?.message || 'Could not load your documents.'));
+      .catch((err) => setError(err.response?.data?.message || 'Your documents could not be loaded. Refresh the page and try again.'));
   }, [employeeId]);
 
   const download = async (id) => {

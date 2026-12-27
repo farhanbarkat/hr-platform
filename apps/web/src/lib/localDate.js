@@ -35,7 +35,12 @@ export function localPlusDaysIso(days, date = new Date()) {
 
 /** Keep the calendar day the user picked, including datetime-local values. */
 export function calendarDateIso(value) {
-  const day = String(value || '').slice(0, 10);
+  const raw = String(value || '');
+  if (raw.includes('T') && raw.length > 10) {
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  const day = raw.slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(day)) return `${day}T00:00:00.000Z`;
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;

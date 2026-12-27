@@ -64,7 +64,7 @@ export default function OffboardingManagementDesk() {
       const res = await apiClient.get('/offboarding');
       setOffboardings(res.data?.data?.offboardings || []);
     } catch {
-      setFeedback({ type: 'error', text: 'Failed to load offboarding records.' });
+      setFeedback({ type: 'error', text: 'Offboarding records could not be loaded. Refresh the page and try again.' });
     } finally {
       setLoading(false);
     }
@@ -133,7 +133,7 @@ export default function OffboardingManagementDesk() {
       setFeedback({ type: 'success', text: res.data?.message || 'Exit started.' });
       fetchOffboardings();
     } catch (err) {
-      setInitiateError(err.response?.data?.message || 'Could not start the exit.');
+      setInitiateError(err.response?.data?.message || 'The exit could not be started. Check the last working date and reason.');
     } finally {
       setActionLoading(null);
     }
@@ -148,7 +148,7 @@ export default function OffboardingManagementDesk() {
       setChecklist(response.data?.data?.checklist || []);
       setExitAssets(response.data?.data?.assets || []);
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to load clearance checklist.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Clearance checklist could not be loaded. Refresh the page and try again.' });
     } finally {
       setDetailLoading(false);
     }
@@ -178,7 +178,7 @@ export default function OffboardingManagementDesk() {
         fetchOffboardings();
       }
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Action failed.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'This exit step could not be completed. Refresh the page and try again.' });
     } finally {
       setActionLoading(null);
     }
@@ -195,7 +195,7 @@ export default function OffboardingManagementDesk() {
       setFeedback({ type: 'success', text: res.data?.message || 'Final settlement payslip generated.' });
       await refreshSelected(id);
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Final settlement failed.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Final settlement could not be generated. Check leave encashment and deductions, then try again.' });
     } finally {
       setActionLoading(null);
     }
@@ -208,7 +208,7 @@ export default function OffboardingManagementDesk() {
       setFeedback({ type: 'success', text: res.data?.message || 'Final payroll generated for this employee, exit completed, and letters published.' });
       await refreshSelected(id);
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Exit completion failed.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'The exit could not be completed. Finish clearance and settlement first.' });
     } finally {
       setActionLoading(null);
     }
@@ -230,7 +230,7 @@ export default function OffboardingManagementDesk() {
         await reloadChecklist(selectedItem._id);
       }
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Checklist update failed.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'The clearance item could not be updated. Refresh the page and try again.' });
     } finally {
       setActionLoading(null);
     }
@@ -243,7 +243,7 @@ export default function OffboardingManagementDesk() {
       setFeedback({ type: 'success', text: 'Asset marked returned.' });
       if (selectedItem) await reloadChecklist(selectedItem._id);
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Could not record the asset return.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'The asset return could not be saved. Try again.' });
     } finally {
       setActionLoading(null);
     }
@@ -260,7 +260,7 @@ export default function OffboardingManagementDesk() {
       setFeedback({ type: 'success', text: res.data?.message || 'Final settlement reviewed.' });
       if (selectedItem) await refreshSelected(selectedItem._id);
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Review failed.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'This review could not be saved. Refresh the page and try again.' });
     } finally {
       setActionLoading(null);
     }
@@ -295,7 +295,7 @@ export default function OffboardingManagementDesk() {
       const res = await apiClient.get(`/payslips/${payslipId}`);
       setInspectSlip(res.data?.data || null);
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Could not open the final payslip.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'The final payslip could not be opened. Refresh the page and try again.' });
     }
   };
 

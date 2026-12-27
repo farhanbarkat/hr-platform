@@ -57,7 +57,7 @@ export default function PayrollCompensation() {
       if (!res?.data) throw new Error('Access denied or data unavailable');
       setPayslips(res.data?.data || []);
     } catch (err) {
-      console.error('Failed to fetch run payslips:', err);
+      console.error('Run payslips could not be loaded. Refresh the page and try again.', err);
       setPayslips([]);
     }
   }, []);
@@ -93,7 +93,7 @@ export default function PayrollCompensation() {
       }
       await fetchFinalPayslips();
     } catch (err) {
-      console.error('Failed to fetch payroll runs:', err);
+      console.error('Payroll runs could not be loaded. Refresh the page and try again.', err);
       setPayslips([]);
       setFinalPayslips([]);
     } finally {
@@ -183,12 +183,12 @@ export default function PayrollCompensation() {
         ? ` Not included: ${skipped.map((s) => `${s.employeeName} (${s.reason})`).join(', ')}.`
         : '';
       setFeedback({
-        text: `Payroll calculated successfully for ${selectedMonth}/${selectedYear}. Ready for review.${skippedNote}`,
+        text: `Payroll preview is ready for ${selectedMonth}/${selectedYear}. Ready for review.${skippedNote}`,
         ok: true,
       });
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Failed to process payroll calculation.',
+        text: err.response?.data?.message || 'Payroll could not be calculated. Check salary and attendance data, then try again.',
         ok: false,
       });
     } finally {
@@ -212,7 +212,7 @@ export default function PayrollCompensation() {
       });
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Failed to approve payroll run.',
+        text: err.response?.data?.message || 'Payroll could not be approved. Recalculate through month end, then try again.',
         ok: false,
       });
     } finally {
@@ -234,7 +234,7 @@ export default function PayrollCompensation() {
       await fetchReadiness();
       setFeedback({ text: 'Run reversed to DRAFT. Recalculate when ready.', ok: true });
     } catch (err) {
-      setFeedback({ text: err.response?.data?.message || 'Reverse failed.', ok: false });
+      setFeedback({ text: err.response?.data?.message || 'Payroll could not be reversed. Enter a reason and try again.', ok: false });
     } finally {
       setExecuting(false);
     }
@@ -263,7 +263,7 @@ export default function PayrollCompensation() {
       URL.revokeObjectURL(url);
       setFeedback({ text: `Downloaded ${fileName} (audited).`, ok: true });
     } catch (err) {
-      setFeedback({ text: err.response?.data?.message || 'Excel export failed.', ok: false });
+      setFeedback({ text: err.response?.data?.message || 'The payroll Excel file could not be downloaded. Try again.', ok: false });
     }
   };
 
@@ -301,7 +301,7 @@ export default function PayrollCompensation() {
         ok: true,
       });
     } catch (err) {
-      setFeedback({ text: err.response?.data?.message || 'Mark as Paid failed.', ok: false });
+      setFeedback({ text: err.response?.data?.message || 'This payslip could not be marked paid. Check bank details and try again.', ok: false });
     } finally {
       setMarkPaidBusy(false);
       setExecuting(false);
@@ -320,7 +320,7 @@ export default function PayrollCompensation() {
       await fetchRuns();
       setFeedback({ text: 'Payslip marked RETURNED (still unpaid). Fix bank details, then Mark as Paid again.', ok: true });
     } catch (err) {
-      setFeedback({ text: err.response?.data?.message || 'Return failed.', ok: false });
+      setFeedback({ text: err.response?.data?.message || 'This payment could not be marked returned. Try again.', ok: false });
     }
   };
 
@@ -334,7 +334,7 @@ export default function PayrollCompensation() {
       setFeedback({ text: res.data?.message || 'Payslip reviewed.', ok: true });
       await fetchRuns();
     } catch (err) {
-      setFeedback({ text: err.response?.data?.message || 'Review failed.', ok: false });
+      setFeedback({ text: err.response?.data?.message || 'This review could not be saved. Refresh the page and try again.', ok: false });
     } finally {
       setExecuting(false);
     }
@@ -491,7 +491,7 @@ export default function PayrollCompensation() {
                     : !calculatedThroughMonthEnd
                       ? 'Recalculate after the month ends, then approve.'
                       : !canApproveRun
-                        ? 'Every employee must have a successfully calculated payslip before approval.'
+                        ? 'Every employee must have a calculated payslip before approval.'
                         : 'Approve and lock this payroll run'}
                   className="px-4 py-1.5 bg-[#1570EF] hover:bg-[#1570EF] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
                 >
@@ -637,7 +637,7 @@ export default function PayrollCompensation() {
                             await fetchVariableInputs();
                             await fetchReadiness();
                           } catch (err) {
-                            setFeedback({ ok: false, text: err.response?.data?.message || 'Could not save the monthly figure.' });
+                            setFeedback({ ok: false, text: err.response?.data?.message || 'The monthly figure could not be saved. Check the amount and try again.' });
                           } finally {
                             setVariableSavingId(null);
                           }

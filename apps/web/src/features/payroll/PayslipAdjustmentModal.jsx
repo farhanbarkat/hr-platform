@@ -33,7 +33,7 @@ export default function PayslipAdjustmentModal({ slip, onClose, onSuccess }) {
       if (onSuccess) onSuccess();
       onClose();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to log adjustment.');
+      setError(err.response?.data?.message || 'The payslip adjustment could not be saved. Check the amount and reason, then try again.');
     } finally {
       setLoading(false);
     }

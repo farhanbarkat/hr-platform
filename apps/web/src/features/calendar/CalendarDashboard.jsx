@@ -3,8 +3,11 @@ import { apiClient } from '../../lib/apiClient.js';
 import EventFormModal from './EventFormModal.jsx';
 import EventLinkControls, { EventModeBadge } from './EventLinkControls.jsx';
 import { calendarDateIso } from '../../lib/localDate.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 
 export default function CalendarDashboard() {
+  const { hasPermission } = useAuth();
+  const canManageCalendar = hasPermission('calendar.manage');
   const [events, setEvents] = useState([]);
   const [timezone, setTimezone] = useState('UTC');
   const [loading, setLoading] = useState(true);
@@ -21,7 +24,7 @@ export default function CalendarDashboard() {
       setEvents(res.data?.data?.events || []);
       setTimezone(res.data?.data?.timezone || 'UTC');
     } catch {
-      setFeedback({ type: 'error', text: 'Failed to load calendar events.' });
+      setFeedback({ type: 'error', text: 'Calendar events could not be loaded. Refresh the page and try again.' });
     } finally {
       setLoading(false);
     }
@@ -38,12 +41,12 @@ export default function CalendarDashboard() {
       const payload = { ...eventForm, startDate: calendarDateIso(eventForm.startDate), endDate: calendarDateIso(eventForm.endDate) };
       if (editingEvent) await apiClient.put(`/calendar/${editingEvent._id}`, payload);
       else await apiClient.post('/calendar', payload);
-      setFeedback({ type: 'success', text: 'Calendar event created successfully!' });
+      setFeedback({ type: 'success', text: 'The event was added to the calendar.' });
       setIsModalOpen(false);
       setEditingEvent(null);
       fetchEvents();
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to save event.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Event could not be saved. Check the details and try again.' });
     } finally {
       setFormSaving(false);
     }
@@ -53,10 +56,10 @@ export default function CalendarDashboard() {
     if (!window.confirm('Are you sure you want to delete this event?')) return;
     try {
       await apiClient.delete(`/calendar/${id}`);
-      setFeedback({ type: 'success', text: 'Event deleted successfully.' });
+      setFeedback({ type: 'success', text: 'The event was removed from the calendar.' });
       fetchEvents();
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to delete event.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Event could not be deleted. Refresh the page and try again.' });
     }
   };
 
@@ -76,12 +79,14 @@ export default function CalendarDashboard() {
           </p>
         </div>
 
+        {canManageCalendar && (
         <button
           onClick={() => { setEditingEvent(null); setIsModalOpen(true); }}
           className="px-4 py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
         >
           + Add Event / Holiday
         </button>
+        )}
       </div>
 
       {feedback.text && (
@@ -109,7 +114,7 @@ export default function CalendarDashboard() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {events.map((ev) => (
-              <div key={ev._id} onClick={() => { setEditingEvent(ev); setIsModalOpen(true); }} className="p-4 rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] space-y-2 flex flex-col justify-between cursor-pointer">
+              <div key={ev._id} onClick={() => { if (canManageCalendar) { setEditingEvent(ev); setIsModalOpen(true); } }} className="p-4 rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] space-y-2 flex flex-col justify-between cursor-pointer">
                 <div>
                   <div className="flex justify-between items-start">
                     <span className="font-bold text-sm text-[#101828]">{ev.title}</span>

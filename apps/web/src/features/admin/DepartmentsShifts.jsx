@@ -46,7 +46,7 @@ async function fetchAllEmployees() {
 export default function DepartmentsShifts() {
   const { user, isSuperAdmin, hasPermission } = useAuth();
 
-  const [activeTab, setActiveTab] = useState('ROSTER'); // ROSTER | INCHARGES | PLANNER | SHIFTS | DEPARTMENTS
+  const [activeTab, setActiveTab] = useState('INCHARGES'); // ROSTER | INCHARGES | PLANNER | SHIFTS | DEPARTMENTS
   const [departments, setDepartments] = useState([]);
   const [departmentFilter, setDepartmentFilter] = useState('ACTIVE');
   const [assignmentFilter, setAssignmentFilter] = useState('ACTIVE');
@@ -57,6 +57,9 @@ export default function DepartmentsShifts() {
   const [assignments, setAssignments] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [inchargeOverview, setInchargeOverview] = useState([]);
+  const [shiftOverview, setShiftOverview] = useState([]);
+  const [companyTeams, setCompanyTeams] = useState([]);
+  const [companyOffDays, setCompanyOffDays] = useState([0, 6]);
   const [inchargeSearch, setInchargeSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState(null);
@@ -105,12 +108,13 @@ export default function DepartmentsShifts() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [deptRes, shiftRes, assignRes, empRes, inchargeRes] = await Promise.allSettled([
+      const [deptRes, shiftRes, assignRes, empRes, inchargeRes, companyRes] = await Promise.allSettled([
         apiClient.get('/departments?includeInactive=true'),
         apiClient.get('/shifts/templates?includeInactive=true'),
         apiClient.get('/shifts/assignments?status=ALL'),
         fetchAllEmployees(),
         apiClient.get('/shifts/incharge-overview'),
+        apiClient.get('/companies/me'),
       ]);
 
       if (deptRes.status === 'fulfilled') {
@@ -133,9 +137,16 @@ export default function DepartmentsShifts() {
       if (inchargeRes.status === 'fulfilled') {
         const raw = inchargeRes.value.data?.data || inchargeRes.value.data || {};
         setInchargeOverview(Array.isArray(raw.incharges) ? raw.incharges : []);
+        setShiftOverview(Array.isArray(raw.shifts) ? raw.shifts : []);
+        setCompanyTeams(Array.isArray(raw.teams) ? raw.teams : []);
+      }
+      if (companyRes.status === 'fulfilled') {
+        const company = companyRes.value.data?.data || companyRes.value.data || {};
+        const offs = company.settings?.weeklyOffDays;
+        if (Array.isArray(offs) && offs.length) setCompanyOffDays(offs.map(Number));
       }
     } catch (err) {
-      console.error('Failed to load roster data:', err);
+      console.error('Roster data could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -154,13 +165,13 @@ export default function DepartmentsShifts() {
         ...deptForm,
         headOfDepartment: deptForm.headOfDepartment || null,
       });
-      setFeedback({ text: 'Department successfully created.', ok: true });
+      setFeedback({ text: 'The department was created and is ready to use.', ok: true });
       setIsDeptModalOpen(false);
       setDeptForm({ name: '', code: '', description: '', headOfDepartment: '' });
       fetchData();
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Failed to create department.',
+        text: err.response?.data?.message || 'Department could not be created. Check the details and try again.',
         ok: false,
       });
     } finally {
@@ -179,14 +190,14 @@ export default function DepartmentsShifts() {
         name: deptForm.name.trim(),
         headEmployeeId: deptForm.headOfDepartment || null,
       });
-      setFeedback({ text: 'Department updated successfully.', ok: true });
+      setFeedback({ text: 'The department details were saved.', ok: true });
       setIsDeptModalOpen(false);
       setEditingDepartment(null);
       setDeptForm({ name: '', code: '', description: '', headOfDepartment: '' });
       fetchData();
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Failed to update department.',
+        text: err.response?.data?.message || 'Department could not be updated. Check the details and try again.',
         ok: false,
       });
     } finally {
@@ -205,7 +216,7 @@ export default function DepartmentsShifts() {
       fetchData();
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Failed to deactivate department.',
+        text: err.response?.data?.message || 'The department could not be deactivated. Move its employees first if needed.',
         ok: false,
       });
     } finally {
@@ -252,14 +263,14 @@ export default function DepartmentsShifts() {
       };
 
       await apiClient.post('/shifts/templates', payload);
-      setFeedback({ text: 'Shift template configured successfully.', ok: true });
+      setFeedback({ text: 'The shift was created. Assign it to employees when you are ready.', ok: true });
       setIsShiftModalOpen(false);
       setEditingShift(null);
-      setShiftForm(emptyShiftForm());
+      setShiftForm({ ...emptyShiftForm(), weeklyOffDays: companyOffDays });
       fetchData();
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Failed to configure shift template.',
+        text: err.response?.data?.message || 'The shift could not be created. Check the name and times, then try again.',
         ok: false,
       });
     } finally {
@@ -283,14 +294,14 @@ export default function DepartmentsShifts() {
         isFlexibleTiming: Boolean(shiftForm.isFlexibleTiming),
         requiredWorkMinutes: Number(shiftForm.requiredWorkMinutes) || 480,
       });
-      setFeedback({ text: 'Shift template updated successfully.', ok: true });
+      setFeedback({ text: 'The shift details were saved.', ok: true });
       setIsShiftModalOpen(false);
       setEditingShift(null);
-      setShiftForm(emptyShiftForm());
+      setShiftForm({ ...emptyShiftForm(), weeklyOffDays: companyOffDays });
       fetchData();
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Failed to update shift template.',
+        text: err.response?.data?.message || 'Shift template could not be updated. Check the details and try again.',
         ok: false,
       });
     } finally {
@@ -300,7 +311,7 @@ export default function DepartmentsShifts() {
 
   const openCreateShift = () => {
     setEditingShift(null);
-    setShiftForm(emptyShiftForm());
+    setShiftForm({ ...emptyShiftForm(), weeklyOffDays: companyOffDays });
     setIsShiftModalOpen(true);
   };
 
@@ -329,7 +340,7 @@ export default function DepartmentsShifts() {
       fetchData();
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Failed to deactivate shift template.',
+        text: err.response?.data?.message || 'The shift could not be deactivated. Reassign employees who still use it.',
         ok: false,
       });
     } finally {
@@ -352,7 +363,7 @@ export default function DepartmentsShifts() {
       fetchData();
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Failed to update assignment.',
+        text: err.response?.data?.message || 'Assignment could not be updated. Check the details and try again.',
         ok: false,
       });
     } finally {
@@ -373,7 +384,7 @@ export default function DepartmentsShifts() {
       fetchData();
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Failed to close assignment.',
+        text: err.response?.data?.message || 'The shift assignment could not be closed. Refresh the page and try again.',
         ok: false,
       });
     } finally {
@@ -407,7 +418,7 @@ export default function DepartmentsShifts() {
       };
 
       await apiClient.post('/shifts/assignments', payload);
-      setFeedback({ text: 'Shift & Incharge successfully allocated.', ok: true });
+      setFeedback({ text: 'The shift and incharge were assigned.', ok: true });
       setIsAssignModalOpen(false);
       setAssignForm({
         employeeId: '',
@@ -419,7 +430,7 @@ export default function DepartmentsShifts() {
       fetchData();
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Failed to assign shift.',
+        text: err.response?.data?.message || 'The shift could not be assigned. Check the employee and dates, then try again.',
         ok: false,
       });
     } finally {
@@ -504,7 +515,7 @@ export default function DepartmentsShifts() {
               : 'border-transparent text-[#475467] hover:text-[#101828]'
           }`}
         >
-          INCHARGE TEAMS ({inchargeOverview.length})
+          INCHARGE TEAMS ({shiftOverview.reduce((total, shift) => total + Number(shift.employeeCount || 0), 0)})
         </button>
         <button
           onClick={() => setActiveTab('PLANNER')}
@@ -544,67 +555,81 @@ export default function DepartmentsShifts() {
         <div className="space-y-4">
           <div className="flex flex-col gap-3 rounded-lg border border-[#E4E7EC] bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-sm font-bold text-[#101828]">Incharge, shifts, and assigned employees</h2>
-              <p className="text-[11px] text-[#475467]">Open one incharge to see every shift they supervise and the people on that shift.</p>
+              <h2 className="text-sm font-bold text-[#101828]">Shift, incharge, and assigned employees</h2>
+              <p className="text-[11px] text-[#475467]">A shift is the working window, such as Morning 09:00–18:00. The incharge supervises the people on that shift. Team Hub manager is used when no separate shift incharge was chosen.</p>
             </div>
             <input
               value={inchargeSearch}
               onChange={(event) => setInchargeSearch(event.target.value)}
-              placeholder="Search incharge, shift, or employee..."
+              placeholder="Search incharge, shift, team, or employee..."
               className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs sm:max-w-xs"
             />
           </div>
           {loading ? (
             <div className="rounded-lg border border-[#E4E7EC] bg-white p-8 text-center text-xs font-mono text-[#475467]">Loading incharge teams...</div>
-          ) : inchargeOverview.filter((group) => {
-            const term = inchargeSearch.trim().toLowerCase();
-            if (!term) return true;
-            const haystack = [
-              group.inchargeName,
-              group.designation,
-              ...(group.shifts || []).flatMap((shift) => [shift.name, ...(shift.employees || []).map((employee) => `${employee.name} ${employee.employeeCode}`)]),
-            ].join(' ').toLowerCase();
-            return haystack.includes(term);
-          }).length === 0 ? (
-            <div className="rounded-lg border border-[#E4E7EC] bg-white p-8 text-center text-xs font-mono text-[#475467]">No incharge teams match this search.</div>
-          ) : inchargeOverview.filter((group) => {
-            const term = inchargeSearch.trim().toLowerCase();
-            if (!term) return true;
-            const haystack = [
-              group.inchargeName,
-              group.designation,
-              ...(group.shifts || []).flatMap((shift) => [shift.name, ...(shift.employees || []).map((employee) => `${employee.name} ${employee.employeeCode}`)]),
-            ].join(' ').toLowerCase();
-            return haystack.includes(term);
-          }).map((group) => (
-            <div key={group.inchargeId || 'UNASSIGNED'} className="overflow-hidden rounded-lg border border-[#E4E7EC] bg-white shadow-2xs">
-              <div className="flex flex-col gap-1 border-b border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="text-sm font-bold text-[#101828]">{group.inchargeName}</div>
-                  <div className="text-[10px] font-mono text-[#475467]">{group.designation}</div>
-                </div>
-                <div className="text-[10px] font-mono font-bold text-[#1570EF]">{group.employeeCount} employees · {(group.shifts || []).length} shifts</div>
-              </div>
-              <div className="divide-y divide-[#F2F4F7]">
-                {(group.shifts || []).map((shift) => (
-                  <div key={shift.shiftId || shift.name} className="px-4 py-3">
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <div className="font-mono text-xs font-bold text-[#1570EF]">{shift.name}</div>
-                      <div className="font-mono text-[10px] text-[#475467]">{shift.startTime || '--:--'} → {shift.endTime || '--:--'}</div>
+          ) : (
+            <>
+              {shiftOverview.filter((shift) => {
+                const term = inchargeSearch.trim().toLowerCase();
+                if (!term) return true;
+                const haystack = [
+                  shift.name,
+                  ...(shift.incharges || []).flatMap((group) => [group.inchargeName, ...(group.employees || []).map((employee) => `${employee.name} ${employee.employeeCode}`)]),
+                ].join(' ').toLowerCase();
+                return haystack.includes(term);
+              }).map((shift) => (
+                <div key={shift.shiftId || shift.name} className="overflow-hidden rounded-lg border border-[#E4E7EC] bg-white shadow-2xs">
+                  <div className="flex flex-col gap-1 border-b border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div className="text-sm font-bold text-[#101828]">{shift.name}</div>
+                      <div className="text-[10px] font-mono text-[#475467]">{shift.startTime || '--:--'} → {shift.endTime || '--:--'}</div>
                     </div>
-                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {(shift.employees || []).map((employee) => (
-                        <div key={employee.assignmentId} className="rounded border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2">
-                          <div className="text-xs font-bold text-[#101828]">{employee.name}</div>
-                          <div className="text-[10px] font-mono text-[#475467]">{employee.designation} · {employee.employeeCode || 'ID'}</div>
-                        </div>
-                      ))}
-                    </div>
+                    <div className="text-[10px] font-mono font-bold text-[#1570EF]">{shift.employeeCount} employees · {(shift.incharges || []).length} incharge</div>
                   </div>
-                ))}
-              </div>
-            </div>
-          ))}
+                  <div className="divide-y divide-[#F2F4F7]">
+                    {(shift.incharges || []).map((group) => (
+                      <div key={`${shift.shiftId || shift.name}-${group.inchargeId || 'UNASSIGNED'}`} className="px-4 py-3">
+                        <div className="mb-2 text-xs font-bold text-[#101828]">Incharge: {group.inchargeName}</div>
+                        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                          {(group.employees || []).map((employee) => (
+                            <div key={employee.assignmentId} className="rounded border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2">
+                              <div className="text-xs font-bold text-[#101828]">{employee.name}</div>
+                              <div className="text-[10px] font-mono text-[#475467]">{employee.designation} · {employee.employeeCode || 'ID'}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              {companyTeams.filter((team) => {
+                const term = inchargeSearch.trim().toLowerCase();
+                if (!term) return true;
+                return [team.name, team.managerName, ...(team.members || []).map((member) => `${member.name} ${member.shiftName}`)].join(' ').toLowerCase().includes(term);
+              }).map((team) => (
+                <div key={team._id} className="overflow-hidden rounded-lg border border-[#E4E7EC] bg-white shadow-2xs">
+                  <div className="border-b border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3">
+                    <div className="text-sm font-bold text-[#101828]">{team.name}</div>
+                    <div className="text-[10px] font-mono text-[#475467]">Team manager: {team.managerName} · {(team.members || []).length} members</div>
+                  </div>
+                  <div className="grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {(team.members || []).map((member) => (
+                      <div key={member.employeeId} className="rounded border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2">
+                        <div className="text-xs font-bold text-[#101828]">{member.name}</div>
+                        <div className="text-[10px] font-mono text-[#475467]">{member.shiftName}{member.shiftTime ? ` · ${member.shiftTime}` : ''}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              {!shiftOverview.length && !companyTeams.length && (
+                <div className="rounded-lg border border-[#E4E7EC] bg-white p-8 text-center text-xs text-[#475467]">
+                  Create Morning and Evening templates, assign employees with + ASSIGN SHIFT & INCHARGE, or create a Team Hub team with a manager and members.
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
 
@@ -1033,7 +1058,7 @@ export default function DepartmentsShifts() {
         onClose={() => {
           setIsShiftModalOpen(false);
           setEditingShift(null);
-          setShiftForm(emptyShiftForm());
+          setShiftForm({ ...emptyShiftForm(), weeklyOffDays: companyOffDays });
         }}
         onSubmit={handleSaveShift}
         submitting={submitting}

@@ -160,7 +160,7 @@ class RBACService {
     if (actorEmployeeId.toString() === targetEmployeeId.toString()) {
       return {
         allowed: false,
-        reason: `Self-approval not allowed for ${permission}`,
+        reason: 'You cannot approve or review your own request. Ask another manager or HR to do it.',
       };
     }
 

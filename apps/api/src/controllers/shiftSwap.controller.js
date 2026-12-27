@@ -119,7 +119,7 @@ export const proposeShiftSwap = asyncHandler(async (req, res) => {
   const reqAssignment = await coveringAssignment(requesterEmployee._id, requesterShiftAssignmentId);
 
   if (!reqAssignment) {
-    throw new ApiError(400, 'Invalid shift assignment for requester.');
+    throw new ApiError(400, 'This person does not have a shift assignment for the selected day.');
   }
 
   const targetEmployee = await Employee.findOne({
@@ -224,10 +224,13 @@ export const respondToPeerSwapRequest = asyncHandler(async (req, res) => {
   }
   swapRequest.status = openSwap.status;
 
-  if (new Date(swapRequest.swapDate) < new Date().setHours(0, 0, 0, 0)) {
+  const company = await Company.findById(companyId).select('defaultTimezone timezone').lean();
+  const todayIso = companyTodayIso(company);
+  const swapDateKey = calendarDateKey(swapRequest.swapDate);
+  if (swapDateKey && swapDateKey < todayIso) {
     swapRequest.status = 'EXPIRED';
     await swapRequest.save();
-    throw new ApiError(400, 'This shift swap request has expired because the swap date has passed.');
+    throw new ApiError(400, 'This shift swap expired because the swap date has already passed. Ask your colleague to propose a new date.');
   }
 
   swapRequest.status = action === 'ACCEPT' ? 'PENDING_MANAGER_APPROVAL' : 'PEER_REJECTED';
@@ -282,9 +285,14 @@ export const reviewSwapRequestByManager = asyncHandler(async (req, res) => {
   const requester = await Employee.findOne({ _id: swapRequest.requesterId, companyId });
   const actor = await resolveActorEmployee(req);
   if (!isHrOrAdmin(req.user)) {
-    const allowed = await canApproveForEmployee(companyId, actor, requester);
+    const assignment = await ShiftAssignment.findOne({
+      _id: swapRequest.requesterShiftAssignmentId,
+      companyId,
+    }).select('inchargeId');
+    const isIncharge = actor && assignment?.inchargeId && String(assignment.inchargeId) === String(actor._id);
+    const allowed = isIncharge || await canApproveForEmployee(companyId, actor, requester);
     if (!allowed) {
-      throw new ApiError(403, 'Only the employee manager, their covering delegate, or HR can approve this shift swap.');
+      throw new ApiError(403, 'Only the shift incharge, the employee manager, their covering delegate, or HR can approve this shift swap.');
     }
   }
   if (actor && String(actor._id) === String(swapRequest.requesterId)) {
@@ -321,13 +329,16 @@ export const reviewSwapRequestByManager = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'This swap is missing a colleague shift assignment.');
   }
 
-  const writeRosterDay = async (employeeId, shiftId) => {
+  const { resolveEmployeeScheduleForDate } = await import('../utils/shiftResolver.js');
+  const requesterDay = await resolveEmployeeScheduleForDate(reqAssignment.employeeId, swapDateKey, companyId);
+  const targetDay = await resolveEmployeeScheduleForDate(targetAssignment.employeeId, swapDateKey, companyId);
+  const writeRosterDay = async (employeeId, schedule) => {
     await ShiftRoster.findOneAndUpdate(
       { companyId, employeeId, date: swapDateKey },
       {
         $set: {
-          shiftId,
-          isDayOff: false,
+          shiftId: schedule?.isDayOff ? null : (schedule?.shiftId || null),
+          isDayOff: Boolean(schedule?.isDayOff),
           assignedBy: req.user._id,
           notes: 'Shift swap',
         },
@@ -335,8 +346,8 @@ export const reviewSwapRequestByManager = asyncHandler(async (req, res) => {
       { upsert: true, new: true }
     );
   };
-  await writeRosterDay(reqAssignment.employeeId, targetAssignment.shiftTemplateId);
-  await writeRosterDay(targetAssignment.employeeId, reqAssignment.shiftTemplateId);
+  await writeRosterDay(reqAssignment.employeeId, targetDay);
+  await writeRosterDay(targetAssignment.employeeId, requesterDay);
 
   swapRequest.status = 'APPROVED';
   swapRequest.approvedBy = req.user._id;

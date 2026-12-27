@@ -269,11 +269,12 @@ export default function App() {
         >
           <Route path="dashboard" element={<EmployeeDashboard />} />
           <Route path="delegated-approvals" element={<DelegatedApprovals />} />
-          <Route path="expenses" element={<FinanceOperationsDesk />} />
-          <Route path="loans" element={<LoanManagementDesk />} />
-          <Route path="calendar" element={<CalendarDashboard />} />
+          <Route path="expenses" element={<FeatureGate moduleKey="EXPENSES" title="Expense Claims"><FinanceOperationsDesk /></FeatureGate>} />
+          <Route path="loans" element={<FeatureGate moduleKey="LOANS_ADVANCES" title="Loans & Salary Advances"><LoanManagementDesk /></FeatureGate>} />
+          <Route path="calendar" element={<FeatureGate moduleKey="EVENTS" title="Company Events & Calendar"><CalendarDashboard /></FeatureGate>} />
           <Route path="documents" element={<MyDocumentsDesk />} />
-          <Route path="tasks" element={<TaskWorkspaceDesk />} />
+          <Route path="tasks" element={<FeatureGate moduleKey="TASKS" title="Task & Workspace"><TaskWorkspaceDesk /></FeatureGate>} />
+          <Route path="chat" element={<DirectChatDesk />} />
           <Route path="requests" element={<MyAttendanceRequests />} />
           <Route
             path="attendance-kiosk"
@@ -308,7 +309,13 @@ export default function App() {
         <Route
           path="/helpdesk"
           element={(
-            <ProtectedRoute allowedRoles={['HELPDESK', 'COMPANY_ADMIN', 'HR']}>
+            <ProtectedRoute
+              checkAccess={(authUser, hasAnyPerm) => {
+                const role = String(authUser.role || '').toUpperCase();
+                return ['HELPDESK', 'COMPANY_ADMIN', 'HR', 'SUPER_ADMIN'].includes(role)
+                  || hasAnyPerm(['helpdesk.read']);
+              }}
+            >
               <HelpdeskShell />
             </ProtectedRoute>
           )}
@@ -322,7 +329,7 @@ export default function App() {
               </FeatureGate>
             )}
           />
-          <Route path="calendar" element={<CalendarDashboard />} />
+          <Route path="calendar" element={<FeatureGate moduleKey="EVENTS" title="Company Events & Calendar"><CalendarDashboard /></FeatureGate>} />
         </Route>
 
         <Route
@@ -376,6 +383,7 @@ export default function App() {
                   'finance.approve_expense',
                   'settings.read',
                   'loan.read',
+                  'helpdesk.read',
                 ]);
               }}
             >
@@ -586,7 +594,9 @@ export default function App() {
             path="tax"
             element={(
               <ProtectedRoute requiredPermission={PERMISSIONS.PAYROLL.READ}>
-                <TaxWorkspaceDesk />
+                <FeatureGate moduleKey="PAYROLL" title="Income Tax & Presets">
+                  <TaxWorkspaceDesk />
+                </FeatureGate>
               </ProtectedRoute>
             )}
           />

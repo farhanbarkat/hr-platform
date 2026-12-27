@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../lib/apiClient.js';
-import { localTodayIso } from '../../lib/localDate.js';
+import { zonedTodayIso } from '../../lib/localDate.js';
 import { formatAmount } from '../../lib/money.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import ApplyLeaveModal from '../leave/ApplyLeaveModal.jsx';
@@ -15,6 +15,7 @@ import PayslipDownloadButton from '../payroll/PayslipDownloadButton.jsx';
 import EventLinkControls, { EventModeBadge } from '../calendar/EventLinkControls.jsx';
 import SearchableSelect from '../../components/SearchableSelect.jsx';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
+import useModuleAccess from '../../hooks/useModuleAccess.js';
 
 const rosterDateKey = (date) => {
   const pad = (value) => String(value).padStart(2, '0');
@@ -23,6 +24,7 @@ const rosterDateKey = (date) => {
 
 export default function EmployeeDashboard() {
   const { user } = useAuth();
+  const { hasModule } = useModuleAccess();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
@@ -60,7 +62,8 @@ export default function EmployeeDashboard() {
       setError(null);
       const res = await apiClient.get('/ess/dashboard');
       if (res.data?.data) {
-        const [year, month] = localTodayIso().split('-').map(Number);
+        const timezone = res.data.data.timezone || res.data.data.companyTimezone || 'Asia/Karachi';
+        const [year, month] = zonedTodayIso(timezone).split('-').map(Number);
         let attendance = res.data.data.attendance;
         try {
           const monthRes = await apiClient.get(`/attendance/my?month=${month}&year=${year}`);
@@ -97,7 +100,7 @@ export default function EmployeeDashboard() {
       const res = await apiClient.get('/loans/my-loans');
       setMyLoans(res.data?.data || []);
     } catch (err) {
-      console.warn('Failed to load employee loans:', err);
+      console.warn('Employee loans could not be loaded. Refresh the page and try again.', err);
     }
   }, []);
 
@@ -115,7 +118,7 @@ export default function EmployeeDashboard() {
       const histData = historyRes.data?.data || historyRes.data || [];
       setSalaryHistory(Array.isArray(histData) ? histData : []);
     } catch (err) {
-      console.warn('Failed to load compensation data:', err);
+      console.warn('Compensation data could not be loaded. Refresh the page and try again.', err);
     } finally {
       setSalaryLoading(false);
     }
@@ -133,7 +136,7 @@ export default function EmployeeDashboard() {
       const employees = response.data?.data?.employees || [];
       setUpcomingSchedule(employees.find((entry) => entry.employee?._id === employeeId) || null);
     } catch (err) {
-      console.warn('Failed to load upcoming schedule:', err);
+      console.warn('Upcoming schedule could not be loaded. Refresh the page and try again.', err);
     }
   }, []);
 
@@ -147,7 +150,7 @@ export default function EmployeeDashboard() {
       });
       setUpcomingEvents((response.data?.data?.events || []).slice(0, 5));
     } catch (err) {
-      console.warn('Failed to load upcoming events:', err);
+      console.warn('Upcoming events could not be loaded. Refresh the page and try again.', err);
     }
   }, []);
 
@@ -196,7 +199,7 @@ export default function EmployeeDashboard() {
 
       setLoanFeedback({
         ok: true,
-        text: 'Loan petition submitted successfully for HR & Admin review.',
+        text: 'Your request was submitted. Your manager will review it first.',
       });
       setLoanForm({ requestType: 'SALARY_ADVANCE', principal: '', tenureMonths: 12, purpose: '' });
       setIsLoanModalOpen(false);
@@ -204,7 +207,7 @@ export default function EmployeeDashboard() {
     } catch (err) {
       setLoanFeedback({
         ok: false,
-        text: err.response?.data?.message || 'Failed to submit loan petition.',
+        text: err.response?.data?.message || 'Loan petition could not be submitted. Check the details and try again.',
       });
     } finally {
       setLoanSubmitting(false);
@@ -690,12 +693,14 @@ export default function EmployeeDashboard() {
             >
               Audit Ledger &rarr;
             </button>
+            {hasModule('LOANS_ADVANCES') && (
             <button
               onClick={() => setIsLoanModalOpen(true)}
               className="px-3.5 py-1.5 bg-[#1570EF] hover:bg-[#175CD3] text-white font-bold rounded cursor-pointer transition-colors shadow-2xs"
             >
               + APPLY ADVANCE
             </button>
+            )}
           </div>
         </div>
 

@@ -19,7 +19,7 @@ export default function AnnouncementFeed() {
       setAnnouncements(Array.isArray(payload) ? payload : []);
       setError('');
     } catch (requestError) {
-      setError(requestError.response?.data?.message || 'Unable to load announcements.');
+      setError(requestError.response?.data?.message || 'Announcements could not be loaded. Refresh the page and try again.');
     } finally {
       setLoading(false);
     }

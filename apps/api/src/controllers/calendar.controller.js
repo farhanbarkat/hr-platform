@@ -55,14 +55,14 @@ export const getCalendarEvents = asyncHandler(async (req, res) => {
     .sort({ startDate: 1 });
 
   // Get company configured timezone for reference
-  const company = await Company.findById(companyId).select('timezone');
+  const company = await Company.findById(companyId).select('timezone defaultTimezone');
 
   return res.status(200).json(
     new ApiResponse(
       200,
       {
         events,
-        timezone: company?.timezone || 'UTC',
+        timezone: company?.defaultTimezone || company?.timezone || 'Asia/Karachi',
       },
       'Calendar events retrieved successfully.'
     )
