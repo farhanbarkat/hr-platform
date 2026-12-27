@@ -10,6 +10,7 @@ import { guardEmployeeCanRequest } from '../services/employmentGate.service.js';
 import { freezeCompanyPastLastWorkingDay } from '../services/exitFreeze.service.js';
 import {
   canApproveForEmployee,
+  canReviewCompanyLoans,
   isHrOrAdmin,
   managerIdOf,
   resolveActorEmployee,
@@ -46,11 +47,11 @@ export const applyLoan = asyncHandler(async (req, res) => {
   const parsedTenure = parseInt(tenureMonths, 10);
 
   if (!parsedPrincipal || parsedPrincipal <= 0) {
-    throw new ApiError(400, 'A valid loan principal amount is required.');
+    throw new ApiError(400, 'Enter an amount greater than zero.');
   }
 
   if (requestType === 'LOAN' && (!parsedTenure || parsedTenure < 1 || parsedTenure > 36)) {
-    throw new ApiError(400, 'Loan tenure must be between 1 and 36 months.');
+    throw new ApiError(400, 'Choose a repayment period between 1 and 36 months.');
   }
 
   if (requestType === 'LOAN' && !Number.isInteger(parsedTenure)) {
@@ -64,7 +65,7 @@ export const applyLoan = asyncHandler(async (req, res) => {
   });
 
   if (!employee) {
-    throw new ApiError(404, 'Employee record not found for the authenticated user.');
+    throw new ApiError(404, 'Your employee profile was not found. Ask HR to link your login to an employee record.');
   }
   const companyForGate = await Company.findById(companyId).select('defaultTimezone timezone').lean();
   await guardEmployeeCanRequest(employee, companyForGate);
@@ -109,7 +110,7 @@ export const applyLoan = asyncHandler(async (req, res) => {
     if (contractEndDate && nextPayrollDate > contractEndDate) {
       throw new ApiError(
         400,
-        `CONTRACT_EXPIRY_OVERRUN: Next payroll recovery date exceeds the contract end date (${contractEndDate.toISOString().split('T')[0]}).`
+        `This salary advance would be recovered after the contract end date (${contractEndDate.toISOString().split('T')[0]}). Choose a smaller amount or ask HR.`
       );
     }
   }
@@ -184,7 +185,7 @@ export const getMyLoans = asyncHandler(async (req, res) => {
   if (requestType) {
     const normalizedType = String(requestType).toUpperCase();
     if (!['LOAN', 'SALARY_ADVANCE'].includes(normalizedType)) {
-      throw new ApiError(400, 'Invalid request type filter.');
+      throw new ApiError(400, 'Choose Loan or Salary advance, then try again.');
     }
     query.requestType = normalizedType;
   }
@@ -203,7 +204,7 @@ const assertLoanReviewer = async (req, loan) => {
     ? await Employee.findById(loan.employeeId._id)
     : await Employee.findById(loan.employeeId);
   const actor = await resolveActorEmployee(req);
-  const hrReviewer = isHrOrAdmin(req.user);
+  const hrReviewer = canReviewCompanyLoans(req.user);
   if (hrReviewer) return { employee, actor, hrReviewer };
   if (loan.status !== 'PENDING_MANAGER') {
     throw new ApiError(403, 'HR approval is required for this loan.');
@@ -220,7 +221,7 @@ export const checkLoanPreApproval = asyncHandler(async (req, res) => {
   const { loanId } = req.params;
 
   if (!mongoose.Types.ObjectId.isValid(loanId)) {
-    throw new ApiError(400, 'Invalid loan ID.');
+    throw new ApiError(400, 'This loan request could not be opened. Refresh the page and try again.');
   }
 
   const loan = await Loan.findOne({
@@ -232,7 +233,7 @@ export const checkLoanPreApproval = asyncHandler(async (req, res) => {
   );
 
   if (!loan) {
-    throw new ApiError(404, 'Loan application not found for this tenant.');
+    throw new ApiError(404, 'This loan request could not be found. Refresh the page and try again.');
   }
   await assertLoanReviewer(req, loan);
 
@@ -288,11 +289,11 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
   );
 
   if (!loan) {
-    throw new ApiError(404, 'Loan application not found for this tenant.');
+    throw new ApiError(404, 'This loan request could not be found. Refresh the page and try again.');
   }
 
   if (!OPEN_LOAN_STATUSES.includes(loan.status)) {
-    throw new ApiError(400, `Cannot process loan with status '${loan.status}'.`);
+    throw new ApiError(400, `This loan is already ${String(loan.status).toLowerCase().replaceAll('_', ' ')}. Refresh the page to see the latest status.`);
   }
 
   const { hrReviewer } = await assertLoanReviewer(req, loan);
@@ -335,7 +336,7 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
   }
 
   if (!FINAL_LOAN_STATUSES.includes(loan.status)) {
-    throw new ApiError(400, `Cannot give final approval while the loan is '${loan.status}'.`);
+    throw new ApiError(400, 'This loan is not waiting for HR approval. Refresh the page to see the latest status.');
   }
   if (!hrReviewer) {
     throw new ApiError(403, 'HR approval is required for this loan.');
@@ -388,7 +389,7 @@ export const getAllCompanyLoans = asyncHandler(async (req, res) => {
   const { status, employeeId, requestType } = req.query;
 
   const query = { companyId };
-  if (!isHrOrAdmin(req.user)) {
+  if (!canReviewCompanyLoans(req.user)) {
     const scope = await visibleEmployeeFilter(req);
     if (scope) Object.assign(query, scope);
   }
@@ -400,7 +401,7 @@ export const getAllCompanyLoans = asyncHandler(async (req, res) => {
   if (employeeId) query.employeeId = employeeId;
   if (requestType) {
     if (!['LOAN', 'SALARY_ADVANCE'].includes(String(requestType).toUpperCase())) {
-      throw new ApiError(400, 'Invalid request type filter.');
+      throw new ApiError(400, 'Choose Loan or Salary advance, then try again.');
     }
     query.requestType = String(requestType).toUpperCase();
   }
@@ -423,7 +424,19 @@ export const getLoanRepaymentHistory = asyncHandler(async (req, res) => {
   const { loanId } = req.params;
 
   if (!mongoose.Types.ObjectId.isValid(loanId)) {
-    throw new ApiError(400, 'Invalid loan ID.');
+    throw new ApiError(400, 'This loan request could not be opened. Refresh the page and try again.');
+  }
+
+  const loan = await Loan.findOne({ _id: loanId, companyId }).select('employeeId');
+  if (!loan) throw new ApiError(404, 'Loan application not found for this company.');
+  if (!canReviewCompanyLoans(req.user)) {
+    const actor = await resolveActorEmployee(req);
+    const target = await Employee.findById(loan.employeeId);
+    const self = actor && String(actor._id) === String(loan.employeeId);
+    const team = await canApproveForEmployee(companyId, actor, target);
+    if (!self && !team) {
+      throw new ApiError(403, 'You can open repayment history only for your own loan or a loan from your team.');
+    }
   }
 
   const repayments = await LoanRepayment.find({
@@ -602,6 +615,6 @@ export const runMonthlyPayroll = asyncHandler(async (req, res) => {
     // Rollback changes on any failure
     await session.abortTransaction();
     session.endSession();
-    throw new ApiError(500, `Payroll batch failed. Rolled back all changes: ${error.message}`);
+    throw new ApiError(500, 'Payroll could not be completed, so no payslips were saved. Fix the payroll issue and run it again.');
   }
 });

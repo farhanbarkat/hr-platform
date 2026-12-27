@@ -23,10 +23,10 @@ export default function MyAttendanceRequests() {
   };
 
   useEffect(() => {
-    load().catch((err) => setFeedback(err.response?.data?.message || 'Could not load corrections.'));
+    load().catch((err) => setFeedback(err.response?.data?.message || 'Corrections could not be loaded. Refresh the page and try again.'));
   }, []);
 
-  useLiveRefresh(() => load().catch((err) => setFeedback(err.response?.data?.message || 'Could not load corrections.')));
+  useLiveRefresh(() => load().catch((err) => setFeedback(err.response?.data?.message || 'Corrections could not be loaded. Refresh the page and try again.')));
 
   const submit = async (event) => {
     event.preventDefault();
@@ -43,7 +43,7 @@ export default function MyAttendanceRequests() {
       setNotice('Correction sent. The day stays absent until your manager or HR approves it.');
       await load();
     } catch (err) {
-      setFeedback(err.response?.data?.message || 'Could not submit the correction.');
+      setFeedback(err.response?.data?.message || 'The attendance correction could not be submitted. Check the times and reason.');
     }
   };
 

@@ -3,6 +3,7 @@ import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
 import { requireAnyPermission, requirePermission } from '../middlewares/rbac.middleware.js';
 import { PERMISSIONS } from '../config/permissions.js';
+import { requireModule } from '../middlewares/entitlement.middleware.js';
 import {
   initiateOffboarding,
   acknowledgeResignation,
@@ -23,6 +24,7 @@ router.get('/secure-access/:token', getExitedEmployeeLetters);
 
 // Protected routes with Tenant isolation & JWT verification
 router.use(verifyJWT, tenantMiddleware);
+router.use(requireModule('CORE_HR'));
 
 // Start an exit: self-service resignation for any staff member, or (checked in
 // the controller) HR / Company Admin starting resignation/termination for others.

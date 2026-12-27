@@ -224,7 +224,7 @@ export const checkIn = asyncHandler(async (req, res) => {
   await assertNotOnFullDayLeave(companyId, employee._id, dateStr);
   await assertPayrollMonthUnlocked(companyId, dateStr);
   const lateMinutes = scheduledMetrics.lateMinutes;
-  const status = schedule?.isDayOff ? 'WEEKLY_OFF' : scheduledMetrics.status;
+  const status = scheduledMetrics.status;
 
   const existingRecord = await AttendanceRecord.findOne({
     companyId,
@@ -239,7 +239,7 @@ export const checkIn = asyncHandler(async (req, res) => {
     const punchedAt = existingRecord.checkInTime ? existingRecord.checkInTime.toISOString() : 'an earlier punch';
     throw new ApiError(
       409,
-      `Already checked in for today (${dateStr}) at ${punchedAt}. Duplicate check-in rejected.`
+      `You already checked in today (${dateStr}). Check out first if you need to leave.`
     );
   }
 
@@ -261,7 +261,7 @@ export const checkIn = asyncHandler(async (req, res) => {
       201,
       attendance,
       locationMode === 'ON_SITE'
-        ? 'Check-in recorded successfully.'
+        ? 'Check-in saved.'
         : `Check-in recorded successfully (${locationMode === 'WORK_FROM_HOME' ? 'Work From Home' : 'Remote Allowed'}).`
     )
   );
@@ -362,7 +362,7 @@ export const checkOut = asyncHandler(async (req, res) => {
   attendance.earlyLeaveMinutes = metrics.earlyLeaveMinutes;
   attendance.overtimeMinutes = metrics.overtimeMinutes;
   attendance.overtimeStatus = Number(metrics.overtimeMinutes || 0) > 0 ? 'PENDING' : 'NONE';
-  attendance.status = schedule?.isDayOff ? 'WEEKLY_OFF' : metrics.status;
+  attendance.status = metrics.status;
   // Prefer the more "remote" tag if either punch used authorized remote access.
   if (locationMode !== 'ON_SITE' || !attendance.locationMode) {
     attendance.locationMode = locationMode;
@@ -385,7 +385,7 @@ export const checkOut = asyncHandler(async (req, res) => {
   }
 
   return res.status(200).json(
-    new ApiResponse(200, attendance, 'Check-out recorded successfully.')
+    new ApiResponse(200, attendance, 'Check-out saved.')
   );
 
 });
@@ -488,15 +488,15 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
 
     const holiday = holidaySet.has(date);
     let status;
-    if (leave && (!leave.dayType || leave.dayType === 'FULL')) status = 'LEAVE';
+    if (weeklyOff) status = 'WEEKLY_OFF';
+    else if (holiday) status = 'HOLIDAY';
+    else if (leave && (!leave.dayType || leave.dayType === 'FULL')) status = 'LEAVE';
     else if (record) {
       status = normalizeAttendanceStatus(record.status);
       if (isOpenPastPunch(record, date, todayKey) && !['LEAVE', 'WEEKLY_OFF', 'HOLIDAY'].includes(status)) {
         status = 'ABSENT';
       }
-    } else if (weeklyOff) status = 'WEEKLY_OFF';
-    else if (holiday) status = 'HOLIDAY';
-    else if (leave) status = isFuture ? 'UPCOMING' : 'HALF_DAY_LEAVE';
+    } else if (leave) status = isFuture ? 'UPCOMING' : 'HALF_DAY_LEAVE';
     else if (isFuture) status = 'UPCOMING';
     else if (isToday) status = 'NOT_MARKED';
     else status = 'ABSENT';
@@ -717,9 +717,9 @@ async function appendUnmarkedAttendanceRows({ companyId, date, employeeId, recor
     const schedule = resolveScheduleFromContext(scheduleContext, employee, date);
     const weeklyOff = Boolean(schedule?.isDayOff);
     let status = 'ABSENT';
-    if (leave && (!leave.dayType || leave.dayType === 'FULL')) status = 'ON_LEAVE';
-    else if (weeklyOff) status = 'WEEKLY_OFF';
+    if (weeklyOff) status = 'WEEKLY_OFF';
     else if (holidays.has(date)) status = 'HOLIDAY';
+    else if (leave && (!leave.dayType || leave.dayType === 'FULL')) status = 'ON_LEAVE';
     else if (leave) status = 'HALF_DAY_LEAVE';
     else if (date === today) status = 'NOT_MARKED';
 

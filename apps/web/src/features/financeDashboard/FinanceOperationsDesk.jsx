@@ -8,7 +8,10 @@ import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
 export default function FinanceOperationsDesk() {
   const { user, hasPermission } = useAuth();
   const role = String(user?.role || '').toUpperCase();
-  const isHrReviewer = ['COMPANY_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'HR'].includes(role) || hasPermission('*');
+  const isHrReviewer = ['COMPANY_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'HR'].includes(role)
+    || hasPermission('*')
+    || hasPermission('payroll.run')
+    || (hasPermission('finance.view_dashboard') && hasPermission('finance.approve_expense'));
   const canReviewQueue = ['COMPANY_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'HR', 'MANAGER'].includes(role)
     || hasPermission('finance.approve_expense');
   const openStatuses = ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'];
@@ -40,7 +43,7 @@ export default function FinanceOperationsDesk() {
       const res = await apiClient.get(`/expenses/queue?status=${statusFilter}`);
       setClaimsQueue(res.data?.data || []);
     } catch (err) {
-      console.warn('Failed to load claims queue:', err);
+      console.warn('Claims queue could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -53,7 +56,7 @@ export default function FinanceOperationsDesk() {
       const res = await apiClient.get('/expenses/my-claims');
       setMyClaims(res.data?.data || []);
     } catch (err) {
-      console.warn('Failed to load personal claims:', err);
+      console.warn('Personal claims could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -80,13 +83,18 @@ export default function FinanceOperationsDesk() {
         rejectionReason: reason,
         ...settlement,
       });
-      setFeedback({ text: `Claim ${action.toLowerCase()}d successfully.`, ok: true });
+      setFeedback({
+        text: String(action).toUpperCase() === 'APPROVE'
+          ? 'The expense was approved. If a manager approved it, HR still needs to review it.'
+          : 'The expense was rejected. The employee can see this decision.',
+        ok: true,
+      });
       setRejectingClaimId(null);
       setApprovingClaim(null);
       setRejectionReason('');
       fetchClaimsQueue();
     } catch (err) {
-      setFeedback({ text: err.response?.data?.message || `Failed to ${action.toLowerCase()} claim.`, ok: false });
+      setFeedback({ text: err.response?.data?.message || `This expense could not be updated. Refresh the page and try again.`, ok: false });
     }
   };
 
@@ -114,7 +122,7 @@ export default function FinanceOperationsDesk() {
       setReceiptFile(null);
       if (activeTab === 'my-claims') fetchMyClaims();
     } catch (err) {
-      setFeedback({ text: err.response?.data?.message || 'Failed to submit claim.', ok: false });
+      setFeedback({ text: err.response?.data?.message || 'Claim could not be submitted. Check the details and try again.', ok: false });
     }
   };
 
@@ -278,6 +286,8 @@ export default function FinanceOperationsDesk() {
                             {openStatuses.includes(claim.status) ? (
                               isSelf ? (
                                 <span className="text-[9.5px] text-[#475467] italic">Self-Claim Guard</span>
+                              ) : isHrReviewer && claim.status === 'PENDING_MANAGER' ? (
+                                <span className="text-[10px] text-[#475467]">Waiting for manager</span>
                               ) : !isHrReviewer && claim.status !== 'PENDING_MANAGER' && claim.status !== 'PENDING' ? (
                                 <span className="text-[10px] text-[#475467]">Waiting for HR</span>
                               ) : (

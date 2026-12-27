@@ -21,7 +21,7 @@ export default function TaxCertificatesDesk() {
       const res = await apiClient.get('/tax-certificates');
       setCertificates(res.data?.data || []);
     } catch (err) {
-      console.warn('Failed to fetch certificates:', err);
+      console.warn('Certificates could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -63,7 +63,7 @@ export default function TaxCertificatesDesk() {
       fetchCertificates();
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Failed to dispatch generation job.',
+        text: err.response?.data?.message || 'The tax certificate could not be generated. Try again in a moment.',
         ok: false,
       });
     } finally {
@@ -74,13 +74,15 @@ export default function TaxCertificatesDesk() {
   // 4. Download Certificate
   const handleDownload = async (certId) => {
     try {
-      const res = await apiClient.get(`/tax-certificates/${certId}/download`);
-      const url = res.data?.data?.url || res.data?.data;
-      if (url && typeof url === 'string') {
-        window.open(url, '_blank');
-      } else {
-        window.open(`${apiClient.defaults.baseURL}/tax-certificates/${certId}/download`, '_blank');
+      const res = await apiClient.get(`/tax-certificates/${certId}/download`, { responseType: 'blob' });
+      const blob = res.data instanceof Blob ? res.data : new Blob([res.data], { type: 'application/pdf' });
+      if (blob.type && blob.type.includes('application/json')) {
+        const text = await blob.text();
+        const parsed = JSON.parse(text);
+        throw new Error(parsed.message || 'Certificate file is not ready yet.');
       }
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
     } catch (err) {
       setFeedback({
         text: err.response?.data?.message || 'Certificate file is still processing.',

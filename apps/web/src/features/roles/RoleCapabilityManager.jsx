@@ -147,7 +147,7 @@ export default function RoleCapabilityManager() {
       }
     } catch (err) {
       console.error('Data load exception:', err);
-      setFeedback({ type: 'error', text: 'Failed to load employee capability directory.' });
+      setFeedback({ type: 'error', text: 'Employee capability directory could not be loaded. Refresh the page and try again.' });
     } finally {
       setLoading(false);
     }
@@ -290,7 +290,7 @@ export default function RoleCapabilityManager() {
 
       setFeedback({
         type: 'success',
-        text: `Powers saved successfully for ${selectedEmployee.firstName} ${selectedEmployee.lastName}! (${grantedArray.length} Granted, ${removedArray.length} Revoked)`,
+        text: `Access was saved for ${selectedEmployee.firstName} ${selectedEmployee.lastName}.`,
       });
 
       // Background re-fetch to ensure database synchronization
@@ -298,7 +298,7 @@ export default function RoleCapabilityManager() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err.response?.data?.message || 'Failed to save role capabilities.',
+        text: err.response?.data?.message || 'Role capabilities could not be saved. Check the details and try again.',
       });
     } finally {
       setSaving(false);
@@ -328,7 +328,7 @@ export default function RoleCapabilityManager() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err.response?.data?.message || 'Failed to reset capabilities.',
+        text: err.response?.data?.message || 'Access could not be reset to the role defaults. Try again.',
       });
     } finally {
       setSaving(false);

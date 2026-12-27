@@ -39,7 +39,7 @@ export default function ChangePassword() {
         state: { notice: 'Password updated. Sign in with your new password.' },
       });
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to change password.');
+      setError(err.response?.data?.message || 'The password could not be changed. Check the current password and the new password rules.');
     } finally {
       setSaving(false);
     }

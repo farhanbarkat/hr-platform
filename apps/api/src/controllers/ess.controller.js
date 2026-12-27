@@ -33,7 +33,7 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
     $or: [{ userId: req.user._id }, { email: req.user.email }],
     companyId,
   })
-    .select('firstName lastName email employeeCode designation departmentId shiftId weeklyOffDaysOverride dateOfJoining joiningDate lastWorkingDate companyId')
+    .select('firstName lastName email employeeId designation departmentId shiftId weeklyOffDaysOverride dateOfJoining joiningDate lastWorkingDate companyId')
     .populate('departmentId', 'name')
     .lean();
 
@@ -154,10 +154,6 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
     if (joinKey && key < joinKey) continue;
     if (exitKey && key > exitKey) continue;
     const leave = leaveOn(key);
-    if (leave && (!leave.dayType || leave.dayType === 'FULL')) {
-      leaveDays += 1;
-      continue;
-    }
     const schedule = resolveScheduleFromContext(scheduleContext, employee, key);
     const weeklyOff = schedule.source === 'ROSTER'
       ? Boolean(schedule.isDayOff)
@@ -165,6 +161,10 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
         ? employeeOffDays.includes(new Date(`${key}T00:00:00.000Z`).getUTCDay())
         : Boolean(schedule.isDayOff));
     if (weeklyOff || holidays.has(key)) continue;
+    if (leave && (!leave.dayType || leave.dayType === 'FULL')) {
+      leaveDays += 1;
+      continue;
+    }
     const record = attendanceByDate.get(key);
     if (leave) leaveDays += 0.5;
     if (!record) {
@@ -193,7 +193,7 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
   // Annotate overdue flags on tasks
   const tasksWithOverdue = activeTasks.map((t) => ({
     ...t,
-    isOverdue: t.deadline && new Date() > new Date(t.deadline),
+    isOverdue: t.deadline && String(t.deadline).slice(0, 10) < todayKey,
   }));
 
   // 4. Return compact aggregated response
@@ -202,13 +202,14 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
       200,
       {
         profile: {
-          employeeId: employee._id,
-          employeeCode: employee.employeeCode,
+          employeeId: employee.employeeId || employee._id,
+          employeeCode: employee.employeeId,
           name: `${employee.firstName} ${employee.lastName}`,
           email: employee.email,
           designation: employee.designation,
           department: employee.departmentId?.name || 'Unassigned',
         },
+        timezone,
         attendance: attendanceSummary,
         leaves: {
           balances: leaveBalances,

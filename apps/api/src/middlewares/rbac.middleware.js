@@ -37,11 +37,11 @@ export const requirePermission = (permission, options = {}) => {
     const userId = user?._id || user?.id;
 
     if (!user || !userId) {
-      throw new ApiError(401, 'Authentication required: User not found.');
+      throw new ApiError(401, 'Sign in again. Your session could not be confirmed.');
     }
 
     if (!companyId && user.role !== 'SUPER_ADMIN') {
-      throw new ApiError(401, 'Authentication required: Company context missing.');
+      throw new ApiError(401, 'Your account is not linked to a company workspace. Sign in again or ask HR.');
     }
 
     // Check permission
@@ -67,7 +67,7 @@ export const requirePermission = (permission, options = {}) => {
     rbacService.logAccessAttempt(logData);
 
     if (!hasPerm) {
-      throw new ApiError(403, `Access denied: requires permission '${permission}'`);
+      throw new ApiError(403, 'You cannot do this with your current access. Ask HR or the Company Admin if you need this duty.');
     }
 
     // Self-approval check

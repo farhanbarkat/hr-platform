@@ -52,7 +52,7 @@ const HireStepIdentity = forwardRef(function HireStepIdentity(
         }
         return true;
       } catch (err) {
-        setLocalError(err.response?.data?.message || 'Could not verify email/CNIC.');
+        setLocalError(err.response?.data?.message || 'Email or CNIC could not be checked. Try again.');
         return false;
       }
     },

@@ -59,7 +59,12 @@ apiClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error?.config;
 
-    if (!originalRequest || !error.response || error.response.status !== 401 || originalRequest._retry) {
+    if (!error.response) {
+      error.message = 'Cannot reach OpsDeck. Check your internet connection and try again.';
+      return Promise.reject(error);
+    }
+
+    if (!originalRequest || error.response.status !== 401 || originalRequest._retry) {
       return Promise.reject(error);
     }
 

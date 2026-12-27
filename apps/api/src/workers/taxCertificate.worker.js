@@ -87,7 +87,7 @@ export const initTaxCertificateWorker = () => {
       const pdfBuffer = await generateTaxCertificatePdfBuffer({
         certificateNumber: certNumber,
         companyName: company?.name || 'Company',
-        companyNTN: company?.settings?.taxNTN || '1002341-9',
+        companyNTN: company?.settings?.taxNTN || company?.taxNTN || 'Not set',
         employeeName: `${employee?.firstName || ''} ${employee?.lastName || ''}`.trim() || 'Employee',
         employeeCode: employee?.employeeId || 'EMP',
         employeeCNIC: employee?.cnic || employee?.taxId || 'N/A',

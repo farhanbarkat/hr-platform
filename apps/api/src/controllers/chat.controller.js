@@ -67,7 +67,7 @@ export const getConversationHistory = asyncHandler(async (req, res) => {
   const skip = (page - 1) * limit;
 
   if (!mongoose.Types.ObjectId.isValid(peerUserId)) {
-    throw new ApiError(400, 'Invalid user ID.');
+    throw new ApiError(400, 'This person could not be opened. Refresh the page and try again.');
   }
 
   // Verify peer user belongs to same company
@@ -119,7 +119,7 @@ export const markMessagesAsRead = asyncHandler(async (req, res) => {
   const companyId = req.user.companyId;
 
   if (!mongoose.Types.ObjectId.isValid(peerUserId)) {
-    throw new ApiError(400, 'Invalid user ID.');
+    throw new ApiError(400, 'This person could not be opened. Refresh the page and try again.');
   }
 
   const now = new Date();

@@ -121,7 +121,7 @@ export async function recordBiometricCheckIn({
     checkInMethod: 'BIOMETRIC',
     checkInLocation: { latitude: null, longitude: null, distanceMeters: null },
     locationMode: 'ON_SITE',
-    status: schedule?.isDayOff ? 'WEEKLY_OFF' : scheduledMetrics.status,
+    status: scheduledMetrics.status,
     lateMinutes: scheduledMetrics.lateMinutes,
     checkInPhotoUrl: photo.url,
     checkInPhotoKey: photo.key,
@@ -220,7 +220,7 @@ export async function recordBiometricCheckOut({
   attendance.earlyLeaveMinutes = metrics.earlyLeaveMinutes;
   attendance.overtimeMinutes = metrics.overtimeMinutes;
   attendance.overtimeStatus = Number(metrics.overtimeMinutes || 0) > 0 ? 'PENDING' : 'NONE';
-  attendance.status = schedule?.isDayOff ? 'WEEKLY_OFF' : metrics.status;
+  attendance.status = metrics.status;
   attendance.locationMode = 'ON_SITE';
   attendance.checkOutPhotoUrl = photo.url;
   attendance.checkOutPhotoKey = photo.key;

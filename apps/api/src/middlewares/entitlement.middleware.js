@@ -17,12 +17,26 @@ export const requireModule = (moduleKey) => {
       if (!company) throw new ApiError(404, 'Company subscription record not found.');
       await expireCompanyTrialIfNeeded(company);
       if (company.subscriptionStatus === 'SUSPENDED') {
-        throw new ApiError(403, 'Company subscription is suspended. Please contact billing support.');
+        throw new ApiError(403, 'This company subscription is suspended. Ask the Company Admin to contact billing, then try again.');
       }
       if (!Array.isArray(company.enabledModules) || !company.enabledModules.includes(moduleKey)) {
+        const labels = {
+          CORE_HR: 'People',
+          ATTENDANCE: 'Attendance',
+          LEAVES: 'Leave',
+          PAYROLL: 'Payroll',
+          LOANS_ADVANCES: 'Loans and advances',
+          EXPENSES: 'Expenses',
+          EVENTS: 'Calendar',
+          HELPDESK: 'Helpdesk',
+          TASKS: 'Tasks',
+          SHIFTS_ROSTER: 'Shifts',
+          REPORTS: 'Reports',
+        };
+        const label = labels[moduleKey] || moduleKey;
         throw new ApiError(
           403,
-          `The ${moduleKey} module is not enabled on your current ${company.subscriptionPlan || 'STARTER'} plan.`
+          `${label} is not included in your current ${company.subscriptionPlan || 'STARTER'} plan. Ask the Company Admin to upgrade if you need it.`
         );
       }
       next();

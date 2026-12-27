@@ -41,6 +41,12 @@ export function resolveReportDay({
   if (exitKey && date > exitKey) return { include: false, status: 'LEFT' };
   if (todayKey && date > todayKey) return { include: false, status: 'UPCOMING' };
 
+  if (isWeeklyOff && (!recordStatus || recordStatus === 'ON_LEAVE' || recordStatus === 'LEAVE')) {
+    return { include: true, status: 'WEEKLY_OFF' };
+  }
+  if (hasHoliday && (!recordStatus || recordStatus === 'ON_LEAVE' || recordStatus === 'LEAVE')) {
+    return { include: true, status: 'HOLIDAY' };
+  }
   if (recordStatus) {
     const status = recordStatus === 'MISSING_CHECKOUT' || openPastPunch ? 'ABSENT' : recordStatus;
     return { include: true, status };

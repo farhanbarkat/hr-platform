@@ -5,7 +5,8 @@ import { ShiftTemplate } from '../models/shiftTemplate.model.js';
 const DEFAULT_SETTINGS = {
   workingDaysPerMonth: 26,
   workingHoursPerDay: 8,
-  weeklyOff: ['SUN'],
+  weeklyOff: ['SUN', 'SAT'],
+  weeklyOffDays: [0, 6],
   gracePeriodMinutes: 15,
   overtimeMultiplier: 1.5,
   lateRule: 'fullMinutesAfterGrace',
@@ -55,7 +56,7 @@ export async function initializeCompanyDefaults(companyId, options = {}) {
       companyId: company._id,
       ...DEFAULT_SHIFT,
       gracePeriodOverride: mergedSettings.gracePeriodMinutes,
-      weeklyOffDays: [0],
+      weeklyOffDays: Array.isArray(mergedSettings.weeklyOffDays) ? mergedSettings.weeklyOffDays : [0, 6],
       requiredWorkMinutes: 480,
       createdBy: options.createdBy || undefined,
     }], { session });

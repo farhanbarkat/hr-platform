@@ -50,7 +50,7 @@ export async function patchEmployeeEmployment({
   userAgent,
 }) {
   if (!companyId) throw new ApiError(400, 'Company context is missing.');
-  if (!mongoose.Types.ObjectId.isValid(employeeId)) throw new ApiError(400, 'Invalid employee id.');
+  if (!mongoose.Types.ObjectId.isValid(employeeId)) throw new ApiError(400, 'This employee could not be opened. Refresh the page and try again.');
 
   const actorRole = String(actor?.role || '').toUpperCase();
   const actorId = actor?._id || actor?.id;
@@ -113,8 +113,8 @@ export async function patchEmployeeEmployment({
     const match = raw.match(/^(\d{5})-?(\d{7})-?(\d)$/);
     if (!match) throw new ApiError(400, 'CNIC must be 13 digits in the format 12345-1234567-1.');
     const cnic = `${match[1]}-${match[2]}-${match[3]}`;
-    const taken = await Employee.exists({ cnic, _id: { $ne: employeeId } });
-    if (taken) throw new ApiError(409, 'This CNIC is already registered.');
+    const taken = await Employee.exists({ companyId, cnic, _id: { $ne: employeeId } });
+    if (taken) throw new ApiError(409, 'This CNIC is already registered in your company. Check the number or open the existing employee.');
     updates.cnic = cnic;
   }
   if (Object.prototype.hasOwnProperty.call(updates, 'employeeId')) {
@@ -160,7 +160,7 @@ export async function patchEmployeeEmployment({
   }
   if (updates.managerId) {
     if (!mongoose.Types.ObjectId.isValid(updates.managerId)
-      || !(await Employee.exists({ _id: updates.managerId, companyId }))) {
+      || !(await Employee.exists({ _id: updates.managerId, companyId, employmentStatus: { $nin: ['TERMINATED', 'RESIGNED'] } }))) {
       throw new ApiError(400, 'Selected manager does not exist in this company.');
     }
   }
@@ -179,7 +179,7 @@ export async function patchEmployeeEmployment({
   let requestedRole = null;
   if (Object.prototype.hasOwnProperty.call(body, 'role')) {
     requestedRole = String(body.role || '').toUpperCase();
-    if (!ASSIGNABLE_ROLES.has(requestedRole)) throw new ApiError(400, 'Invalid employee role.');
+    if (!ASSIGNABLE_ROLES.has(requestedRole)) throw new ApiError(400, 'Choose a valid role for this person.');
     if (!ROLE_CHANGE_ROLES.has(actorRole)) {
       throw new ApiError(403, 'Only Company Admin or HR can update roles.');
     }

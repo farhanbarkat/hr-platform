@@ -31,7 +31,7 @@ const shiftTemplateSchema = new Schema(
     },
     weeklyOffDays: {
       type: [Number],
-      default: [0],
+      default: [0, 6],
     },
     isFlexibleTiming: {
       type: Boolean,

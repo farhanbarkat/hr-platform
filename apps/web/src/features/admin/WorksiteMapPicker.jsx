@@ -71,7 +71,7 @@ export default function WorksiteMapPicker({ latitude, longitude, radius, onChang
       setSearchResults(Array.isArray(results) ? results : []);
       if (!results.length) setLocationMessage('No locations found. Try a nearby landmark or full address.');
     } catch (error) {
-      console.error('Failed to search map locations:', error);
+      console.error('Map search failed. Try a more specific office address.', error);
       setSearchResults([]);
       setLocationMessage('Location search is unavailable right now.');
     } finally {
@@ -103,7 +103,7 @@ export default function WorksiteMapPicker({ latitude, longitude, radius, onChang
       (error) => {
         const message = error.code === error.PERMISSION_DENIED
           ? 'Location permission was denied. You can search for the office instead.'
-          : 'Unable to read device location. You can search for the office instead.';
+          : 'Your location could not be read. Search for the office instead.';
         setLocationMessage(message);
         setLocating(false);
       },

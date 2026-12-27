@@ -6,8 +6,8 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { excludeCompanyOwners } from '../utils/workforceScope.js';
 import { todayDateKey } from '../utils/attendanceReportWindow.js';
 import { Company } from '../models/company.model.js';
-import { companyTimeZone, companyTodayIso } from '../utils/companyCalendar.js';
-import { flagPastOpenPunches, holidaySetForRange } from '../services/attendanceDisplay.service.js';
+import { companyTimeZone } from '../utils/companyCalendar.js';
+import { holidaySetForRange } from '../services/attendanceDisplay.service.js';
 import { loadMonthlyTelemetryReports, monthBounds } from '../services/monthlyTelemetry.service.js';
 
 const activeStatuses = ['ACTIVE', 'PROBATION', 'ON_LEAVE'];
@@ -36,9 +36,8 @@ export const getMonthlyTelemetry = asyncHandler(async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(companyId)) throw new ApiError(400, 'Company context is missing.');
 
   const bounds = monthBounds(month, year);
-  const company = await Company.findById(companyId);
+  const company = await Company.findById(companyId).select('settings defaultTimezone timezone').lean();
   const todayKey = todayDateKey(new Date(), companyTimeZone(company));
-  await flagPastOpenPunches(companyId, companyTodayIso(company));
   const holidays = await holidaySetForRange(company, bounds.startDate, bounds.endDate);
   const scope = getScope(req);
   if (req.user?.role === 'MANAGER' && !req.user?.employeeId) {
@@ -54,16 +53,17 @@ export const getMonthlyTelemetry = asyncHandler(async (req, res) => {
     ...scope,
   };
   if (req.query.departmentId) {
-    if (!mongoose.Types.ObjectId.isValid(req.query.departmentId)) throw new ApiError(400, 'Invalid departmentId.');
+    if (!mongoose.Types.ObjectId.isValid(req.query.departmentId)) throw new ApiError(400, 'Choose a department from the list.');
     employeeFilter.departmentId = req.query.departmentId;
   }
   if (req.query.employeeId) {
-    if (!mongoose.Types.ObjectId.isValid(req.query.employeeId)) throw new ApiError(400, 'Invalid employeeId.');
+    if (!mongoose.Types.ObjectId.isValid(req.query.employeeId)) throw new ApiError(400, 'Choose an employee from the list.');
     employeeFilter._id = req.query.employeeId;
   }
 
   await excludeCompanyOwners(employeeFilter, companyId);
   const employees = await Employee.find(employeeFilter)
+    .select('firstName lastName employeeId designation departmentId shiftId dateOfJoining joiningDate lastWorkingDate')
     .populate('departmentId', 'name')
     .sort({ firstName: 1, lastName: 1 })
     .lean();

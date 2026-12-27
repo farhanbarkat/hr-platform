@@ -35,34 +35,29 @@ export const resolveHomeRoute = (user) => {
     : getDefaultPermissionsForRole(role);
 
   const permissionsSet = new Set(permsList);
+  const can = (permission) => permissionsSet.has('*') || permissionsSet.has(permission);
 
-  // 3. Management / Administrative Authority
-  const managementCapabilities = [
-    'employee.read',
-    'employee.create',
-    'leave.read',
-    'leave.approve_hr',
-    'leave.approve_manager',
-    'attendance.read',
-    'payroll.read',
-    'payroll.run',
-    'company.read',
-    'company.configure',
-    'finance.view_dashboard',
-    'settings.read',
-  ];
+  // Employees and custom-role staff stay on a page they can actually open.
+  if (role === 'EMPLOYEE') {
+    if (can('helpdesk.read')) return '/company-admin/helpdesk';
+    if (can('employee.read')) return '/company-admin/overview';
+    if (can('payroll.read') || can('payroll.run')) return '/company-admin/payroll';
+    if (can('finance.view_dashboard') || can('finance.read_expense')) return '/company-admin/finance';
+    return '/employee/dashboard';
+  }
 
-  const hasManagementPower = managementCapabilities.some((cap) => permissionsSet.has(cap));
-  if (hasManagementPower) {
+  if (role === 'HR' || role === 'MANAGER') {
+    return can('employee.read') ? '/company-admin/overview' : '/employee/dashboard';
+  }
+
+  if (can('employee.read') || can('leave.read') || can('attendance.read') || can('payroll.read')) {
     return '/company-admin/overview';
   }
 
-  // 4. Shift Incharge / Floor Lead
-  if (permissionsSet.has('attendance.view_team')) {
+  if (can('attendance.view_team')) {
     return '/shift-incharge/dashboard';
   }
 
-  // 5. Standard Staff (ESS Portal)
   return '/employee/dashboard';
 };
 
@@ -122,7 +117,7 @@ export function AuthProvider({ children }) {
       }
       return freshUser || null;
     } catch (err) {
-      console.error('Failed to refresh user session permissions:', err);
+      console.error('Your latest access could not be refreshed. Sign in again.', err);
       return null;
     }
   }, []);

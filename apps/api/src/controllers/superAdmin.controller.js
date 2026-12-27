@@ -463,13 +463,13 @@ export const updateCompanyEntitlements = asyncHandler(async (req, res) => {
 
   if (subscriptionPlan !== undefined) {
     if (!['STARTER', 'BUSINESS_PRO', 'ENTERPRISE', 'CUSTOM'].includes(subscriptionPlan)) {
-      throw new ApiError(400, 'Invalid subscription plan.');
+      throw new ApiError(400, 'Choose a valid subscription plan.');
     }
   }
 
   if (subscriptionStatus !== undefined) {
     if (!['TRIAL', 'ACTIVE', 'PAST_DUE', 'SUSPENDED'].includes(subscriptionStatus)) {
-      throw new ApiError(400, 'Invalid subscription status.');
+      throw new ApiError(400, 'Choose a valid subscription status.');
     }
   }
 
@@ -614,7 +614,7 @@ export const updateCompanyEntitlements = asyncHandler(async (req, res) => {
 export const listSubscriptionRequests = asyncHandler(async (req, res) => {
   const status = String(req.query.status || 'PENDING').toUpperCase();
   if (!['PENDING', 'APPROVED', 'REJECTED'].includes(status)) {
-    throw new ApiError(400, 'Invalid subscription request status.');
+    throw new ApiError(400, 'Choose a valid request status.');
   }
   const requests = await SubscriptionRequest.find({ status })
     .populate('companyId', 'name slug subscriptionPlan subscriptionStatus maxEmployees enabledModules')

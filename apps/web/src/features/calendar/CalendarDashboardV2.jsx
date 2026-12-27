@@ -3,6 +3,7 @@ import { apiClient } from '../../lib/apiClient.js';
 import EventFormModal from './EventFormModal.jsx';
 import EventLinkControls, { EventModeBadge } from './EventLinkControls.jsx';
 import { calendarDateIso } from '../../lib/localDate.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 
 const EVENT_STYLES = {
   HOLIDAY: 'border-l-4 border-emerald-600 bg-emerald-50 text-emerald-900',
@@ -38,6 +39,8 @@ const startOfWeek = (date) => {
 };
 
 export default function CalendarDashboard() {
+  const { hasPermission } = useAuth();
+  const canManageCalendar = hasPermission('calendar.manage');
   const [events, setEvents] = useState([]);
   const [timezone, setTimezone] = useState('UTC');
   const [view, setView] = useState('month');
@@ -73,7 +76,7 @@ export default function CalendarDashboard() {
       setTimezone(payload.timezone || 'UTC');
       setFeedback({ type: '', text: '' });
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to load calendar events.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Calendar events could not be loaded. Refresh the page and try again.' });
     } finally {
       setLoading(false);
     }
@@ -134,12 +137,12 @@ export default function CalendarDashboard() {
       };
       if (editingEvent) await apiClient.put(`/calendar/${editingEvent._id}`, payload);
       else await apiClient.post('/calendar', payload);
-      setFeedback({ type: 'success', text: 'Calendar event created successfully!' });
+      setFeedback({ type: 'success', text: editingEvent ? 'Calendar event updated.' : 'Calendar event saved. Staff can see it on the company calendar.' });
       setIsModalOpen(false);
       setEditingEvent(null);
       fetchEvents();
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to save event.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Event could not be saved. Check the details and try again.' });
     } finally {
       setFormSaving(false);
     }
@@ -149,10 +152,10 @@ export default function CalendarDashboard() {
     if (!window.confirm('Are you sure you want to delete this event?')) return;
     try {
       await apiClient.delete(`/calendar/${id}`);
-      setFeedback({ type: 'success', text: 'Event deleted successfully.' });
+      setFeedback({ type: 'success', text: 'The event was removed from the calendar.' });
       fetchEvents();
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to delete event.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Event could not be deleted. Refresh the page and try again.' });
     }
   };
 
@@ -211,12 +214,14 @@ export default function CalendarDashboard() {
             </button>
           </div>
 
+          {canManageCalendar && (
           <button
             onClick={() => { setEditingEvent(null); setIsModalOpen(true); }}
             className="px-4 py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
           >
             <span>+ Add Event</span>
           </button>
+          )}
         </div>
       </div>
 
@@ -311,13 +316,14 @@ export default function CalendarDashboard() {
                     {dayEvents.map((event) => (
                       <div
                         key={`${event._id}-${dayKey}`}
-                        onClick={() => { setEditingEvent(event); setIsModalOpen(true); }}
+                        onClick={() => { if (canManageCalendar) { setEditingEvent(event); setIsModalOpen(true); } }}
                         className={`group relative rounded p-1.5 text-[10px] transition-shadow shadow-3xs cursor-pointer ${EVENT_STYLES[event.type] || EVENT_STYLES.OTHER}`}
                         title={`${event.title}${event.description ? ` - ${event.description}` : ''}`}
                       >
                         <div className="flex items-start justify-between gap-1">
                           <span className="font-bold truncate leading-tight">{event.title}</span>
                           <EventModeBadge event={event} />
+                          {canManageCalendar && (
                           <button
                             onClick={(clickEvent) => { clickEvent.stopPropagation(); handleDeleteEvent(event._id); }}
                             className="opacity-0 group-hover:opacity-100 text-rose-600 hover:text-rose-800 font-bold transition-opacity cursor-pointer text-xs leading-none"
@@ -325,6 +331,7 @@ export default function CalendarDashboard() {
                           >
                             &times;
                           </button>
+                          )}
                         </div>
                         <div className="mt-0.5 flex items-center justify-between text-[9px] font-mono opacity-80">
                           <span className="truncate">{formatEventTime(event)}</span>

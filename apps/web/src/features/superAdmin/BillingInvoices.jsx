@@ -62,7 +62,7 @@ export default function BillingInvoices() {
         setPlans(planList);
       }
     } catch (err) {
-      console.error('Failed to load billing records:', err);
+      console.error('Billing records could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -119,7 +119,7 @@ export default function BillingInvoices() {
         return apiClient.post('/super-admin/billing', payload);
       });
 
-      setSuccessNotice('Billing invoice recorded and dispatched successfully!');
+      setSuccessNotice('The invoice was recorded.');
       setShowCreateModal(false);
       setFormData({
         companyId: '',
@@ -134,7 +134,7 @@ export default function BillingInvoices() {
       loadData();
     } catch (err) {
       console.error('Invoice creation error:', err);
-      setFormError(err.response?.data?.message || err.message || 'Failed to record billing invoice.');
+      setFormError(err.response?.data?.message || err.message || 'The invoice could not be recorded. Check the amount and company, then try again.');
     } finally {
       setSubmitting(false);
     }
@@ -154,7 +154,7 @@ export default function BillingInvoices() {
       );
     } catch (err) {
       console.error('Status update failed:', err);
-      alert(err.response?.data?.message || 'Failed to update invoice status.');
+      alert(err.response?.data?.message || 'Invoice status could not be updated. Check the details and try again.');
     }
   };
 

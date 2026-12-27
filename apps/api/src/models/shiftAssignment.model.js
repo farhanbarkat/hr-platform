@@ -48,5 +48,6 @@ const shiftAssignmentSchema = new Schema(
 );
 
 shiftAssignmentSchema.index({ companyId: 1, employeeId: 1, startDate: 1, endDate: 1 });
+shiftAssignmentSchema.index({ companyId: 1, status: 1, endDate: 1 });
 
 export const ShiftAssignment = mongoose.model('ShiftAssignment', shiftAssignmentSchema);

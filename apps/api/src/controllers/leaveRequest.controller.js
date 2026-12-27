@@ -156,7 +156,7 @@ export const getEmployeeForUser = async (user) => {
     }
   }
 
-  throw new ApiError(404, 'No employee record linked with current user session.');
+  throw new ApiError(404, 'Your login is not linked to an employee profile. Ask HR to complete that link.');
 };
 
 // 1. Apply Leave
@@ -164,7 +164,7 @@ export const applyLeave = asyncHandler(async (req, res) => {
   const { leaveTypeId, startDate, endDate, dayType, reason } = req.body;
 
   if (!leaveTypeId || !startDate || !endDate) {
-    throw new ApiError(400, 'leaveTypeId, startDate, and endDate are required.');
+    throw new ApiError(400, 'Choose a leave type, a start date, and an end date.');
   }
 
   const employee = await getEmployeeForUser(req.user);
@@ -184,7 +184,7 @@ export const applyLeave = asyncHandler(async (req, res) => {
 
   return res
     .status(201)
-    .json(new ApiResponse(201, request, 'Leave request submitted successfully.'));
+    .json(new ApiResponse(201, request, 'Leave request submitted. Your manager will review it first.'));
 });
 export const applyLeaveRequest = applyLeave;
 
@@ -299,7 +299,7 @@ export const getPendingApprovals = asyncHandler(async (req, res) => {
 
   // companyId MUST exist — never make tenant scoping optional
   if (!companyId) {
-    throw new ApiError(400, 'companyId missing from authenticated user — check JWT payload / auth middleware');
+    throw new ApiError(400, 'Your account is not linked to a company workspace. Sign in again.');
   }
 
   const { escalateUnavailableManagerLeaves, companyToday, delegatorIdsForDelegate } = await import('../services/approvalDelegation.service.js');
@@ -627,7 +627,7 @@ export const getLeaveApprovalTurnaroundAnalytics = asyncHandler(
 // leave.routes.js has one controller source of truth.
 export const getLeaveTypes = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
-  if (!companyId) throw new ApiError(400, 'companyId missing from authenticated user');
+  if (!companyId) throw new ApiError(400, 'Your account is not linked to a company workspace. Sign in again.');
 
   await seedDefaultLeaveTypes(companyId);
   const leaveTypes = await LeaveType.find({ companyId }).sort({ createdAt: 1 });
@@ -649,7 +649,7 @@ const codeFromName = (name) =>
 
 export const createLeaveType = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
-  if (!companyId) throw new ApiError(400, 'companyId missing from authenticated user');
+  if (!companyId) throw new ApiError(400, 'Your account is not linked to a company workspace. Sign in again.');
   const { name, code, defaultAllotment, isPaid, carryForwardMax, description } = req.body;
 
   if (!name || !String(name).trim()) {
@@ -686,7 +686,7 @@ export const createLeaveType = asyncHandler(async (req, res) => {
 
 export const updateLeaveType = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
-  if (!companyId) throw new ApiError(400, 'companyId missing from authenticated user');
+  if (!companyId) throw new ApiError(400, 'Your account is not linked to a company workspace. Sign in again.');
 
   const leaveType = await LeaveType.findOne({ _id: req.params.id, companyId });
   if (!leaveType) throw new ApiError(404, 'Leave type not found.');
@@ -717,7 +717,7 @@ export const updateLeaveType = asyncHandler(async (req, res) => {
 
 export const initializeYearlyBalances = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
-  if (!companyId) throw new ApiError(400, 'companyId missing from authenticated user');
+  if (!companyId) throw new ApiError(400, 'Your account is not linked to a company workspace. Sign in again.');
   const targetYear = await companyLeaveYear(companyId, req.body.year);
   const stats = await initializeCompanyLeaveBalances(companyId, targetYear);
   return res.status(200).json(new ApiResponse(200, stats, `Leave balances initialized for year ${targetYear} successfully.`));
@@ -725,7 +725,7 @@ export const initializeYearlyBalances = asyncHandler(async (req, res) => {
 
 export const getMyLeaveBalances = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
-  if (!companyId) throw new ApiError(400, 'companyId missing from authenticated user');
+  if (!companyId) throw new ApiError(400, 'Your account is not linked to a company workspace. Sign in again.');
   const currentYear = await companyLeaveYear(companyId, req.query.year);
   const userId = req.user?._id || req.user?.id;
   let employee = await Employee.findOne({ companyId, $or: [{ userId }, { _id: req.user?.employeeId }] });
@@ -740,7 +740,7 @@ export const getMyLeaveBalances = asyncHandler(async (req, res) => {
 
 export const getEmployeeBalancesByAdmin = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
-  if (!companyId) throw new ApiError(400, 'companyId missing from authenticated user');
+  if (!companyId) throw new ApiError(400, 'Your account is not linked to a company workspace. Sign in again.');
   const targetYear = await companyLeaveYear(companyId, req.query.year);
   const employee = await Employee.findOne({ _id: req.params.employeeId, companyId }).select('_id');
   if (!employee) throw new ApiError(404, 'Employee not found.');

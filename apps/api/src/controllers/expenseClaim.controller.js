@@ -9,6 +9,7 @@ import { guardEmployeeCanRequest } from '../services/employmentGate.service.js';
 import { freezeCompanyPastLastWorkingDay } from '../services/exitFreeze.service.js';
 import {
   canApproveForEmployee,
+  canReviewCompanyExpenses,
   isHrOrAdmin,
   resolveActorEmployee,
   visibleEmployeeFilter,
@@ -25,7 +26,7 @@ export const submitExpenseClaim = asyncHandler(async (req, res) => {
   const { category, amount, description, receiptDocumentId } = req.body;
 
   if (!category || !amount || !description) {
-    throw new ApiError(400, 'Category, amount, and description are required.');
+    throw new ApiError(400, 'Choose a category, enter the amount, and describe the expense.');
   }
 
   const parsedAmount = parseFloat(amount);
@@ -40,7 +41,7 @@ export const submitExpenseClaim = asyncHandler(async (req, res) => {
   });
 
   if (!employee) {
-    throw new ApiError(404, 'Employee record not found for logged-in user.');
+    throw new ApiError(404, 'Your employee profile was not found. Ask HR to link your login to an employee record.');
   }
 
   const company = await Company.findById(companyId).select('defaultTimezone timezone').lean();
@@ -115,9 +116,12 @@ export const getExpenseApprovalQueue = asyncHandler(async (req, res) => {
   const { status = 'PENDING' } = req.query;
 
   const query = { companyId };
-  const scope = await visibleEmployeeFilter(req);
-  if (scope) Object.assign(query, scope);
-  if (['PENDING', 'PENDING_MANAGER', 'PENDING_HR'].includes(String(status).toUpperCase()) && !isHrOrAdmin(req.user)) {
+  const companyReviewer = canReviewCompanyExpenses(req.user);
+  if (!companyReviewer) {
+    const scope = await visibleEmployeeFilter(req);
+    if (scope) Object.assign(query, scope);
+  }
+  if (['PENDING', 'PENDING_MANAGER', 'PENDING_HR'].includes(String(status).toUpperCase()) && !companyReviewer) {
     query.status = 'PENDING_MANAGER';
   } else if (['QUEUED_FOR_PAYROLL', 'PAID_INSTANTLY', 'ADJUSTED_IN_PAYROLL'].includes(status.toUpperCase())) {
     query.settlementStatus = status.toUpperCase();
@@ -174,7 +178,7 @@ export const reviewExpenseClaim = asyncHandler(async (req, res) => {
   }
 
   const actor = await resolveActorEmployee(req);
-  const hrReviewer = isHrOrAdmin(req.user);
+  const hrReviewer = canReviewCompanyExpenses(req.user);
   const waitingOnManager = claim.status === 'PENDING_MANAGER';
   if (waitingOnManager) {
     const allowed = await canApproveForEmployee(companyId, actor, claim.employeeId);

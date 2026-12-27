@@ -154,6 +154,11 @@ const employeeSchema = new Schema(
       default: null,
       index: true,
     },
+    // Optional personal weekly offs. Empty means use the assigned shift, then company offs.
+    weeklyOffDaysOverride: {
+      type: [Number],
+      default: undefined,
+    },
     dateOfJoining: {
       type: Date,
       required: true,

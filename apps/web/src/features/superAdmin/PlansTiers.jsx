@@ -48,7 +48,7 @@ export default function PlansTiers() {
       catalog = payload.plans || PLAN_CONFIG;
       setPlanCatalog(catalog);
     } else {
-      setFormError(catalogResult.reason?.response?.data?.message || 'Unable to load canonical plan settings.');
+      setFormError(catalogResult.reason?.response?.data?.message || 'Canonical plan settings could not be loaded. Refresh the page and try again.');
     }
 
     if (companiesResult.status === 'fulfilled') {
@@ -81,14 +81,14 @@ export default function PlansTiers() {
         };
       }));
     } else {
-      setFormError(companiesResult.reason?.response?.data?.message || 'Unable to load tenant assignments.');
+      setFormError(companiesResult.reason?.response?.data?.message || 'Tenant assignments could not be loaded. Refresh the page and try again.');
     }
 
     if (requestsResult.status === 'fulfilled') {
       const payload = getPayload(requestsResult.value);
       setPendingRequests(payload.requests || []);
     } else {
-      setFormError(requestsResult.reason?.response?.data?.message || 'Unable to load pending subscription requests.');
+      setFormError(requestsResult.reason?.response?.data?.message || 'Pending subscription requests could not be loaded. Refresh the page and try again.');
     }
     setLoading(false);
   }, []);
@@ -113,7 +113,7 @@ export default function PlansTiers() {
         : 'Subscription request rejected.');
       await loadData();
     } catch (error) {
-      setFormError(error.response?.data?.message || 'Unable to resolve subscription request.');
+      setFormError(error.response?.data?.message || 'The subscription request could not be updated. Try again.');
     } finally {
       setActionLoading(false);
     }
@@ -178,7 +178,7 @@ export default function PlansTiers() {
       setDrawerForm(null);
       await loadData();
     } catch (error) {
-      setFormError(error.response?.data?.message || 'Unable to save tenant entitlements.');
+      setFormError(error.response?.data?.message || 'Tenant entitlements could not be saved. Check the details and try again.');
     } finally {
       setActionLoading(false);
     }
@@ -218,7 +218,7 @@ export default function PlansTiers() {
       setPlanForm(null);
       await loadData();
     } catch (error) {
-      setFormError(error.response?.data?.message || 'Unable to save plan settings.');
+      setFormError(error.response?.data?.message || 'Plan settings could not be saved. Check the details and try again.');
     } finally {
       setActionLoading(false);
     }

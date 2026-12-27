@@ -15,7 +15,7 @@ const readBrowserLocation = () => new Promise((resolve, reject) => {
     (error) => {
       const message = error.code === error.PERMISSION_DENIED
         ? 'Allow location access to clock in or out.'
-        : 'Unable to read your GPS location. Try again near the office.';
+        : 'Your GPS location could not be read. Move closer to the office and try again.';
       reject(new Error(message));
     },
     { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
@@ -57,7 +57,7 @@ export default function AttendanceClockWidget() {
         err.response?.data?.message ||
         err.response?.data?.error ||
         err.message ||
-        `Failed to ${type}. Please verify staff profile link.`;
+        `Attendance could not be saved. Ask HR to link your login to an employee profile.`;
       setStatus(serverMsg);
     } finally {
       setLoading(false);

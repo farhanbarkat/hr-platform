@@ -33,7 +33,7 @@ export default function RegisterCompanyPage() {
         if (active && Number(payload?.trialDays) > 0) setTrialDays(Number(payload.trialDays));
       } catch (requestError) {
         if (active) {
-          setCatalogError(requestError.response?.data?.message || 'Unable to load current plan pricing.');
+          setCatalogError(requestError.response?.data?.message || 'Current plan pricing could not be loaded. Refresh the page and try again.');
         }
       } finally {
         if (active) setCatalogLoading(false);
@@ -89,7 +89,7 @@ export default function RegisterCompanyPage() {
       tokenStorage.setUser(payload.user);
       window.location.href = '/onboarding';
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to create your workspace.');
+      setError(err.response?.data?.message || 'Your workspace could not be created. Check the details and try again.');
     } finally {
       setSubmitting(false);
     }

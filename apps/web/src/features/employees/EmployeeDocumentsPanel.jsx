@@ -24,7 +24,7 @@ export default function EmployeeDocumentsPanel({ employee, onClose }) {
       const payload = response.data?.data || [];
       setDocuments(Array.isArray(payload) ? payload : []);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load employee documents.');
+      setError(err.response?.data?.message || 'Employee documents could not be loaded. Refresh the page and try again.');
     } finally {
       setLoading(false);
     }
@@ -88,7 +88,7 @@ export default function EmployeeDocumentsPanel({ employee, onClose }) {
       const message = responseData?.message || err.message || '';
       setError(status === 'QUARANTINED' || /quarantined|malware|security scan/i.test(message)
         ? 'Security scan rejected this file. It was quarantined and is not downloadable.'
-        : message || 'Failed to upload document.');
+        : message || 'The document could not be uploaded. Check the file type and size.');
       setUploadStage('Upload rejected.');
       await loadDocuments();
     } finally {

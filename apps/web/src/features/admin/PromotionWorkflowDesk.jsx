@@ -58,7 +58,7 @@ export default function PromotionWorkflowDesk() {
       setSalaryTypes(Array.isArray(salaryTypePayload) ? salaryTypePayload : []);
       if (!selectedEmployeeId && employeeList[0]?._id) setSelectedEmployeeId(employeeList[0]._id);
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to load promotion data.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'Promotion data could not be loaded. Refresh the page and try again.' });
     } finally {
       setLoading(false);
     }
@@ -72,7 +72,7 @@ export default function PromotionWorkflowDesk() {
       setHistory(Array.isArray(payload) ? payload : []);
     } catch (error) {
       setHistory([]);
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to load promotion history.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'Promotion history could not be loaded. Refresh the page and try again.' });
     }
   };
 
@@ -113,7 +113,7 @@ export default function PromotionWorkflowDesk() {
       await loadData();
       await loadHistory(selectedEmployeeId);
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to create promotion proposal.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'Promotion proposal could not be created. Check the details and try again.' });
     } finally { setSaving(false); }
   };
 
@@ -125,7 +125,7 @@ export default function PromotionWorkflowDesk() {
       await loadData();
       await loadHistory(selectedEmployeeId);
     } catch (error) {
-      setFeedback({ ok: false, text: error.response?.data?.message || 'Unable to approve promotion.' });
+      setFeedback({ ok: false, text: error.response?.data?.message || 'The promotion could not be approved. Refresh the page and try again.' });
     } finally { setSaving(false); }
   };
 

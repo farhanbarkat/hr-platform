@@ -164,6 +164,8 @@ export default function AppSidebar() {
       'payroll.read',
       'company.configure',
       'settings.read',
+      'helpdesk.read',
+      'finance.read_expense',
     ]);
   const myHelpdeskPath = isHelpdesk
     ? '/helpdesk/my-tickets'
@@ -210,7 +212,7 @@ export default function AppSidebar() {
     { group: 'Pay', label: 'Expense Claims', path: usesCompanyWorkspace ? '/company-admin/finance' : '/employee/expenses', Icon: Icons.Ledger, moduleKey: 'EXPENSES', isAccessible: checkAnyAccess([PERMISSIONS.FINANCE.VIEW_DASHBOARD, PERMISSIONS.FINANCE.VIEW_OWN, PERMISSIONS.FINANCE.CREATE_EXPENSE]) },
     { group: 'Workplace', label: 'Company Calendar', path: usesCompanyWorkspace ? '/company-admin/calendar' : '/employee/calendar', Icon: Icons.Calendar, moduleKey: 'EVENTS', isAccessible: checkAccess(PERMISSIONS.CALENDAR.READ) },
     { group: 'Workplace', label: 'Task & Workspace', path: usesCompanyWorkspace ? '/company-admin/tasks' : '/employee/tasks', Icon: Icons.Tasks, moduleKey: 'TASKS', isAccessible: checkAnyAccess(['task.read', 'tasks.read']) },
-    { group: 'Workplace', label: 'Direct Chat Desk', path: '/company-admin/communication', Icon: Icons.Chat, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.READ) },
+    { group: 'Workplace', label: 'Direct Chat Desk', path: usesCompanyWorkspace ? '/company-admin/communication' : '/employee/chat', Icon: Icons.Chat, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.VIEW_OWN) || checkAccess(PERMISSIONS.EMPLOYEE.READ) },
     { group: 'Workplace', label: 'Helpdesk Triage', path: '/company-admin/helpdesk', Icon: Icons.Chat, moduleKey: 'HELPDESK', isAccessible: checkAccess('helpdesk.read') },
     { group: 'Workplace', label: 'Monthly Reports', path: '/company-admin/monthly-reports', Icon: Icons.Ledger, moduleKey: 'REPORTS', isAccessible: checkAnyAccess([PERMISSIONS.ATTENDANCE.READ, PERMISSIONS.ATTENDANCE.VIEW_TEAM, PERMISSIONS.ATTENDANCE.VIEW_OWN]) },
     { group: 'Workplace', label: 'Fingerprint Attendance', path: usesCompanyWorkspace ? '/company-admin/attendance-kiosk' : '/employee/attendance-kiosk', Icon: Icons.Attendance, moduleKey: 'ATTENDANCE', isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.CHECK_IN) || checkAccess(PERMISSIONS.ATTENDANCE.MARK_FOR_OTHERS) || checkAccess(PERMISSIONS.ATTENDANCE.UPDATE) },

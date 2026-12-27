@@ -9,12 +9,13 @@ export default function LoanManagementDesk() {
   const { hasPermission, user } = useAuth();
   const isHRorAdmin = hasPermission(PERMISSIONS.FINANCE.READ_EXPENSE)
     || ['COMPANY_ADMIN', 'ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase());
-  const canApproveLoan = hasPermission(PERMISSIONS.FINANCE.APPROVE_LOAN);
+  const canApproveLoan = hasPermission(PERMISSIONS.FINANCE.APPROVE_LOAN) || hasPermission('payroll.run');
   const isManagerReviewer = String(user?.role || '').toUpperCase() === 'MANAGER' && !canApproveLoan;
   const openLoanStatuses = ['PENDING', 'APPLIED', 'PENDING_MANAGER', 'PENDING_HR'];
-  const canReviewLoan = (loan) => canApproveLoan
-    ? openLoanStatuses.includes(loan.status)
-    : isManagerReviewer && loan.status === 'PENDING_MANAGER';
+  const canReviewLoan = (loan) => {
+    if (loan.status === 'PENDING_MANAGER') return isManagerReviewer || String(user?.role || '').toUpperCase() === 'MANAGER';
+    return canApproveLoan && ['PENDING', 'APPLIED', 'PENDING_HR'].includes(loan.status);
+  };
   const canApplyForLoan = hasPermission(PERMISSIONS.FINANCE.CREATE_LOAN);
 
   const [activeTab, setActiveTab] = useState(isHRorAdmin ? 'company-loans' : 'my-loans');
@@ -33,6 +34,7 @@ export default function LoanManagementDesk() {
 
   // Apply Form State
   const [applyForm, setApplyForm] = useState({
+    requestType: 'LOAN',
     principal: '',
     tenureMonths: 12,
     purpose: '',
@@ -52,7 +54,7 @@ export default function LoanManagementDesk() {
       if (!res?.data) throw new Error('Access denied or data unavailable');
       setCompanyLoans(res.data?.data || []);
     } catch (err) {
-      console.warn('Failed to fetch company loans:', err);
+      console.warn('Company loans could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -66,7 +68,7 @@ export default function LoanManagementDesk() {
       if (!res?.data) throw new Error('Access denied or data unavailable');
       setMyLoans(res.data?.data || []);
     } catch (err) {
-      console.warn('Failed to fetch personal loans:', err);
+      console.warn('Personal loans could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -93,18 +95,19 @@ export default function LoanManagementDesk() {
       setFeedback({ text: '', ok: true });
 
       await apiClient.post('/loans/apply', {
+        requestType: applyForm.requestType,
         principal: parseFloat(applyForm.principal),
-        tenureMonths: parseInt(applyForm.tenureMonths, 10),
+        tenureMonths: applyForm.requestType === 'SALARY_ADVANCE' ? 1 : parseInt(applyForm.tenureMonths, 10),
         purpose: applyForm.purpose,
       });
 
-      setFeedback({ text: 'Loan application submitted successfully.', ok: true });
+      setFeedback({ text: applyForm.requestType === 'SALARY_ADVANCE' ? 'Salary advance request submitted. Your manager will review it first.' : 'Loan application submitted. Your manager will review it first.', ok: true });
       setIsApplyModalOpen(false);
-      setApplyForm({ principal: '', tenureMonths: 12, purpose: '' });
+      setApplyForm({ requestType: 'LOAN', principal: '', tenureMonths: 12, purpose: '' });
       fetchMyLoans();
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Failed to submit loan application.',
+        text: err.response?.data?.message || 'Loan application could not be submitted. Check the details and try again.',
         ok: false,
       });
     } finally {
@@ -120,7 +123,7 @@ export default function LoanManagementDesk() {
       setPreApprovalModal(res.data?.data || null);
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Pre-approval check failed.',
+        text: err.response?.data?.message || 'This loan could not be checked. Refresh the page and try again.',
         ok: false,
       });
     } finally {
@@ -138,7 +141,9 @@ export default function LoanManagementDesk() {
       });
 
       setFeedback({
-        text: `Loan has been ${decision.toLowerCase()} successfully.`,
+        text: decision === 'APPROVED'
+          ? 'The loan request was approved. If a manager approved it, HR still needs to review it.'
+          : 'The loan request was rejected. The employee can see this decision.',
         ok: true,
       });
 
@@ -148,7 +153,7 @@ export default function LoanManagementDesk() {
       fetchCompanyLoans();
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || `Failed to process loan ${decision}.`,
+        text: err.response?.data?.message || `This loan could not be updated. Refresh the page and try again.`,
         ok: false,
       });
     } finally {
@@ -167,7 +172,7 @@ export default function LoanManagementDesk() {
       });
     } catch (err) {
       setFeedback({
-        text: err.response?.data?.message || 'Failed to retrieve repayment ledger.',
+        text: err.response?.data?.message || 'Repayment history could not be loaded. Refresh the page and try again.',
         ok: false,
       });
     } finally {
@@ -547,6 +552,19 @@ export default function LoanManagementDesk() {
             </p>
 
             <form onSubmit={handleApplyLoan} className="space-y-4 mt-4 text-xs">
+              <div>
+                <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
+                  Request type
+                </label>
+                <select
+                  value={applyForm.requestType}
+                  onChange={(e) => setApplyForm({ ...applyForm, requestType: e.target.value, tenureMonths: e.target.value === 'SALARY_ADVANCE' ? 1 : 12 })}
+                  className="w-full p-2.5 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF] font-mono"
+                >
+                  <option value="LOAN">Installment loan</option>
+                  <option value="SALARY_ADVANCE">Salary advance</option>
+                </select>
+              </div>
               <div>
                 <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                   Requested Principal (PKR)

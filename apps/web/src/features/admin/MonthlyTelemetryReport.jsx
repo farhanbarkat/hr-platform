@@ -39,27 +39,45 @@ export default function MonthlyTelemetryReport() {
   const [employeeId, setEmployeeId] = useState('');
   const [employeeSearch, setEmployeeSearch] = useState('');
   const [report, setReport] = useState(null);
+  const [overview, setOverview] = useState(null);
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
   const pageSize = 25;
+  const detailCache = useMemo(() => new Map(), [month, year, departmentId]);
 
   const loadReport = async (id = employeeId) => {
     try {
-      setLoading(true);
       setError('');
+      if (id) {
+        const cached = detailCache.get(id);
+        if (cached) {
+          setReport(cached);
+          return;
+        }
+        setDetailLoading(true);
+      } else {
+        setLoading(true);
+      }
       const params = { month, year };
       if (departmentId && !id) params.departmentId = departmentId;
       if (id) params.employeeId = id;
       const response = await apiClient.get('/reports/monthly-telemetry', { params });
       const data = unwrap(response);
       setReport(data);
-      if (data.mode === 'ALL') setEmployees(data.employees || data.summaryList || []);
+      if (data.mode === 'ALL') {
+        setOverview(data);
+        setEmployees(data.employees || data.summaryList || []);
+      } else if (id) {
+        detailCache.set(id, data);
+      }
     } catch (requestError) {
-      setError(requestError.response?.data?.message || 'Unable to load the monthly report.');
+      setError(requestError.response?.data?.message || 'The monthly report could not be loaded. Refresh the page and try again.');
     } finally {
       setLoading(false);
+      setDetailLoading(false);
     }
   };
 
@@ -129,8 +147,9 @@ export default function MonthlyTelemetryReport() {
 
     {error && <div className="border border-[#EE0000] bg-[#F7D4D6] text-[#C50000] px-4 py-3 text-xs">{error}</div>}
     {loading && <div className="bg-white border border-[#E4E7EC] rounded-lg p-8 text-center text-xs text-[#475467]">Loading monthly telemetry...</div>}
+    {detailLoading && <div className="bg-white border border-[#E4E7EC] rounded-lg p-8 text-center text-xs text-[#475467]">Loading employee detail...</div>}
 
-    {!loading && showSpecific && <SpecificView report={report} onBack={() => { setEmployeeId(''); loadReport(''); }} />}
+    {!loading && !detailLoading && showSpecific && <SpecificView report={report} onBack={() => { setEmployeeId(''); if (overview) setReport(overview); else loadReport(''); }} />}
     {!loading && !showSpecific && report && <div className="space-y-5">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard label="Average Attendance" value={`${averageAttendance}%`} />

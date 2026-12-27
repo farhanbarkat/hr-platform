@@ -93,7 +93,7 @@ export default function TenantManagement() {
 
       setTenants(list);
     } catch (err) {
-      console.error('Failed to fetch tenants:', err);
+      console.error('Tenants could not be loaded. Refresh the page and try again.', err);
     } finally {
       setLoading(false);
     }
@@ -111,7 +111,7 @@ export default function TenantManagement() {
         const payload = response.data?.data || response.data;
         if (payload?.plans) setPlanCatalog(payload.plans);
       } catch (error) {
-        setFormError(error.response?.data?.message || 'Unable to load canonical plan settings.');
+        setFormError(error.response?.data?.message || 'Canonical plan settings could not be loaded. Refresh the page and try again.');
       }
     }, 0);
     return () => window.clearTimeout(timeout);
@@ -167,7 +167,7 @@ export default function TenantManagement() {
       setSuccessNotice(
         tempPassword
           ? `Tenant "${formData.legalName}" provisioned. Temporary password: ${tempPassword}${emailSent ? '' : ' (welcome email was not sent)'}`
-          : `Tenant "${formData.legalName}" provisioned successfully!`
+          : `Company "${formData.legalName}" was created.`
       );
       setShowProvisionModal(false);
       setFormData({
@@ -188,7 +188,7 @@ export default function TenantManagement() {
         err.response?.data?.message ||
         err.response?.data?.error ||
         err.message ||
-        'Failed to provision tenant organization. Verify admin email uniqueness.'
+        'The company could not be created. Use a unique admin email and try again.'
       );
     } finally {
       setSubmitting(false);
@@ -210,8 +210,8 @@ export default function TenantManagement() {
         )
       );
     } catch (err) {
-      console.error('Failed to change tenant status:', err);
-      alert('Failed to update tenant status.');
+      console.error('The company status could not be changed. Try again.', err);
+      alert('The company status could not be updated. Try again.');
     }
   };
 
@@ -243,7 +243,7 @@ export default function TenantManagement() {
       setShowEntitlementsModal(false);
       fetchTenants();
     } catch (err) {
-      setFormError(err.response?.data?.message || 'Failed to update entitlements.');
+      setFormError(err.response?.data?.message || 'Entitlements could not be updated. Check the details and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -275,7 +275,7 @@ export default function TenantManagement() {
       setImpersonationReason('');
       window.location.href = '/company-admin/overview';
     } catch (err) {
-      setFormError(err.response?.data?.message || err.message || 'Failed to start impersonation.');
+      setFormError(err.response?.data?.message || err.message || 'This company workspace could not be opened. Try again.');
     } finally {
       setSubmitting(false);
     }

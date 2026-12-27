@@ -14,6 +14,7 @@ import { LetterTemplateService } from '../services/letterTemplate.service.js';
 import { NotificationService } from '../services/notification.service.js';
 import { freezePendingRequestsForExit, freezeOpenRequestsIfPastLastWorkingDay } from '../services/exitFreeze.service.js';
 import { closeShiftDutiesForExit } from '../services/shiftLifecycle.service.js';
+import { releaseTeamAndDelegationDuties } from '../services/exitDuty.service.js';
 import { Company } from '../models/company.model.js';
 import { companyTodayDate } from '../utils/companyCalendar.js';
 import { EmployeeAsset } from '../models/employeeAsset.model.js';
@@ -76,7 +77,7 @@ const EXIT_ADMIN_ROLES = ['COMPANY_ADMIN', 'HR', 'SUPER_ADMIN', 'ADMIN'];
 const canManageExits = (user) => {
   const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
   return EXIT_ADMIN_ROLES.includes(String(user?.role || '').toUpperCase()) ||
-    permissions.includes('*') || permissions.includes('employee.update');
+    permissions.includes('*');
 };
 
 const utcDay = (value) => {
@@ -103,7 +104,7 @@ export const initiateOffboarding = asyncHandler(async (req, res) => {
 
   const ownEmployee = await ownEmployeeFor(req);
   const role = String(req.user.role || '').toUpperCase();
-  const isSelf = role === 'EMPLOYEE' || !employeeId ||
+  const isSelf = !employeeId ||
     (ownEmployee && String(ownEmployee._id) === String(employeeId));
 
   let employee;
@@ -118,7 +119,7 @@ export const initiateOffboarding = asyncHandler(async (req, res) => {
     if (!canManageExits(req.user)) {
       throw new ApiError(403, 'Only Company Admin or HR can start an exit for another employee.');
     }
-    if (!mongoose.Types.ObjectId.isValid(employeeId)) throw new ApiError(400, 'Invalid employee ID.');
+    if (!mongoose.Types.ObjectId.isValid(employeeId)) throw new ApiError(400, 'This employee could not be opened. Refresh the page and try again.');
     employee = await Employee.findOne({ _id: employeeId, companyId }).populate('userId', 'role');
     if (!employee) throw new ApiError(404, 'Employee record not found in this organization.');
     if (employee.userId?.role === 'COMPANY_ADMIN') {
@@ -311,7 +312,7 @@ export const updateChecklistItem = asyncHandler(async (req, res) => {
   const { status, remarks } = req.body;
 
   if (!['completed', 'waived', 'pending'].includes(status)) {
-    throw new ApiError(400, "Invalid status. Must be 'completed', 'waived', or 'pending'.");
+    throw new ApiError(400, 'Choose completed, waived, or pending for this clearance item.');
   }
 
   const item = await ClearanceChecklistItem.findOne({ _id: id, companyId });
@@ -501,6 +502,7 @@ export const completeExit = asyncHandler(async (req, res) => {
     employeeId: employee._id,
     lastWorkingDate,
   });
+  await releaseTeamAndDelegationDuties(companyId, employee._id);
 
   if (employee.userId) {
     await User.findOneAndUpdate({ _id: employee.userId, companyId }, {
@@ -571,6 +573,9 @@ export const getExitedEmployeeLetters = asyncHandler(async (req, res) => {
  */
 export const getCompanyOffboardings = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
+  if (!canManageExits(req.user)) {
+    throw new ApiError(403, 'Only Company Admin or HR can open the company exit list.');
+  }
   const { status, employeeId } = req.query;
 
   const query = { companyId };
@@ -595,6 +600,9 @@ export const getCompanyOffboardings = asyncHandler(async (req, res) => {
  */
 export const getOffboardingChecklist = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
+  if (!canManageExits(req.user)) {
+    throw new ApiError(403, 'Only Company Admin or HR can open an exit checklist.');
+  }
   const { id } = req.params;
 
   const offboarding = await Offboarding.findOne({ _id: id, companyId }).select('employeeId status finalSettlementPayslipId');

@@ -6,9 +6,9 @@ export function AccessDenied({ permission }) {
   return (
     <div className="min-h-[320px] flex items-center justify-center bg-[#F8FAFC] p-6">
       <div className="w-full max-w-lg rounded-lg border border-[#F7D4D6] bg-white p-6 text-center shadow-sm">
-        <h1 className="text-lg font-bold text-[#EE0000]">You do not have permission to view this page.</h1>
+        <h1 className="text-lg font-bold text-[#EE0000]">You cannot open this page with your current access.</h1>
         <p className="mt-2 text-xs text-[#475467]">
-          Contact your administrator if you believe access should be assigned.
+          This screen needs a different duty. Ask HR or the Company Admin to assign it, or go back to your own dashboard.
         </p>
         {permission && (
           <p className="mt-3 font-mono text-[11px] text-[#475467]">Required permission: {permission}</p>

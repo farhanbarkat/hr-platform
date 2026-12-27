@@ -3,6 +3,7 @@ import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { tenantMiddleware } from '../middlewares/tenant.middleware.js';
 import { requirePermission } from '../middlewares/rbac.middleware.js';
 import { PERMISSIONS } from '../config/permissions.js';
+import { requireModule } from '../middlewares/entitlement.middleware.js';
 import {
   getTeams,
   createTeam,
@@ -14,6 +15,7 @@ import {
 const router = Router();
 
 router.use(verifyJWT, tenantMiddleware);
+router.use(requireModule('CORE_HR'));
 
 // 1. List All Teams (HR, Company Admin, or Team Member)
 router.get(

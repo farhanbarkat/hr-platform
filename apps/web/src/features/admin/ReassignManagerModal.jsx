@@ -39,7 +39,7 @@ export default function ReassignManagerModal({ employees, initialOldManagerId = 
           setSelectedIds(list.map((employee) => employee._id));
         }
       } catch (requestError) {
-        if (!cancelled) setError(requestError.response?.data?.message || 'Unable to load direct reports.');
+        if (!cancelled) setError(requestError.response?.data?.message || 'Direct reports could not be loaded. Refresh the page and try again.');
       } finally {
         if (!cancelled) setLoadingReports(false);
       }
@@ -74,9 +74,9 @@ export default function ReassignManagerModal({ employees, initialOldManagerId = 
         newManagerId,
         employeeIds: selectedIds,
       });
-      await onComplete(response.data?.data?.message || 'Direct reports reassigned successfully.');
+      await onComplete(response.data?.data?.message || 'Direct reports now report to the new manager.');
     } catch (requestError) {
-      setError(requestError.response?.data?.message || 'Unable to reassign direct reports.');
+      setError(requestError.response?.data?.message || 'Direct reports could not be reassigned. Choose a new manager and try again.');
     } finally {
       setSubmitting(false);
     }

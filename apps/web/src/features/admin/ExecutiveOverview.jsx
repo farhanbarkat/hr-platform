@@ -70,14 +70,17 @@ export default function ExecutiveOverview() {
           canReadEmployees ? apiClient.get('/employees', { params: { limit: 200 } }) : Promise.resolve(null),
           canReadPendingLeaves ? apiClient.get('/leaves/pending-approvals') : Promise.resolve(null),
           ...(canReadAttendance
-            ? months.map((month) => apiClient.get('/attendance', { params: { month } }))
+            ? [
+              ...months.map((month) => apiClient.get('/attendance', { params: { month } })),
+              apiClient.get('/attendance', { params: { date: today, includeMissing: 1 } }),
+            ]
             : []),
         ]);
 
         if (!isMounted) return;
 
         const rejected = [empRes, leaveRes, ...attResults].some((result) => result.status === 'rejected');
-        if (rejected) setError('Unable to load this screen');
+        if (rejected) setError('This screen could not be loaded. Refresh the page and try again.');
 
         let empCount = 0;
         if (empRes.status === 'fulfilled' && empRes.value?.data) {
@@ -114,7 +117,13 @@ export default function ExecutiveOverview() {
               .filter(Boolean)
           );
           const present = presentIds.size;
-          const notCheckedIn = Math.max(0, empCount - present);
+          const excusedIds = new Set(
+            todayRecords
+              .filter((record) => ['WEEKLY_OFF', 'HOLIDAY', 'ON_LEAVE', 'LEAVE'].includes(String(record.status || '').toUpperCase()))
+              .map(employeeKey)
+              .filter(Boolean)
+          );
+          const notCheckedIn = Math.max(0, empCount - present - [...excusedIds].filter((id) => !presentIds.has(id)).length);
 
           setAttendanceStats({
             present,
@@ -146,7 +155,7 @@ export default function ExecutiveOverview() {
         }
       } catch (err) {
         console.error('Error fetching dashboard live data:', err);
-        if (isMounted) setError('Unable to load this screen');
+        if (isMounted) setError('This screen could not be loaded. Refresh the page and try again.');
       } finally {
         if (isMounted) setLoading(false);
       }

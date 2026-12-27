@@ -100,7 +100,7 @@ export default function SupportDesk() {
         setTickets([]);
       }
     } catch (err) {
-      console.error('Failed to load support tickets from backend:', err);
+      console.error('Support tickets from backend could not be loaded. Refresh the page and try again.', err);
       setTickets([]);
     } finally {
       setLoading(false);
@@ -145,8 +145,8 @@ export default function SupportDesk() {
     try {
       await patchTicketBackend(activeTicket.rawId, { status: newStatus });
     } catch (err) {
-      console.error('Failed to update ticket status on server:', err);
-      alert(err.response?.data?.message || 'Failed to update ticket status.');
+      console.error('Ticket status on server could not be updated. Check the details and try again.', err);
+      alert(err.response?.data?.message || 'Ticket status could not be updated. Check the details and try again.');
     }
   };
 
@@ -193,7 +193,7 @@ export default function SupportDesk() {
       });
       console.log('✅ Admin response successfully persisted to backend database.');
     } catch (err) {
-      console.error('Failed to dispatch response to backend:', err);
+      console.error('Dispatch response to backend could not be completed. Check the details and try again.', err);
       alert(err.response?.data?.message || 'Server failed to save admin response.');
     } finally {
       setSubmitting(false);

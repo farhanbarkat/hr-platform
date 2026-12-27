@@ -13,10 +13,12 @@ import { requireAnyPermission, requirePermission } from '../middlewares/rbac.mid
 import { PERMISSIONS } from '../config/permissions.js';
 import { enforceReadOnlyImpersonation } from '../middlewares/readOnly.middleware.js';
 import { uploadEmployeeDocument } from '../middlewares/upload.middleware.js';
+import { requireModule } from '../middlewares/entitlement.middleware.js';
 
 const router = Router();
 
 router.use(verifyJWT, tenantMiddleware);
+router.use(requireModule('CORE_HR'));
 router.use(enforceReadOnlyImpersonation);
 
 // Preferred browser path: multipart via API (no R2 CORS)

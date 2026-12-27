@@ -25,7 +25,7 @@ export default function SubscriptionBilling() {
         const response = await apiClient.get('/companies/subscription');
         setData(response.data?.data || response.data);
       } catch (error) {
-        setData({ error: error.response?.data?.message || 'Unable to load subscription.' });
+        setData({ error: error.response?.data?.message || 'Subscription could not be loaded. Refresh the page and try again.' });
       }
     }, 0);
     return () => window.clearTimeout(timeout);
@@ -47,7 +47,7 @@ export default function SubscriptionBilling() {
       setData((current) => ({ ...current, pendingRequest }));
       setSelectedAddonModules([]);
     } catch (error) {
-      window.alert(error.response?.data?.message || 'Unable to submit upgrade request.');
+      window.alert(error.response?.data?.message || 'Upgrade request could not be submitted. Check the details and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -254,7 +254,7 @@ export default function SubscriptionBilling() {
               setSupportNotice('Support ticket sent.');
               setSupportForm({ subject: '', description: '', category: 'TECHNICAL', priority: 'MEDIUM' });
             } catch (error) {
-              setSupportError(error.response?.data?.message || 'Unable to send the support ticket.');
+              setSupportError(error.response?.data?.message || 'The support ticket could not be sent. Check the message and try again.');
             }
           }}
         >

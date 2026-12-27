@@ -71,7 +71,7 @@ const HireStepRole = forwardRef(function HireStepRole(
       setNewDeptName('');
       setNewDeptCode('');
     } catch (err) {
-      setLocalError(err.response?.data?.message || 'Failed to create department.');
+      setLocalError(err.response?.data?.message || 'Department could not be created. Check the details and try again.');
     } finally {
       setCreatingDept(false);
     }

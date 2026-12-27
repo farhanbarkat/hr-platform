@@ -33,7 +33,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Parse a YYYY-MM-DD (or Date) as a UTC calendar day. */
 const toUtcDay = (value) => {
   const d = new Date(value);
-  if (Number.isNaN(d.getTime())) throw new ApiError(400, 'Invalid leave date.');
+  if (Number.isNaN(d.getTime())) throw new ApiError(400, 'Enter a valid leave date.');
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 };
 
@@ -323,7 +323,7 @@ export const approveByHr = async ({
       if (!approveAsUnpaid) {
         throw new ApiError(
           400,
-          `Insufficient leave balance (Remaining: ${balance.remaining}, Requested: ${request.totalDays}). To proceed, approver must explicitly set 'approveAsUnpaid: true'.`
+          `This employee has only ${balance.remaining} day(s) left, but the request is for ${request.totalDays} day(s). Approve it as unpaid leave, or reject it.`
         );
       }
       request.isUnpaidOverride = true;

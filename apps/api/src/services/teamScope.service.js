@@ -9,6 +9,21 @@ export const isHrOrAdmin = (user) => {
   return HR_ROLES.includes(role) || permissions.includes('*');
 };
 
+const permissionList = (user) => (Array.isArray(user?.permissions) ? user.permissions : []);
+
+export const canReviewCompanyLoans = (user) => {
+  const permissions = permissionList(user);
+  return isHrOrAdmin(user) || permissions.includes('finance.approve_loan') || permissions.includes('payroll.run');
+};
+
+export const canReviewCompanyExpenses = (user) => {
+  const permissions = permissionList(user);
+  return isHrOrAdmin(user)
+    || permissions.includes('finance.approve_loan')
+    || permissions.includes('payroll.run')
+    || (permissions.includes('finance.view_dashboard') && permissions.includes('finance.approve_expense'));
+};
+
 export async function resolveActorEmployee(req) {
   const companyId = req.companyId || req.user?.companyId;
   return Employee.findOne({
