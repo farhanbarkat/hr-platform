@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initialDueDate = '' }) {
   const [departments, setDepartments] = useState([]);
@@ -150,7 +151,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
               <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                 Target Team / Department *
               </label>
-              <select
+              <SearchableSelect
                 value={formData.teamId}
                 onChange={(e) => setFormData({ ...formData, teamId: e.target.value })}
                 className="w-full p-2 border border-[#E4E7EC] rounded outline-none font-mono focus:border-[#1570EF]"
@@ -162,14 +163,14 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
                       {d.name} {d.code ? `(${d.code})` : ''}
                     </option>
                   ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
               <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                 Assigned Employee *
               </label>
-              <select
+              <SearchableSelect
                 value={formData.assignedTo}
                 onChange={(e) => setFormData({ ...formData, assignedTo: e.target.value })}
                 className="w-full p-2 border border-[#E4E7EC] rounded outline-none font-mono focus:border-[#1570EF]"
@@ -181,7 +182,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
                       {emp.firstName ? `${emp.firstName} ${emp.lastName || ''}` : emp.name || 'Employee'} ({emp.employeeCode || 'EMP'})
                     </option>
                   ))}
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 
@@ -190,7 +191,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
               <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                 Priority Tier
               </label>
-              <select
+              <SearchableSelect
                 value={formData.priority}
                 onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
                 className="w-full p-2 border border-[#E4E7EC] rounded outline-none font-mono focus:border-[#1570EF]"
@@ -199,7 +200,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, initia
                 <option value="MEDIUM">Medium</option>
                 <option value="HIGH">High</option>
                 <option value="URGENT">Urgent (Critical SLA)</option>
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>

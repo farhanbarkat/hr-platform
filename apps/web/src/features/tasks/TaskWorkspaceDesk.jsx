@@ -8,6 +8,7 @@ import TaskCalendarView from './TaskCalendarView.jsx';
 import TaskDetailModal from './TaskDetailModal.jsx';
 import TaskKanbanView from './TaskKanbanView.jsx';
 import TaskListView from './TaskListView.jsx';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const viewOptions = ['list', 'board', 'calendar'];
 const monthStart = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-01`;
@@ -143,8 +144,8 @@ export default function TaskWorkspaceDesk() {
 
     <div className="bg-white border border-[#E4E7EC] rounded-lg p-3 flex flex-col xl:flex-row gap-3">
       <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search task title or description..." className="flex-1 border border-[#E4E7EC] rounded px-3 py-2 text-xs" />
-      <select value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)} className="border border-[#E4E7EC] rounded px-3 py-2 text-xs"><option value="">All Assignees</option>{assignees.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select>
-      <select value={priority} onChange={(event) => setPriority(event.target.value)} className="border border-[#E4E7EC] rounded px-3 py-2 text-xs"><option value="">All Priorities</option>{['LOW', 'MEDIUM', 'HIGH', 'URGENT'].map((value) => <option key={value} value={value}>{value.charAt(0) + value.slice(1).toLowerCase()}</option>)}</select>
+      <SearchableSelect value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)} className="border border-[#E4E7EC] rounded px-3 py-2 text-xs"><option value="">All Assignees</option>{assignees.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</SearchableSelect>
+      <SearchableSelect value={priority} onChange={(event) => setPriority(event.target.value)} className="border border-[#E4E7EC] rounded px-3 py-2 text-xs"><option value="">All Priorities</option>{['LOW', 'MEDIUM', 'HIGH', 'URGENT'].map((value) => <option key={value} value={value}>{value.charAt(0) + value.slice(1).toLowerCase()}</option>)}</SearchableSelect>
       <div className="flex rounded border border-[#E4E7EC] overflow-hidden">{viewOptions.map((option) => <button key={option} onClick={() => setView(option)} className={`px-3 py-2 text-xs font-mono capitalize ${view === option ? 'bg-[#101828] text-white' : 'bg-white text-[#475467]'}`}>{option}</button>)}</div>
     </div>
 

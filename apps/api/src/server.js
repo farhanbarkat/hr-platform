@@ -14,6 +14,7 @@ import { createServer } from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';
 import { initTaxCertificateWorker } from './workers/taxCertificate.worker.js';
 import { setupChatSocket } from './sockets/chat.socket.js';
+import { setRealtimeServer } from './sockets/realtime.js';
 
 import app from '../app.js';
 import connectDB  from './db/db.js';
@@ -36,6 +37,7 @@ const io = new SocketIOServer(httpServer, {
 });
 
 setupChatSocket(io);
+setRealtimeServer(io);
 
 // Start BullMQ Worker
 initTaxCertificateWorker();

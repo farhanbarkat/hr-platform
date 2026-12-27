@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { localTodayIso } from '../../lib/localDate.js';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
 
 const showTime = (value) => {
   if (!value) return '--';
@@ -24,6 +25,8 @@ export default function MyAttendanceRequests() {
   useEffect(() => {
     load().catch((err) => setFeedback(err.response?.data?.message || 'Could not load corrections.'));
   }, []);
+
+  useLiveRefresh(() => load().catch((err) => setFeedback(err.response?.data?.message || 'Could not load corrections.')));
 
   const submit = async (event) => {
     event.preventDefault();

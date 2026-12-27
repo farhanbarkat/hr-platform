@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../lib/apiClient.js';
+import { useLiveRefresh } from '../hooks/useLiveRefresh.js';
 
 const getNotificationRoute = (notification) => {
   const data = notification.data || {};
@@ -17,30 +18,24 @@ export default function NotificationCenter() {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
 
   const loadNotifications = useCallback(async () => {
     try {
-      setLoading(true);
       const response = await apiClient.get('/notifications', { params: { page: 1, limit: 20 } });
       const payload = response.data?.data || response.data || {};
       setNotifications(Array.isArray(payload.notifications) ? payload.notifications : []);
       setUnreadCount(Number(payload.totalUnread) || 0);
     } catch {
       setNotifications([]);
-    } finally {
-      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     const timeout = window.setTimeout(loadNotifications, 0);
-    const interval = window.setInterval(loadNotifications, 30000);
-    return () => {
-      window.clearTimeout(timeout);
-      window.clearInterval(interval);
-    };
+    return () => window.clearTimeout(timeout);
   }, [loadNotifications]);
+
+  useLiveRefresh(loadNotifications, { intervalMs: 20000, events: ['notification:new', 'approvals:changed'] });
 
   const markRead = async (notification) => {
     if (!notification.isRead) {
@@ -103,9 +98,8 @@ export default function NotificationCenter() {
             </button>
           </div>
           <div className="max-h-[min(420px,70vh)] overflow-y-auto divide-y divide-[#F2F4F7]">
-            {loading && <p className="p-5 text-center text-xs font-mono text-[#475467]">Loading notifications...</p>}
-            {!loading && notifications.length === 0 && <p className="p-5 text-center text-xs font-mono text-[#475467]">No notifications yet.</p>}
-            {!loading && notifications.map((notification) => (
+            {notifications.length === 0 && <p className="p-5 text-center text-xs font-mono text-[#475467]">No notifications yet.</p>}
+            {notifications.map((notification) => (
               <button
                 key={notification._id}
                 type="button"

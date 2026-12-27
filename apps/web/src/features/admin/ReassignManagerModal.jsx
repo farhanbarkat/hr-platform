@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const employeeName = (employee) =>
   `${employee.firstName || ''} ${employee.lastName || ''}`.trim() || 'Unnamed employee';
@@ -98,7 +99,7 @@ export default function ReassignManagerModal({ employees, initialOldManagerId = 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="font-mono text-[10px] font-bold uppercase text-[#475467]">
               Source (old manager)
-              <select
+              <SearchableSelect
                 value={oldManagerId}
                 onChange={(event) => {
                   setOldManagerId(event.target.value);
@@ -110,11 +111,11 @@ export default function ReassignManagerModal({ employees, initialOldManagerId = 
               >
                 <option value="">Select current manager...</option>
                 {managers.map((manager) => <option key={manager._id} value={manager._id}>{employeeName(manager)}</option>)}
-              </select>
+              </SearchableSelect>
             </label>
             <label className="font-mono text-[10px] font-bold uppercase text-[#475467]">
               Target (new manager)
-              <select
+              <SearchableSelect
                 value={newManagerId}
                 onChange={(event) => setNewManagerId(event.target.value)}
                 className="mt-1 w-full rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-sans normal-case text-[#101828]"
@@ -123,7 +124,7 @@ export default function ReassignManagerModal({ employees, initialOldManagerId = 
                 {managers.filter((manager) => manager._id !== oldManagerId).map((manager) => (
                   <option key={manager._id} value={manager._id}>{employeeName(manager)}</option>
                 ))}
-              </select>
+              </SearchableSelect>
             </label>
           </div>
 

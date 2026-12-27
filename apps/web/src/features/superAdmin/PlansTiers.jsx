@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 import {
   CUSTOM_PRICE_PER_EMPLOYEE_PKR,
   formatModuleList,
@@ -490,7 +491,7 @@ export default function PlansTiers() {
             <div className="space-y-5 p-5">
               <label className="block text-[10px] font-mono font-bold text-[#475467]">
                 PLAN
-                <select
+                <SearchableSelect
                   value={drawerForm.subscriptionPlan}
                   onChange={(event) => selectPreset(event.target.value)}
                   className="mt-1 w-full rounded border border-[#E4E7EC] p-2 text-xs"
@@ -505,7 +506,7 @@ export default function PlansTiers() {
                     );
                   })}
                   <option value="CUSTOM">Custom Quote (100+ employees)</option>
-                </select>
+                </SearchableSelect>
               </label>
 
               <div className="grid grid-cols-2 gap-3">
@@ -523,13 +524,13 @@ export default function PlansTiers() {
                 </label>
                 <label className="text-[10px] font-mono font-bold text-[#475467]">
                   SUBSCRIPTION STATUS
-                  <select
+                  <SearchableSelect
                     value={drawerForm.subscriptionStatus}
                     onChange={(event) => updateDrawerField('subscriptionStatus', event.target.value)}
                     className="mt-1 w-full rounded border border-[#E4E7EC] p-2 text-xs"
                   >
                     {['TRIAL', 'ACTIVE', 'PAST_DUE', 'SUSPENDED'].map((status) => <option key={status}>{status}</option>)}
-                  </select>
+                  </SearchableSelect>
                 </label>
               </div>
 

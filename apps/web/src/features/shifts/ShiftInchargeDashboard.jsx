@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
 
 export default function ShiftInchargeDashboard() {
   const { user } = useAuth();
@@ -16,6 +18,9 @@ export default function ShiftInchargeDashboard() {
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
+  const [filterIncharge, setFilterIncharge] = useState('ALL');
+  const [inchargeOptions, setInchargeOptions] = useState([]);
+  const canSeeAllIncharges = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'ADMIN', 'HR', 'HR_MANAGER'].includes(String(user?.role || '').toUpperCase());
 
   // Shift Swap States
   const [swaps, setSwaps] = useState([]);
@@ -24,13 +29,18 @@ export default function ShiftInchargeDashboard() {
   const [swapFilter, setSwapFilter] = useState('ALL');
 
   // 1. Fetch Incharge Telemetry Data
-  const fetchInchargeData = async () => {
+  const fetchInchargeData = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError(null);
-      const res = await apiClient.get('/shift-incharge/dashboard');
+      const res = await apiClient.get('/shift-incharge/dashboard', {
+        params: canSeeAllIncharges && filterIncharge !== 'ALL' ? { inchargeId: filterIncharge } : undefined,
+      });
       if (res.data?.data) {
         setData(res.data.data);
+        if (filterIncharge === 'ALL' && Array.isArray(res.data.data.incharges)) {
+          setInchargeOptions(res.data.data.incharges);
+        }
       }
     } catch (err) {
       setError(
@@ -58,12 +68,12 @@ export default function ShiftInchargeDashboard() {
   useEffect(() => {
     fetchInchargeData();
     fetchSwapRequests();
-    const interval = setInterval(() => {
-      fetchInchargeData();
-      fetchSwapRequests();
-    }, 45000);
-    return () => clearInterval(interval);
-  }, [fetchSwapRequests]);
+  }, [fetchSwapRequests, filterIncharge]);
+
+  useLiveRefresh(() => {
+    fetchInchargeData({ silent: true });
+    fetchSwapRequests();
+  }, { intervalMs: 15000 });
 
   // Manager Approval / Rejection Handler
   const handleManagerApproval = async (id, action) => {
@@ -94,6 +104,7 @@ export default function ShiftInchargeDashboard() {
   };
 
   const { shiftSummary, roster = [] } = data || {};
+  const incharges = inchargeOptions;
 
   const filteredRoster = roster.filter((item) => {
     const emp = item.employee;
@@ -267,8 +278,20 @@ export default function ShiftInchargeDashboard() {
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+              {canSeeAllIncharges && (
+                <SearchableSelect
+                  value={filterIncharge}
+                  onChange={(e) => setFilterIncharge(e.target.value)}
+                  className="px-2.5 py-1.5 border border-[#E4E7EC] rounded text-xs font-mono focus:outline-none focus:border-[#1570EF] bg-white min-w-[180px]"
+                >
+                  <option value="ALL">ALL INCHARGES</option>
+                  {incharges.map((incharge) => (
+                    <option key={incharge._id} value={incharge._id}>{incharge.name}</option>
+                  ))}
+                </SearchableSelect>
+              )}
               <span className="text-[10px] font-mono uppercase text-[#475467]">Floor Status:</span>
-              <select
+              <SearchableSelect
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
                 className="px-2.5 py-1.5 border border-[#E4E7EC] rounded text-xs font-mono focus:outline-none focus:border-[#1570EF] bg-white"
@@ -280,7 +303,7 @@ export default function ShiftInchargeDashboard() {
                 <option value="ABSENT">ABSENT</option>
                 <option value="ON_LEAVE">ON LEAVE</option>
                 <option value="WEEKLY_OFF">WEEKLY OFF</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 
@@ -290,6 +313,7 @@ export default function ShiftInchargeDashboard() {
               <thead>
                 <tr className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[10px] font-mono uppercase tracking-wider text-[#475467]">
                   <th className="py-3 px-4">Supervised Personnel</th>
+                  <th className="py-3 px-4">Shift Incharge</th>
                   <th className="py-3 px-4">Assigned Shift</th>
                   <th className="py-3 px-4">Punch-In Timestamp</th>
                   <th className="py-3 px-4">Punch-Out</th>
@@ -300,13 +324,13 @@ export default function ShiftInchargeDashboard() {
               <tbody className="divide-y divide-[#F2F4F7] text-xs">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center font-mono text-xs text-[#475467]">
+                    <td colSpan={7} className="py-8 text-center font-mono text-xs text-[#475467]">
                       Polling floor telemetry records...
                     </td>
                   </tr>
                 ) : filteredRoster.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center select-none">
+                    <td colSpan={7} className="py-12 text-center select-none">
                       <div className="font-mono text-xs text-[#475467]">
                         No active shift assignments found for today.
                       </div>
@@ -345,6 +369,11 @@ export default function ShiftInchargeDashboard() {
                           <div className="text-[10px] font-mono text-[#475467]">
                             {emp?.designation || 'Staff'} • {emp?.employeeCode || 'EMP'}
                           </div>
+                        </td>
+
+                        <td className="py-3.5 px-4">
+                          <div className="font-bold text-[#101828]">{item.incharge?.name || 'Direct admin oversight'}</div>
+                          <div className="text-[10px] font-mono text-[#475467]">{item.incharge?.designation || 'No incharge'}</div>
                         </td>
 
                         <td className="py-3.5 px-4">
@@ -395,7 +424,7 @@ export default function ShiftInchargeDashboard() {
             </span>
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-mono uppercase text-[#475467]">Filter Status:</span>
-              <select
+              <SearchableSelect
                 value={swapFilter}
                 onChange={(e) => setSwapFilter(e.target.value)}
                 className="px-2.5 py-1 border border-[#E4E7EC] rounded text-xs font-mono focus:outline-none focus:border-[#1570EF] bg-white"
@@ -406,7 +435,7 @@ export default function ShiftInchargeDashboard() {
                 <option value="APPROVED">APPROVED</option>
                 <option value="PEER_REJECTED">PEER REJECTED</option>
                 <option value="MANAGER_REJECTED">MANAGER REJECTED</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 

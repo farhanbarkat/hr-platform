@@ -2,6 +2,7 @@ import { Company } from '../models/company.model.js';
 import { Employee } from '../models/employee.model.js';
 import { Notification } from '../models/notification.model.js';
 import { sendEmail } from '../utils/sendEmail.js';
+import { emitApprovalChange, emitToUser } from '../sockets/realtime.js';
 
 export class NotificationService {
   /**
@@ -49,6 +50,8 @@ export class NotificationService {
             channels,
             emailDeliveryStatus: channels.includes('EMAIL') ? 'PENDING' : 'NOT_REQUESTED',
           });
+          emitToUser(recipientId, 'notification:new', savedNotification);
+          emitApprovalChange(resolvedCompanyId, { category, title });
         }
       } catch (err) {
         console.error('[NotificationService] In-App Notification DB save failed:', err.message);

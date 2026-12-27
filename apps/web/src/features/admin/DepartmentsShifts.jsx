@@ -5,6 +5,7 @@ import { PERMISSIONS } from '../../config/permissions.js';
 import { localTodayIso } from '../../lib/localDate.js';
 import ShiftFormModal from './ShiftFormModal.jsx';
 import ShiftRosterPlanner from './ShiftRosterPlanner.jsx';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const EXITED_STATUSES = new Set(['TERMINATED', 'RESIGNED']);
 const isoDate = (value) => {
@@ -45,7 +46,7 @@ async function fetchAllEmployees() {
 export default function DepartmentsShifts() {
   const { user, isSuperAdmin, hasPermission } = useAuth();
 
-  const [activeTab, setActiveTab] = useState('ROSTER'); // ROSTER | PLANNER | SHIFTS | DEPARTMENTS
+  const [activeTab, setActiveTab] = useState('ROSTER'); // ROSTER | INCHARGES | PLANNER | SHIFTS | DEPARTMENTS
   const [departments, setDepartments] = useState([]);
   const [departmentFilter, setDepartmentFilter] = useState('ACTIVE');
   const [assignmentFilter, setAssignmentFilter] = useState('ACTIVE');
@@ -55,6 +56,8 @@ export default function DepartmentsShifts() {
   const [shifts, setShifts] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [inchargeOverview, setInchargeOverview] = useState([]);
+  const [inchargeSearch, setInchargeSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState(null);
 
@@ -102,11 +105,12 @@ export default function DepartmentsShifts() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [deptRes, shiftRes, assignRes, empRes] = await Promise.allSettled([
+      const [deptRes, shiftRes, assignRes, empRes, inchargeRes] = await Promise.allSettled([
         apiClient.get('/departments?includeInactive=true'),
         apiClient.get('/shifts/templates?includeInactive=true'),
         apiClient.get('/shifts/assignments?status=ALL'),
         fetchAllEmployees(),
+        apiClient.get('/shifts/incharge-overview'),
       ]);
 
       if (deptRes.status === 'fulfilled') {
@@ -125,6 +129,10 @@ export default function DepartmentsShifts() {
       }
       if (empRes.status === 'fulfilled') {
         setEmployees(empRes.value || []);
+      }
+      if (inchargeRes.status === 'fulfilled') {
+        const raw = inchargeRes.value.data?.data || inchargeRes.value.data || {};
+        setInchargeOverview(Array.isArray(raw.incharges) ? raw.incharges : []);
       }
     } catch (err) {
       console.error('Failed to load roster data:', err);
@@ -489,6 +497,16 @@ export default function DepartmentsShifts() {
           ACTIVE ROSTER & INCHARGES ({visibleAssignments.length})
         </button>
         <button
+          onClick={() => setActiveTab('INCHARGES')}
+          className={`pb-2.5 px-3 text-xs font-mono font-bold tracking-wider cursor-pointer border-b-2 transition-colors ${
+            activeTab === 'INCHARGES'
+              ? 'border-[#1570EF] text-[#1570EF]'
+              : 'border-transparent text-[#475467] hover:text-[#101828]'
+          }`}
+        >
+          INCHARGE TEAMS ({inchargeOverview.length})
+        </button>
+        <button
           onClick={() => setActiveTab('PLANNER')}
           className={`pb-2.5 px-3 text-xs font-mono font-bold tracking-wider cursor-pointer border-b-2 transition-colors ${
             activeTab === 'PLANNER'
@@ -521,6 +539,74 @@ export default function DepartmentsShifts() {
       </div>
 
       {activeTab === 'PLANNER' && <ShiftRosterPlanner />}
+
+      {activeTab === 'INCHARGES' && (
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 rounded-lg border border-[#E4E7EC] bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-bold text-[#101828]">Incharge, shifts, and assigned employees</h2>
+              <p className="text-[11px] text-[#475467]">Open one incharge to see every shift they supervise and the people on that shift.</p>
+            </div>
+            <input
+              value={inchargeSearch}
+              onChange={(event) => setInchargeSearch(event.target.value)}
+              placeholder="Search incharge, shift, or employee..."
+              className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs sm:max-w-xs"
+            />
+          </div>
+          {loading ? (
+            <div className="rounded-lg border border-[#E4E7EC] bg-white p-8 text-center text-xs font-mono text-[#475467]">Loading incharge teams...</div>
+          ) : inchargeOverview.filter((group) => {
+            const term = inchargeSearch.trim().toLowerCase();
+            if (!term) return true;
+            const haystack = [
+              group.inchargeName,
+              group.designation,
+              ...(group.shifts || []).flatMap((shift) => [shift.name, ...(shift.employees || []).map((employee) => `${employee.name} ${employee.employeeCode}`)]),
+            ].join(' ').toLowerCase();
+            return haystack.includes(term);
+          }).length === 0 ? (
+            <div className="rounded-lg border border-[#E4E7EC] bg-white p-8 text-center text-xs font-mono text-[#475467]">No incharge teams match this search.</div>
+          ) : inchargeOverview.filter((group) => {
+            const term = inchargeSearch.trim().toLowerCase();
+            if (!term) return true;
+            const haystack = [
+              group.inchargeName,
+              group.designation,
+              ...(group.shifts || []).flatMap((shift) => [shift.name, ...(shift.employees || []).map((employee) => `${employee.name} ${employee.employeeCode}`)]),
+            ].join(' ').toLowerCase();
+            return haystack.includes(term);
+          }).map((group) => (
+            <div key={group.inchargeId || 'UNASSIGNED'} className="overflow-hidden rounded-lg border border-[#E4E7EC] bg-white shadow-2xs">
+              <div className="flex flex-col gap-1 border-b border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="text-sm font-bold text-[#101828]">{group.inchargeName}</div>
+                  <div className="text-[10px] font-mono text-[#475467]">{group.designation}</div>
+                </div>
+                <div className="text-[10px] font-mono font-bold text-[#1570EF]">{group.employeeCount} employees · {(group.shifts || []).length} shifts</div>
+              </div>
+              <div className="divide-y divide-[#F2F4F7]">
+                {(group.shifts || []).map((shift) => (
+                  <div key={shift.shiftId || shift.name} className="px-4 py-3">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <div className="font-mono text-xs font-bold text-[#1570EF]">{shift.name}</div>
+                      <div className="font-mono text-[10px] text-[#475467]">{shift.startTime || '--:--'} → {shift.endTime || '--:--'}</div>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {(shift.employees || []).map((employee) => (
+                        <div key={employee.assignmentId} className="rounded border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2">
+                          <div className="text-xs font-bold text-[#101828]">{employee.name}</div>
+                          <div className="text-[10px] font-mono text-[#475467]">{employee.designation} · {employee.employeeCode || 'ID'}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Tab 1: Live Shift Assignments & Incharges */}
       {activeTab === 'ROSTER' && (
@@ -834,7 +920,7 @@ export default function DepartmentsShifts() {
                 <label className="block text-[10px] font-mono uppercase text-[#475467] font-semibold mb-1">
                   Target Employee *
                 </label>
-                <select
+                <SearchableSelect
                   required
                   value={assignForm.employeeId}
                   onChange={(e) => setAssignForm({ ...assignForm, employeeId: e.target.value })}
@@ -846,7 +932,7 @@ export default function DepartmentsShifts() {
                       {emp.firstName} {emp.lastName} ({emp.designation || 'Staff'} - {emp.employeeId || emp.employeeCode})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               {/* Select Shift Template */}
@@ -854,7 +940,7 @@ export default function DepartmentsShifts() {
                 <label className="block text-[10px] font-mono uppercase text-[#475467] font-semibold mb-1">
                   Shift Schedule *
                 </label>
-                <select
+                <SearchableSelect
                   required
                   value={assignForm.shiftTemplateId}
                   onChange={(e) => setAssignForm({ ...assignForm, shiftTemplateId: e.target.value })}
@@ -866,7 +952,7 @@ export default function DepartmentsShifts() {
                       {s.name} ({s.startTime} - {s.endTime})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               {/* Nominate Shift Incharge / Line Supervisor */}
@@ -874,7 +960,7 @@ export default function DepartmentsShifts() {
                 <label className="block text-[10px] font-mono uppercase text-[#475467] font-semibold mb-1">
                   Designated Shift Incharge / Supervisor
                 </label>
-                <select
+                <SearchableSelect
                   value={assignForm.inchargeId}
                   onChange={(e) => setAssignForm({ ...assignForm, inchargeId: e.target.value })}
                   className="w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-sans text-xs"
@@ -885,7 +971,7 @@ export default function DepartmentsShifts() {
                       {emp.firstName} {emp.lastName} — {emp.designation || 'Supervisor'}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
                 <span className="text-[9px] text-[#475467] font-mono block mt-0.5">
                   The incharge will get real-time live monitoring of this employee on their dashboard.
                 </span>
@@ -964,7 +1050,7 @@ export default function DepartmentsShifts() {
             </div>
             <label className="block text-[10px] font-mono uppercase text-[#475467] font-semibold">
               Designated Shift Incharge
-              <select
+              <SearchableSelect
                 value={assignForm.inchargeId}
                 onChange={(e) => setAssignForm({ ...assignForm, inchargeId: e.target.value })}
                 className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs"
@@ -975,7 +1061,7 @@ export default function DepartmentsShifts() {
                     {emp.firstName} {emp.lastName} — {emp.designation || 'Supervisor'}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </label>
             <label className="block text-[10px] font-mono uppercase text-[#475467] font-semibold">
               End Date
@@ -1046,7 +1132,7 @@ export default function DepartmentsShifts() {
                 <label className="block text-[10px] font-mono uppercase text-[#475467] font-semibold mb-1">
                   Head of Department (Optional)
                 </label>
-                <select
+                <SearchableSelect
                   value={deptForm.headOfDepartment}
                   onChange={(e) => setDeptForm({ ...deptForm, headOfDepartment: e.target.value })}
                   className="w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-sans text-xs"
@@ -1057,7 +1143,7 @@ export default function DepartmentsShifts() {
                       {employee.firstName} {employee.lastName} ({employee.designation || 'Employee'})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div>

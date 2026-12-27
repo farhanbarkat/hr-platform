@@ -229,6 +229,10 @@ export async function recordBiometricCheckOut({
   attendance.markedByUserId = operatorUserId || attendance.markedByUserId;
   if (matchScore != null) attendance.biometricMatchScore = matchScore;
   await attendance.save();
+  if (attendance.overtimeStatus === 'PENDING') {
+    const { emitApprovalChange } = await import('../sockets/realtime.js');
+    emitApprovalChange(attendance.companyId, { category: 'ATTENDANCE', title: 'Overtime waiting' });
+  }
 
   if (attendance.earlyLeaveMinutes > 0) {
     await NotificationService.checkAndTriggerEarlyCheckoutAlert({

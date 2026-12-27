@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
 
 const personName = (person) => `${person?.firstName || ''} ${person?.lastName || ''}`.trim() || 'Employee';
 
@@ -52,6 +54,8 @@ export default function DelegatedApprovals() {
       setColleagues(Array.isArray(raw) ? raw : []);
     }).catch(() => setColleagues([]));
   }, []);
+
+  useLiveRefresh(() => load().catch((err) => showError(err, 'Could not load delegated approvals.')));
 
   const decide = async (id, approve) => {
     try {
@@ -117,7 +121,7 @@ export default function DelegatedApprovals() {
       <form onSubmit={saveDelegation} className="grid gap-3 rounded-lg border border-[#E4E7EC] bg-white p-4 sm:grid-cols-2">
         <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">
           Substitute
-          <select
+          <SearchableSelect
             required
             value={form.delegateEmployeeId}
             onChange={(event) => setForm((current) => ({ ...current, delegateEmployeeId: event.target.value }))}
@@ -127,7 +131,7 @@ export default function DelegatedApprovals() {
             {colleagues.filter((employee) => String(employee._id) !== String(user?.employeeId)).map((employee) => (
               <option key={employee._id} value={employee._id}>{personName(employee)}</option>
             ))}
-          </select>
+          </SearchableSelect>
         </label>
         <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">
           Note

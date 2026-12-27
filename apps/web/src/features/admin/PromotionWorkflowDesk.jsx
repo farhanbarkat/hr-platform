@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { localTodayIso } from '../../lib/localDate.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const emptyAllowance = () => ({ name: '', amount: '', isTaxable: true });
 
@@ -154,7 +155,7 @@ export default function PromotionWorkflowDesk() {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[360px_1fr]">
         <section className="rounded-lg border border-[#E4E7EC] bg-white p-5 shadow-2xs">
           <h2 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">Employee</h2>
-          <select
+          <SearchableSelect
             value={selectedEmployeeId}
             onChange={(event) => setSelectedEmployeeId(event.target.value)}
             disabled={loading}
@@ -166,7 +167,7 @@ export default function PromotionWorkflowDesk() {
                 {employee.firstName} {employee.lastName} - {employee.employeeId || employee.email}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
           {selectedEmployee && (
             <div className="mt-4 rounded border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-xs">
               <p className="font-bold">Current job title: {selectedEmployee.designation || 'Staff'}</p>
@@ -207,7 +208,7 @@ export default function PromotionWorkflowDesk() {
               </label>
               <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">
                 New department
-                <select
+                <SearchableSelect
                   value={form.newDepartmentId}
                   onChange={(event) => setForm({ ...form, newDepartmentId: event.target.value })}
                   className="mt-1 w-full rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-sans"
@@ -216,7 +217,7 @@ export default function PromotionWorkflowDesk() {
                   {departments.map((department) => (
                     <option key={department._id} value={department._id}>{department.name}</option>
                   ))}
-                </select>
+                </SearchableSelect>
               </label>
             </div>
 
@@ -307,7 +308,7 @@ export default function PromotionWorkflowDesk() {
             {salaryTypes.length > 0 && (
               <label className="block text-[10px] font-mono font-bold uppercase text-[#475467]">
                 How pay is calculated
-                <select
+                <SearchableSelect
                   value={form.salaryTypeId}
                   onChange={(event) => setForm({ ...form, salaryTypeId: event.target.value })}
                   className="mt-1 w-full rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-sans"
@@ -316,7 +317,7 @@ export default function PromotionWorkflowDesk() {
                   {salaryTypes.map((salaryType) => (
                     <option key={salaryType._id} value={salaryType._id}>{salaryType.name}</option>
                   ))}
-                </select>
+                </SearchableSelect>
               </label>
             )}
 

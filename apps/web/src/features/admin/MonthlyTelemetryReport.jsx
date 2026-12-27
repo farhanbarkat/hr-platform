@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { localTodayIso } from '../../lib/localDate.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const statusStyles = {
@@ -41,6 +42,8 @@ export default function MonthlyTelemetryReport() {
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
 
   const loadReport = async (id = employeeId) => {
     try {
@@ -52,7 +55,7 @@ export default function MonthlyTelemetryReport() {
       const response = await apiClient.get('/reports/monthly-telemetry', { params });
       const data = unwrap(response);
       setReport(data);
-      if (data.mode === 'ALL') setEmployees(data.summaryList || []);
+      if (data.mode === 'ALL') setEmployees(data.employees || data.summaryList || []);
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Unable to load the monthly report.');
     } finally {
@@ -71,7 +74,9 @@ export default function MonthlyTelemetryReport() {
     return Array.from(map, ([id, name]) => ({ id, name }));
   }, [employees]);
   const employeeOptions = employees.filter((item) => `${item.name} ${item.employeeId}`.toLowerCase().includes(employeeSearch.toLowerCase()));
-  const allMetrics = report?.summaryList || [];
+  const allMetrics = (report?.summaryList || []).filter((item) => `${item.name} ${item.employeeId} ${item.department}`.toLowerCase().includes(employeeSearch.toLowerCase()));
+  const totalPages = Math.max(1, Math.ceil(allMetrics.length / pageSize));
+  const pagedMetrics = allMetrics.slice((page - 1) * pageSize, page * pageSize);
   const averageAttendance = allMetrics.length
     ? Math.round(allMetrics.reduce((total, item) => total + ((item.presentDays + item.halfDays * 0.5) / Math.max(item.scheduledWorkingDays, 1)) * 100, 0) / allMetrics.length)
     : 0;
@@ -102,24 +107,24 @@ export default function MonthlyTelemetryReport() {
         <p className="text-xs text-[#475467] mt-1">Attendance starts from each person's joining date. Days before joining, and days that have not happened yet, are left out.</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <select value={month} onChange={(event) => setMonth(Number(event.target.value))} className="border border-[#E4E7EC] bg-white rounded px-3 py-2 text-xs">
+        <SearchableSelect value={month} onChange={(event) => { setMonth(Number(event.target.value)); setPage(1); }} className="border border-[#E4E7EC] bg-white rounded px-3 py-2 text-xs">
           {monthNames.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
-        </select>
-        <input type="number" value={year} min="2000" max="2100" onChange={(event) => setYear(Number(event.target.value))} className="w-24 border border-[#E4E7EC] bg-white rounded px-3 py-2 text-xs" />
+        </SearchableSelect>
+        <input type="number" value={year} min="2000" max="2100" onChange={(event) => { setYear(Number(event.target.value)); setPage(1); }} className="w-24 border border-[#E4E7EC] bg-white rounded px-3 py-2 text-xs" />
         {report?.mode === 'ALL' && <button onClick={exportCsv} className="bg-[#101828] text-white rounded px-3 py-2 text-xs font-bold">Export CSV</button>}
       </div>
     </div>
 
     <div className="flex flex-col md:flex-row gap-3">
-      <select value={showSpecific ? employeeId : ''} onChange={(event) => { const id = event.target.value; setEmployeeId(id); if (id) loadReport(id); }} className="border border-[#E4E7EC] bg-white rounded px-3 py-2 text-xs min-w-[250px]">
+      <SearchableSelect value={showSpecific ? employeeId : ''} onChange={(event) => { const id = event.target.value; setEmployeeId(id); if (id) loadReport(id); }} className="border border-[#E4E7EC] bg-white rounded px-3 py-2 text-xs min-w-[250px]">
         <option value="">All Employees (Company Overview)</option>
         {employeeOptions.map((item) => <option key={item._id} value={item._id}>{item.name} ({item.employeeId})</option>)}
-      </select>
-      {!showSpecific && <select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} className="border border-[#E4E7EC] bg-white rounded px-3 py-2 text-xs">
+      </SearchableSelect>
+      {!showSpecific && <SearchableSelect value={departmentId} onChange={(event) => { setDepartmentId(event.target.value); setPage(1); }} className="border border-[#E4E7EC] bg-white rounded px-3 py-2 text-xs">
         <option value="">All Departments</option>
         {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
-      </select>}
-      {showSpecific && <input value={employeeSearch} onChange={(event) => setEmployeeSearch(event.target.value)} placeholder="Search employees..." className="border border-[#E4E7EC] bg-white rounded px-3 py-2 text-xs" />}
+      </SearchableSelect>}
+      <input value={employeeSearch} onChange={(event) => { setEmployeeSearch(event.target.value); setPage(1); }} placeholder="Search employees..." className="border border-[#E4E7EC] bg-white rounded px-3 py-2 text-xs" />
     </div>
 
     {error && <div className="border border-[#EE0000] bg-[#F7D4D6] text-[#C50000] px-4 py-3 text-xs">{error}</div>}
@@ -136,10 +141,17 @@ export default function MonthlyTelemetryReport() {
       <div className="bg-white border border-[#E4E7EC] rounded-lg overflow-x-auto">
         <table className="w-full text-xs">
           <thead className="bg-[#F8FAFC] text-[9px] uppercase tracking-wider text-[#475467] font-mono"><tr>{['Employee', 'Department', 'Working Days', 'Present', 'Absent', 'Late (Count / Mins)', 'Leaves', 'Worked Hrs', 'Tasks Done'].map((head) => <th key={head} className="text-left px-4 py-3 whitespace-nowrap">{head}</th>)}</tr></thead>
-          <tbody>{allMetrics.map((item) => <tr key={item._id} onClick={() => { setEmployeeId(item._id); loadReport(item._id); }} className="border-t border-[#F2F4F7] hover:bg-[#F8FAFC] cursor-pointer">
+          <tbody>{pagedMetrics.map((item) => <tr key={item._id} onClick={() => { setEmployeeId(item._id); loadReport(item._id); }} className="border-t border-[#F2F4F7] hover:bg-[#F8FAFC] cursor-pointer">
             <td className="px-4 py-3 font-semibold whitespace-nowrap">{item.name}<div className="text-[10px] text-[#475467] font-normal">{item.employeeId}</div></td><td className="px-4 py-3">{item.department}</td><td className="px-4 py-3">{item.scheduledWorkingDays}</td><td className="px-4 py-3 text-[#1570EF]">{item.presentDays}</td><td className="px-4 py-3">{item.absentDays}</td><td className="px-4 py-3">{item.lateCount} / {item.totalLateMinutes}m</td><td className="px-4 py-3">{item.approvedLeaveDays}</td><td className="px-4 py-3">{hours(item.totalWorkedHours)}</td><td className="px-4 py-3">{item.tasksCompleted} / {item.tasksAssigned}</td>
           </tr>)}</tbody>
         </table>
+      </div>
+      <div className="flex items-center justify-between text-xs text-[#475467]">
+        <span>{allMetrics.length} employees · page {page} of {totalPages}</span>
+        <div className="flex gap-2">
+          <button type="button" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className="rounded border border-[#E4E7EC] px-3 py-1 disabled:opacity-40">Previous</button>
+          <button type="button" disabled={page >= totalPages} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} className="rounded border border-[#E4E7EC] px-3 py-1 disabled:opacity-40">Next</button>
+        </div>
       </div>
     </div>}
   </div>;

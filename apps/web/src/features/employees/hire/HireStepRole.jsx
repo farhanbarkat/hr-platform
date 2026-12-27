@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { apiClient } from '../../../lib/apiClient.js';
+import SearchableSelect from '../../../components/SearchableSelect.jsx';
 
 const HireStepRole = forwardRef(function HireStepRole(
   {
@@ -86,7 +87,7 @@ const HireStepRole = forwardRef(function HireStepRole(
 
       <label className="block">
         <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Department *</span>
-        <select
+        <SearchableSelect
           disabled={disabled}
           value={value.departmentId}
           onChange={(e) => {
@@ -105,7 +106,7 @@ const HireStepRole = forwardRef(function HireStepRole(
             </option>
           ))}
           <option value="__new__">+ New department</option>
-        </select>
+        </SearchableSelect>
       </label>
 
       {showNewDept ? (
@@ -161,7 +162,7 @@ const HireStepRole = forwardRef(function HireStepRole(
 
       <label className="block">
         <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Reporting manager</span>
-        <select
+        <SearchableSelect
           disabled={disabled}
           value={value.managerId || ''}
           onChange={(e) => setField('managerId', e.target.value)}
@@ -174,12 +175,12 @@ const HireStepRole = forwardRef(function HireStepRole(
               {m.designation ? ` — ${m.designation}` : ''}
             </option>
           ))}
-        </select>
+        </SearchableSelect>
       </label>
 
       <label className="block">
         <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">System role *</span>
-        <select
+        <SearchableSelect
           disabled={disabled}
           value={value.role}
           onChange={(e) => setField('role', e.target.value)}
@@ -189,7 +190,7 @@ const HireStepRole = forwardRef(function HireStepRole(
           <option value="MANAGER">LINE MANAGER</option>
           <option value="HR">HR SPECIALIST</option>
           <option value="HELPDESK">HELP DESK SUPPORT</option>
-        </select>
+        </SearchableSelect>
         <p className="mt-1 text-[10px] text-[#475467]">
           Help Desk can manage tickets; HR/payroll data stays restricted.
         </p>
@@ -197,7 +198,7 @@ const HireStepRole = forwardRef(function HireStepRole(
 
       <label className="block">
         <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Custom role (optional)</span>
-        <select
+        <SearchableSelect
           disabled={disabled}
           value={value.customRoleId || ''}
           onChange={(e) => setField('customRoleId', e.target.value)}
@@ -207,7 +208,7 @@ const HireStepRole = forwardRef(function HireStepRole(
           {customRoles.map((role) => (
             <option key={role._id} value={role._id}>{role.name}</option>
           ))}
-        </select>
+        </SearchableSelect>
         <p className="mt-1 text-[10px] text-[#475467]">
           A custom role adds extra duties on top of the system role. It does not replace Employee, Manager, or HR access.
         </p>

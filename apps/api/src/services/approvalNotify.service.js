@@ -3,6 +3,7 @@ import { User } from '../models/user.model.js';
 import { NotificationService } from './notification.service.js';
 import { companyToday, findActiveDelegation } from './approvalDelegation.service.js';
 import { managerIdOf } from './teamScope.service.js';
+import { emitApprovalChange } from '../sockets/realtime.js';
 
 async function userIdForEmployee(employee) {
   if (!employee) return null;
@@ -25,6 +26,7 @@ async function notifyUser({ companyId, userId, email, name, title, message, cate
 }
 
 export async function notifyEmployee(companyId, employeeId, title, message, category = 'SYSTEM') {
+  emitApprovalChange(companyId, { category, title });
   const employee = await Employee.findOne({ _id: employeeId, companyId }).select('userId email firstName companyId').lean();
   if (!employee) return;
   await notifyUser({
@@ -39,6 +41,7 @@ export async function notifyEmployee(companyId, employeeId, title, message, cate
 }
 
 export async function notifyManagerAndDelegate(companyId, employee, title, message, category = 'SYSTEM') {
+  emitApprovalChange(companyId, { category, title });
   const managerId = managerIdOf(employee);
   const recipients = [];
   if (managerId) {
@@ -71,6 +74,7 @@ export async function notifyManagerAndDelegate(companyId, employee, title, messa
 }
 
 export async function notifyHr(companyId, title, message, category = 'SYSTEM') {
+  emitApprovalChange(companyId, { category, title });
   let users = await User.find({ companyId, role: 'HR', status: 'active' }).select('_id email firstName').lean();
   if (!users.length) {
     users = await User.find({ companyId, role: 'COMPANY_ADMIN', status: 'active' }).select('_id email firstName').lean();

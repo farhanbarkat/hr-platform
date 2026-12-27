@@ -33,6 +33,7 @@ const companyLeaveYear = async (companyId, requestedYear) => {
 };
 import { ensureEmployeeForUser } from '../services/teamMember.service.js';
 import { sendEmail } from '../utils/sendEmail.js';
+import { emitApprovalChange } from '../sockets/realtime.js';
 import { leaveDecisionEmail, leaveSubmittedEmail } from '../utils/emailTemplates.js';
 
 const employeeDisplayName = (emp) =>
@@ -179,6 +180,7 @@ export const applyLeave = asyncHandler(async (req, res) => {
   });
 
   await notifyLeaveApprovers(request);
+  emitApprovalChange(req.user.companyId, { category: 'LEAVE', title: 'Leave request submitted' });
 
   return res
     .status(201)
@@ -201,6 +203,7 @@ export const managerApprove = asyncHandler(async (req, res) => {
   });
 
   await notifyLeaveApprovers(request);
+  emitApprovalChange(req.user.companyId, { category: 'LEAVE', title: 'Leave request updated' });
 
   return res
     .status(200)
@@ -230,6 +233,7 @@ export const hrApprove = asyncHandler(async (req, res) => {
     const { escalateUnavailableManagerLeaves } = await import('../services/approvalDelegation.service.js');
     await escalateUnavailableManagerLeaves(req.user.companyId);
   }
+  emitApprovalChange(req.user.companyId, { category: 'LEAVE', title: 'Leave request updated' });
 
   return res
     .status(200)
@@ -254,6 +258,7 @@ export const rejectLeave = asyncHandler(async (req, res) => {
   });
 
   await notifyLeaveDecision(request, reason);
+  emitApprovalChange(req.user.companyId, { category: 'LEAVE', title: 'Leave request updated' });
 
   return res
     .status(200)

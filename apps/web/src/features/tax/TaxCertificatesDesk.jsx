@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 export default function TaxCertificatesDesk() {
   const { user } = useAuth();
@@ -108,7 +109,7 @@ export default function TaxCertificatesDesk() {
         </p>
 
         <form onSubmit={handleRequestCertificate} className="flex flex-wrap items-center gap-3 mt-4 text-xs font-mono">
-          <select
+          <SearchableSelect
             value={selectedEmployee}
             onChange={(e) => setSelectedEmployee(e.target.value)}
             className="p-2 border border-[#E4E7EC] rounded outline-none bg-white text-[#101828] min-w-[200px]"
@@ -119,9 +120,9 @@ export default function TaxCertificatesDesk() {
                 {emp.firstName} {emp.lastName || ''} ({emp.employeeCode || 'EMP'})
               </option>
             ))}
-          </select>
+          </SearchableSelect>
 
-          <select
+          <SearchableSelect
             value={selectedTaxYear}
             onChange={(e) => setSelectedTaxYear(e.target.value)}
             className="p-2 border border-[#E4E7EC] rounded outline-none bg-white text-[#101828]"
@@ -129,7 +130,7 @@ export default function TaxCertificatesDesk() {
             <option value="2025-2026">Tax Year 2025-2026</option>
             <option value="2026-2027">Tax Year 2026-2027</option>
             <option value="2027-2028">Tax Year 2027-2028</option>
-          </select>
+          </SearchableSelect>
 
           <button
             type="submit"

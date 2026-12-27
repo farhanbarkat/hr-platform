@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { MODULE_CATALOG, PRODUCT_FEATURES } from '../../constants/modules.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const ALL_PAID_PLANS = { starter: true, pro: true, enterprise: true };
 const LEGACY_MATRIX_IDS = new Set([
@@ -384,7 +385,7 @@ export default function SystemSettings() {
                   <label className="text-[10px] font-mono uppercase text-[#475467] font-bold block mb-1">
                     DEFAULT TIER
                   </label>
-                  <select
+                  <SearchableSelect
                     value={systemStates.defaultTier}
                     onChange={(e) => {
                       setSystemStates({ ...systemStates, defaultTier: e.target.value });
@@ -395,7 +396,7 @@ export default function SystemSettings() {
                     <option value="Starter Tier">Starter Tier</option>
                     <option value="Business Pro">Business Pro</option>
                     <option value="Enterprise Tier">Enterprise Tier</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
               </div>
             </div>
@@ -778,7 +779,7 @@ export default function SystemSettings() {
                     1 USD = 278.4 PKR
                   </span>
                 </div>
-                <select
+                <SearchableSelect
                   value={regionalPresets.currency}
                   onChange={(e) => {
                     setRegionalPresets({ ...regionalPresets, currency: e.target.value });
@@ -790,7 +791,7 @@ export default function SystemSettings() {
                   <option value="USD">USD - United States Dollar ($)</option>
                   <option value="EUR">EUR - Euro (€)</option>
                   <option value="AED">AED - UAE Dirham (د.إ)</option>
-                </select>
+                </SearchableSelect>
                 <p className="text-[10px] text-[#475467] leading-tight">
                   Central bank interbank rate synchronization runs every 6 hours.
                 </p>
@@ -804,7 +805,7 @@ export default function SystemSettings() {
                   </label>
                   <span className="text-[9.5px] font-mono text-[#475467]">UTC Offset: +05:00</span>
                 </div>
-                <select
+                <SearchableSelect
                   value={regionalPresets.timezone}
                   onChange={(e) => {
                     setRegionalPresets({ ...regionalPresets, timezone: e.target.value });
@@ -816,7 +817,7 @@ export default function SystemSettings() {
                   <option value="America/New_York (UTC-05:00 - EST)">America/New_York (UTC-05:00 - EST)</option>
                   <option value="Europe/London (UTC+00:00 - GMT)">Europe/London (UTC+00:00 - GMT)</option>
                   <option value="Asia/Dubai (UTC+04:00 - GST)">Asia/Dubai (UTC+04:00 - GST)</option>
-                </select>
+                </SearchableSelect>
                 <p className="text-[10px] text-[#475467] leading-tight">
                   Applied to master audit stamps, daily attendance rollouts, and cutoff triggers.
                 </p>

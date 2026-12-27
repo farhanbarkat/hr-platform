@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { PERMISSIONS } from '../../config/permissions.js';
 import { PayslipViewerModal, PayslipAdjustmentModal } from '../payroll/index.js';
 import { localTodayIso } from '../../lib/localDate.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 export default function PayrollCompensation() {
   const { user, isSuperAdmin, hasPermission } = useAuth();
@@ -438,7 +439,7 @@ export default function PayrollCompensation() {
 
         {/* Date Filters & Trigger */}
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <select
+          <SearchableSelect
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(Number(e.target.value))}
             className="px-3 py-1.5 bg-white border border-[#E4E7EC] rounded text-xs font-mono font-bold text-[#101828] focus:outline-none focus:border-[#1570EF] shadow-2xs cursor-pointer"
@@ -448,9 +449,9 @@ export default function PayrollCompensation() {
                 {m}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
 
-          <select
+          <SearchableSelect
             value={selectedYear}
             onChange={(e) => setSelectedYear(Number(e.target.value))}
             className="px-3 py-1.5 bg-white border border-[#E4E7EC] rounded text-xs font-mono font-bold text-[#101828] focus:outline-none focus:border-[#1570EF] shadow-2xs cursor-pointer"
@@ -460,7 +461,7 @@ export default function PayrollCompensation() {
                 {y}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
 
           {canManagePayroll && (
             <>

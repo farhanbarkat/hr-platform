@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { PERMISSIONS } from '../../config/permissions.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
 
 export default function LoanManagementDesk() {
   const { hasPermission, user } = useAuth();
@@ -77,6 +79,11 @@ export default function LoanManagementDesk() {
       fetchMyLoans();
     }
   }, [activeTab, isHRorAdmin, fetchCompanyLoans, fetchMyLoans]);
+
+  useLiveRefresh(() => {
+    if (activeTab === 'company-loans' && isHRorAdmin) return fetchCompanyLoans();
+    return fetchMyLoans();
+  });
 
   // Handle Apply Loan (ESS)
   const handleApplyLoan = async (e) => {
@@ -560,7 +567,7 @@ export default function LoanManagementDesk() {
                 <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                   Tenure (Months)
                 </label>
-                <select
+                <SearchableSelect
                   value={applyForm.tenureMonths}
                   onChange={(e) => setApplyForm({ ...applyForm, tenureMonths: e.target.value })}
                   className="w-full p-2.5 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF] font-mono"
@@ -569,7 +576,7 @@ export default function LoanManagementDesk() {
                   <option value={6}>6 Months</option>
                   <option value={12}>12 Months (1 Year)</option>
                   <option value={24}>24 Months (2 Years)</option>
-                </select>
+                </SearchableSelect>
               </div>
 
               {/* Live EMI calculation preview */}

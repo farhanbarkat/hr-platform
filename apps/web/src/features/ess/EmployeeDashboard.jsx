@@ -13,6 +13,8 @@ import PromotionOffersPanel from './PromotionOffersPanel.jsx';
 import AnnouncementFeed from '../../components/AnnouncementFeed.jsx';
 import PayslipDownloadButton from '../payroll/PayslipDownloadButton.jsx';
 import EventLinkControls, { EventModeBadge } from '../calendar/EventLinkControls.jsx';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
 
 const rosterDateKey = (date) => {
   const pad = (value) => String(value).padStart(2, '0');
@@ -157,6 +159,11 @@ export default function EmployeeDashboard() {
     }, 0);
     return () => clearTimeout(timeout);
   }, [fetchDashboard, fetchMyLoans, fetchUpcomingEvents]);
+
+  useLiveRefresh(() => {
+    fetchDashboard();
+    fetchMyLoans();
+  });
 
   // Once dashboard telemetry is loaded and we have employee profile ID, fetch their salary
   useEffect(() => {
@@ -885,7 +892,7 @@ export default function EmployeeDashboard() {
                     className="w-full p-2.5 border border-[#E4E7EC] rounded bg-[#F8FAFC] text-[#475467] font-mono"
                   />
                 ) : (
-                  <select
+                  <SearchableSelect
                     value={loanForm.tenureMonths}
                     onChange={(e) => setLoanForm({ ...loanForm, tenureMonths: e.target.value })}
                     className="w-full p-2.5 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF] font-mono"
@@ -893,7 +900,7 @@ export default function EmployeeDashboard() {
                     {[1, 3, 6, 12, 24, 36].map((months) => (
                       <option key={months} value={months}>{months} Months</option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 )}
               </div>
 
