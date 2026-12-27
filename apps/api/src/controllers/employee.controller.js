@@ -25,6 +25,7 @@ import { freezePendingRequestsForExit } from '../services/exitFreeze.service.js'
 import { releaseTeamAndDelegationDuties } from '../services/exitDuty.service.js';
 import { isHrOrAdmin, resolveActorEmployee, coveredEmployeeIds } from '../services/teamScope.service.js';
 import { isExitedEmployment } from '../utils/shiftDates.js';
+import { normalizeWorkEmail } from '../utils/workEmail.js';
 import {
   applyProfileToEmployee,
   profileFormValues,
@@ -764,23 +765,19 @@ export const updateEmployee = asyncHandler(async (req, res) => {
   }
 
   const updates = {};
+  let emailChanged = false;
+  let inviteWasPending = false;
   if (Object.prototype.hasOwnProperty.call(req.body, 'email')) {
-    const normalizedEmail = String(req.body.email || '').trim().toLowerCase();
-    if (!normalizedEmail) {
-      throw new ApiError(400, 'Email is required.', [{ field: 'email', message: 'Email is required.' }]);
-    }
+    const normalizedEmail = normalizeWorkEmail(req.body.email);
     const account = employee.userId
       ? await User.findOne({ _id: employee.userId, companyId }).select('status email')
       : null;
     const currentEmail = String(account?.email || employee.email || '').toLowerCase();
-    // The profile form always posts the current email. Reject only a real change
-    // after the invite is accepted, otherwise every other profile edit fails too.
-    if (normalizedEmail !== currentEmail && (!account || account.status !== 'invited')) {
-      throw new ApiError(400, 'Email can only be changed while the invite is still pending.');
-    }
-    if (account && normalizedEmail !== String(account.email || '').toLowerCase()) {
+    // The profile form always posts the current email. A real change is allowed
+    // so HR can correct an invite that went to the wrong address.
+    if (normalizedEmail !== currentEmail) {
       const [emailTakenUser, emailTakenEmployee] = await Promise.all([
-        User.exists({ email: normalizedEmail }),
+        User.exists({ email: normalizedEmail, ...(account ? { _id: { $ne: account._id } } : {}) }),
         Employee.exists({ companyId, email: normalizedEmail, _id: { $ne: employee._id } }),
       ]);
       if (emailTakenUser || emailTakenEmployee) {
@@ -788,9 +785,13 @@ export const updateEmployee = asyncHandler(async (req, res) => {
           { field: 'email', message: 'Another account already uses this email.' },
         ]);
       }
-      account.email = normalizedEmail;
-      await account.save();
+      if (account) {
+        account.email = normalizedEmail;
+        await account.save();
+        inviteWasPending = account.status === 'invited';
+      }
       updates.email = normalizedEmail;
+      emailChanged = true;
     }
   }
   for (const field of EMPLOYEE_UPDATABLE_FIELDS) {
@@ -1015,8 +1016,33 @@ export const updateEmployee = asyncHandler(async (req, res) => {
     }
   }
 
+  let inviteResult = null;
+  if (emailChanged && inviteWasPending && employee.userId) {
+    const invitedUser = await User.findOne({ _id: employee.userId, companyId });
+    if (invitedUser) {
+      inviteResult = await issueInvite(invitedUser, { invitedBy: req.user._id || req.user.id });
+    }
+  }
+  if (emailChanged && employee.userId) {
+    rbacService.invalidateUserCache(companyId, employee.userId);
+  }
+
+  const profileMessage = emailChanged && inviteResult
+    ? (inviteResult.emailSent
+      ? 'Email updated and a new invite was sent to the corrected address.'
+      : 'Email updated, but the new invite could not be sent. Use Resend invite or copy the invite link.')
+    : emailChanged
+      ? 'Email updated. The employee signs in with the corrected address.'
+      : 'Employee profile updated successfully.';
+
   return res.status(200).json(
-    new ApiResponse(200, updatedEmployee, 'Employee profile updated successfully.')
+    new ApiResponse(200, {
+      ...(updatedEmployee.toObject?.() || updatedEmployee),
+      emailChanged,
+      inviteResent: Boolean(inviteResult),
+      emailSent: inviteResult ? inviteResult.emailSent : undefined,
+      inviteLink: inviteResult?.link,
+    }, profileMessage)
   );
 });
 
@@ -1202,13 +1228,23 @@ export const patchEmployment = asyncHandler(async (req, res) => {
       currentRole: result.currentRole,
       audits: result.audits,
       canEditPay: canEditEmployeePay(req.user?.role),
+      emailChanged: result.emailChanged,
+      inviteResent: result.inviteResent,
+      emailSent: result.emailSent,
+      inviteLink: result.inviteLink,
       notes: {
         salaryProration:
           'Mid-month salary changes are paid day-by-day: days before effectiveFrom use the previous structure; days on/after use the new one. Locked payslips are never rewritten.',
         shiftHistory:
           'Shift changes create a dated assignment. Past attendance stays on the previous shift.',
       },
-    }, 'Employee employment details updated.')
+    }, result.emailChanged && result.inviteResent
+      ? (result.emailSent
+        ? 'Email updated and a new invite was sent to the corrected address.'
+        : 'Email updated, but the new invite could not be sent. Use Resend invite or copy the invite link.')
+      : result.emailChanged
+        ? 'Email updated. The employee signs in with the corrected address.'
+        : 'Employee employment details updated.')
   );
 });
 

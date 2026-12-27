@@ -9,6 +9,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { companyTimeZone, companyTodayIso, isoToUtcDate, parseCompanyLocalDateTime } from '../utils/companyCalendar.js';
 import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { ACTIVE_EMPLOYMENT_STATUSES, parseIsoDate } from '../utils/shiftDates.js';
+import { hasLeftWorkforce } from '../utils/workforceVisibility.js';
 import { completeExpiredAssignments, repairExitedShiftDuties } from '../services/shiftLifecycle.service.js';
 
 /**
@@ -62,13 +63,18 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
 
   const assignments = await ShiftAssignment.find(assignmentQuery)
     .populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride isNightShift')
-    .populate('employeeId', 'firstName lastName email designation departmentId employeeCode avatar employmentStatus')
+    .populate({
+      path: 'employeeId',
+      select: 'firstName lastName email designation departmentId employeeCode avatar employmentStatus userId',
+      populate: { path: 'userId', select: 'status' },
+    })
     .populate('inchargeId', 'firstName lastName employeeId designation employmentStatus')
     .lean();
 
   const activeAssignments = assignments.filter((assignment) => (
     assignment.employeeId
     && ACTIVE_EMPLOYMENT_STATUSES.includes(String(assignment.employeeId.employmentStatus || '').toUpperCase())
+    && !hasLeftWorkforce(assignment.employeeId)
   ));
 
   if (!activeAssignments.length) {

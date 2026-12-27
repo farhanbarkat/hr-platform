@@ -32,6 +32,7 @@ import { hasS3Credentials } from '../utils/s3.js';
 import { guardEmployeeCanPunch } from '../services/employmentGate.service.js';
 import { assertNotOnFullDayLeave } from '../services/leaveAttendance.service.js';
 import { isHrOrAdmin, resolveActorEmployee, coveredEmployeeIds } from '../services/teamScope.service.js';
+import { includeOnDailyAttendance } from '../utils/workforceVisibility.js';
 
 const punchCoordinate = (primary, alias) => {
   if (primary !== undefined && primary !== null && primary !== '') return primary;
@@ -632,18 +633,24 @@ export const getAttendanceRecords = asyncHandler(async (req, res) => {
   if (month) filter.date = { $regex: `^${month}` };
 
   const ledgerCompany = await Company.findById(Array.isArray(companyId) ? companyId : companyId).select('timezone defaultTimezone').lean();
-  await flagPastOpenPunches(filter.companyId, companyTodayIso(ledgerCompany));
+  const attendanceToday = companyTodayIso(ledgerCompany);
+  await flagPastOpenPunches(filter.companyId, attendanceToday);
 
   // strictPopulate: false crash hone se rokta hai
   const records = await AttendanceRecord.find(filter)
     .populate({
       path: 'employeeId',
-      select: 'firstName lastName employeeId department designation email',
+      select: 'firstName lastName employeeId department designation email employmentStatus lastWorkingDate dateOfJoining joiningDate userId',
+      populate: { path: 'userId', select: 'status' },
       strictPopulate: false,
     })
     .sort({ createdAt: -1, checkInTime: -1 });
 
-  const readableRecords = await Promise.all(records.map(async (record) => {
+  const datedRecords = /^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))
+    ? records.filter((record) => includeOnDailyAttendance(record.employeeId, String(date), attendanceToday))
+    : records;
+
+  const readableRecords = await Promise.all(datedRecords.map(async (record) => {
     const plain = record.toObject();
     const signPhoto = async (url, key) => {
       if (!key || !url || String(url).startsWith('/uploads/') || !hasS3Credentials) return url;
@@ -682,18 +689,14 @@ async function appendUnmarkedAttendanceRows({ companyId, date, employeeId, recor
   const employeeFilter = { companyId };
   if (employeeId) employeeFilter._id = employeeId;
   const employees = await Employee.find(employeeFilter)
-    .select('firstName lastName employeeId department designation email shiftId dateOfJoining joiningDate lastWorkingDate employmentStatus')
+    .select('firstName lastName employeeId department designation email shiftId dateOfJoining joiningDate lastWorkingDate employmentStatus userId')
+    .populate('userId', 'status')
     .lean();
 
   const marked = new Set(records.map((record) => String(record.employeeId?._id || record.employeeId)));
   const missingEmployees = employees.filter((employee) => {
     if (marked.has(String(employee._id))) return false;
-    const joinKey = calendarDateKey(employee.dateOfJoining || employee.joiningDate);
-    const exitKey = calendarDateKey(employee.lastWorkingDate);
-    if (joinKey && date < joinKey) return false;
-    if (exitKey && date > exitKey) return false;
-    if (['TERMINATED', 'RESIGNED'].includes(employee.employmentStatus) && !exitKey) return false;
-    return true;
+    return includeOnDailyAttendance(employee, date, today);
   });
   if (missingEmployees.length === 0) return records;
 
