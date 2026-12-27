@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import EmployeeDocumentsPanel from '../employees/EmployeeDocumentsPanel.jsx';
 import { EditPersonWizard, HireEmployeeWizard } from '../employees/hire/index.js';
 import ReassignManagerModal from './ReassignManagerModal.jsx';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 export default function WorkforceDirectory() {
   const { isSuperAdmin, user } = useAuth();
@@ -412,7 +413,7 @@ export default function WorkforceDirectory() {
             className="w-full px-3 py-1.5 border border-[#E4E7EC] rounded text-xs focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/50 font-sans"
           />
         </div>
-        <select
+        <SearchableSelect
           value={departmentFilter}
           onChange={(event) => setDepartmentFilter(event.target.value)}
           className="min-w-44 px-3 py-1.5 border border-[#E4E7EC] rounded text-xs bg-white text-[#101828] focus:outline-none focus:border-[#1570EF]"
@@ -427,7 +428,7 @@ export default function WorkforceDirectory() {
               {department.name}
             </option>
           ))}
-        </select>
+        </SearchableSelect>
         <span className="text-[11px] font-mono text-[#475467]">
           Showing {filteredEmployees.length} of {employees.length}
         </span>
@@ -740,7 +741,7 @@ export default function WorkforceDirectory() {
                     ))}
                     <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">
                       Department
-                      <select
+                      <SearchableSelect
                         value={editForm.departmentId}
                         disabled={!canEditEmployee}
                         onChange={(event) =>
@@ -760,11 +761,11 @@ export default function WorkforceDirectory() {
                             {department.name}
                           </option>
                         ))}
-                      </select>
+                      </SearchableSelect>
                     </label>
                     <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">
                       {isTopLevelAdmin ? 'Reporting manager (optional)' : 'Manager'}
-                      <select
+                      <SearchableSelect
                         value={editForm.managerId}
                         disabled={!canEditEmployee}
                         onChange={(event) =>
@@ -790,11 +791,11 @@ export default function WorkforceDirectory() {
                                 : ''}
                             </option>
                           ))}
-                      </select>
+                      </SearchableSelect>
                     </label>
                     <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">
                       Employment status
-                      <select
+                      <SearchableSelect
                         value={editForm.employmentStatus}
                         disabled={!canEditEmployee}
                         onChange={(event) =>
@@ -816,7 +817,7 @@ export default function WorkforceDirectory() {
                             {status}
                           </option>
                         ))}
-                      </select>
+                      </SearchableSelect>
                     </label>
                     <label className="flex items-start gap-2 rounded border border-[#E4E7EC] bg-white p-3 text-xs text-[#101828]">
                       <input
@@ -864,7 +865,7 @@ export default function WorkforceDirectory() {
                       </label>
                       <label className="block text-[10px] font-mono font-bold uppercase text-[#475467]">
                         Work mode
-                        <select
+                        <SearchableSelect
                           value={editForm.workMode || 'ON_SITE'}
                           disabled={!canEditEmployee}
                           onChange={(event) =>
@@ -878,7 +879,7 @@ export default function WorkforceDirectory() {
                           <option value="ON_SITE">On-Site</option>
                           <option value="HYBRID">Hybrid</option>
                           <option value="REMOTE">Remote</option>
-                        </select>
+                        </SearchableSelect>
                       </label>
                       <label className="block text-[10px] font-mono font-bold uppercase text-[#475467]">
                         Allow remote until (optional)

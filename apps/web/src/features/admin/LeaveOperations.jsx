@@ -3,6 +3,8 @@ import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import ApplyLeaveModal from '../leave/ApplyLeaveModal.jsx';
 import LeaveTypesManager from '../leave/LeaveTypesManager.jsx';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
 
 export default function LeaveOperations() {
   const { user, isSuperAdmin } = useAuth();
@@ -20,9 +22,9 @@ export default function LeaveOperations() {
   const [timelineLoading, setTimelineLoading] = useState(false);
   const [unpaidPrompt, setUnpaidPrompt] = useState(null);
 
-  const fetchPendingQueue = async () => {
+  const fetchPendingQueue = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [queueResponse, employeeResponse, departmentResponse] = await Promise.all([
         apiClient.get('/leaves/pending-approvals'),
         apiClient.get('/employees?limit=200'),
@@ -49,6 +51,8 @@ export default function LeaveOperations() {
     const timeout = setTimeout(() => fetchPendingQueue(), 0);
     return () => clearTimeout(timeout);
   }, []);
+
+  useLiveRefresh(() => fetchPendingQueue({ silent: true }));
 
   const handleDecision = async (requestId, decision) => {
     return processDecision(requestId, decision, false);
@@ -185,10 +189,10 @@ export default function LeaveOperations() {
             Pending Leave Requests Waiting For Action
           </span>
           <div className="flex items-center gap-2">
-            <select value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)} className="rounded border border-[#E4E7EC] bg-white px-2 py-1 text-[10px] font-mono text-[#101828]">
+            <SearchableSelect value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)} className="rounded border border-[#E4E7EC] bg-white px-2 py-1 text-[10px] font-mono text-[#101828]">
               <option value="ALL">All departments</option>
               {departments.map((department) => <option key={department._id} value={department._id}>{department.name}</option>)}
-            </select>
+            </SearchableSelect>
             <span className="text-[10px] font-mono text-[#1570EF] bg-white px-2 py-0.5 border border-[#E4E7EC] rounded">Live Queue</span>
           </div>
         </div>

@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import ApproveExpenseModal from './ApproveExpenseModal.jsx';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
 
 export default function FinanceOperationsDesk() {
   const { user, hasPermission } = useAuth();
@@ -64,6 +66,11 @@ export default function FinanceOperationsDesk() {
     }, 0);
     return () => window.clearTimeout(timeout);
   }, [activeTab, fetchClaimsQueue, fetchMyClaims]);
+
+  useLiveRefresh(() => {
+    if (activeTab === 'claims') return fetchClaimsQueue();
+    return fetchMyClaims();
+  });
 
   // Handle Claims Actions (Approve / Reject)
   const handleReviewClaim = async (id, action, reason = '', settlement = {}) => {
@@ -389,7 +396,7 @@ export default function FinanceOperationsDesk() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">Category</label>
-                  <select
+                  <SearchableSelect
                     value={claimForm.category}
                     onChange={(e) => setClaimForm({ ...claimForm, category: e.target.value })}
                     className="w-full p-2 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF]"
@@ -400,7 +407,7 @@ export default function FinanceOperationsDesk() {
                     <option value="OFFICE_SUPPLIES">Office Supplies</option>
                     <option value="TRAINING">Training</option>
                     <option value="OTHER">Other</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
                 <div>
                   <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">Amount (PKR)</label>

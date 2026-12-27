@@ -1,4 +1,5 @@
 import { forwardRef, useImperativeHandle, useState } from 'react';
+import SearchableSelect from '../../../components/SearchableSelect.jsx';
 
 const HireStepCompensation = forwardRef(function HireStepCompensation(
   {
@@ -166,7 +167,7 @@ const HireStepCompensation = forwardRef(function HireStepCompensation(
 
           <label className="block">
             <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Salary type</span>
-            <select
+            <SearchableSelect
               disabled={disabled}
               value={value.salaryTypeId || ''}
               onChange={(e) => setField('salaryTypeId', e.target.value)}
@@ -179,7 +180,7 @@ const HireStepCompensation = forwardRef(function HireStepCompensation(
                   {t.type ? ` (${t.type})` : ''}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </label>
         </>
       ) : null}

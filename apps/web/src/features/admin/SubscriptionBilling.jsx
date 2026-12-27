@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 import {
   CUSTOM_PRICE_PER_EMPLOYEE_PKR,
   formatModuleList,
@@ -273,19 +274,19 @@ export default function SubscriptionBilling() {
             className="rounded border border-[#E4E7EC] p-2 text-sm"
           />
           <div className="grid gap-3 sm:grid-cols-2">
-            <select value={supportForm.category} onChange={(event) => setSupportForm({ ...supportForm, category: event.target.value })} className="rounded border border-[#E4E7EC] p-2 text-sm">
+            <SearchableSelect value={supportForm.category} onChange={(event) => setSupportForm({ ...supportForm, category: event.target.value })} className="rounded border border-[#E4E7EC] p-2 text-sm">
               <option value="BILLING">Billing</option>
               <option value="TECHNICAL">Technical</option>
               <option value="FEATURE_REQUEST">Feature request</option>
               <option value="ACCOUNT">Account</option>
               <option value="OTHER">Other</option>
-            </select>
-            <select value={supportForm.priority} onChange={(event) => setSupportForm({ ...supportForm, priority: event.target.value })} className="rounded border border-[#E4E7EC] p-2 text-sm">
+            </SearchableSelect>
+            <SearchableSelect value={supportForm.priority} onChange={(event) => setSupportForm({ ...supportForm, priority: event.target.value })} className="rounded border border-[#E4E7EC] p-2 text-sm">
               <option value="LOW">Low</option>
               <option value="MEDIUM">Medium</option>
               <option value="HIGH">High</option>
               <option value="CRITICAL">Critical</option>
-            </select>
+            </SearchableSelect>
           </div>
           {supportError && <p className="text-xs text-red-700">{supportError}</p>}
           {supportNotice && <p className="text-xs text-emerald-700">{supportNotice}</p>}

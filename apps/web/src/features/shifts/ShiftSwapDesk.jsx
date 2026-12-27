@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
 
 export default function ShiftSwapDesk({ isManagerView = false }) {
   const { user } = useAuth();
@@ -34,6 +36,8 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
   useEffect(() => {
     loadSwaps();
   }, [loadSwaps]);
+
+  useLiveRefresh(loadSwaps);
 
   // Load colleagues for swap proposal modal
   const openProposeModal = async () => {
@@ -239,7 +243,7 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
                 <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                   Exchange With Colleague *
                 </label>
-                <select
+                <SearchableSelect
                   required
                   value={formData.targetEmployeeId}
                   onChange={(e) => setFormData({ ...formData, targetEmployeeId: e.target.value })}
@@ -251,7 +255,7 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
                       {emp.firstName} {emp.lastName || ''} ({emp.designation || 'Staff'})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div>

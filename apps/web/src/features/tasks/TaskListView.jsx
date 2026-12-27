@@ -1,3 +1,4 @@
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 const priorityClasses = {
   LOW: 'bg-[#F2F4F7] text-[#475467]',
   MEDIUM: 'bg-[#EFF4FF] text-[#1570EF]',
@@ -29,9 +30,9 @@ export default function TaskListView({ tasks, canUpdate, onStatusChange, onSelec
                 {isOverdue(task) ? 'OVERDUE · ' : ''}{task.deadline ? new Date(task.deadline).toLocaleDateString() : '-'}
               </td>
               <td className="px-4 py-3" onClick={(event) => event.stopPropagation()}>
-                <select disabled={!canUpdate} value={task.status} onChange={(event) => onStatusChange(task._id, event.target.value)} className="border border-[#E4E7EC] rounded px-2 py-1 text-[10px] font-mono bg-white">
+                <SearchableSelect disabled={!canUpdate} value={task.status} onChange={(event) => onStatusChange(task._id, event.target.value)} className="border border-[#E4E7EC] rounded px-2 py-1 text-[10px] font-mono bg-white">
                   {['TODO', 'IN_PROGRESS', 'REVIEW', 'COMPLETED'].map((status) => <option key={status} value={status}>{status.replace('_', ' ')}</option>)}
-                </select>
+                </SearchableSelect>
               </td>
             </tr>
           ))}

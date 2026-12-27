@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { localTodayIso } from '../../lib/localDate.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const todayIso = () => localTodayIso();
 
@@ -205,22 +206,22 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess }) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelClass}>Leave Category *</label>
-              <select name="leaveTypeId" required value={formData.leaveTypeId} onChange={handleChange} className={inputClass}>
+              <SearchableSelect name="leaveTypeId" required value={formData.leaveTypeId} onChange={handleChange} className={inputClass}>
                 <option value="">Select Category...</option>
                 {leaveTypes.map((type) => (
                   <option key={type._id} value={type._id}>
                     {type.name}{type.isPaid === false ? ' (unpaid)' : ''}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
             <div>
               <label className={labelClass}>Duration</label>
-              <select name="dayType" value={formData.dayType} onChange={handleChange} className={inputClass}>
+              <SearchableSelect name="dayType" value={formData.dayType} onChange={handleChange} className={inputClass}>
                 <option value="FULL">Full day(s)</option>
                 <option value="HALF_FIRST">Half day (morning)</option>
                 <option value="HALF_SECOND">Half day (afternoon)</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 

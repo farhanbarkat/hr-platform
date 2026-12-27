@@ -4,6 +4,8 @@ import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { PERMISSIONS } from '../../config/permissions.js';
 import { zonedTodayIso } from '../../lib/localDate.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
 
 export default function TimeAttendance() {
   const { user, isSuperAdmin, hasPermission } = useAuth();
@@ -28,9 +30,9 @@ export default function TimeAttendance() {
 
   const canManage = isSuperAdmin || ['COMPANY_ADMIN', 'ADMIN', 'HR'].includes(user?.role) || hasPermission(PERMISSIONS.ATTENDANCE.UPDATE);
 
-  const fetchAttendance = async () => {
+  const fetchAttendance = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setFeedback('');
       if (canManage) {
         await apiClient.post('/attendance/flag-missing-checkouts', {}).catch(() => {});
@@ -57,6 +59,8 @@ export default function TimeAttendance() {
   useEffect(() => {
     fetchAttendance();
   }, [selectedDate]);
+
+  useLiveRefresh(() => fetchAttendance({ silent: true }));
 
   // Format HH:MM AM/PM safely
   const formatTime = (dateStr) => {
@@ -210,7 +214,7 @@ export default function TimeAttendance() {
 
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
           <span className="text-[10px] font-mono uppercase text-[#475467]">Status:</span>
-          <select
+          <SearchableSelect
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="px-2.5 py-1.5 border border-[#E4E7EC] rounded text-xs font-mono focus:outline-none focus:border-[#1570EF] bg-white"
@@ -225,7 +229,7 @@ export default function TimeAttendance() {
             <option value="ON_LEAVE">ON LEAVE</option>
             <option value="HALF_DAY_LEAVE">HALF DAY LEAVE</option>
             <option value="HOLIDAY">HOLIDAY</option>
-          </select>
+          </SearchableSelect>
         </div>
       </div>
 

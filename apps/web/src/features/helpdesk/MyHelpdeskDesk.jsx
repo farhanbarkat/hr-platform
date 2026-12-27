@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const CATEGORIES = [
   { value: 'PAYROLL', label: 'Payroll' },
@@ -172,7 +173,7 @@ export default function MyHelpdeskDesk() {
             </label>
             <label className="text-xs font-mono text-[#475467]">
               Category
-              <select
+              <SearchableSelect
                 value={form.category}
                 onChange={(event) => setForm((current) => ({ ...current, category: event.target.value }))}
                 className="mt-1 w-full border border-[#E4E7EC] rounded px-3 py-2 text-xs text-[#101828] bg-white"
@@ -180,11 +181,11 @@ export default function MyHelpdeskDesk() {
                 {CATEGORIES.map((item) => (
                   <option key={item.value} value={item.value}>{item.label}</option>
                 ))}
-              </select>
+              </SearchableSelect>
             </label>
             <label className="text-xs font-mono text-[#475467]">
               Priority
-              <select
+              <SearchableSelect
                 value={form.priority}
                 onChange={(event) => setForm((current) => ({ ...current, priority: event.target.value }))}
                 className="mt-1 w-full border border-[#E4E7EC] rounded px-3 py-2 text-xs text-[#101828] bg-white"
@@ -192,7 +193,7 @@ export default function MyHelpdeskDesk() {
                 {PRIORITIES.map((item) => (
                   <option key={item} value={item}>{item}</option>
                 ))}
-              </select>
+              </SearchableSelect>
             </label>
           </div>
           <label className="block text-xs font-mono text-[#475467]">

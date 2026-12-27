@@ -5,6 +5,7 @@ import { apiClient } from '../../lib/apiClient.js';
 import { brandSrc } from '../../lib/brandSrc.js';
 import { fieldErrorsFrom } from './profileFormUtils.js';
 import WorksiteMapPicker from '../admin/WorksiteMapPicker.jsx';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const STEPS = [
   { key: 'identity', title: 'Company identity & schedule', blurb: 'Logo, contact details, working days and office hours.' },
@@ -355,15 +356,15 @@ export default function OnboardingWizard() {
                 </label>
                 <label className={label}>
                   Currency
-                  <select value={identity.currency} onChange={(e) => setIdentity({ ...identity, currency: e.target.value })} className={input(errors.currency)}>
+                  <SearchableSelect value={identity.currency} onChange={(e) => setIdentity({ ...identity, currency: e.target.value })} className={input(errors.currency)}>
                     {[...new Set([identity.currency, ...CURRENCIES])].map((c) => <option key={c}>{c}</option>)}
-                  </select>
+                  </SearchableSelect>
                 </label>
                 <label className={label}>
                   Timezone
-                  <select value={identity.timezone} onChange={(e) => setIdentity({ ...identity, timezone: e.target.value })} className={input(errors.timezone)}>
+                  <SearchableSelect value={identity.timezone} onChange={(e) => setIdentity({ ...identity, timezone: e.target.value })} className={input(errors.timezone)}>
                     {[...new Set([identity.timezone, ...timezones])].map((tz) => <option key={tz}>{tz}</option>)}
-                  </select>
+                  </SearchableSelect>
                   <FieldError message={errors.timezone} />
                 </label>
                 <label className={label}>
@@ -500,10 +501,10 @@ export default function OnboardingWizard() {
                 {payroll.salaryTypes.map((t, i) => (
                   <div key={i} className="grid gap-2 sm:grid-cols-[1.4fr_1fr_1fr_1fr_28px]">
                     <input value={t.name} onChange={(e) => setPayroll({ ...payroll, salaryTypes: payroll.salaryTypes.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} placeholder="Name, e.g. Monthly Fixed" className={`${input(false)} mt-0`} />
-                    <select value={t.type} onChange={(e) => setPayroll({ ...payroll, salaryTypes: payroll.salaryTypes.map((x, j) => (j === i ? { ...x, type: e.target.value } : x)) })} className={`${input(false)} mt-0`}>
+                    <SearchableSelect value={t.type} onChange={(e) => setPayroll({ ...payroll, salaryTypes: payroll.salaryTypes.map((x, j) => (j === i ? { ...x, type: e.target.value } : x)) })} className={`${input(false)} mt-0`}>
                       <option value="FIXED">Fixed monthly</option>
                       <option value="PER_UNIT">Per unit (hourly etc.)</option>
-                    </select>
+                    </SearchableSelect>
                     {t.type === 'PER_UNIT' ? (
                       <>
                         <input value={t.unitLabel} onChange={(e) => setPayroll({ ...payroll, salaryTypes: payroll.salaryTypes.map((x, j) => (j === i ? { ...x, unitLabel: e.target.value } : x)) })} placeholder="Unit, e.g. hour" className={`${input(false)} mt-0`} />
@@ -523,9 +524,9 @@ export default function OnboardingWizard() {
                 </div>
                 <label className={label}>
                   Default salary type
-                  <select value={payroll.defaultSalaryTypeName} onChange={(e) => setPayroll({ ...payroll, defaultSalaryTypeName: e.target.value })} className={input(false)}>
+                  <SearchableSelect value={payroll.defaultSalaryTypeName} onChange={(e) => setPayroll({ ...payroll, defaultSalaryTypeName: e.target.value })} className={input(false)}>
                     {payroll.salaryTypes.filter((t) => t.name.trim()).map((t) => <option key={t.name}>{t.name}</option>)}
-                  </select>
+                  </SearchableSelect>
                 </label>
                 <FieldError message={errors.salaryTypes} />
                 <label className={label}>
@@ -625,24 +626,24 @@ export default function OnboardingWizard() {
                         <input value={row.firstName} onChange={(e) => setInvite(i, { firstName: e.target.value })} placeholder="First name" className={`${input(false)} mt-0`} />
                         <input value={row.lastName} onChange={(e) => setInvite(i, { lastName: e.target.value })} placeholder="Last name" className={`${input(false)} mt-0`} />
                         <input type="email" value={row.email} onChange={(e) => setInvite(i, { email: e.target.value })} placeholder="work@company.com" className={`${input(false)} mt-0`} />
-                        <select value={row.role} onChange={(e) => setInvite(i, { role: e.target.value })} className={`${input(false)} mt-0`}>
+                        <SearchableSelect value={row.role} onChange={(e) => setInvite(i, { role: e.target.value })} className={`${input(false)} mt-0`}>
                           {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-                        </select>
+                        </SearchableSelect>
                         <button type="button" aria-label="Remove row" onClick={() => setInvites(invites.length > 1 ? invites.filter((_, j) => j !== i) : [blankInvite()])} className="text-red-600">×</button>
                       </div>
                       <div className="grid gap-2 sm:grid-cols-4">
-                        <select value={row.departmentId} onChange={(e) => setInvite(i, { departmentId: e.target.value })} className={`${input(false)} mt-0`}>
+                        <SearchableSelect value={row.departmentId} onChange={(e) => setInvite(i, { departmentId: e.target.value })} className={`${input(false)} mt-0`}>
                           <option value="">Department…</option>
                           {state.structure.departments.map((d) => <option key={d._id} value={d._id}>{d.name}</option>)}
-                        </select>
-                        <select value={row.designation} onChange={(e) => setInvite(i, { designation: e.target.value })} className={`${input(false)} mt-0`}>
+                        </SearchableSelect>
+                        <SearchableSelect value={row.designation} onChange={(e) => setInvite(i, { designation: e.target.value })} className={`${input(false)} mt-0`}>
                           <option value="">Designation…</option>
                           {state.structure.designations.map((d) => <option key={d}>{d}</option>)}
-                        </select>
-                        <select value={row.salaryTypeId} onChange={(e) => setInvite(i, { salaryTypeId: e.target.value })} className={`${input(false)} mt-0`}>
+                        </SearchableSelect>
+                        <SearchableSelect value={row.salaryTypeId} onChange={(e) => setInvite(i, { salaryTypeId: e.target.value })} className={`${input(false)} mt-0`}>
                           <option value="">Salary type…</option>
                           {state.payroll.salaryTypes.map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}
-                        </select>
+                        </SearchableSelect>
                         <input type="number" min="0" value={row.basicSalary} onChange={(e) => setInvite(i, { basicSalary: e.target.value })} placeholder={`Basic pay (${identity.currency}) – optional`} className={`${input(false)} mt-0`} />
                       </div>
                       {result && <p className="text-xs text-red-700">{result.error}</p>}

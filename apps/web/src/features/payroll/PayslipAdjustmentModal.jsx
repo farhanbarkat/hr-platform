@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 export default function PayslipAdjustmentModal({ slip, onClose, onSuccess }) {
   const [type, setType] = useState('ADDITION'); // 'ADDITION' | 'DEDUCTION'
@@ -105,7 +106,7 @@ export default function PayslipAdjustmentModal({ slip, onClose, onSuccess }) {
             <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
               Category Reason Tag
             </label>
-            <select
+            <SearchableSelect
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               className="w-full p-2 border border-[#E4E7EC] rounded outline-none font-mono focus:border-[#1570EF]"
@@ -125,7 +126,7 @@ export default function PayslipAdjustmentModal({ slip, onClose, onSuccess }) {
                   <option value="TAX_ADJUSTMENT">Tax Under-withholding</option>
                 </>
               )}
-            </select>
+            </SearchableSelect>
           </div>
 
           {/* Amount */}

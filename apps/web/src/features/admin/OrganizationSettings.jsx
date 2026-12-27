@@ -3,6 +3,7 @@ import { apiClient } from '../../lib/apiClient.js';
 import { brandSrc } from '../../lib/brandSrc.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import WorksiteMapPicker from './WorksiteMapPicker.jsx';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const PREVIEW_SAMPLES = {
   offerLetter: {
@@ -1060,7 +1061,7 @@ export default function OrganizationSettings() {
               <div className="flex flex-wrap items-center gap-1.5 text-xs select-none">
                 
                 {/* Font Selector */}
-                <select
+                <SearchableSelect
                   onChange={(e) => executeCommand('fontName', e.target.value)}
                   className="px-2 py-1 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs text-[#101828] cursor-pointer outline-none font-sans"
                 >
@@ -1069,10 +1070,10 @@ export default function OrganizationSettings() {
                   <option value="Times New Roman">Times New Roman</option>
                   <option value="Georgia">Georgia</option>
                   <option value="Courier New">Courier New (Mono)</option>
-                </select>
+                </SearchableSelect>
 
                 {/* Font Size */}
-                <select
+                <SearchableSelect
                   onChange={(e) => executeCommand('fontSize', e.target.value)}
                   className="px-2 py-1 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs text-[#101828] cursor-pointer outline-none"
                 >
@@ -1081,7 +1082,7 @@ export default function OrganizationSettings() {
                   <option value="4">14 pt (Subheading)</option>
                   <option value="5">18 pt (Heading)</option>
                   <option value="6">24 pt (Title)</option>
-                </select>
+                </SearchableSelect>
 
                 <span className="w-px h-5 bg-[#E4E7EC] mx-1"></span>
 
@@ -1596,25 +1597,25 @@ export default function OrganizationSettings() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <label className="text-[10px] font-mono uppercase text-[#475467] font-bold">
                     CALCULATION BASIS
-                    <select
+                    <SearchableSelect
                       value={operatingParams.salaryCalculationBasis}
                       onChange={(e) => setOperatingParams({ ...operatingParams, salaryCalculationBasis: e.target.value })}
                       className="mt-1 w-full bg-white border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#101828]"
                     >
                       <option value="CALENDAR_DAYS">Calendar Days (28/29/30/31)</option>
                       <option value="WORKING_DAYS">Working Days (exclude offs/holidays)</option>
-                    </select>
+                    </SearchableSelect>
                   </label>
                   <label className="text-[10px] font-mono uppercase text-[#475467] font-bold">
                     UNPAID DAY-OFF FINE
-                    <select
+                    <SearchableSelect
                       value={operatingParams.unpaidLeaveFineType}
                       onChange={(e) => setOperatingParams({ ...operatingParams, unpaidLeaveFineType: e.target.value })}
                       className="mt-1 w-full bg-white border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#101828]"
                     >
                       <option value="PER_DAY_SALARY">Per-day salary</option>
                       <option value="FIXED_AMOUNT">Fixed amount</option>
-                    </select>
+                    </SearchableSelect>
                   </label>
                 </div>
                 <div className="flex flex-wrap gap-3">
@@ -1664,14 +1665,14 @@ export default function OrganizationSettings() {
                 </label>
                 <label className="text-[10px] font-mono uppercase text-[#475467] font-bold block max-w-md">
                   MISSING ATTENDANCE
-                  <select
+                  <SearchableSelect
                     value={operatingParams.missingAttendancePolicy}
                     onChange={(e) => setOperatingParams({ ...operatingParams, missingAttendancePolicy: e.target.value })}
                     className="mt-1 w-full bg-white border border-[#E4E7EC] rounded px-3 py-2 text-xs font-sans text-[#101828]"
                   >
                     <option value="warn">Warn only — count the day, do not reduce pay</option>
                     <option value="deduct">Deduct pay when a working day has no attendance</option>
-                  </select>
+                  </SearchableSelect>
                 </label>
               </div>
             </div>
@@ -1695,7 +1696,7 @@ export default function OrganizationSettings() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-1.5">
               <label className="text-[10px] font-mono uppercase text-[#475467] font-bold block">DEFAULT COMPANY CURRENCY</label>
-              <select
+              <SearchableSelect
                 value={operatingParams.currency}
                 onChange={(e) => setOperatingParams({ ...operatingParams, currency: e.target.value })}
                 className="w-full bg-[#F8FAFC] border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#101828] outline-none focus:border-[#1570EF]"
@@ -1705,12 +1706,12 @@ export default function OrganizationSettings() {
                 <option value="AED">AED - UAE Dirham</option>
                 <option value="SAR">SAR - Saudi Riyal</option>
                 <option value="GBP">GBP - Pound Sterling</option>
-              </select>
+              </SearchableSelect>
             </div>
 
             <div className="space-y-1.5">
               <label className="text-[10px] font-mono uppercase text-[#475467] font-bold block">DEFAULT COMPANY TIMEZONE</label>
-              <select
+              <SearchableSelect
                 value={operatingParams.timezone}
                 onChange={(e) => setOperatingParams({ ...operatingParams, timezone: e.target.value })}
                 className="w-full bg-[#F8FAFC] border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#101828] outline-none focus:border-[#1570EF]"
@@ -1721,7 +1722,7 @@ export default function OrganizationSettings() {
                 <option value="Europe/London">Europe/London</option>
                 <option value="America/New_York">America/New_York</option>
                 <option value="UTC">UTC</option>
-              </select>
+              </SearchableSelect>
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
@@ -1851,14 +1852,14 @@ export default function OrganizationSettings() {
                 <label className="text-[10px] uppercase text-[#475467] font-bold block">
                   TARGET AUDIENCE SCOPE
                 </label>
-                <select
+                <SearchableSelect
                   value={announcementForm.targetAudience}
                   onChange={(e) => setAnnouncementForm({ ...announcementForm, targetAudience: e.target.value })}
                   className="w-full bg-[#F8FAFC] border border-[#E4E7EC] rounded px-3 py-2 outline-none text-[#101828] cursor-pointer"
                 >
                   <option value="all">All Company (Global Tenant Scope)</option>
                   <option value="department">Specific Department</option>
-                </select>
+                </SearchableSelect>
               </div>
 
               {announcementForm.targetAudience === 'department' && (
@@ -1866,7 +1867,7 @@ export default function OrganizationSettings() {
                   <label className="text-[10px] uppercase text-[#475467] font-bold block">
                     SELECT DEPARTMENT
                   </label>
-                  <select
+                  <SearchableSelect
                     value={announcementForm.targetDepartmentId}
                     onChange={(e) => setAnnouncementForm({ ...announcementForm, targetDepartmentId: e.target.value })}
                     className="w-full bg-[#F8FAFC] border border-[#E4E7EC] rounded px-3 py-2 outline-none text-[#101828] cursor-pointer"
@@ -1877,7 +1878,7 @@ export default function OrganizationSettings() {
                         {d.name}
                       </option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 </div>
               )}
 

@@ -9,6 +9,7 @@ import {
   assignShift,
   updateShiftAssignment,
   getShiftAssignments,
+  getInchargeOverview,
   getRoster,
   bulkAssignRoster,
   overrideRosterDay,
@@ -35,6 +36,7 @@ router.route('/assignments')
   .get(getShiftAssignments);
 
 router.patch('/assignments/:id', requirePermission('calendar.manage'), updateShiftAssignment);
+router.get('/incharge-overview', getInchargeOverview);
 
 router.get('/roster', getRoster);
 router.post('/roster/bulk-assign', bulkAssignRoster);
