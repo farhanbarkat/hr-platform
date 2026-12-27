@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { apiClient } from '../../../lib/apiClient.js';
+import SearchableSelect from '../../../components/SearchableSelect.jsx';
 
 const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
   { value, onChange, disabled = false, shifts = [], onShiftsChange, mode = 'hire' },
@@ -77,7 +78,7 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
 
       <label className="block">
         <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Shift</span>
-        <select
+        <SearchableSelect
           disabled={disabled}
           value={value.shiftId || ''}
           onChange={(e) => {
@@ -97,7 +98,7 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
             </option>
           ))}
           <option value="__new__">+ New shift</option>
-        </select>
+        </SearchableSelect>
       </label>
 
       {showNewShift ? (
@@ -181,7 +182,7 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
 
       <label className="block">
         <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Work mode *</span>
-        <select
+        <SearchableSelect
           disabled={disabled}
           value={value.workMode || 'ON_SITE'}
           onChange={(e) => setField('workMode', e.target.value)}
@@ -190,12 +191,12 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
           <option value="ON_SITE">On-site</option>
           <option value="HYBRID">Hybrid</option>
           <option value="REMOTE">Remote</option>
-        </select>
+        </SearchableSelect>
       </label>
 
       <label className="block">
         <span className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Office location</span>
-        <select
+        <SearchableSelect
           disabled={disabled}
           value={value.worksiteId || ''}
           onChange={(e) => setField('worksiteId', e.target.value)}
@@ -205,7 +206,7 @@ const HireStepWorkPattern = forwardRef(function HireStepWorkPattern(
           {worksites.map((site) => (
             <option key={site._id} value={site._id}>{site.name}</option>
           ))}
-        </select>
+        </SearchableSelect>
       </label>
 
       <label className="flex items-start gap-2">

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { localTodayIso } from '../../lib/localDate.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed }) {
   const [peers, setPeers] = useState([]);
@@ -204,7 +205,7 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
               <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1 font-bold">
                 3. Choose Colleague to Swap With *
               </label>
-              <select
+              <SearchableSelect
                 required
                 value={formData.targetEmployeeId}
                 onChange={(e) => setFormData({ ...formData, targetEmployeeId: e.target.value })}
@@ -216,7 +217,7 @@ export default function ProposeShiftSwapModal({ isOpen, onClose, onSwapProposed 
                     {p.firstName} {p.lastName || ''} ({p.designation || 'Staff'} • {p.department || 'General'})
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             {/* Step 4: Reason */}

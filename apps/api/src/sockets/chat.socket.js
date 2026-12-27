@@ -27,9 +27,15 @@ export const setupChatSocket = (io) => {
     }
     // Join personal user room for direct 1-to-1 routing
     socket.join(`user:${userId}`);
+    if (socket.user.companyId) {
+      socket.join(`company:${socket.user.companyId}`);
+    }
 
     socket.on('disconnect', () => {
       socket.leave(`user:${userId}`);
+      if (socket.user.companyId) {
+        socket.leave(`company:${socket.user.companyId}`);
+      }
     });
   });
 };

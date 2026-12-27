@@ -28,6 +28,7 @@ import {
   repairExitedShiftDuties,
 } from '../services/shiftLifecycle.service.js';
 import { isHrOrAdmin, resolveActorEmployee, visibleEmployeeFilter } from '../services/teamScope.service.js';
+import { groupAssignmentsByIncharge } from '../utils/inchargeOverview.js';
 
 const parseDate = (value, fieldName) => {
   try {
@@ -358,6 +359,42 @@ export const getShiftAssignments = asyncHandler(async (req, res) => {
 
   return res.status(200).json(
     new ApiResponse(200, { assignments: visible }, 'Shift assignments retrieved successfully.')
+  );
+});
+
+export const getInchargeOverview = asyncHandler(async (req, res) => {
+  const companyId = req.companyId;
+  await repairExitedShiftDuties(companyId);
+  const todayIso = await companyToday(companyId);
+  await completeExpiredAssignments(companyId, todayIso);
+
+  const query = {
+    companyId,
+    status: 'ACTIVE',
+    startDate: { $lte: parseDate(todayIso, 'today') },
+    $or: [{ endDate: null }, { endDate: { $gte: parseDate(todayIso, 'today') } }],
+  };
+
+  if (!canViewCompanyRoster(req) && !hasPermission(req, 'attendance.view_team')) {
+    const actor = await resolveActorEmployee(req);
+    query.employeeId = actor?._id || new mongoose.Types.ObjectId();
+  } else if (!canViewCompanyRoster(req)) {
+    const actor = await resolveActorEmployee(req);
+    query.inchargeId = actor?._id || new mongoose.Types.ObjectId();
+  }
+
+  const assignments = await ShiftAssignment.find(query)
+    .populate('employeeId', 'firstName lastName employeeId employeeCode designation email employmentStatus')
+    .populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride isNightShift isActive')
+    .populate('inchargeId', 'firstName lastName employeeId designation employmentStatus')
+    .lean();
+
+  const visible = assignments.filter((assignment) => (
+    assignment.employeeId && !isExitedEmployment(assignment.employeeId.employmentStatus)
+  ));
+
+  return res.status(200).json(
+    new ApiResponse(200, { incharges: groupAssignmentsByIncharge(visible) }, 'Shift incharge overview retrieved successfully.')
   );
 });
 

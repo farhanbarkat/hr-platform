@@ -67,6 +67,7 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
   const assignments = await ShiftAssignment.find(assignmentQuery)
     .populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride isNightShift')
     .populate('employeeId', 'firstName lastName email designation departmentId employeeCode avatar employmentStatus')
+    .populate('inchargeId', 'firstName lastName employeeId designation employmentStatus')
     .lean();
 
   const activeAssignments = assignments.filter((assignment) => (
@@ -87,6 +88,7 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
             onLeaveCount: 0,
           },
           roster: [],
+          incharges: [],
         },
         'No active employees found under shift supervision for today.'
       )
@@ -180,6 +182,11 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
 
     roster.push({
       assignmentId: item._id,
+      incharge: item.inchargeId ? {
+        _id: item.inchargeId._id,
+        name: `${item.inchargeId.firstName || ''} ${item.inchargeId.lastName || ''}`.trim() || 'Incharge',
+        designation: item.inchargeId.designation || 'Supervisor',
+      } : null,
       employee: {
         _id: emp?._id,
         name: `${emp?.firstName || ''} ${emp?.lastName || ''}`.trim() || 'Worker',
@@ -215,6 +222,11 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
           onLeaveCount,
         },
         roster,
+        incharges: [...new Map(
+          roster
+            .filter((row) => row.incharge?._id)
+            .map((row) => [String(row.incharge._id), row.incharge])
+        ).values()],
       },
       'Shift incharge monitoring dashboard data retrieved successfully.'
     )

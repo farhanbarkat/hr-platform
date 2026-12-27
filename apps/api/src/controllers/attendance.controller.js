@@ -369,6 +369,10 @@ export const checkOut = asyncHandler(async (req, res) => {
   }
 
   await attendance.save();
+  if (attendance.overtimeStatus === 'PENDING') {
+    const { emitApprovalChange } = await import('../sockets/realtime.js');
+    emitApprovalChange(attendance.companyId, { category: 'ATTENDANCE', title: 'Overtime waiting' });
+  }
 
   // 🚀 TICKET-017: Real-time Early Checkout Alert to Direct Manager
   if (attendance.earlyLeaveMinutes > 0) {

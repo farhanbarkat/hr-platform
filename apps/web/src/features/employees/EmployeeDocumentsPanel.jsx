@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const DOCUMENT_TYPES = ['CNIC', 'CONTRACT', 'CERTIFICATE', 'RESUME', 'OTHER'];
 
@@ -124,9 +125,9 @@ export default function EmployeeDocumentsPanel({ employee, onClose }) {
           <form onSubmit={handleUpload} className="space-y-4 rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] p-4">
             <div>
               <label className="mb-1 block text-[10px] font-mono font-bold uppercase text-[#475467]">Document Type</label>
-              <select value={documentType} onChange={(event) => setDocumentType(event.target.value)} className="w-full rounded border border-[#E4E7EC] bg-white px-2 py-2 text-xs">
+              <SearchableSelect value={documentType} onChange={(event) => setDocumentType(event.target.value)} className="w-full rounded border border-[#E4E7EC] bg-white px-2 py-2 text-xs">
                 {DOCUMENT_TYPES.map((type) => <option key={type} value={type}>{type.replace('_', ' ')}</option>)}
-              </select>
+              </SearchableSelect>
             </div>
             <div
               onDragOver={(event) => { event.preventDefault(); setIsDragging(true); }}

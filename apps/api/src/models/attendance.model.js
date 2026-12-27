@@ -176,6 +176,7 @@ attendanceRecordSchema.index(
     unique: true,
   }
 );
+attendanceRecordSchema.index({ companyId: 1, date: 1 });
 
 export const AttendanceRecord = mongoose.model(
   'AttendanceRecord',

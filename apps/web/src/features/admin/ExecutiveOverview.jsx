@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { PERMISSIONS } from '../../config/permissions.js';
 import { apiClient } from '../../lib/apiClient.js';
 import { zonedPlusDaysIso, zonedTodayIso } from '../../lib/localDate.js';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
 
 import AttendanceClockWidget from './widgets/AttendanceClockWidget.jsx';
 import TeamAttendanceStatusWidget from './widgets/TeamAttendanceStatusWidget.jsx';
@@ -50,13 +51,16 @@ export default function ExecutiveOverview() {
   const [trendData, setTrendData] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [liveTick, setLiveTick] = useState(0);
+
+  useLiveRefresh(() => setLiveTick((tick) => tick + 1));
 
   useEffect(() => {
     let isMounted = true;
 
     const loadRealData = async () => {
       try {
-        setLoading(true);
+        if (!liveTick) setLoading(true);
         setError('');
 
         const trendDays = [6, 5, 4, 3, 2, 1, 0].map((offset) => zonedPlusDaysIso(-offset, timeZone));
@@ -152,7 +156,7 @@ export default function ExecutiveOverview() {
     return () => {
       isMounted = false;
     };
-  }, [canReadAttendance, canReadEmployees, canReadPendingLeaves, timeZone, today]);
+  }, [canReadAttendance, canReadEmployees, canReadPendingLeaves, timeZone, today, liveTick]);
 
   const designation = user?.jobTitle || user?.designation || 'Company administrator';
   const openAttendance = () => navigate(`/company-admin/attendance?date=${today}`);

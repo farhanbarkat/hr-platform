@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const pad = (value) => String(value).padStart(2, '0');
 const dateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -158,10 +159,10 @@ export default function ShiftRosterPlanner() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#E4E7EC] bg-[#F8FAFC] p-3">
-        <select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} className="rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs">
+        <SearchableSelect value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} className="rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs">
           <option value="">All departments</option>
           {departments.map((department) => <option key={department._id} value={department._id}>{department.name}</option>)}
-        </select>
+        </SearchableSelect>
         <div className="flex gap-2">
           <button type="button" onClick={() => setBulkOpen(true)} className="rounded bg-[#1570EF] px-3 py-2 text-[10px] font-mono font-bold text-white">BULK ASSIGN ROSTER</button>
           <button type="button" onClick={copyPreviousWeek} disabled={saving} className="rounded border border-[#E4E7EC] bg-white px-3 py-2 text-[10px] font-mono font-bold text-[#1570EF] disabled:opacity-50">{viewMode === 'MONTH' ? 'COPY PREVIOUS MONTH' : 'COPY PREVIOUS WEEK'}</button>
@@ -195,7 +196,7 @@ export default function ShiftRosterPlanner() {
           <form onSubmit={saveCell} className="w-full max-w-md space-y-4 rounded-lg border border-[#E4E7EC] bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between"><h3 className="font-serif font-bold text-[#101828]">Override {cell.date}</h3><button type="button" onClick={() => setCell(null)} className="text-xl text-[#475467]">&times;</button></div>
             <label className="flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={cell.isDayOff} onChange={(event) => setCell({ ...cell, isDayOff: event.target.checked })} /> Day Off (Chutti)</label>
-            {!cell.isDayOff && <><select value={cell.shiftId} onChange={(event) => setCell({ ...cell, shiftId: event.target.value })} className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs"><option value="">Use custom/default timing</option>{shifts.map((shift) => <option key={shift._id} value={shift._id}>{shift.name} ({shift.startTime}-{shift.endTime})</option>)}</select><div className="grid grid-cols-2 gap-3"><input type="time" value={cell.customStartTime} onChange={(event) => setCell({ ...cell, customStartTime: event.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 font-mono text-xs" /><input type="time" value={cell.customEndTime} onChange={(event) => setCell({ ...cell, customEndTime: event.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 font-mono text-xs" /></div></>}
+            {!cell.isDayOff && <><SearchableSelect value={cell.shiftId} onChange={(event) => setCell({ ...cell, shiftId: event.target.value })} className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs"><option value="">Use custom/default timing</option>{shifts.map((shift) => <option key={shift._id} value={shift._id}>{shift.name} ({shift.startTime}-{shift.endTime})</option>)}</SearchableSelect><div className="grid grid-cols-2 gap-3"><input type="time" value={cell.customStartTime} onChange={(event) => setCell({ ...cell, customStartTime: event.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 font-mono text-xs" /><input type="time" value={cell.customEndTime} onChange={(event) => setCell({ ...cell, customEndTime: event.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 font-mono text-xs" /></div></>}
             <input value={cell.notes} onChange={(event) => setCell({ ...cell, notes: event.target.value })} placeholder="Notes (optional)" className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs" />
             <button type="submit" disabled={saving} className="w-full rounded bg-[#1570EF] px-4 py-2 font-mono text-xs font-bold text-white disabled:opacity-50">SAVE OVERRIDE</button>
           </form>
@@ -206,7 +207,7 @@ export default function ShiftRosterPlanner() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <form onSubmit={bulkAssign} className="w-full max-w-md space-y-4 rounded-lg border border-[#E4E7EC] bg-white p-5 shadow-2xl">
             <h3 className="font-serif font-bold text-[#101828]">Bulk Assign {rangeStart} to {rangeEnd}</h3>
-            <select value={bulkShiftId} disabled={bulkDayOff} onChange={(event) => setBulkShiftId(event.target.value)} className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs"><option value="">Select shift...</option>{shifts.map((shift) => <option key={shift._id} value={shift._id}>{shift.name}</option>)}</select>
+            <SearchableSelect value={bulkShiftId} disabled={bulkDayOff} onChange={(event) => setBulkShiftId(event.target.value)} className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs"><option value="">Select shift...</option>{shifts.map((shift) => <option key={shift._id} value={shift._id}>{shift.name}</option>)}</SearchableSelect>
             <label className="flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={bulkDayOff} onChange={(event) => setBulkDayOff(event.target.checked)} /> Mark selected employees OFF</label>
             <div className="max-h-40 overflow-y-auto rounded border border-[#E4E7EC]">{(roster.employees || []).map(({ employee }) => <label key={employee._id} className="flex gap-2 border-b border-[#F2F4F7] px-3 py-2 text-xs"><input type="checkbox" checked={selectedEmployeeIds.includes(employee._id)} onChange={() => setSelectedEmployeeIds((current) => current.includes(employee._id) ? current.filter((id) => id !== employee._id) : [...current, employee._id])} />{employeeName(employee)}</label>)}</div>
             <div className="flex justify-end gap-2"><button type="button" onClick={() => setBulkOpen(false)} className="rounded border border-[#E4E7EC] px-4 py-2 text-xs">CANCEL</button><button type="submit" disabled={saving || selectedEmployeeIds.length === 0 || (!bulkShiftId && !bulkDayOff)} className="rounded bg-[#1570EF] px-4 py-2 font-mono text-xs font-bold text-white disabled:opacity-50">ASSIGN ROSTER</button></div>

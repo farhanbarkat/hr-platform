@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 export default function AssetRegisterDesk() {
   const [assets, setAssets] = useState([]);
@@ -45,16 +46,16 @@ export default function AssetRegisterDesk() {
       </div>
       {feedback ? <p className="text-xs text-[#EE0000]">{feedback}</p> : null}
       <form onSubmit={assign} className="grid gap-3 rounded-lg border border-[#E4E7EC] bg-white p-4 md:grid-cols-4">
-        <select required value={form.employeeId} onChange={(e) => setForm({ ...form, employeeId: e.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 text-xs">
+        <SearchableSelect required value={form.employeeId} onChange={(e) => setForm({ ...form, employeeId: e.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 text-xs">
           <option value="">Employee</option>
           {employees.map((employee) => (
             <option key={employee._id} value={employee._id}>{employee.firstName} {employee.lastName}</option>
           ))}
-        </select>
+        </SearchableSelect>
         <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Asset name" className="rounded border border-[#E4E7EC] px-3 py-2 text-xs" />
-        <select value={form.assetType} onChange={(e) => setForm({ ...form, assetType: e.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 text-xs">
+        <SearchableSelect value={form.assetType} onChange={(e) => setForm({ ...form, assetType: e.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 text-xs">
           {['LAPTOP', 'PHONE', 'MONITOR', 'TOKEN', 'ID_CARD', 'OTHER'].map((type) => <option key={type}>{type}</option>)}
-        </select>
+        </SearchableSelect>
         <input value={form.serialNumber} onChange={(e) => setForm({ ...form, serialNumber: e.target.value })} placeholder="Serial number" className="rounded border border-[#E4E7EC] px-3 py-2 text-xs" />
         <button type="submit" className="rounded bg-[#101828] px-3 py-2 text-xs font-bold text-white md:col-span-4">Assign asset</button>
       </form>

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { PERMISSIONS } from '../../config/permissions.js';
 import { useAuth } from '../../context/AuthContext.jsx'; // ✅ Imported useAuth to access refreshUser
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const BASE_ROLE_PERMISSIONS = {
   SUPER_ADMIN: ['*'],
@@ -718,7 +719,7 @@ export default function RoleCapabilityManager() {
                     <label className="text-[10px] font-mono uppercase font-bold text-[#475467]">
                       ATTACH CUSTOM ROLE TEMPLATE
                     </label>
-                    <select
+                    <SearchableSelect
                       value={assignedCustomRoleId}
                       onChange={(e) => setAssignedCustomRoleId(e.target.value)}
                       className="w-full px-2.5 py-1.5 bg-white border border-[#E4E7EC] rounded text-xs font-mono outline-none focus:border-[#1570EF]"
@@ -729,7 +730,7 @@ export default function RoleCapabilityManager() {
                           {r.name} ({r.permissions?.length || 0} Powers){r.isActive === false ? ' · inactive' : ''}
                         </option>
                       ))}
-                    </select>
+                    </SearchableSelect>
                     <span className="text-[9px] text-[#475467] block">
                       Inherits predefined bundle of authorities.
                     </span>
@@ -1025,7 +1026,7 @@ export default function RoleCapabilityManager() {
                     </label>
                   </div>
                   {templateStartMode === 'TEMPLATE' && (
-                    <select
+                    <SearchableSelect
                       value={selectedTemplateId}
                       onChange={(event) => {
                         const templateId = event.target.value;
@@ -1048,7 +1049,7 @@ export default function RoleCapabilityManager() {
                           {template.name}
                         </option>
                       ))}
-                    </select>
+                    </SearchableSelect>
                   )}
                 </div>
               )}
@@ -1165,21 +1166,21 @@ export default function RoleCapabilityManager() {
           >
             <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">
               Manager who is away
-              <select required value={delegationForm.delegatorEmployeeId} onChange={(event) => setDelegationForm((current) => ({ ...current, delegatorEmployeeId: event.target.value }))} className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs">
+              <SearchableSelect required value={delegationForm.delegatorEmployeeId} onChange={(event) => setDelegationForm((current) => ({ ...current, delegatorEmployeeId: event.target.value }))} className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs">
                 <option value="">Choose manager</option>
                 {employees.map((employee) => (
                   <option key={employee._id} value={employee._id}>{employee.firstName} {employee.lastName}</option>
                 ))}
-              </select>
+              </SearchableSelect>
             </label>
             <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">
               Substitute approver
-              <select required value={delegationForm.delegateEmployeeId} onChange={(event) => setDelegationForm((current) => ({ ...current, delegateEmployeeId: event.target.value }))} className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs">
+              <SearchableSelect required value={delegationForm.delegateEmployeeId} onChange={(event) => setDelegationForm((current) => ({ ...current, delegateEmployeeId: event.target.value }))} className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs">
                 <option value="">Choose substitute</option>
                 {employees.map((employee) => (
                   <option key={employee._id} value={employee._id}>{employee.firstName} {employee.lastName}</option>
                 ))}
-              </select>
+              </SearchableSelect>
             </label>
             <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">
               From

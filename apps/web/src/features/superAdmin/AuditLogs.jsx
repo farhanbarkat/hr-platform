@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 export default function AuditLogs() {
   const [logs, setLogs] = useState([]);
@@ -199,7 +200,7 @@ export default function AuditLogs() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* Date Filter Dropdown */}
               <div className="relative">
-                <select
+                <SearchableSelect
                   value={timeRange}
                   onChange={(e) => {
                     setTimeRange(e.target.value);
@@ -211,13 +212,13 @@ export default function AuditLogs() {
                   <option value="7D">Last 7 Days</option>
                   <option value="30D">Last 30 Days</option>
                   <option value="ALL">All Time</option>
-                </select>
+                </SearchableSelect>
                 <span className="absolute left-2.5 top-2.5 text-[#475467] text-xs">📅</span>
               </div>
 
               {/* All Tenants Dropdown */}
               <div className="relative">
-                <select
+                <SearchableSelect
                   value={selectedCompanyId}
                   onChange={(e) => {
                     setSelectedCompanyId(e.target.value);
@@ -231,7 +232,7 @@ export default function AuditLogs() {
                       {c.name}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
                 <span className="absolute left-2.5 top-2.5 text-[#475467] text-xs">🏢</span>
               </div>
             </div>

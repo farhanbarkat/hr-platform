@@ -1,30 +1,33 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../../lib/apiClient.js';
+import { useLiveRefresh } from '../../../hooks/useLiveRefresh.js';
 
 export default function LeaveApprovalQueueWidget({ count }) {
   const [pendingCount, setPendingCount] = useState(count || 0);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    // Agar parent component ne count pass kiya hai toh direct use karein
+  const loadCount = () => {
     if (typeof count === 'number') {
       setPendingCount(count);
-      return;
+      return Promise.resolve();
     }
-
-    // Plural route: /leaves/pending-approvals
-    apiClient.get('/leaves/pending-approvals')
+    return apiClient.get('/leaves/pending-approvals')
       .then((res) => {
         if (!res?.data) throw new Error('Access denied or data unavailable');
         const list = res.data?.data || res.data || [];
         setPendingCount(Array.isArray(list) ? list.length : 0);
       })
-      .catch((err) => {
-        // Agar 403 (unauthorized) ya 404 aaye toh silently 0 set karein
+      .catch(() => {
         setPendingCount(0);
       });
+  };
+
+  useEffect(() => {
+    loadCount();
   }, [count]);
+
+  useLiveRefresh(loadCount);
 
   return (
     <div className="bg-white border border-[#E4E7EC] rounded-lg p-5 shadow-xs flex flex-col justify-between">

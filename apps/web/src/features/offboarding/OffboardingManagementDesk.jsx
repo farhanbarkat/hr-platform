@@ -4,6 +4,7 @@ import { apiClient } from '../../lib/apiClient.js';
 import { formatAmount } from '../../lib/money.js';
 import { PayslipViewerModal } from '../payroll/index.js';
 import { localTodayIso } from '../../lib/localDate.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const STATUS_LABELS = {
   submitted: 'PENDING REVIEW',
@@ -427,7 +428,7 @@ export default function OffboardingManagementDesk() {
               {initiateError && <div className="rounded border border-[#F7D4D6] bg-[#F7D4D6] p-2.5 text-xs text-[#EE0000]">{initiateError}</div>}
               <label className={`${labelClass} block`}>
                 Employee *
-                <select
+                <SearchableSelect
                   value={initiateForm.employeeId}
                   onChange={(e) => setInitiateForm({ ...initiateForm, employeeId: e.target.value })}
                   className={inputClass}
@@ -438,19 +439,19 @@ export default function OffboardingManagementDesk() {
                       {e.firstName} {e.lastName}{e.employeeId ? ` (${e.employeeId})` : ''}{e.designation ? ` — ${e.designation}` : ''}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className={`${labelClass} block`}>
                   Exit type
-                  <select
+                  <SearchableSelect
                     value={initiateForm.exitType}
                     onChange={(e) => setInitiateForm({ ...initiateForm, exitType: e.target.value })}
                     className={inputClass}
                   >
                     <option value="RESIGNATION">Resignation (on behalf)</option>
                     <option value="TERMINATION">Termination</option>
-                  </select>
+                  </SearchableSelect>
                 </label>
                 <label className={`${labelClass} block`}>
                   Last working date *

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 export default function CompanyHelpdeskDesk() {
   const [tickets, setTickets] = useState([]);
@@ -226,7 +227,7 @@ export default function CompanyHelpdeskDesk() {
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 font-mono text-xs">
-                    <select
+                    <SearchableSelect
                       disabled={updating}
                       value={ticketDetail.assignedTo?._id || ''}
                       onChange={(e) => handleAssign(e.target.value)}
@@ -239,7 +240,7 @@ export default function CompanyHelpdeskDesk() {
                           {agent.firstName || agent.email} {agent.lastName || ''}
                         </option>
                       ))}
-                    </select>
+                    </SearchableSelect>
                     <span className="text-[#475467]">Action:</span>
                     <button
                       disabled={updating}

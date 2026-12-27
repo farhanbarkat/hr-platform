@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
   const [employees, setEmployees] = useState([]);
@@ -152,7 +153,7 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
                 <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                   Department
                 </label>
-                <select
+                <SearchableSelect
                   value={formData.department}
                   onChange={(e) => setFormData({ ...formData, department: e.target.value })}
                   className="w-full p-2 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF] bg-white"
@@ -163,14 +164,14 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
                       {d.name}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div>
                 <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                   Squad Lead / Manager *
                 </label>
-                <select
+                <SearchableSelect
                   value={formData.managerId}
                   onChange={(e) => setFormData({ ...formData, managerId: e.target.value })}
                   required
@@ -182,7 +183,7 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
                       {emp.firstName} {emp.lastName || ''} ({emp.designation || 'Staff'})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 

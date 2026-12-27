@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { apiClient } from '../../lib/apiClient.js';
 import { tokenStorage } from '../../lib/tokenStorage.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 import {
   CUSTOM_PRICE_PER_EMPLOYEE_PKR,
   formatModuleList,
@@ -554,7 +555,7 @@ export default function TenantManagement() {
                   <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
                     BASE CURRENCY
                   </label>
-                  <select
+                  <SearchableSelect
                     value={formData.baseCurrency}
                     onChange={(e) => setFormData({ ...formData, baseCurrency: e.target.value })}
                     className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono text-[#101828] outline-none cursor-pointer"
@@ -564,14 +565,14 @@ export default function TenantManagement() {
                     <option value="EUR">EUR - Euro</option>
                     <option value="GBP">GBP - British Pound</option>
                     <option value="AED">AED - UAE Dirham</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
                     DEFAULT TIMEZONE
                   </label>
-                  <select
+                  <SearchableSelect
                     value={formData.defaultTimezone}
                     onChange={(e) => setFormData({ ...formData, defaultTimezone: e.target.value })}
                     className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono text-[#101828] outline-none cursor-pointer"
@@ -581,7 +582,7 @@ export default function TenantManagement() {
                     <option value="Europe/London">Europe/London</option>
                     <option value="Asia/Dubai">Asia/Dubai</option>
                     <option value="UTC">UTC</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
               </div>
 
@@ -634,7 +635,7 @@ export default function TenantManagement() {
                 <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#475467]">
                   SUBSCRIPTION TIER
                 </label>
-                <select
+                <SearchableSelect
                   value={formData.subscriptionTier}
                   onChange={(e) => setFormData({ ...formData, subscriptionTier: e.target.value })}
                   className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono text-[#101828] outline-none cursor-pointer"
@@ -649,7 +650,7 @@ export default function TenantManagement() {
                     );
                   })}
                   <option value="CUSTOM">Custom Quote (100+ · PKR {CUSTOM_PRICE_PER_EMPLOYEE_PKR}/employee estimate)</option>
-                </select>
+                </SearchableSelect>
                 {provisioningDiscount && (
                   <p className="text-[10px] text-emerald-700">
                     PKR {provisioningDiscount.seatValue.toLocaleString()} seat value · save PKR {provisioningDiscount.discountAmount.toLocaleString()}
@@ -713,7 +714,7 @@ export default function TenantManagement() {
             <div className="space-y-5 p-5">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <label className="text-[10px] font-mono font-bold text-[#475467]">PLAN
-                  <select
+                  <SearchableSelect
                     value={entitlementForm.subscriptionPlan}
                     onChange={(event) => {
                       const plan = event.target.value;
@@ -735,15 +736,15 @@ export default function TenantManagement() {
                     <option value="BUSINESS_PRO">Business Pro</option>
                     <option value="ENTERPRISE">Enterprise</option>
                     <option value="CUSTOM">Custom</option>
-                  </select>
+                  </SearchableSelect>
                 </label>
                 <label className="text-[10px] font-mono font-bold text-[#475467]">STATUS
-                  <select value={entitlementForm.subscriptionStatus} onChange={(event) => setEntitlementForm({ ...entitlementForm, subscriptionStatus: event.target.value })} className="mt-1 w-full rounded border border-[#E4E7EC] p-2">
+                  <SearchableSelect value={entitlementForm.subscriptionStatus} onChange={(event) => setEntitlementForm({ ...entitlementForm, subscriptionStatus: event.target.value })} className="mt-1 w-full rounded border border-[#E4E7EC] p-2">
                     <option value="TRIAL">Trial</option>
                     <option value="ACTIVE">Active</option>
                     <option value="PAST_DUE">Past Due</option>
                     <option value="SUSPENDED">Suspended</option>
-                  </select>
+                  </SearchableSelect>
                 </label>
                 <label className="text-[10px] font-mono font-bold text-[#475467]">MAX SEATS
                   <input

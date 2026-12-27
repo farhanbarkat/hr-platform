@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
+import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 export default function BillingInvoices() {
   const [billingRecords, setBillingRecords] = useState([]);
@@ -557,7 +558,7 @@ export default function BillingInvoices() {
                 <label className="font-mono text-[10px] font-bold text-[#475467] uppercase block">
                   TARGET TENANT ORGANIZATION *
                 </label>
-                <select
+                <SearchableSelect
                   required
                   value={formData.companyId}
                   onChange={(e) => handleCompanyChange(e.target.value)}
@@ -569,7 +570,7 @@ export default function BillingInvoices() {
                       {c.name} ({c.contactEmail || c.email || 'No email'})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               {/* Associated Plan Select */}
@@ -577,7 +578,7 @@ export default function BillingInvoices() {
                 <label className="font-mono text-[10px] font-bold text-[#475467] uppercase block">
                   SUBSCRIPTION PLAN TIER *
                 </label>
-                <select
+                <SearchableSelect
                   required
                   value={formData.planId}
                   onChange={(e) => handlePlanChange(e.target.value)}
@@ -589,7 +590,7 @@ export default function BillingInvoices() {
                       {p.name} — {p.currency || 'PKR'} {Number(p.price || 0).toLocaleString()}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               {/* Amount & Currency */}
@@ -611,7 +612,7 @@ export default function BillingInvoices() {
                   <label className="font-mono text-[10px] font-bold text-[#475467] uppercase block">
                     CURRENCY
                   </label>
-                  <select
+                  <SearchableSelect
                     value={formData.currency}
                     onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
                     className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono outline-none"
@@ -619,7 +620,7 @@ export default function BillingInvoices() {
                     <option value="PKR">PKR</option>
                     <option value="USD">USD</option>
                     <option value="EUR">EUR</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
               </div>
 
@@ -656,7 +657,7 @@ export default function BillingInvoices() {
                 <label className="font-mono text-[10px] font-bold text-[#475467] uppercase block">
                   PAYMENT STATUS
                 </label>
-                <select
+                <SearchableSelect
                   value={formData.status}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                   className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E4E7EC] rounded text-xs font-mono outline-none"
@@ -664,7 +665,7 @@ export default function BillingInvoices() {
                   <option value="PENDING">PENDING (Awaiting Payment)</option>
                   <option value="PAID">PAID (Settled)</option>
                   <option value="OVERDUE">OVERDUE (Past Due)</option>
-                </select>
+                </SearchableSelect>
               </div>
 
               {/* Settlement Notes */}
