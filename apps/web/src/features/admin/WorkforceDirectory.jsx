@@ -213,6 +213,7 @@ export default function WorkforceDirectory() {
         }
       );
       const updated = response.data?.data || response.data;
+      setInviteFeedback(response.data?.message || 'Employee profile saved.');
       setSelectedEmployee((current) => ({ ...current, ...updated }));
       setEmployees((current) =>
         current.map((employee) =>
@@ -725,10 +726,7 @@ export default function WorkforceDirectory() {
                                 : 'text'
                           }
                           value={editForm[field] || ''}
-                          disabled={
-                            !canEditEmployee ||
-                            (field === 'email' && selectedEmployee?.userId?.status !== 'invited')
-                          }
+                          disabled={!canEditEmployee}
                           onChange={(event) =>
                             setEditForm((current) => ({
                               ...current,
@@ -739,6 +737,11 @@ export default function WorkforceDirectory() {
                         />
                       </label>
                     ))}
+                    {canEditEmployee ? (
+                      <p className="sm:col-span-2 text-[10px] font-sans normal-case text-[#475467]">
+                        If the invite went to the wrong email, correct it here and save. A pending invite is sent again to the new address. After they have signed in, they use the corrected email.
+                      </p>
+                    ) : null}
                     <label className="text-[10px] font-mono font-bold uppercase text-[#475467]">
                       Department
                       <SearchableSelect

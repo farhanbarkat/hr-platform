@@ -15,7 +15,10 @@ const isoDate = (value) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
 };
-const isActiveEmployee = (employee) => !EXITED_STATUSES.has(String(employee?.employmentStatus || '').toUpperCase());
+const isActiveEmployee = (employee) => (
+  !EXITED_STATUSES.has(String(employee?.employmentStatus || '').toUpperCase())
+  && String(employee?.userId?.status || '').toLowerCase() !== 'disabled'
+);
 const emptyShiftForm = () => ({
   name: '',
   startTime: '09:00',
@@ -99,10 +102,11 @@ export default function DepartmentsShifts() {
   const activeEmployees = employees.filter(isActiveEmployee);
   const activeShifts = shifts.filter((shift) => shift.isActive !== false);
   const visibleAssignments = assignments.filter((assignment) => {
+    if (!isActiveEmployee(assignment.employeeId)) return false;
     if (assignmentFilter === 'ALL') return true;
     return assignmentFilter === 'ACTIVE'
-      ? assignment.status === 'ACTIVE' && isActiveEmployee(assignment.employeeId)
-      : assignment.status !== 'ACTIVE' || !isActiveEmployee(assignment.employeeId);
+      ? assignment.status === 'ACTIVE'
+      : assignment.status !== 'ACTIVE';
   });
 
   const fetchData = async () => {

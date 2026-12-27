@@ -37,7 +37,11 @@ jest.unstable_mockModule('../src/models/user.model.js', () => ({
   User: {
     findOne: jest.fn(),
     updateOne: jest.fn(),
+    exists: jest.fn(),
   },
+}));
+jest.unstable_mockModule('../src/services/invite.service.js', () => ({
+  issueInvite: jest.fn(),
 }));
 jest.unstable_mockModule('../src/models/department.model.js', () => ({
   Department: { exists: jest.fn() },
@@ -102,6 +106,7 @@ const { LeaveRequest } = await import('../../src/models/leaveRequest.model.js');
 const { AuditLog } = await import('../../src/models/auditLog.model.js');
 const { PayrollRun } = await import('../../src/models/payrollRun.model.js');
 const { sendEmail } = await import('../../src/utils/sendEmail.js');
+const { issueInvite } = await import('../../src/services/invite.service.js');
 const {
   patchEmployeeEmployment,
   assertSalaryEffectiveFromAllowed,
@@ -151,7 +156,9 @@ describe('employmentPatch / salary floor / tenancy', () => {
     jest.clearAllMocks();
     mongooseSession.withTransaction.mockImplementation(async (fn) => fn());
     Employee.findOne.mockImplementation(() => employeeFindOneResult({ ...employeeDoc }));
-    User.findOne.mockResolvedValue({ _id: userId, companyId: companyA, role: 'EMPLOYEE' });
+    User.findOne.mockResolvedValue({ _id: userId, companyId: companyA, role: 'EMPLOYEE', status: 'active', email: 'ali@co.com' });
+    User.exists.mockResolvedValue(null);
+    User.updateOne.mockResolvedValue({ acknowledged: true });
     Department.exists.mockResolvedValue(true);
     SalaryStructure.findOne.mockReturnValue({
       sort: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue(null) }),
@@ -348,5 +355,50 @@ describe('employmentPatch / salary floor / tenancy', () => {
     expect(salaryCreateAttempted).toBe(true);
     expect(mongooseSession.endSession).toHaveBeenCalled();
     expect(AuditLog.create).not.toHaveBeenCalled();
+  });
+
+  test('HR can correct a work email after the invite is accepted', async () => {
+    Employee.exists.mockResolvedValue(null);
+    Employee.findOneAndUpdate.mockResolvedValue({ ...employeeDoc, email: 'correct@co.com' });
+
+    const result = await patchEmployeeEmployment({
+      companyId: companyA,
+      employeeId,
+      actor: { _id: actorId, role: 'HR' },
+      body: { email: 'correct@co.com' },
+    });
+
+    expect(result.emailChanged).toBe(true);
+    expect(result.inviteResent).toBe(false);
+    expect(User.updateOne).toHaveBeenCalledWith(
+      { _id: userId, companyId: companyA },
+      { $set: { email: 'correct@co.com' } },
+      expect.anything()
+    );
+    expect(issueInvite).not.toHaveBeenCalled();
+  });
+
+  test('correcting a pending invite email sends a fresh invite', async () => {
+    User.findOne.mockResolvedValue({
+      _id: userId,
+      companyId: companyA,
+      role: 'EMPLOYEE',
+      status: 'invited',
+      email: 'wrong@co.com',
+    });
+    Employee.exists.mockResolvedValue(null);
+    Employee.findOneAndUpdate.mockResolvedValue({ ...employeeDoc, email: 'correct@co.com' });
+    issueInvite.mockResolvedValue({ link: 'https://opsdeck.example/accept', emailSent: true });
+
+    const result = await patchEmployeeEmployment({
+      companyId: companyA,
+      employeeId,
+      actor: { _id: actorId, role: 'HR' },
+      body: { email: 'correct@co.com' },
+    });
+
+    expect(result.inviteResent).toBe(true);
+    expect(result.emailSent).toBe(true);
+    expect(issueInvite).toHaveBeenCalled();
   });
 });

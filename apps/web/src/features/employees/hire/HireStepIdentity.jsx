@@ -144,8 +144,8 @@ const HireStepIdentity = forwardRef(function HireStepIdentity(
       {isEdit ? (
         <p className="text-[10px] text-[#475467]">
           {allowEmailEdit
-            ? 'Email can be updated while the invite is still pending. Name, CNIC, phone, joining date and employee code can be corrected here.'
-            : 'Email stays locked after the invite is accepted. Name, CNIC, phone, joining date and employee code can still be edited.'}
+            ? 'If the invite went to the wrong email, correct it here. A pending invite is sent again to the new address. After activation, the employee signs in with the corrected email.'
+            : 'Name, CNIC, phone, joining date and employee code can be edited.'}
         </p>
       ) : null}
     </div>

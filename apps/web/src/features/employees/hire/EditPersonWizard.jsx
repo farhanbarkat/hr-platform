@@ -240,7 +240,7 @@ export default function EditPersonWizard({
       remoteAccessUntil: form.remoteAccessUntil || null,
       excludeFromPayroll: Boolean(form.excludeFromPayroll),
     };
-    if (employee?.userId?.status === 'invited') payload.email = form.email.trim().toLowerCase();
+    payload.email = form.email.trim().toLowerCase();
 
     if (canEditPay && form.changePay && Number(form.basicSalary) > 0) {
       payload.salaryChange = {
@@ -320,7 +320,7 @@ export default function EditPersonWizard({
             <HireStepIdentity
               ref={identityRef}
               mode="edit"
-              allowEmailEdit={employee?.userId?.status === 'invited'}
+              allowEmailEdit
               value={form}
               onChange={setForm}
               disabled={submitting}
