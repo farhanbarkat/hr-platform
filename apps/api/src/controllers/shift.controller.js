@@ -28,6 +28,7 @@ import {
   repairExitedShiftDuties,
 } from '../services/shiftLifecycle.service.js';
 import { coveredEmployeeIds, isHrOrAdmin, resolveActorEmployee, visibleEmployeeFilter } from '../services/teamScope.service.js';
+import { hasLeftWorkforce } from '../utils/workforceVisibility.js';
 import {
   applyTeamManagers,
   groupAssignmentsByIncharge,
@@ -35,6 +36,12 @@ import {
   synthesizeShiftRows,
 } from '../utils/inchargeOverview.js';
 import { Team } from '../models/team.model.js';
+
+const employeePopulate = (fields) => ({
+  path: 'employeeId',
+  select: `${fields} userId`,
+  populate: { path: 'userId', select: 'status' },
+});
 
 const parseDate = (value, fieldName) => {
   try {
@@ -99,7 +106,7 @@ async function companyToday(companyId) {
 
 async function populateAssignment(id) {
   return ShiftAssignment.findById(id)
-    .populate('employeeId', 'firstName lastName employeeId employeeCode designation email employmentStatus')
+    .populate(employeePopulate('firstName lastName employeeId employeeCode designation email employmentStatus'))
     .populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride isNightShift isActive')
     .populate('inchargeId', 'firstName lastName employeeId designation employmentStatus');
 }
@@ -366,15 +373,12 @@ export const getShiftAssignments = asyncHandler(async (req, res) => {
   }
 
   const assignments = await ShiftAssignment.find(query)
-    .populate('employeeId', 'firstName lastName employeeId employeeCode designation email employmentStatus')
+    .populate(employeePopulate('firstName lastName employeeId employeeCode designation email employmentStatus'))
     .populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride isNightShift isActive')
     .populate('inchargeId', 'firstName lastName employeeId designation employmentStatus')
     .sort({ startDate: -1 });
 
-  const visible = assignments.filter((assignment) => {
-    if (query.status !== 'ACTIVE') return true;
-    return !isExitedEmployment(assignment.employeeId?.employmentStatus);
-  });
+  const visible = assignments.filter((assignment) => !hasLeftWorkforce(assignment.employeeId));
 
   return res.status(200).json(
     new ApiResponse(200, { assignments: visible }, 'Shift assignments retrieved successfully.')
@@ -404,7 +408,7 @@ export const getInchargeOverview = asyncHandler(async (req, res) => {
 
   const [assignments, teams, employees, templates] = await Promise.all([
     ShiftAssignment.find(query)
-      .populate('employeeId', 'firstName lastName employeeId employeeCode designation email employmentStatus shiftId dateOfJoining joiningDate')
+      .populate(employeePopulate('firstName lastName employeeId employeeCode designation email employmentStatus shiftId dateOfJoining joiningDate'))
       .populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride isNightShift isActive weeklyOffDays')
       .populate('inchargeId', 'firstName lastName employeeId designation employmentStatus')
       .lean(),
@@ -416,7 +420,8 @@ export const getInchargeOverview = asyncHandler(async (req, res) => {
       companyId,
       employmentStatus: { $in: ['ACTIVE', 'PROBATION', 'ON_LEAVE'] },
     })
-      .select('firstName lastName employeeId employeeCode designation employmentStatus shiftId dateOfJoining joiningDate')
+      .select('firstName lastName employeeId employeeCode designation employmentStatus shiftId dateOfJoining joiningDate userId')
+      .populate('userId', 'status')
       .lean(),
     ShiftTemplate.find({ companyId, isActive: true })
       .select('name startTime endTime weeklyOffDays')
@@ -424,7 +429,7 @@ export const getInchargeOverview = asyncHandler(async (req, res) => {
   ]);
 
   const visible = assignments.filter((assignment) => (
-    assignment.employeeId && !isExitedEmployment(assignment.employeeId.employmentStatus)
+    assignment.employeeId && !hasLeftWorkforce(assignment.employeeId)
   ));
   const assignedEmployeeIds = new Set(visible.map((assignment) => String(assignment.employeeId._id)));
   const shiftsById = new Map(templates.map((shift) => [String(shift._id), shift]));
@@ -438,7 +443,7 @@ export const getInchargeOverview = asyncHandler(async (req, res) => {
 
   const extras = canViewCompanyRoster(req)
     ? synthesizeShiftRows({
-      employees: employees.filter((employee) => !isExitedEmployment(employee.employmentStatus)),
+      employees: employees.filter((employee) => !hasLeftWorkforce(employee)),
       assignedEmployeeIds,
       shiftsById,
     })
@@ -461,7 +466,7 @@ export const getInchargeOverview = asyncHandler(async (req, res) => {
         managerId: team.managerId?._id || null,
         managerName: team.managerId ? `${team.managerId.firstName || ''} ${team.managerId.lastName || ''}`.trim() : 'Manager',
         members: (team.members || [])
-          .filter((member) => member && !isExitedEmployment(member.employmentStatus))
+          .filter((member) => member && !hasLeftWorkforce(member))
           .map((member) => {
             const assignment = rows.find((row) => String(row.employeeId?._id || row.employeeId) === String(member._id));
             return {
@@ -518,11 +523,12 @@ export const getRoster = asyncHandler(async (req, res) => {
     }
   }
 
-  const employees = await Employee.find(employeeQuery)
-    .select('firstName lastName employeeId employeeCode designation departmentId shiftId employmentStatus')
+  const employees = (await Employee.find(employeeQuery)
+    .select('firstName lastName employeeId employeeCode designation departmentId shiftId employmentStatus userId')
     .populate('departmentId', 'name code')
+    .populate('userId', 'status')
     .sort({ firstName: 1, lastName: 1 })
-    .lean();
+    .lean()).filter((employee) => !hasLeftWorkforce(employee));
 
   const context = await loadScheduleContext(
     companyId,
@@ -551,12 +557,13 @@ export const getRoster = asyncHandler(async (req, res) => {
 
 async function assertRosterEmployees(companyId, employeeIds) {
   const employees = await Employee.find({ companyId, _id: { $in: employeeIds } })
-    .select('_id employmentStatus')
+    .select('_id employmentStatus userId')
+    .populate('userId', 'status')
     .lean();
   if (employees.length !== employeeIds.length) {
     throw new ApiError(404, 'One or more employees were not found in this company.');
   }
-  if (employees.some((employee) => isExitedEmployment(employee.employmentStatus))) {
+  if (employees.some((employee) => hasLeftWorkforce(employee))) {
     throw new ApiError(400, 'Roster changes cannot include employees who have left the company.');
   }
 }

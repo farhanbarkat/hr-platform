@@ -17,6 +17,8 @@ import {
 } from './salaryEffectiveDate.service.js';
 import { sendEmail } from '../utils/sendEmail.js';
 import { invalidateLiveUserCache } from '../middlewares/auth.middleware.js';
+import { normalizeWorkEmail } from '../utils/workEmail.js';
+import { issueInvite } from './invite.service.js';
 
 const WORK_MODES = ['ON_SITE', 'HYBRID', 'REMOTE'];
 const PAY_ROLES = new Set(['COMPANY_ADMIN', 'ADMIN', 'HR', 'SUPER_ADMIN']);
@@ -131,13 +133,9 @@ export async function patchEmployeeEmployment({
     updates.joiningDate = joined;
   }
   if (Object.prototype.hasOwnProperty.call(body, 'email')) {
-    const normalizedEmail = String(body.email || '').trim().toLowerCase();
-    if (!normalizedEmail) throw new ApiError(400, 'Email is required.');
+    const normalizedEmail = normalizeWorkEmail(body.email);
     const currentEmail = String(account.email || employee.email || '').toLowerCase();
     if (normalizedEmail !== currentEmail) {
-      if (account.status !== 'invited') {
-        throw new ApiError(400, 'Email can only be changed while the invite is still pending.');
-      }
       const [emailTakenUser, emailTakenEmployee] = await Promise.all([
         User.exists({ email: normalizedEmail, _id: { $ne: account._id } }),
         Employee.exists({ companyId, email: normalizedEmail, _id: { $ne: employeeId } }),
@@ -438,6 +436,16 @@ export async function patchEmployeeEmployment({
     invalidateLiveUserCache(account._id);
   }
 
+  let inviteResult = null;
+  if (updates.email) {
+    rbacService.invalidateUserCache(companyId, String(account._id));
+    invalidateLiveUserCache(account._id);
+    if (account.status === 'invited') {
+      const invitedUser = await User.findOne({ _id: account._id, companyId });
+      if (invitedUser) inviteResult = await issueInvite(invitedUser, { invitedBy: actorId });
+    }
+  }
+
   // Notify new manager about pending leave queue (best-effort, after commit).
   if (pendingLeavesTransferred > 0 && updates.managerId) {
     try {
@@ -463,6 +471,10 @@ export async function patchEmployeeEmployment({
     previousRole: oldRole,
     currentRole: requestedRole || oldRole,
     audits: audits.map((a) => a.action),
+    emailChanged: Boolean(updates.email),
+    inviteResent: Boolean(inviteResult),
+    emailSent: inviteResult ? inviteResult.emailSent : undefined,
+    inviteLink: inviteResult?.link,
   };
 }
 
