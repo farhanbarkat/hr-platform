@@ -80,6 +80,26 @@ describe('groupAssignmentsByIncharge', () => {
     const shifts = groupOverviewByShift(groups);
     expect(shifts.map((shift) => shift.name)).toEqual(['Evening', 'Morning']);
     expect(shifts.find((shift) => shift.name === 'Morning').incharges[0].employees[0].name).toBe('Ali Khan');
+    expect(shifts.find((shift) => shift.name === 'Morning').startTime).toBe('09:00');
+  });
+
+  test('keeps department on the shift employee list', () => {
+    const groups = groupAssignmentsByIncharge([
+      {
+        _id: 'a1',
+        employeeId: {
+          _id: 'e1',
+          firstName: 'Ali',
+          lastName: 'Khan',
+          departmentId: { _id: 'd1', name: 'Sales' },
+        },
+        inchargeId: { _id: 'i1', firstName: 'Ahmed', lastName: 'Raza' },
+        shiftTemplateId: { _id: 's1', name: 'Morning', startTime: '09:00', endTime: '18:00', weeklyOffDays: [0], isNightShift: false },
+      },
+    ]);
+    const employee = groupOverviewByShift(groups)[0].incharges[0].employees[0];
+    expect(employee.departmentName).toBe('Sales');
+    expect(String(employee.departmentId)).toBe('d1');
   });
 
   test('keeps employees who only have a default shift', () => {

@@ -71,20 +71,39 @@ export function groupAssignmentsByIncharge(assignments = []) {
         name: shift.name || 'Unassigned shift',
         startTime: shift.startTime || null,
         endTime: shift.endTime || null,
+        gracePeriodOverride: shift.gracePeriodOverride ?? null,
+        weeklyOffDays: Array.isArray(shift.weeklyOffDays) ? shift.weeklyOffDays : [],
+        isNightShift: Boolean(shift.isNightShift),
+        isFlexibleTiming: Boolean(shift.isFlexibleTiming),
+        requiredWorkMinutes: shift.requiredWorkMinutes || null,
         employees: [],
       });
     }
 
+    const department = employee.departmentId && typeof employee.departmentId === 'object'
+      ? employee.departmentId
+      : null;
     group.shifts.get(shiftKey).employees.push({
       assignmentId: assignment._id,
       employeeId: employee._id,
       name: personName(employee),
       employeeCode: employee.employeeId || employee.employeeCode || '',
       designation: employee.designation || 'Staff',
+      departmentId: department?._id || employee.departmentId || null,
+      departmentName: department?.name || '',
       startDate: assignment.startDate,
       endDate: assignment.endDate || null,
       status: assignment.status,
     });
+    if (!group.shifts.get(shiftKey).gracePeriodOverride && shift.gracePeriodOverride != null) {
+      group.shifts.get(shiftKey).gracePeriodOverride = shift.gracePeriodOverride;
+    }
+    if (!group.shifts.get(shiftKey).weeklyOffDays && Array.isArray(shift.weeklyOffDays)) {
+      group.shifts.get(shiftKey).weeklyOffDays = shift.weeklyOffDays;
+    }
+    if (shift.isNightShift) group.shifts.get(shiftKey).isNightShift = true;
+    if (shift.isFlexibleTiming) group.shifts.get(shiftKey).isFlexibleTiming = true;
+    if (shift.requiredWorkMinutes) group.shifts.get(shiftKey).requiredWorkMinutes = shift.requiredWorkMinutes;
     group.employeeCount += 1;
   }
 
@@ -114,6 +133,11 @@ export function groupOverviewByShift(incharges = []) {
           name: shift.name || 'Unassigned shift',
           startTime: shift.startTime || null,
           endTime: shift.endTime || null,
+          gracePeriodOverride: shift.gracePeriodOverride ?? null,
+          weeklyOffDays: Array.isArray(shift.weeklyOffDays) ? shift.weeklyOffDays : [],
+          isNightShift: Boolean(shift.isNightShift),
+          isFlexibleTiming: Boolean(shift.isFlexibleTiming),
+          requiredWorkMinutes: shift.requiredWorkMinutes || null,
           employeeCount: 0,
           incharges: [],
         });

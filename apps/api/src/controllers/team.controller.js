@@ -11,7 +11,46 @@ import { AttendanceRecord } from '../models/attendance.model.js';
 import { Company } from '../models/company.model.js';
 import { companyTodayIso } from '../utils/companyCalendar.js';
 import { isHrOrAdmin } from '../services/teamScope.service.js';
+import { repairExitedTeamDuties } from '../services/exitDuty.service.js';
+import { hasLeftWorkforce } from '../utils/workforceVisibility.js';
 import '../models/attendance.model.js';
+
+const TEAM_PERSON_FIELDS = 'firstName lastName email employeeId designation employmentStatus departmentId userId';
+
+const populateTeamPeople = (query) => query
+  .populate({
+    path: 'managerId',
+    select: TEAM_PERSON_FIELDS,
+    populate: { path: 'userId', select: 'status' },
+  })
+  .populate({
+    path: 'members',
+    select: TEAM_PERSON_FIELDS,
+    populate: [
+      { path: 'userId', select: 'status' },
+      { path: 'departmentId', select: 'name' },
+    ],
+  });
+
+const visibleTeamMembers = (members = []) => members.filter((member) => member && !hasLeftWorkforce(member));
+
+async function assertActiveSquadPeople(companyId, employeeIds, label) {
+  const ids = [...new Set((employeeIds || []).map((id) => String(id?._id || id)).filter(Boolean))];
+  if (!ids.length) return;
+  if (ids.some((id) => !/^[a-fA-F0-9]{24}$/.test(id))) {
+    throw new ApiError(400, `${label} could not be opened. Refresh the page and try again.`);
+  }
+  const employees = await Employee.find({ companyId, _id: { $in: ids } })
+    .populate('userId', 'status')
+    .select('_id employmentStatus userId')
+    .lean();
+  if (employees.length !== ids.length) {
+    throw new ApiError(404, `${label} was not found in this company.`);
+  }
+  if (employees.some((employee) => hasLeftWorkforce(employee))) {
+    throw new ApiError(400, 'Squads can only include people who still work here.');
+  }
+}
 
 
 
@@ -21,6 +60,7 @@ import '../models/attendance.model.js';
 export const getTeams = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
   const user = req.user;
+  await repairExitedTeamDuties(companyId);
 
   const isPrivileged = isHrOrAdmin(user);
 
@@ -40,12 +80,16 @@ export const getTeams = asyncHandler(async (req, res) => {
     query.$or = [{ managerId: employee._id }, { members: employee._id }];
   }
 
-  const teams = await Team.find(query)
-    .populate('managerId', 'firstName lastName email employeeId designation')
-    .populate('members', 'firstName lastName email employeeId designation')
-    .sort({ createdAt: -1 });
+  const teams = await populateTeamPeople(Team.find(query)).sort({ createdAt: -1 });
+  const visible = teams
+    .filter((team) => team.managerId && !hasLeftWorkforce(team.managerId))
+    .map((team) => {
+      const plain = team.toObject();
+      plain.members = visibleTeamMembers(plain.members);
+      return plain;
+    });
 
-  return res.status(200).json(new ApiResponse(200, teams, 'Teams retrieved successfully.'));
+  return res.status(200).json(new ApiResponse(200, visible, 'Teams retrieved successfully.'));
 });
 
 
@@ -65,20 +109,22 @@ export const createTeam = asyncHandler(async (req, res) => {
     throw new ApiError(409, `Team with name '${name}' already exists.`);
   }
 
+  const memberIds = members && Array.isArray(members) ? members : [];
+  await assertActiveSquadPeople(companyId, [managerId], 'Squad lead');
+  await assertActiveSquadPeople(companyId, memberIds, 'Squad member');
+
   const team = await Team.create({
     companyId,
     name: name.trim(),
     department: department || '',
     managerId,
-    members: members && Array.isArray(members) ? members : [],
+    members: memberIds,
     createdBy: req.user._id,
   });
 
-  await assignTeamManagerAsShiftIncharge(companyId, managerId, members);
+  await assignTeamManagerAsShiftIncharge(companyId, managerId, memberIds);
 
-  const populatedTeam = await Team.findById(team._id)
-    .populate('managerId', 'firstName lastName email employeeId designation')
-    .populate('members', 'firstName lastName email employeeId designation');
+  const populatedTeam = await populateTeamPeople(Team.findById(team._id));
 
   return res.status(201).json(
     new ApiResponse(201, populatedTeam, 'Team created successfully.')
@@ -150,11 +196,15 @@ export const getTeamDashboard = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'This team could not be opened. Refresh the page and try again.');
   }
 
-  const team = await Team.findOne({ _id: teamId, companyId, isActive: true })
-    .populate('managerId', 'firstName lastName email employeeId designation')
-    .populate('members', 'firstName lastName email employeeId designation');
+  await repairExitedTeamDuties(req.companyId);
+
+  const team = await populateTeamPeople(Team.findOne({ _id: teamId, companyId, isActive: true }));
 
   if (!team) {
+    throw new ApiError(404, 'Team not found.');
+  }
+  team.members = visibleTeamMembers(team.members);
+  if (!team.managerId || hasLeftWorkforce(team.managerId)) {
     throw new ApiError(404, 'Team not found.');
   }
 
@@ -258,8 +308,11 @@ export const updateTeamMembers = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Team not found.');
   }
 
+  const nextMemberIds = Array.isArray(memberIds) ? memberIds : [];
+  await assertActiveSquadPeople(companyId, nextMemberIds, 'Squad member');
+
   const previousMembers = (team.members || []).map((id) => String(id));
-  team.members = Array.isArray(memberIds) ? memberIds : [];
+  team.members = nextMemberIds;
   await team.save();
   const nextMembers = team.members.map((id) => String(id));
   const removed = previousMembers.filter((id) => !nextMembers.includes(id));
@@ -268,9 +321,8 @@ export const updateTeamMembers = asyncHandler(async (req, res) => {
   }
   await assignTeamManagerAsShiftIncharge(companyId, team.managerId, team.members);
 
-  const updatedTeam = await Team.findOne({ _id: teamId, companyId })
-    .populate('managerId', 'firstName lastName email designation')
-    .populate('members', 'firstName lastName email designation');
+  const updatedTeam = await populateTeamPeople(Team.findOne({ _id: teamId, companyId }));
+  if (updatedTeam) updatedTeam.members = visibleTeamMembers(updatedTeam.members);
 
   return res.status(200).json(
     new ApiResponse(200, updatedTeam, 'Team roster updated successfully.')
