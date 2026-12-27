@@ -1,13 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import SearchableSelect from '../../components/SearchableSelect.jsx';
+import {
+  belongsToDepartment,
+  departmentNameOf,
+  fetchSquadDirectory,
+} from './squadPeople.js';
 
 export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
   const [employees, setEmployees] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [formData, setFormData] = useState({
     name: '',
-    department: '',
+    departmentId: '',
     managerId: '',
     members: [],
   });
@@ -15,7 +20,6 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState(null);
 
-  // Fetch active employees and departments when modal opens
   useEffect(() => {
     if (!isOpen) return;
 
@@ -25,20 +29,20 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
         setFetching(true);
         setError(null);
 
-        const [empRes, deptRes] = await Promise.all([
-          apiClient.get('/employees').catch(() => ({ data: { data: [] } })),
+        const [directory, deptRes] = await Promise.all([
+          fetchSquadDirectory(apiClient),
           apiClient.get('/departments').catch(() => ({ data: { data: [] } })),
         ]);
 
         if (isMounted) {
-          const rawEmps = empRes.data?.data?.employees || empRes.data?.data || [];
           const rawDepts = deptRes.data?.data?.departments || deptRes.data?.data || [];
-
-          setEmployees(Array.isArray(rawEmps) ? rawEmps : []);
+          setEmployees(directory);
           setDepartments(Array.isArray(rawDepts) ? rawDepts : []);
         }
       } catch (err) {
-        console.warn('Prerequisites fetch error:', err);
+        if (isMounted) {
+          setError(err.response?.data?.message || 'The employee directory could not be loaded. Refresh the page and try again.');
+        }
       } finally {
         if (isMounted) setFetching(false);
       }
@@ -51,6 +55,22 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
   }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const visibleEmployees = employees.filter((employee) => belongsToDepartment(employee, formData.departmentId));
+  const selectedDepartment = departments.find((department) => String(department._id) === String(formData.departmentId));
+
+  const handleDepartmentChange = (departmentId) => {
+    setFormData((prev) => {
+      const nextEmployees = employees.filter((employee) => belongsToDepartment(employee, departmentId));
+      const allowed = new Set(nextEmployees.map((employee) => String(employee._id)));
+      return {
+        ...prev,
+        departmentId,
+        managerId: allowed.has(String(prev.managerId)) ? prev.managerId : '',
+        members: prev.members.filter((id) => allowed.has(String(id))),
+      };
+    });
+  };
 
   const handleMemberToggle = (empId) => {
     setFormData((prev) => {
@@ -77,15 +97,14 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
 
       await apiClient.post('/teams', {
         name: formData.name.trim(),
-        department: formData.department || 'General',
+        department: selectedDepartment?.name || 'General',
         managerId: formData.managerId,
         members: formData.members,
       });
 
-      // Reset Form State
       setFormData({
         name: '',
-        department: '',
+        departmentId: '',
         managerId: '',
         members: [],
       });
@@ -102,7 +121,6 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 select-none font-sans">
       <div className="bg-white border border-[#E4E7EC] rounded-lg shadow-xl w-full max-w-lg p-6 max-h-[90vh] flex flex-col">
-        {/* Modal Header */}
         <div className="flex justify-between items-start pb-3 border-b border-[#E4E7EC]">
           <div>
             <span className="text-[9px] font-mono tracking-widest text-[#475467] uppercase font-bold">
@@ -122,7 +140,7 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
 
         {error && (
           <div className="p-2.5 mt-3 bg-[#F7D4D6] border border-[#F7D4D6] text-[#EE0000] rounded text-xs font-mono">
-            ⚠️ {error}
+            {error}
           </div>
         )}
 
@@ -132,7 +150,6 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4 mt-4 text-xs flex-1 overflow-y-auto pr-1">
-            {/* Team Name */}
             <div>
               <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                 Squad / Team Name *
@@ -147,20 +164,19 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
               />
             </div>
 
-            {/* Department & Manager Selection */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                   Department
                 </label>
                 <SearchableSelect
-                  value={formData.department}
-                  onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                  value={formData.departmentId}
+                  onChange={(e) => handleDepartmentChange(e.target.value)}
                   className="w-full p-2 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF] bg-white"
                 >
-                  <option value="">Select Department</option>
+                  <option value="">All departments</option>
                   {departments.map((d) => (
-                    <option key={d._id} value={d.name}>
+                    <option key={d._id} value={d._id}>
                       {d.name}
                     </option>
                   ))}
@@ -178,7 +194,7 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
                   className="w-full p-2 border border-[#E4E7EC] rounded outline-none focus:border-[#1570EF] bg-white"
                 >
                   <option value="">Assign Lead</option>
-                  {employees.map((emp) => (
+                  {visibleEmployees.map((emp) => (
                     <option key={emp._id} value={emp._id}>
                       {emp.firstName} {emp.lastName || ''} ({emp.designation || 'Staff'})
                     </option>
@@ -187,18 +203,19 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
               </div>
             </div>
 
-            {/* Squad Members Assignment */}
             <div>
               <label className="text-[10px] font-mono uppercase text-[#475467] block mb-1">
                 Assign Members ({formData.members.length} selected)
               </label>
               <div className="border border-[#E4E7EC] rounded p-2 max-h-40 overflow-y-auto space-y-1.5 bg-[#F8FAFC]/50">
-                {employees.length === 0 ? (
+                {visibleEmployees.length === 0 ? (
                   <p className="text-[11px] text-[#475467] py-2 text-center">
-                    No active employees available in directory.
+                    {formData.departmentId
+                      ? 'No active employees are in this department.'
+                      : 'No active employees available in directory.'}
                   </p>
                 ) : (
-                  employees
+                  visibleEmployees
                     .filter((emp) => emp._id !== formData.managerId)
                     .map((emp) => {
                       const checked = formData.members.includes(emp._id);
@@ -216,7 +233,7 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
                           <span className="text-xs text-[#101828]">
                             {emp.firstName} {emp.lastName || ''}{' '}
                             <span className="text-[#475467] text-[10px] font-mono">
-                              ({emp.designation || 'Member'})
+                              ({emp.designation || 'Member'}{departmentNameOf(emp) ? ` · ${departmentNameOf(emp)}` : ''})
                             </span>
                           </span>
                         </label>
@@ -226,7 +243,6 @@ export default function CreateTeamModal({ isOpen, onClose, onTeamCreated }) {
               </div>
             </div>
 
-            {/* Modal Actions */}
             <div className="flex justify-end gap-2 pt-3 border-t border-[#E4E7EC]">
               <button
                 type="button"

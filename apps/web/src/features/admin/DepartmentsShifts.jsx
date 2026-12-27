@@ -8,6 +8,8 @@ import ShiftRosterPlanner from './ShiftRosterPlanner.jsx';
 import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const EXITED_STATUSES = new Set(['TERMINATED', 'RESIGNED']);
+const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const shiftKeyOf = (shift) => String(shift?.shiftId || shift?.name || '');
 const isoDate = (value) => {
   if (!value) return '';
   const raw = String(value);
@@ -49,7 +51,10 @@ async function fetchAllEmployees() {
 export default function DepartmentsShifts() {
   const { user, isSuperAdmin, hasPermission } = useAuth();
 
-  const [activeTab, setActiveTab] = useState('INCHARGES'); // ROSTER | INCHARGES | PLANNER | SHIFTS | DEPARTMENTS
+  const [activeTab, setActiveTab] = useState('ROSTER'); // ROSTER | INCHARGES | PLANNER | SHIFTS | DEPARTMENTS
+  const [selectedShiftKey, setSelectedShiftKey] = useState('');
+  const [rosterDepartmentId, setRosterDepartmentId] = useState('');
+  const [showAssignmentHistory, setShowAssignmentHistory] = useState(false);
   const [departments, setDepartments] = useState([]);
   const [departmentFilter, setDepartmentFilter] = useState('ACTIVE');
   const [assignmentFilter, setAssignmentFilter] = useState('ACTIVE');
@@ -108,6 +113,13 @@ export default function DepartmentsShifts() {
       ? assignment.status === 'ACTIVE'
       : assignment.status !== 'ACTIVE';
   });
+  const selectedShift = shiftOverview.find((shift) => shiftKeyOf(shift) === selectedShiftKey) || null;
+  const selectedShiftEmployees = (selectedShift?.incharges || []).flatMap((group) => (
+    (group.employees || []).map((employee) => ({
+      ...employee,
+      inchargeName: group.inchargeName,
+    }))
+  )).filter((employee) => !rosterDepartmentId || String(employee.departmentId || '') === String(rosterDepartmentId));
 
   const fetchData = async () => {
     try {
@@ -502,14 +514,19 @@ export default function DepartmentsShifts() {
       {/* Tab Navigation */}
       <div className="flex gap-2 border-b border-[#E4E7EC]">
         <button
-          onClick={() => setActiveTab('ROSTER')}
+          onClick={() => {
+            setActiveTab('ROSTER');
+            setSelectedShiftKey('');
+            setShowAssignmentHistory(false);
+            setRosterDepartmentId('');
+          }}
           className={`pb-2.5 px-3 text-xs font-mono font-bold tracking-wider cursor-pointer border-b-2 transition-colors ${
             activeTab === 'ROSTER'
               ? 'border-[#1570EF] text-[#1570EF]'
               : 'border-transparent text-[#475467] hover:text-[#101828]'
           }`}
         >
-          ACTIVE ROSTER & INCHARGES ({visibleAssignments.length})
+          ACTIVE ROSTER & INCHARGES ({shiftOverview.length})
         </button>
         <button
           onClick={() => setActiveTab('INCHARGES')}
@@ -519,7 +536,7 @@ export default function DepartmentsShifts() {
               : 'border-transparent text-[#475467] hover:text-[#101828]'
           }`}
         >
-          INCHARGE TEAMS ({shiftOverview.reduce((total, shift) => total + Number(shift.employeeCount || 0), 0)})
+          INCHARGE TEAMS ({companyTeams.length})
         </button>
         <button
           onClick={() => setActiveTab('PLANNER')}
@@ -559,8 +576,8 @@ export default function DepartmentsShifts() {
         <div className="space-y-4">
           <div className="flex flex-col gap-3 rounded-lg border border-[#E4E7EC] bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-sm font-bold text-[#101828]">Shift, incharge, and assigned employees</h2>
-              <p className="text-[11px] text-[#475467]">A shift is the working window, such as Morning 09:00–18:00. The incharge supervises the people on that shift. Team Hub manager is used when no separate shift incharge was chosen.</p>
+              <h2 className="text-sm font-bold text-[#101828]">Team Hub teams</h2>
+              <p className="text-[11px] text-[#475467]">These are Team Hub teams and their managers. Shift staffing, timing, and incharge lists are on Active Roster & Incharges.</p>
             </div>
             <input
               value={inchargeSearch}
@@ -573,40 +590,6 @@ export default function DepartmentsShifts() {
             <div className="rounded-lg border border-[#E4E7EC] bg-white p-8 text-center text-xs font-mono text-[#475467]">Loading incharge teams...</div>
           ) : (
             <>
-              {shiftOverview.filter((shift) => {
-                const term = inchargeSearch.trim().toLowerCase();
-                if (!term) return true;
-                const haystack = [
-                  shift.name,
-                  ...(shift.incharges || []).flatMap((group) => [group.inchargeName, ...(group.employees || []).map((employee) => `${employee.name} ${employee.employeeCode}`)]),
-                ].join(' ').toLowerCase();
-                return haystack.includes(term);
-              }).map((shift) => (
-                <div key={shift.shiftId || shift.name} className="overflow-hidden rounded-lg border border-[#E4E7EC] bg-white shadow-2xs">
-                  <div className="flex flex-col gap-1 border-b border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <div className="text-sm font-bold text-[#101828]">{shift.name}</div>
-                      <div className="text-[10px] font-mono text-[#475467]">{shift.startTime || '--:--'} → {shift.endTime || '--:--'}</div>
-                    </div>
-                    <div className="text-[10px] font-mono font-bold text-[#1570EF]">{shift.employeeCount} employees · {(shift.incharges || []).length} incharge</div>
-                  </div>
-                  <div className="divide-y divide-[#F2F4F7]">
-                    {(shift.incharges || []).map((group) => (
-                      <div key={`${shift.shiftId || shift.name}-${group.inchargeId || 'UNASSIGNED'}`} className="px-4 py-3">
-                        <div className="mb-2 text-xs font-bold text-[#101828]">Incharge: {group.inchargeName}</div>
-                        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                          {(group.employees || []).map((employee) => (
-                            <div key={employee.assignmentId} className="rounded border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2">
-                              <div className="text-xs font-bold text-[#101828]">{employee.name}</div>
-                              <div className="text-[10px] font-mono text-[#475467]">{employee.designation} · {employee.employeeCode || 'ID'}</div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
               {companyTeams.filter((team) => {
                 const term = inchargeSearch.trim().toLowerCase();
                 if (!term) return true;
@@ -627,9 +610,9 @@ export default function DepartmentsShifts() {
                   </div>
                 </div>
               ))}
-              {!shiftOverview.length && !companyTeams.length && (
+              {!companyTeams.length && (
                 <div className="rounded-lg border border-[#E4E7EC] bg-white p-8 text-center text-xs text-[#475467]">
-                  Create Morning and Evening templates, assign employees with + ASSIGN SHIFT & INCHARGE, or create a Team Hub team with a manager and members.
+                  Create a Team Hub team with a manager and members. Shift staffing is on Active Roster & Incharges.
                 </div>
               )}
             </>
@@ -638,9 +621,144 @@ export default function DepartmentsShifts() {
       )}
 
       {/* Tab 1: Live Shift Assignments & Incharges */}
-      {activeTab === 'ROSTER' && (
+      {activeTab === 'ROSTER' && !showAssignmentHistory && !selectedShift && (
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 rounded-lg border border-[#E4E7EC] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-bold text-[#101828]">Shifts on the active roster</h2>
+              <p className="text-[11px] text-[#475467]">Open a shift to see who is working it, who the incharge is, and filter that list by department.</p>
+            </div>
+            <button type="button" onClick={() => setShowAssignmentHistory(true)} className="rounded border border-[#E4E7EC] px-3 py-2 text-[10px] font-mono font-bold text-[#1570EF]">
+              ASSIGNMENT HISTORY
+            </button>
+          </div>
+          {loading ? (
+            <div className="rounded-lg border border-[#E4E7EC] bg-white p-8 text-center text-xs font-mono text-[#475467]">Loading shifts...</div>
+          ) : shiftOverview.length === 0 ? (
+            <div className="rounded-lg border border-[#E4E7EC] bg-white p-8 text-center text-xs text-[#475467]">
+              Create a shift template, then assign employees with + ASSIGN SHIFT & INCHARGE.
+            </div>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {shiftOverview.map((shift) => (
+                <button
+                  key={shiftKeyOf(shift)}
+                  type="button"
+                  onClick={() => {
+                    setSelectedShiftKey(shiftKeyOf(shift));
+                    setRosterDepartmentId('');
+                  }}
+                  className="rounded-lg border border-[#E4E7EC] bg-white p-4 text-left shadow-2xs hover:border-[#1570EF]"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-bold text-[#101828]">{shift.name}</div>
+                      <div className="mt-1 font-mono text-xs text-[#1570EF]">{shift.startTime || '--:--'} → {shift.endTime || '--:--'}</div>
+                    </div>
+                    <span className="rounded bg-[#EFF4FF] px-2 py-1 text-[10px] font-mono font-bold text-[#1570EF]">
+                      {shift.isNightShift ? 'NIGHT' : 'REGULAR'}
+                    </span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-[#475467]">
+                    <div>Grace: {shift.gracePeriodOverride != null ? `${shift.gracePeriodOverride} mins` : 'Company default'}</div>
+                    <div>Weekly off: {(shift.weeklyOffDays || []).map((day) => WEEKDAY_LABELS[day]).join(', ') || 'Company weekend'}</div>
+                    <div>Incharge: {(shift.incharges || []).map((group) => group.inchargeName).filter(Boolean).join(', ') || 'Not assigned'}</div>
+                    <div>{shift.employeeCount || 0} {shift.employeeCount === 1 ? 'employee' : 'employees'}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'ROSTER' && !showAssignmentHistory && selectedShift && (
+        <div className="space-y-4">
+          <div className="rounded-lg border border-[#E4E7EC] bg-white p-4">
+            <button type="button" onClick={() => setSelectedShiftKey('')} className="text-[10px] font-mono font-bold text-[#1570EF]">
+              ← ALL SHIFTS
+            </button>
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-[#101828]">{selectedShift.name}</h2>
+                <p className="mt-1 font-mono text-xs text-[#1570EF]">{selectedShift.startTime || '--:--'} → {selectedShift.endTime || '--:--'}</p>
+                <p className="mt-2 text-[11px] text-[#475467]">
+                  {selectedShift.isNightShift ? 'Night shift' : 'Regular shift'}
+                  {' · '}
+                  Grace {selectedShift.gracePeriodOverride != null ? `${selectedShift.gracePeriodOverride} mins` : 'company default'}
+                  {' · '}
+                  Weekly off {(selectedShift.weeklyOffDays || []).map((day) => WEEKDAY_LABELS[day]).join(', ') || 'company weekend'}
+                  {selectedShift.isFlexibleTiming ? ` · Flexible ${selectedShift.requiredWorkMinutes || 0} mins` : ''}
+                </p>
+                <p className="mt-1 text-[11px] text-[#475467]">
+                  Incharge: {(selectedShift.incharges || []).map((group) => group.inchargeName).filter(Boolean).join(', ') || 'Not assigned'}
+                </p>
+              </div>
+              <SearchableSelect
+                value={rosterDepartmentId}
+                onChange={(event) => setRosterDepartmentId(event.target.value)}
+                className="rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs"
+              >
+                <option value="">All departments</option>
+                {departments.filter((department) => department.isActive !== false).map((department) => (
+                  <option key={department._id} value={department._id}>{department.name}</option>
+                ))}
+              </SearchableSelect>
+            </div>
+          </div>
+          <div className="overflow-hidden rounded-lg border border-[#E4E7EC] bg-white">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[10px] font-mono uppercase tracking-wider text-[#475467]">
+                  <th className="py-3 px-4">Employee</th>
+                  <th className="py-3 px-4">Department</th>
+                  <th className="py-3 px-4">Incharge</th>
+                  <th className="py-3 px-4">From</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F2F4F7] text-xs">
+                {selectedShiftEmployees.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center font-mono text-xs text-[#475467]">
+                      {rosterDepartmentId ? 'No employees from this department are on this shift.' : 'No employees are on this shift yet.'}
+                    </td>
+                  </tr>
+                ) : selectedShiftEmployees.map((employee) => {
+                  const assignment = assignments.find((item) => String(item._id) === String(employee.assignmentId));
+                  return (
+                    <tr key={employee.assignmentId || employee.employeeId}>
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-[#101828]">{employee.name}</div>
+                        <div className="text-[10px] font-mono text-[#475467]">{employee.designation} · {employee.employeeCode || 'ID'}</div>
+                      </td>
+                      <td className="py-3 px-4 text-[#475467]">{employee.departmentName || 'No department'}</td>
+                      <td className="py-3 px-4 text-[#475467]">{employee.inchargeName || 'Direct admin oversight'}</td>
+                      <td className="py-3 px-4 font-mono text-[11px] text-[#475467]">{isoDate(employee.startDate) || '—'}</td>
+                      <td className="py-3 px-4 text-right">
+                        {canManageShifts && assignment && (
+                          <div className="flex justify-end gap-2">
+                            <button type="button" onClick={() => openEditAssignment(assignment)} className="text-[10px] font-mono font-bold text-[#1570EF] hover:underline">EDIT</button>
+                            <button type="button" onClick={() => handleCloseAssignment(assignment)} className="text-[10px] font-mono font-bold text-[#EE0000] hover:underline">END</button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'ROSTER' && showAssignmentHistory && (
         <div className="bg-white border border-[#E4E7EC] rounded-lg overflow-hidden shadow-2xs">
-          <div className="flex items-center justify-end gap-1 border-b border-[#E4E7EC] bg-[#F8FAFC] p-3">
+          <div className="flex items-center justify-between gap-2 border-b border-[#E4E7EC] bg-[#F8FAFC] p-3">
+            <button type="button" onClick={() => setShowAssignmentHistory(false)} className="text-[10px] font-mono font-bold text-[#1570EF]">
+              ← SHIFTS
+            </button>
+            <div className="flex items-center gap-1">
             {[
               ['ACTIVE', 'Active'],
               ['HISTORY', 'History'],
@@ -657,6 +775,7 @@ export default function DepartmentsShifts() {
                 {label}
               </button>
             ))}
+            </div>
           </div>
           <table className="w-full text-left border-collapse">
             <thead>
