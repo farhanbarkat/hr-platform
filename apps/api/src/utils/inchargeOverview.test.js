@@ -3,6 +3,7 @@ import {
   applyTeamManagers,
   groupAssignmentsByIncharge,
   groupOverviewByShift,
+  attachDesignatedIncharges,
   overviewRowFromResolved,
   synthesizeShiftRows,
 } from './inchargeOverview.js';
@@ -117,6 +118,27 @@ describe('groupAssignmentsByIncharge', () => {
     const shifts = groupOverviewByShift(groupAssignmentsByIncharge([row]));
     expect(shifts[0].name).toBe('Evening');
     expect(shifts[0].incharges[0].employees[0].name).toBe('Sara Noor');
+  });
+
+  test('uses the template incharge when the assignment has none', () => {
+    const row = overviewRowFromResolved({
+      employee: { _id: 'e1', firstName: 'Ali', lastName: 'Khan' },
+      schedule: { shiftId: 's1', shiftName: 'Morning', startTime: '09:00', endTime: '18:00', isDayOff: false },
+      assignment: { _id: 'a1', inchargeId: null },
+      shift: {
+        _id: 's1',
+        name: 'Morning',
+        startTime: '09:00',
+        endTime: '18:00',
+        inchargeId: { _id: 'i1', firstName: 'Fatima', lastName: 'Noor' },
+      },
+    });
+    const shifts = attachDesignatedIncharges(
+      groupOverviewByShift(groupAssignmentsByIncharge([row])),
+      [{ _id: 's1', inchargeId: { _id: 'i1', firstName: 'Fatima', lastName: 'Noor' } }],
+    );
+    expect(shifts[0].cardInchargeName).toBe('Fatima Noor');
+    expect(shifts[0].incharges[0].employees[0].name).toBe('Ali Khan');
   });
 
   test('keeps employees who only have a default shift', () => {
