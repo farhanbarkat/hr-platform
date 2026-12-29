@@ -8,6 +8,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { SalaryStructure } from '../models/salaryStructure.model.js';
 import { VariablePayrollInput } from '../models/variablePayrollInput.model.js';
 import { payrollCompanyConfig } from './payrollCompanyConfig.service.js';
+import { companyStandardHoursPerDay, payrollMinuteRate } from './attendanceScheduleConfig.js';
 import {
   applyVariableSalaryPay,
   requiresVariableInput,
@@ -302,7 +303,7 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
 
   // 3. Calculation & Atomic Payslip Generation
   const standardWorkingDays = company?.settings?.workingDaysPerMonth || 26;
-  const standardShiftHours = company?.settings?.workingHoursPerDay || 8;
+  const standardShiftHours = companyStandardHoursPerDay(company);
   const overtimeMultiplier = company?.settings?.overtimeMultiplier || 1.5;
   const payslipBulkOps = [];
   const session = await mongoose.startSession();
@@ -366,6 +367,8 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
         return (!leave.dayType || leave.dayType === 'FULL') && recordDay >= start && recordDay <= end;
       });
       if (onApprovedLeave || record.status === 'ON_LEAVE') continue;
+      // Incomplete punches are not a completed working day, so they do not create late or early-leave pay lines.
+      if (!record.checkOutTime) continue;
       if (record.status === 'PRESENT' || record.status === 'LATE' || record.status === 'HALF_DAY') {
         lateMinutesTotal += record.lateMinutes || 0;
         earlyLeaveMinutesTotal += record.earlyLeaveMinutes || 0;
@@ -382,7 +385,7 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
       const dateKey = day.toISOString().slice(0, 10);
       const schedule = await resolveEmployeeScheduleForDate(emp._id, dateKey, companyId);
       const companyOff = (payrollCompany.settings?.weeklyOffDays || [0]).includes(day.getUTCDay());
-      const unassignedOff = schedule?.shiftName === 'Unassigned' && companyOff;
+      const unassignedOff = (schedule?.source === 'COMPANY_FALLBACK' || schedule?.shiftName === 'Unassigned') && companyOff;
       if (schedule?.isDayOff || unassignedOff) dayOffDates.push(dateKey);
     }
     const payrollDeductionDays = calculatePayrollUnpaidDays({
@@ -390,7 +393,7 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
       attendanceRecords,
       periodStart: activeStart,
       periodEnd: activeEnd,
-      companyConfig: payrollCompany,
+      companyConfig: { ...payrollCompany, attendanceNow: new Date(), timezone: payrollCompany.defaultTimezone || payrollCompany.timezone },
       dayOffDates,
       asOfDate,
     });
@@ -438,7 +441,7 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
         ? calculation.salarySegments[calculation.salarySegments.length - 1].allowances
         : item.allowances;
     const perDayRate = calculation.perDayRate;
-    const perMinuteRate = perDayRate / standardShiftHours / 60;
+    const perMinuteRate = payrollMinuteRate({ perDayRate, company: payrollCompany });
 
     // TICKET-017 AC-2: Explicit itemized deductions for Late Arrival and Early Departure
     const lateDeduction = roundMoney(lateMinutesTotal * perMinuteRate);

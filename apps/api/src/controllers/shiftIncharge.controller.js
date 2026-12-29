@@ -6,18 +6,13 @@ import { Company } from '../models/company.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { companyTimeZone, companyTodayIso, isoToUtcDate, parseCompanyLocalDateTime } from '../utils/companyCalendar.js';
+import { companyTodayIso, isoToUtcDate } from '../utils/companyCalendar.js';
 import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
+import { calculateCheckIn } from '../services/attendanceCalculations.js';
+import { configForSchedule } from '../services/attendanceScheduleConfig.js';
 import { ACTIVE_EMPLOYMENT_STATUSES, parseIsoDate } from '../utils/shiftDates.js';
 import { hasLeftWorkforce } from '../utils/workforceVisibility.js';
 import { completeExpiredAssignments, repairExitedShiftDuties } from '../services/shiftLifecycle.service.js';
-
-/**
- * Helper: Parse "HH:mm" time string into a Date object for the company-local day
- */
-const getTodayTimeDate = (timeStr = '09:00', todayIso, timezone) => (
-  parseCompanyLocalDateTime(timeStr || '09:00', timezone, todayIso) || new Date(`${todayIso}T09:00:00.000Z`)
-);
 
 /**
  * 1. Get Real-Time Live Shift Monitoring Dashboard for Incharge
@@ -25,9 +20,8 @@ const getTodayTimeDate = (timeStr = '09:00', todayIso, timezone) => (
  */
 export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
-  const company = await Company.findById(companyId).select('defaultTimezone timezone').lean();
+  const company = await Company.findById(companyId).select('defaultTimezone timezone settings').lean();
   const todayIso = companyTodayIso(company);
-  const timezone = companyTimeZone(company);
   const today = isoToUtcDate(todayIso);
   const endOfToday = new Date(`${todayIso}T23:59:59.999Z`);
 
@@ -35,7 +29,7 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
   await completeExpiredAssignments(companyId, todayIso);
 
   const role = req.user?.role?.toUpperCase();
-  const isAdminOrHr = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HR', 'HR_MANAGER'].includes(role);
+  const isAdminOrHr = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'ADMIN', 'HR', 'HR_MANAGER'].includes(role);
 
   const assignmentQuery = {
     companyId,
@@ -138,7 +132,7 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
       name: schedule?.shiftName || item.shiftTemplateId?.name || 'General Shift',
       startTime: schedule?.startTime || item.shiftTemplateId?.startTime || '09:00',
       endTime: schedule?.endTime || item.shiftTemplateId?.endTime || '18:00',
-      gracePeriodOverride: schedule?.graceMinutes ?? item.shiftTemplateId?.gracePeriodOverride ?? 15,
+      gracePeriodOverride: schedule?.graceMinutes ?? item.shiftTemplateId?.gracePeriodOverride ?? company?.settings?.attendance?.gracePeriodMinutes ?? 15,
     };
     const empIdStr = emp?._id?.toString();
 
@@ -155,26 +149,34 @@ export const getInchargeShiftDashboard = asyncHandler(async (req, res) => {
       status = 'ON_LEAVE';
       onLeaveCount++;
     } else if (attendanceRecord?.status === 'PRESENT' || checkInTime) {
-      const shiftStartTime = getTodayTimeDate(shift?.startTime || '09:00', todayIso, timezone);
-      const graceMinutes = shift?.gracePeriodOverride ?? 15;
-      const lateThreshold = new Date(shiftStartTime.getTime() + graceMinutes * 60000);
-
-      const actualCheckIn = new Date(checkInTime);
-
-      if (actualCheckIn > lateThreshold || attendanceRecord?.status === 'LATE' || attendanceRecord?.isLate) {
+      const shiftConfig = configForSchedule(company, {
+        ...schedule,
+        startTime: shift.startTime,
+        endTime: shift.endTime,
+        graceMinutes: shift.gracePeriodOverride,
+      });
+      const checkInEval = calculateCheckIn({ checkInTime, config: shiftConfig });
+      const arrivedLate = checkInEval.isLate || attendanceRecord?.status === 'LATE' || Number(attendanceRecord?.lateMinutes) > 0;
+      if (arrivedLate) lateCount++;
+      if (checkOutTime) {
+        status = 'CHECKED_OUT';
+      } else if (arrivedLate) {
         status = 'LATE';
-        lateCount++;
         presentCount++;
       } else {
         status = 'CHECKED_IN';
         presentCount++;
       }
     } else {
-      const shiftStartTime = getTodayTimeDate(shift?.startTime || '09:00', todayIso, timezone);
-      const graceMinutes = shift?.gracePeriodOverride ?? 15;
-      const lateThreshold = new Date(shiftStartTime.getTime() + graceMinutes * 60000);
+      const shiftConfig = configForSchedule(company, {
+        ...schedule,
+        startTime: shift.startTime,
+        endTime: shift.endTime,
+        graceMinutes: shift.gracePeriodOverride,
+      });
+      const lateEval = calculateCheckIn({ checkInTime: now, config: shiftConfig });
 
-      if (now > lateThreshold) {
+      if (lateEval.isLate) {
         status = 'ABSENT';
         absentCount++;
       } else {

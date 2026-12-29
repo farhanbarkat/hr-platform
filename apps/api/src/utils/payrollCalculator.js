@@ -1,3 +1,5 @@
+import { overnightShiftStillOpen } from '../services/attendanceDisplay.service.js';
+
 const roundMoney = (value) => parseFloat(Number(value || 0).toFixed(2));
 
 export function calculatePayrollNetPay(grossPay, totalDeductions) {
@@ -129,8 +131,22 @@ export function calculatePayrollUnpaidDays({
 
     const record = attendanceByDate.get(key);
     const todayKey = today ? dateKey(today) : null;
-    const openPastPunch = record?.checkInTime && !record.checkOutTime && todayKey && key < todayKey;
-    const rawStatus = record?.status === 'MISSING_CHECKOUT' || openPastPunch ? 'ABSENT' : record?.status;
+    const attendanceNow = companyConfig?.attendanceNow || new Date();
+    const attendanceTimezone = companyConfig?.timezone || companyConfig?.defaultTimezone || 'Asia/Karachi';
+    const overnightOpen = Boolean(record && todayKey && overnightShiftStillOpen(
+      record,
+      key,
+      todayKey,
+      attendanceNow,
+      attendanceTimezone
+    ));
+    const openPastPunch = record?.checkInTime && !record.checkOutTime && todayKey && key < todayKey && !overnightOpen;
+    const incompleteMissingCheckout = record?.status === 'MISSING_CHECKOUT' && !overnightOpen;
+    const rawStatus = incompleteMissingCheckout || openPastPunch
+      ? 'ABSENT'
+      : (record?.status === 'MISSING_CHECKOUT'
+        ? (Number(record.lateMinutes) > 0 ? 'LATE' : 'PRESENT')
+        : record?.status);
     const coveringLeave = leaveDaysByDate.get(key);
     const fullDayLeave = coveringLeave && (coveringLeave.paid + coveringLeave.unpaid) >= 1;
     // A punch on an approved full-day leave does not become a paid present day.
@@ -148,7 +164,8 @@ export function calculatePayrollUnpaidDays({
     const excusedUnits = Math.min(1, leaveDay.paid + leaveDay.unpaid);
     const unexcused = Math.max(0, absentUnits - excusedUnits);
     absentDays += unexcused;
-    const missingPunch = !record;
+    const incomplete = Boolean(record && !overnightOpen && (record.status === 'MISSING_CHECKOUT' || openPastPunch));
+    const missingPunch = !record || incomplete;
     if (!deductAbsentDays || unexcused <= 0) continue;
     if (missingPunch && !deductMissingPunches) continue;
     unexcusedAbsentDays += unexcused;

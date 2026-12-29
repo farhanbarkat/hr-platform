@@ -1559,15 +1559,16 @@ export default function OrganizationSettings() {
               <h2>Operating Parameters & Attendance Thresholds</h2>
             </div>
             <p className="text-[11px] text-[#475467]">
-              Define core organizational working hours, attendance grace periods, and financial defaults.
+              Company standard hours are the organization default. Employees with an assigned shift are evaluated against that shift, not these hours.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-1.5">
               <label className="text-[10px] font-mono uppercase text-[#475467] font-bold block">
-                STANDARD WORKING HOURS
+                COMPANY STANDARD WORKING HOURS
               </label>
+              <p className="text-[11px] text-[#475467]">Used only when an employee has no assigned shift. Assigned shifts keep their own start and end times.</p>
               <div className="grid grid-cols-2 gap-2">
                 <label className="text-[10px] text-[#475467]">
                   Start

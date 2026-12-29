@@ -3,19 +3,18 @@ import { AttendanceRecord } from '../models/attendance.model.js';
 import { Company } from '../models/company.model.js';
 import { Employee } from '../models/employee.model.js';
 import { ApiError } from '../utils/ApiError.js';
-import { attendanceDateForPunch, calculateAttendanceRecord, calculateCheckIn, evaluateCheckInWindow } from './attendanceCalculations.js';
-import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
+import { calculateAttendanceRecord, calculateCheckIn, evaluateCheckInWindow } from './attendanceCalculations.js';
+import {
+  companyAttendanceFallback,
+  resolvePunchSchedule,
+  resolveRecordConfig,
+} from './attendanceScheduleConfig.js';
 import { uploadCertificateFile } from './storage.service.js';
 import { NotificationService } from './notification.service.js';
-import { companyTimeZone } from '../utils/companyCalendar.js';
 import { guardEmployeeCanPunch } from './employmentGate.service.js';
 import { assertNotOnFullDayLeave } from './leaveAttendance.service.js';
 
-const attendanceConfigFor = (company) => ({
-  timezone: companyTimeZone(company),
-  ...(company?.settings?.attendance || {}),
-  gracePeriodMinutes: company?.settings?.attendance?.gracePeriodMinutes ?? company?.settings?.gracePeriodMinutes,
-});
+const attendanceConfigFor = (company) => companyAttendanceFallback(company);
 
 const canPunch = (employee) => !['TERMINATED', 'RESIGNED'].includes(String(employee?.employmentStatus || '').toUpperCase());
 
@@ -64,27 +63,7 @@ export async function recordBiometricCheckIn({
   }
 
   const companyId = company._id;
-  const attendanceConfig = attendanceConfigFor(company);
-  const scheduleDate = calculateCheckIn({ checkInTime: punchedAt, config: attendanceConfig });
-  let schedule = await resolveEmployeeScheduleForDate(employee._id, scheduleDate.dateStr, companyId);
-  let shiftConfig = {
-    ...attendanceConfig,
-    shiftStart: schedule?.startTime || attendanceConfig.shiftStart,
-    shiftEnd: schedule?.endTime || attendanceConfig.shiftEnd,
-    gracePeriodMinutes: schedule?.graceMinutes ?? attendanceConfig.gracePeriodMinutes,
-    isFlexibleTiming: Boolean(schedule?.isFlexibleTiming || attendanceConfig.isFlexibleTiming),
-  };
-  const overnightDate = attendanceDateForPunch({ punchTime: punchedAt, config: shiftConfig });
-  if (overnightDate && overnightDate !== scheduleDate.dateStr) {
-    schedule = await resolveEmployeeScheduleForDate(employee._id, overnightDate, companyId);
-    shiftConfig = {
-      ...attendanceConfig,
-      shiftStart: schedule?.startTime || attendanceConfig.shiftStart,
-      shiftEnd: schedule?.endTime || attendanceConfig.shiftEnd,
-      gracePeriodMinutes: schedule?.graceMinutes ?? attendanceConfig.gracePeriodMinutes,
-      isFlexibleTiming: Boolean(schedule?.isFlexibleTiming || attendanceConfig.isFlexibleTiming),
-    };
-  }
+  const { config: shiftConfig, dateStr, snapshot } = await resolvePunchSchedule(company, employee._id, punchedAt);
   const scheduledMetrics = calculateCheckIn({
     checkInTime: punchedAt,
     config: shiftConfig,
@@ -93,7 +72,6 @@ export async function recordBiometricCheckIn({
   if (!window.allowed) {
     throw new ApiError(400, window.message);
   }
-  const dateStr = attendanceDateForPunch({ punchTime: punchedAt, config: shiftConfig }) || scheduledMetrics.dateStr;
   await guardEmployeeCanPunch(employee, dateStr, company);
   await assertNotOnFullDayLeave(companyId, employee._id, dateStr);
   const { assertPayrollMonthUnlocked } = await import('./payrollLock.service.js');
@@ -129,6 +107,7 @@ export async function recordBiometricCheckIn({
     checkInSource: source,
     markedByUserId: operatorUserId,
     biometricMatchScore: matchScore,
+    ...snapshot,
   });
 
   return { record, skipped: false, action: 'IN' };
@@ -151,8 +130,7 @@ export async function recordBiometricCheckOut({
   }
 
   const companyId = company._id;
-  const attendanceConfig = attendanceConfigFor(company);
-  const { dateStr } = calculateCheckIn({ checkInTime: punchedAt, config: attendanceConfig });
+  const { dateStr } = await resolvePunchSchedule(company, employee._id, punchedAt);
   let attendance = await AttendanceRecord.findOne({ companyId, employeeId: employee._id, date: dateStr });
   if (!attendance || attendance.checkOutTime) {
     const previous = DateTime.fromISO(dateStr, { zone: 'utc' }).minus({ days: 1 }).toFormat('yyyy-MM-dd');
@@ -185,23 +163,11 @@ export async function recordBiometricCheckOut({
     throw new ApiError(400, 'Check-out time cannot be earlier than check-in time.');
   }
 
-  const schedule = await resolveEmployeeScheduleForDate(employee._id, attendance.date, companyId);
+  const { config: shiftConfig, snapshot } = await resolveRecordConfig(company, employee._id, attendance);
   const metrics = calculateAttendanceRecord({
     checkInTime: attendance.checkInTime,
     checkOutTime: punchedAt,
-    config: {
-      ...attendanceConfig,
-      shiftStart: schedule?.startTime || attendanceConfig.shiftStart,
-      shiftEnd: schedule?.endTime || attendanceConfig.shiftEnd,
-      gracePeriodMinutes: schedule?.graceMinutes ?? attendanceConfig.gracePeriodMinutes,
-      standardShiftMinutes: schedule?.isFlexibleTiming
-        ? schedule.requiredWorkMinutes
-        : attendanceConfig.standardShiftMinutes,
-      halfDayThresholdMinutes: schedule?.isFlexibleTiming
-        ? Math.floor(schedule.requiredWorkMinutes / 2)
-        : attendanceConfig.halfDayThresholdMinutes,
-      isFlexibleTiming: schedule?.isFlexibleTiming,
-    },
+    config: shiftConfig,
   });
 
   const photo = await storePunchPhoto({
@@ -216,8 +182,10 @@ export async function recordBiometricCheckOut({
   attendance.checkOutTime = punchedAt;
   attendance.checkOutMethod = 'BIOMETRIC';
   attendance.checkOutLocation = { latitude: null, longitude: null, distanceMeters: null };
+  attendance.lateMinutes = metrics.lateMinutes;
   attendance.totalWorkingMinutes = metrics.totalWorkingMinutes;
   attendance.earlyLeaveMinutes = metrics.earlyLeaveMinutes;
+  if (snapshot) Object.assign(attendance, snapshot);
   attendance.overtimeMinutes = metrics.overtimeMinutes;
   attendance.overtimeStatus = Number(metrics.overtimeMinutes || 0) > 0 ? 'PENDING' : 'NONE';
   attendance.status = metrics.status;

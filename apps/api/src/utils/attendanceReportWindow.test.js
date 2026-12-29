@@ -77,6 +77,20 @@ describe('resolveReportDay', () => {
       status: 'ABSENT',
     });
   });
+
+  test('keeps an overnight punch late while the morning shift is still open', () => {
+    expect(resolveReportDay({
+      ...base,
+      date: '2026-12-28',
+      todayKey: '2026-12-29',
+      recordStatus: 'MISSING_CHECKOUT',
+      overnightStillOpen: true,
+      lateMinutes: 20,
+    })).toEqual({
+      include: true,
+      status: 'LATE',
+    });
+  });
 });
 
 describe('todayDateKey', () => {
