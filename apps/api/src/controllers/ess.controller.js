@@ -18,7 +18,7 @@ import {
   loadScheduleContext,
   resolveScheduleFromContext,
 } from '../utils/shiftResolver.js';
-import { flagPastOpenPunches, holidaySetForRange, isOpenPastPunch } from '../services/attendanceDisplay.service.js';
+import { flagPastOpenPunches, holidaySetForRange, isOpenPastPunch, overnightShiftStillOpen } from '../services/attendanceDisplay.service.js';
 
 /**
  * Aggregated ESS Dashboard Endpoint
@@ -50,7 +50,7 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
   const now = DateTime.now().setZone(timezone);
   const startOfMonth = now.startOf('month').toFormat('yyyy-MM-dd');
   const endOfMonth = now.endOf('month').toFormat('yyyy-MM-dd');
-  await flagPastOpenPunches(companyId, now.toFormat('yyyy-MM-dd'));
+  await flagPastOpenPunches(companyId, now.toFormat('yyyy-MM-dd'), { timezone });
   const holidays = await holidaySetForRange(company, startOfMonth, endOfMonth);
 
   // New hires and newly added leave types get their quota before we read it.
@@ -70,7 +70,7 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
       companyId,
       date: { $gte: startOfMonth, $lte: endOfMonth },
     })
-      .select('date status checkInTime checkOutTime totalWorkingMinutes lateMinutes')
+      .select('date status checkInTime checkOutTime totalWorkingMinutes lateMinutes scheduledStart scheduledEnd')
       .sort({ date: -1 })
       .lean(),
 
@@ -171,13 +171,17 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
       if (key < todayKey) absentDays += leave ? 0.5 : 1;
       continue;
     }
-    const openPast = isOpenPastPunch(record, key, todayKey);
-    if (['PRESENT', 'LATE'].includes(record.status) && !openPast) presentDays += 1;
-    if (record.status === 'HALF_DAY' && !openPast) halfDays += 1;
-    if (record.status === 'ABSENT' || record.status === 'MISSING_CHECKOUT' || openPast) {
+    const openPast = isOpenPastPunch(record, key, todayKey, { timezone });
+    const overnightOpen = overnightShiftStillOpen(record, key, todayKey, new Date(), timezone);
+    const displayStatus = record.status === 'MISSING_CHECKOUT' && overnightOpen
+      ? (Number(record.lateMinutes) > 0 ? 'LATE' : 'PRESENT')
+      : record.status;
+    if (['PRESENT', 'LATE'].includes(displayStatus) && !openPast) presentDays += 1;
+    if (displayStatus === 'HALF_DAY' && !openPast) halfDays += 1;
+    if (displayStatus === 'ABSENT' || (displayStatus === 'MISSING_CHECKOUT' && !overnightOpen) || openPast) {
       absentDays += leave ? 0.5 : 1;
     }
-    if (record.lateMinutes > 0 && !openPast) lateDays += 1;
+    if (record.lateMinutes > 0 && !openPast && displayStatus !== 'MISSING_CHECKOUT') lateDays += 1;
   }
 
   const attendanceSummary = {
@@ -208,6 +212,16 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
           email: employee.email,
           designation: employee.designation,
           department: employee.departmentId?.name || 'Unassigned',
+          currentShift: (() => {
+            const schedule = resolveScheduleFromContext(scheduleContext, employee, todayKey);
+            return {
+              name: schedule?.shiftName || 'Company standard hours',
+              startTime: schedule?.startTime || company?.settings?.workingHours?.start || '09:00',
+              endTime: schedule?.endTime || company?.settings?.workingHours?.end || '18:00',
+              gracePeriod: schedule?.graceMinutes ?? company?.settings?.attendance?.gracePeriodMinutes ?? 15,
+              source: schedule?.source || 'COMPANY_FALLBACK',
+            };
+          })(),
         },
         timezone,
         attendance: attendanceSummary,

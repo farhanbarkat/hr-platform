@@ -1,7 +1,18 @@
 import { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { localTodayIso } from '../../lib/localDate.js';
+import { zonedTodayIso } from '../../lib/localDate.js';
+
+const previousIsoDate = (isoDate) => {
+  const date = new Date(`${isoDate}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+};
+
+const recordsFrom = (payload) => {
+  const data = payload?.data || payload || [];
+  return Array.isArray(data) ? data : data.records || [];
+};
 
 export default function AttendancePunchCard({ onRecordUpdated }) {
   const { user } = useAuth();
@@ -48,21 +59,33 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
   // 3. Fetch today's record for currently logged-in user
   const fetchTodayStatus = useCallback(async () => {
     try {
-      const todayStr = localTodayIso();
+      const timeZone = user?.company?.defaultTimezone || user?.company?.timezone || 'Asia/Karachi';
+      const todayStr = zonedTodayIso(timeZone);
       const res = await apiClient.get(`/attendance?date=${todayStr}&mine=1`);
-      const payload = res.data?.data || res.data || [];
-      const records = Array.isArray(payload) ? payload : payload.records || [];
+      const records = recordsFrom(res.data);
       if (records.length > 0) {
         setTodayRecord(records[0]);
         return records[0];
-      } else {
-        setTodayRecord(null);
-        return null;
       }
+      // An overnight shift stays on the evening work date after midnight.
+      const previousRes = await apiClient.get(`/attendance?date=${previousIsoDate(todayStr)}&mine=1`);
+      const openPrevious = recordsFrom(previousRes.data).find((record) => (
+        record.checkInTime
+        && !record.checkOutTime
+        && record.scheduledStart
+        && record.scheduledEnd
+        && String(record.scheduledEnd) < String(record.scheduledStart)
+      ));
+      if (openPrevious) {
+        setTodayRecord(openPrevious);
+        return openPrevious;
+      }
+      setTodayRecord(null);
+      return null;
     } catch (err) {
       console.warn('Today attendance record could not be loaded. Refresh the page and try again.', err);
     }
-  }, []);
+  }, [user?.company?.defaultTimezone, user?.company?.timezone]);
 
   useEffect(() => {
     const timeout = setTimeout(() => fetchTodayStatus(), 0);

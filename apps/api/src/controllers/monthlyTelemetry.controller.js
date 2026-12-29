@@ -77,6 +77,7 @@ export const getMonthlyTelemetry = asyncHandler(async (req, res) => {
     todayKey,
     holidays,
     includeDetails,
+    timezone: companyTimeZone(company),
   });
 
   if (req.query.employeeId) {

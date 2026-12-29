@@ -444,7 +444,7 @@ const companySchema = new mongoose.Schema(
 
         shiftEnd: {
           type: String,
-          default: '17:00',
+          default: '18:00',
         },
 
         gracePeriodMinutes: {

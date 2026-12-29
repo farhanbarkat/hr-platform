@@ -159,6 +159,15 @@ const attendanceRecordSchema = new Schema(
     checkOutSource: { type: String, enum: ['APP', 'KIOSK', 'GATE_DEVICE', null], default: null },
     markedByUserId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     biometricMatchScore: { type: Number, default: null },
+
+    // Shift clocks used when this day was evaluated. Later shift edits must not rewrite history.
+    scheduledStart: { type: String, default: null },
+    scheduledEnd: { type: String, default: null },
+    scheduledGraceMinutes: { type: Number, default: null },
+    scheduledFlexible: { type: Boolean, default: false },
+    scheduledRequiredMinutes: { type: Number, default: null },
+    scheduledSource: { type: String, default: null },
+    shiftTemplateId: { type: Schema.Types.ObjectId, ref: 'ShiftTemplate', default: null },
   },
   {
     timestamps: true,

@@ -8,7 +8,6 @@ import {
   calculateCheckIn,
   calculateAttendanceRecord,
   evaluateCheckInWindow,
-  attendanceDateForPunch,
 } from '../services/attendanceCalculations.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
@@ -18,14 +17,17 @@ import { PERMISSIONS } from '../config/permissions.js';
 import {
   hydrateDefaultShifts,
   loadScheduleContext,
-  resolveEmployeeScheduleForDate,
   resolveScheduleFromContext,
 } from '../utils/shiftResolver.js';
 import { isRemoteAttendanceCurrentlyAllowed } from './employee.controller.js';
 import { calendarDateKey } from '../utils/attendanceReportWindow.js';
 import { DateTime } from 'luxon';
 import { companyTimeZone, companyTodayIso } from '../utils/companyCalendar.js';
-import { flagPastOpenPunches, holidaySetForRange, isOpenPastPunch } from '../services/attendanceDisplay.service.js';
+import { flagPastOpenPunches, holidaySetForRange, isOpenPastPunch, overnightShiftStillOpen } from '../services/attendanceDisplay.service.js';
+import {
+  resolvePunchSchedule,
+  resolveRecordConfig,
+} from '../services/attendanceScheduleConfig.js';
 import { assertPayrollMonthUnlocked } from '../services/payrollLock.service.js';
 import { generatePresignedDownloadUrl } from '../utils/s3.js';
 import { hasS3Credentials } from '../utils/s3.js';
@@ -168,11 +170,6 @@ const resolveEmployee = async (req, companyId) => {
 export const checkIn = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   const company = await Company.findById(companyId);
-  const attendanceConfig = {
-    timezone: company?.defaultTimezone || company?.timezone || 'Asia/Karachi',
-    ...(company?.settings?.attendance || {}),
-    gracePeriodMinutes: company?.settings?.attendance?.gracePeriodMinutes ?? company?.settings?.gracePeriodMinutes,
-  };
 
   const employee = await resolveEmployee(req, companyId);
   // Live punches use the server clock so a client cannot backfill a forgotten day.
@@ -189,29 +186,7 @@ export const checkIn = asyncHandler(async (req, res) => {
     requireGps,
   });
 
-  const initialMetrics = calculateCheckIn({
-    checkInTime,
-    config: attendanceConfig,
-  });
-  let schedule = await resolveEmployeeScheduleForDate(employee._id, initialMetrics.dateStr, companyId);
-  let shiftConfig = {
-    ...attendanceConfig,
-    shiftStart: schedule?.startTime || attendanceConfig.shiftStart,
-    shiftEnd: schedule?.endTime || attendanceConfig.shiftEnd,
-    gracePeriodMinutes: schedule?.graceMinutes ?? attendanceConfig.gracePeriodMinutes,
-    isFlexibleTiming: Boolean(schedule?.isFlexibleTiming || attendanceConfig.isFlexibleTiming),
-  };
-  const dateStr = attendanceDateForPunch({ punchTime: checkInTime, config: shiftConfig }) || initialMetrics.dateStr;
-  if (dateStr !== initialMetrics.dateStr) {
-    schedule = await resolveEmployeeScheduleForDate(employee._id, dateStr, companyId);
-    shiftConfig = {
-      ...attendanceConfig,
-      shiftStart: schedule?.startTime || attendanceConfig.shiftStart,
-      shiftEnd: schedule?.endTime || attendanceConfig.shiftEnd,
-      gracePeriodMinutes: schedule?.graceMinutes ?? attendanceConfig.gracePeriodMinutes,
-      isFlexibleTiming: Boolean(schedule?.isFlexibleTiming || attendanceConfig.isFlexibleTiming),
-    };
-  }
+  const { config: shiftConfig, dateStr, snapshot } = await resolvePunchSchedule(company, employee._id, checkInTime);
   const scheduledMetrics = calculateCheckIn({
     checkInTime,
     config: shiftConfig,
@@ -255,6 +230,7 @@ export const checkIn = asyncHandler(async (req, res) => {
     status,
     lateMinutes,
     notes: req.body.notes || '',
+    ...snapshot,
   });
 
   return res.status(201).json(
@@ -275,11 +251,6 @@ export const checkIn = asyncHandler(async (req, res) => {
 export const checkOut = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user?.companyId;
   const company = await Company.findById(companyId);
-  const attendanceConfig = {
-    timezone: company?.defaultTimezone || company?.timezone || 'Asia/Karachi',
-    ...(company?.settings?.attendance || {}),
-    gracePeriodMinutes: company?.settings?.attendance?.gracePeriodMinutes ?? company?.settings?.gracePeriodMinutes,
-  };
 
   const employee = await resolveEmployee(req, companyId);
   const checkOutTime = new Date();
@@ -295,10 +266,7 @@ export const checkOut = asyncHandler(async (req, res) => {
     requireGps,
   });
 
-  const { dateStr } = calculateCheckIn({
-    checkInTime: checkOutTime,
-    config: attendanceConfig,
-  });
+  const { dateStr } = await resolvePunchSchedule(company, employee._id, checkOutTime);
 
   let attendance = await AttendanceRecord.findOne({
     companyId,
@@ -327,7 +295,7 @@ export const checkOut = asyncHandler(async (req, res) => {
     throw new ApiError(400, `You are on approved leave on ${attendance.date}. Check-out is closed for that day.`);
   }
 
-  const schedule = await resolveEmployeeScheduleForDate(employee._id, attendance.date, companyId);
+  const { config: shiftConfig, snapshot } = await resolveRecordConfig(company, employee._id, attendance);
 
   if (attendance.checkOutTime) {
     throw new ApiError(409, `Already checked out for today at ${attendance.checkOutTime.toISOString()}.`);
@@ -341,27 +309,17 @@ export const checkOut = asyncHandler(async (req, res) => {
   const metrics = calculateAttendanceRecord({
     checkInTime: attendance.checkInTime,
     checkOutTime,
-    config: {
-      ...attendanceConfig,
-      shiftStart: schedule?.startTime || attendanceConfig.shiftStart,
-      shiftEnd: schedule?.endTime || attendanceConfig.shiftEnd,
-      gracePeriodMinutes: schedule?.graceMinutes ?? attendanceConfig.gracePeriodMinutes,
-      standardShiftMinutes: schedule?.isFlexibleTiming
-        ? schedule.requiredWorkMinutes
-        : attendanceConfig.standardShiftMinutes,
-      halfDayThresholdMinutes: schedule?.isFlexibleTiming
-        ? Math.floor(schedule.requiredWorkMinutes / 2)
-        : attendanceConfig.halfDayThresholdMinutes,
-      isFlexibleTiming: schedule?.isFlexibleTiming,
-    },
+    config: shiftConfig,
   });
 
   attendance.checkOutTime = checkOutTime;
   attendance.checkOutMethod = checkOutMethod;
   attendance.checkOutLocation = locationData;
+  attendance.lateMinutes = metrics.lateMinutes;
   attendance.totalWorkingMinutes = metrics.totalWorkingMinutes;
   attendance.earlyLeaveMinutes = metrics.earlyLeaveMinutes;
   attendance.overtimeMinutes = metrics.overtimeMinutes;
+  if (snapshot) Object.assign(attendance, snapshot);
   attendance.overtimeStatus = Number(metrics.overtimeMinutes || 0) > 0 ? 'PENDING' : 'NONE';
   attendance.status = metrics.status;
   // Prefer the more "remote" tag if either punch used authorized remote access.
@@ -419,7 +377,7 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
   const timezone = company?.defaultTimezone || company?.timezone || 'Asia/Karachi';
   const nowLocal = companyLocalParts(new Date(), timezone);
   const todayKey = `${nowLocal.year}-${String(nowLocal.month).padStart(2, '0')}-${String(nowLocal.day).padStart(2, '0')}`;
-  await flagPastOpenPunches(companyId, todayKey);
+  await flagPastOpenPunches(companyId, todayKey, { timezone });
 
   const month = req.query.month !== undefined ? Number(req.query.month) : nowLocal.month;
   const year = req.query.year !== undefined ? Number(req.query.year) : nowLocal.year;
@@ -493,8 +451,11 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
     else if (holiday) status = 'HOLIDAY';
     else if (leave && (!leave.dayType || leave.dayType === 'FULL')) status = 'LEAVE';
     else if (record) {
-      status = normalizeAttendanceStatus(record.status);
-      if (isOpenPastPunch(record, date, todayKey) && !['LEAVE', 'WEEKLY_OFF', 'HOLIDAY'].includes(status)) {
+      const overnightOpen = overnightShiftStillOpen(record, date, todayKey, new Date(), timezone);
+      status = record.status === 'MISSING_CHECKOUT' && overnightOpen
+        ? (Number(record.lateMinutes) > 0 ? 'LATE' : 'PRESENT')
+        : normalizeAttendanceStatus(record.status);
+      if (isOpenPastPunch(record, date, todayKey, { timezone }) && !['LEAVE', 'WEEKLY_OFF', 'HOLIDAY'].includes(status)) {
         status = 'ABSENT';
       }
     } else if (leave) status = isFuture ? 'UPCOMING' : 'HALF_DAY_LEAVE';
@@ -509,6 +470,8 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
       status,
       checkInTime: record?.checkInTime || null,
       checkOutTime: record?.checkOutTime || null,
+      scheduledStart: record?.scheduledStart || resolveScheduleFromContext(scheduleContext, employee, date)?.startTime || null,
+      scheduledEnd: record?.scheduledEnd || resolveScheduleFromContext(scheduleContext, employee, date)?.endTime || null,
       lateMinutes: Number(record?.lateMinutes || 0),
       earlyLeaveMinutes: Number(record?.earlyLeaveMinutes || 0),
       overtimeMinutes: Number(record?.overtimeMinutes || 0),
@@ -634,7 +597,7 @@ export const getAttendanceRecords = asyncHandler(async (req, res) => {
 
   const ledgerCompany = await Company.findById(Array.isArray(companyId) ? companyId : companyId).select('timezone defaultTimezone').lean();
   const attendanceToday = companyTodayIso(ledgerCompany);
-  await flagPastOpenPunches(filter.companyId, attendanceToday);
+  await flagPastOpenPunches(filter.companyId, attendanceToday, { timezone: companyTimeZone(ledgerCompany) });
 
   // strictPopulate: false crash hone se rokta hai
   const records = await AttendanceRecord.find(filter)
@@ -757,22 +720,29 @@ export const flagMissingCheckouts = asyncHandler(async (req, res) => {
   const targetDate = date || today;
   const dateFilter = date ? date : { $lt: today };
 
-  const result = await AttendanceRecord.updateMany(
-    {
-      companyId,
-      date: dateFilter,
-      checkOutTime: null,
-      checkInTime: { $ne: null },
-      status: { $nin: ['ON_LEAVE', 'WEEKLY_OFF', 'MISSING_CHECKOUT'] },
-    },
-    {
-      $set: {
-        status: 'MISSING_CHECKOUT',
-        requiresReview: true,
-        reviewReason: 'Missing check-out at end of day.',
-      },
-    }
-  );
+  const openRecords = await AttendanceRecord.find({
+    companyId,
+    date: dateFilter,
+    checkOutTime: null,
+    checkInTime: { $ne: null },
+    status: { $nin: ['ON_LEAVE', 'WEEKLY_OFF', 'MISSING_CHECKOUT'] },
+  }).select('_id date scheduledStart scheduledEnd').lean();
+  const now = new Date();
+  const staleIds = openRecords
+    .filter((record) => !overnightShiftStillOpen(record, record.date, today, now, timezone))
+    .map((record) => record._id);
+  const result = staleIds.length
+    ? await AttendanceRecord.updateMany(
+      { _id: { $in: staleIds } },
+      {
+        $set: {
+          status: 'MISSING_CHECKOUT',
+          requiresReview: true,
+          reviewReason: 'Missing check-out at end of day.',
+        },
+      }
+    )
+    : { modifiedCount: 0 };
 
   return res.status(200).json(
     new ApiResponse(

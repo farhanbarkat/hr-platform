@@ -84,6 +84,20 @@ describe('scheduleFromParts', () => {
       companyWeeklyOffDays: [0, 6],
     });
     expect(monday.isDayOff).toBe(false);
+    expect(monday.source).toBe('COMPANY_FALLBACK');
+  });
+
+  test('does not use a later default shift when that day has no covering assignment', () => {
+    const uncovered = scheduleFromParts({
+      dateString: '2026-12-10',
+      roster: null,
+      assignment: null,
+      defaultShift: null,
+      companyStartTime: '09:00',
+      companyEndTime: '18:00',
+    });
+    expect(uncovered.source).toBe('COMPANY_FALLBACK');
+    expect(uncovered.startTime).toBe('09:00');
   });
 
   test('lets a shift weekly off replace the company weekend', () => {

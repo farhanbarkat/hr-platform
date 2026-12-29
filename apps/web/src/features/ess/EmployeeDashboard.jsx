@@ -56,10 +56,12 @@ export default function EmployeeDashboard() {
   const [upcomingEvents, setUpcomingEvents] = useState([]);
 
   // 1. Fetch Core Dashboard Telemetry
-  const fetchDashboard = useCallback(async () => {
+  const fetchDashboard = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
-      setError(null);
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
       const res = await apiClient.get('/ess/dashboard');
       if (res.data?.data) {
         const timezone = res.data.data.timezone || res.data.data.companyTimezone || 'Asia/Karachi';
@@ -85,12 +87,14 @@ export default function EmployeeDashboard() {
         setDashboardData({ ...res.data.data, attendance });
       }
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-        'Employee record not found. Please ensure your user account is linked to an active Employee profile.'
-      );
+      if (!silent) {
+        setError(
+          err.response?.data?.message ||
+          'Employee record not found. Please ensure your user account is linked to an active Employee profile.'
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -164,22 +168,23 @@ export default function EmployeeDashboard() {
   }, [fetchDashboard, fetchMyLoans, fetchUpcomingEvents]);
 
   useLiveRefresh(() => {
-    fetchDashboard();
+    fetchDashboard({ silent: true });
     fetchMyLoans();
   });
 
+  const dashboardEmployeeId = dashboardData?.profile?._id || user?.employeeId || user?._id;
+
   // Once dashboard telemetry is loaded and we have employee profile ID, fetch their salary
   useEffect(() => {
-    const empId = dashboardData?.profile?._id || user?.employeeId || user?._id;
-    if (empId) {
+    if (dashboardEmployeeId) {
       const timeout = setTimeout(() => {
-        fetchMyCompensation(empId);
-        fetchUpcomingSchedule(empId);
+        fetchMyCompensation(dashboardEmployeeId);
+        fetchUpcomingSchedule(dashboardEmployeeId);
       }, 0);
       return () => clearTimeout(timeout);
     }
     return undefined;
-  }, [dashboardData, user, fetchMyCompensation, fetchUpcomingSchedule]);
+  }, [dashboardEmployeeId, fetchMyCompensation, fetchUpcomingSchedule]);
 
   // 3. Handle Loan Submission directly from ESS
   const handleApplyLoan = async (e) => {
@@ -357,15 +362,15 @@ export default function EmployeeDashboard() {
                   YOUR CURRENT SCHEDULED ROSTER
                 </span>
                 <span className="text-xs font-bold text-[#101828] mt-0.5 block">
-                  {dashboardData?.profile?.currentShift?.name || 'Standard Production Shift'}
+                  {dashboardData?.profile?.currentShift?.name || 'Company standard hours'}
                 </span>
               </div>
               <div className="text-right font-mono">
                 <span className="text-xs font-bold text-[#1570EF]">
-                  {dashboardData?.profile?.currentShift?.startTime || '09:00'} &rarr; {dashboardData?.profile?.currentShift?.endTime || '18:00'}
+                  {dashboardData?.profile?.currentShift?.startTime || '--:--'} &rarr; {dashboardData?.profile?.currentShift?.endTime || '--:--'}
                 </span>
                 <span className="block text-[9.5px] text-[#475467]">
-                  Grace Window: {dashboardData?.profile?.currentShift?.gracePeriod || 15} mins
+                  Grace Window: {dashboardData?.profile?.currentShift?.gracePeriod ?? '--'} mins
                 </span>
               </div>
             </div>
