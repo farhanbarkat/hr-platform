@@ -27,6 +27,8 @@ describe('shiftDates', () => {
     expect(assignmentCoversDate(assignment, '2026-12-10')).toBe(true);
     expect(assignmentCoversDate(assignment, '2026-12-16')).toBe(false);
     expect(assignmentCoversDate({ ...assignment, status: 'CANCELLED' }, '2026-12-10')).toBe(false);
+    expect(assignmentCoversDate({ status: 'ACTIVE', startDate: '2026-12-28T00:00:00.000Z', endDate: null }, '2026-12-31')).toBe(true);
+    expect(assignmentCoversDate({ status: 'ACTIVE', startDate: '2026-12-28T00:00:00.000Z', endDate: null }, '2026-12-27')).toBe(false);
   });
 
   test('builds inclusive date ranges and previous-day math', () => {
@@ -98,6 +100,26 @@ describe('scheduleFromParts', () => {
     });
     expect(uncovered.source).toBe('COMPANY_FALLBACK');
     expect(uncovered.startTime).toBe('09:00');
+  });
+
+  test('uses template clocks when a roster override has no custom times', () => {
+    const resolved = scheduleFromParts({
+      dateString: '2026-12-28',
+      roster: {
+        date: '2026-12-28',
+        shiftId: { _id: 'eve', name: 'Evening', startTime: '18:00', endTime: '02:00', weeklyOffDays: [0] },
+        customStartTime: null,
+        customEndTime: null,
+      },
+      assignment: {
+        shiftTemplateId: { _id: 'day', name: 'Morning', startTime: '09:00', endTime: '18:00', weeklyOffDays: [0] },
+      },
+      defaultShift: null,
+    });
+    expect(resolved.source).toBe('ROSTER');
+    expect(resolved.shiftName).toBe('Evening');
+    expect(resolved.startTime).toBe('18:00');
+    expect(resolved.endTime).toBe('02:00');
   });
 
   test('lets a shift weekly off replace the company weekend', () => {

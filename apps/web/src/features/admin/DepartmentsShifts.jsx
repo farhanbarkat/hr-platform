@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { PERMISSIONS } from '../../config/permissions.js';
-import { localTodayIso } from '../../lib/localDate.js';
+import { zonedTodayIso } from '../../lib/localDate.js';
 import ShiftFormModal from './ShiftFormModal.jsx';
 import ShiftRosterPlanner from './ShiftRosterPlanner.jsx';
 import SearchableSelect from '../../components/SearchableSelect.jsx';
@@ -21,6 +21,8 @@ const isActiveEmployee = (employee) => (
   !EXITED_STATUSES.has(String(employee?.employmentStatus || '').toUpperCase())
   && String(employee?.userId?.status || '').toLowerCase() !== 'disabled'
 );
+const personId = (value) => String(value?._id || value || '');
+const managerIdsOf = (employee) => [employee?.managerId, employee?.reportingManagerId].map(personId).filter(Boolean);
 const emptyShiftForm = () => ({
   name: '',
   startTime: '09:00',
@@ -50,6 +52,7 @@ async function fetchAllEmployees() {
 
 export default function DepartmentsShifts() {
   const { user, isSuperAdmin, hasPermission } = useAuth();
+  const companyToday = zonedTodayIso(user?.company?.defaultTimezone || user?.company?.timezone || 'Asia/Karachi');
 
   const [activeTab, setActiveTab] = useState('ROSTER'); // ROSTER | INCHARGES | PLANNER | SHIFTS | DEPARTMENTS
   const [selectedShiftKey, setSelectedShiftKey] = useState('');
@@ -86,7 +89,7 @@ export default function DepartmentsShifts() {
     employeeId: '',
     shiftTemplateId: '',
     inchargeId: '',
-    startDate: localTodayIso(),
+    startDate: companyToday,
     endDate: '',
   });
 
@@ -120,6 +123,31 @@ export default function DepartmentsShifts() {
       inchargeName: group.inchargeName,
     }))
   )).filter((employee) => !rosterDepartmentId || String(employee.departmentId || '') === String(rosterDepartmentId));
+
+  const inchargeIdsForShift = (shiftTemplateId) => {
+    const shift = shiftOverview.find((item) => personId(item.shiftId) === personId(shiftTemplateId));
+    return [...new Set((shift?.incharges || []).map((group) => personId(group.inchargeId)).filter(Boolean))];
+  };
+
+  const inchargeOptionsFor = (employeeId, shiftTemplateId) => {
+    const pinnedIds = [...new Set([...inchargeIdsForShift(shiftTemplateId), ...managerIdsOf(employees.find((item) => personId(item._id) === personId(employeeId)))])];
+    const pinned = pinnedIds
+      .map((id) => activeEmployees.find((employee) => personId(employee._id) === id))
+      .filter(Boolean)
+      .map((employee) => ({
+        employee,
+        label: inchargeIdsForShift(shiftTemplateId).includes(personId(employee._id))
+          ? `${employee.firstName} ${employee.lastName} — Shift incharge`
+          : `${employee.firstName} ${employee.lastName} — Manager`,
+      }));
+    const rest = activeEmployees
+      .filter((employee) => !pinnedIds.includes(personId(employee._id)))
+      .map((employee) => ({
+        employee,
+        label: `${employee.firstName} ${employee.lastName} — ${employee.designation || 'Supervisor'}`,
+      }));
+    return [...pinned, ...rest];
+  };
 
   const fetchData = async () => {
     try {
@@ -393,7 +421,7 @@ export default function DepartmentsShifts() {
       setSubmitting(true);
       setFeedback(null);
       await apiClient.patch(`/shifts/assignments/${assignment._id}`, {
-        endDate: localTodayIso(),
+        endDate: companyToday,
         status: 'COMPLETED',
       });
       setFeedback({ text: 'Shift assignment closed.', ok: true });
@@ -414,7 +442,7 @@ export default function DepartmentsShifts() {
       employeeId: assignment.employeeId?._id || assignment.employeeId || '',
       shiftTemplateId: assignment.shiftTemplateId?._id || assignment.shiftTemplateId || '',
       inchargeId: assignment.inchargeId?._id || assignment.inchargeId || '',
-      startDate: isoDate(assignment.startDate) || localTodayIso(),
+      startDate: isoDate(assignment.startDate) || companyToday,
       endDate: isoDate(assignment.endDate),
     });
   };
@@ -440,7 +468,7 @@ export default function DepartmentsShifts() {
         employeeId: '',
         shiftTemplateId: '',
         inchargeId: '',
-        startDate: localTodayIso(),
+        startDate: companyToday,
         endDate: '',
       });
       fetchData();
@@ -475,7 +503,16 @@ export default function DepartmentsShifts() {
             {canManageShifts && (
               <>
             <button
-              onClick={() => setIsAssignModalOpen(true)}
+              onClick={() => {
+                setAssignForm({
+                  employeeId: '',
+                  shiftTemplateId: '',
+                  inchargeId: '',
+                  startDate: companyToday,
+                  endDate: '',
+                });
+                setIsAssignModalOpen(true);
+              }}
               className="px-3.5 py-1.5 bg-[#1570EF] hover:bg-[#1570EF] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
             >
               + ASSIGN SHIFT & INCHARGE
@@ -519,6 +556,7 @@ export default function DepartmentsShifts() {
             setSelectedShiftKey('');
             setShowAssignmentHistory(false);
             setRosterDepartmentId('');
+            fetchData();
           }}
           className={`pb-2.5 px-3 text-xs font-mono font-bold tracking-wider cursor-pointer border-b-2 transition-colors ${
             activeTab === 'ROSTER'
@@ -570,7 +608,7 @@ export default function DepartmentsShifts() {
         </button>
       </div>
 
-      {activeTab === 'PLANNER' && <ShiftRosterPlanner />}
+      {activeTab === 'PLANNER' && <ShiftRosterPlanner onRosterSaved={fetchData} />}
 
       {activeTab === 'INCHARGES' && (
         <div className="space-y-4">
@@ -1071,7 +1109,15 @@ export default function DepartmentsShifts() {
                 <SearchableSelect
                   required
                   value={assignForm.employeeId}
-                  onChange={(e) => setAssignForm({ ...assignForm, employeeId: e.target.value })}
+                  onChange={(e) => {
+                    const employeeId = e.target.value;
+                    const defaultInchargeId = inchargeIdsForShift(assignForm.shiftTemplateId)[0] || '';
+                    setAssignForm({
+                      ...assignForm,
+                      employeeId,
+                      inchargeId: assignForm.inchargeId || defaultInchargeId,
+                    });
+                  }}
                   className="w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-sans text-xs"
                 >
                   <option value="">Select Employee...</option>
@@ -1091,7 +1137,14 @@ export default function DepartmentsShifts() {
                 <SearchableSelect
                   required
                   value={assignForm.shiftTemplateId}
-                  onChange={(e) => setAssignForm({ ...assignForm, shiftTemplateId: e.target.value })}
+                  onChange={(e) => {
+                    const shiftTemplateId = e.target.value;
+                    setAssignForm({
+                      ...assignForm,
+                      shiftTemplateId,
+                      inchargeId: inchargeIdsForShift(shiftTemplateId)[0] || '',
+                    });
+                  }}
                   className="w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-sans text-xs"
                 >
                   <option value="">Select Shift Schedule...</option>
@@ -1114,9 +1167,9 @@ export default function DepartmentsShifts() {
                   className="w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-sans text-xs"
                 >
                   <option value="">Direct Admin Oversight (No Incharge)</option>
-                  {activeEmployees.map((emp) => (
-                    <option key={emp._id} value={emp._id}>
-                      {emp.firstName} {emp.lastName} — {emp.designation || 'Supervisor'}
+                  {inchargeOptionsFor(assignForm.employeeId, assignForm.shiftTemplateId).map(({ employee, label }) => (
+                    <option key={employee._id} value={employee._id}>
+                      {label}
                     </option>
                   ))}
                 </SearchableSelect>
@@ -1204,9 +1257,9 @@ export default function DepartmentsShifts() {
                 className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs"
               >
                 <option value="">Direct Admin Oversight (No Incharge)</option>
-                {activeEmployees.map((emp) => (
-                  <option key={emp._id} value={emp._id}>
-                    {emp.firstName} {emp.lastName} — {emp.designation || 'Supervisor'}
+                {inchargeOptionsFor(assignForm.employeeId, assignForm.shiftTemplateId).map(({ employee, label }) => (
+                  <option key={employee._id} value={employee._id}>
+                    {label}
                   </option>
                 ))}
               </SearchableSelect>

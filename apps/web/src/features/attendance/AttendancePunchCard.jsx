@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../../lib/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { zonedTodayIso } from '../../lib/localDate.js';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
 
 const previousIsoDate = (isoDate) => {
   const date = new Date(`${isoDate}T00:00:00.000Z`);
@@ -18,6 +19,7 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [todayRecord, setTodayRecord] = useState(null);
+  const [todaySchedule, setTodaySchedule] = useState(null);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [coords, setCoords] = useState(null);
   const [geoError, setGeoError] = useState('');
@@ -87,10 +89,30 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
     }
   }, [user?.company?.defaultTimezone, user?.company?.timezone]);
 
+  const fetchTodaySchedule = useCallback(async () => {
+    try {
+      const timeZone = user?.company?.defaultTimezone || user?.company?.timezone || 'Asia/Karachi';
+      const todayStr = zonedTodayIso(timeZone);
+      const res = await apiClient.get(`/shifts/roster?startDate=${todayStr}&endDate=${todayStr}`);
+      const entry = (res.data?.data?.employees || [])[0];
+      setTodaySchedule(entry?.schedule?.[todayStr] || null);
+    } catch (err) {
+      console.warn('Today shift could not be loaded. Refresh the page and try again.', err);
+    }
+  }, [user?.company?.defaultTimezone, user?.company?.timezone]);
+
   useEffect(() => {
-    const timeout = setTimeout(() => fetchTodayStatus(), 0);
+    const timeout = setTimeout(() => {
+      fetchTodayStatus();
+      fetchTodaySchedule();
+    }, 0);
     return () => clearTimeout(timeout);
-  }, [fetchTodayStatus]);
+  }, [fetchTodayStatus, fetchTodaySchedule]);
+
+  useLiveRefresh(() => {
+    fetchTodayStatus();
+    fetchTodaySchedule();
+  }, { events: ['approvals:changed', 'notification:new', 'shift:schedule_changed'] });
 
   useEffect(() => {
     let cancelled = false;
@@ -246,6 +268,20 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
           })}
         </div>
       </div>
+
+      {todaySchedule && (
+        <div className="mt-3 rounded border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2 text-[11px]">
+          <span className="block text-[9.5px] uppercase text-[#475467]">Today shift</span>
+          <span className="font-bold text-[#101828]">
+            {todaySchedule.isDayOff ? 'Day Off' : (todaySchedule.shiftName || 'Company standard hours')}
+          </span>
+          {!todaySchedule.isDayOff && (
+            <span className="mt-0.5 block font-mono text-[#1570EF]">
+              {todaySchedule.startTime || '--:--'} → {todaySchedule.endTime || '--:--'}
+            </span>
+          )}
+        </div>
+      )}
 
       <div className={`mb-4 rounded border px-3 py-2 text-center text-[11px] font-bold tracking-wider ${statusClass}`}>
         {statusLabel}

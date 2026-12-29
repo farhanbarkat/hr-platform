@@ -1,3 +1,12 @@
+import { emitToCompany } from './realtime.js';
+
+export const emitShiftScheduleChanged = (companyId, payload = {}) => {
+  emitToCompany(companyId, 'shift:schedule_changed', {
+    at: new Date().toISOString(),
+    ...payload,
+  });
+};
+
 /**
  * Emits live check-in / check-out updates to monitored shift rooms
  * @param {object} io - Socket.io Server instance

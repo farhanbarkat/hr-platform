@@ -5,11 +5,10 @@ import { zonedTodayIso } from '../../lib/localDate.js';
 import SearchableSelect from '../../components/SearchableSelect.jsx';
 
 const pad = (value) => String(value).padStart(2, '0');
-const dateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-const addDays = (date, amount) => {
-  const next = new Date(date);
-  next.setDate(next.getDate() + amount);
-  return next;
+const addUtcDaysIso = (isoDate, amount) => {
+  const date = new Date(`${isoDate}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + amount);
+  return date.toISOString().slice(0, 10);
 };
 const employeeName = (employee) => `${employee.firstName || ''} ${employee.lastName || ''}`.trim();
 const formatRangeLabel = (start, end, viewMode) => {
@@ -22,12 +21,19 @@ const formatRangeLabel = (start, end, viewMode) => {
   const endLabel = endDate.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
   return `Week ${startLabel} – ${endLabel}`;
 };
+const shiftById = (shifts, shiftId) => shifts.find((shift) => String(shift._id) === String(shiftId)) || null;
+const clocksMatchTemplate = (shift, startTime, endTime) => (
+  Boolean(shift)
+  && String(startTime || '') === String(shift.startTime || '')
+  && String(endTime || '') === String(shift.endTime || '')
+);
 
-export default function ShiftRosterPlanner() {
+export default function ShiftRosterPlanner({ onRosterSaved }) {
   const { user } = useAuth();
-  const companyToday = zonedTodayIso(user?.company?.defaultTimezone || user?.company?.timezone || 'Asia/Karachi');
+  const companyTimeZone = user?.company?.defaultTimezone || user?.company?.timezone || 'Asia/Karachi';
+  const companyToday = zonedTodayIso(companyTimeZone);
   const [viewMode, setViewMode] = useState('WEEK');
-  const [anchorDate, setAnchorDate] = useState(new Date());
+  const [anchorIso, setAnchorIso] = useState(companyToday);
   const [departmentId, setDepartmentId] = useState('');
   const [departments, setDepartments] = useState([]);
   const [shifts, setShifts] = useState([]);
@@ -46,18 +52,18 @@ export default function ShiftRosterPlanner() {
 
   const range = useMemo(() => {
     if (viewMode === 'MONTH') {
-      return {
-        start: new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1),
-        end: new Date(anchorDate.getFullYear(), anchorDate.getMonth() + 1, 0),
-      };
+      const [year, month] = anchorIso.split('-').map(Number);
+      const start = `${year}-${pad(month)}-01`;
+      const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+      return { start, end };
     }
-    const start = new Date(anchorDate);
-    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-    return { start, end: addDays(start, 6) };
-  }, [anchorDate, viewMode]);
+    const weekday = new Date(`${anchorIso}T00:00:00.000Z`).getUTCDay();
+    const start = addUtcDaysIso(anchorIso, -((weekday + 6) % 7));
+    return { start, end: addUtcDaysIso(start, 6) };
+  }, [anchorIso, viewMode]);
 
-  const rangeStart = dateKey(range.start);
-  const rangeEnd = dateKey(range.end);
+  const rangeStart = range.start;
+  const rangeEnd = range.end;
 
   const fetchRoster = useCallback(async () => {
     try {
@@ -88,27 +94,44 @@ export default function ShiftRosterPlanner() {
   }, [fetchRoster]);
 
   const moveRange = (amount) => {
-    setAnchorDate(viewMode === 'MONTH'
-      ? new Date(anchorDate.getFullYear(), anchorDate.getMonth() + amount, 1)
-      : addDays(anchorDate, amount * 7));
+    if (viewMode === 'MONTH') {
+      const [year, month] = anchorIso.split('-').map(Number);
+      const next = new Date(Date.UTC(year, month - 1 + amount, 1));
+      setAnchorIso(next.toISOString().slice(0, 10));
+      return;
+    }
+    setAnchorIso(addUtcDaysIso(anchorIso, amount * 7));
+  };
+
+  const applyShiftTemplate = (shiftId) => {
+    const template = shiftById(shifts, shiftId);
+    setCell((current) => ({
+      ...current,
+      shiftId,
+      customStartTime: template?.startTime || current.customStartTime || '',
+      customEndTime: template?.endTime || current.customEndTime || '',
+    }));
   };
 
   const saveCell = async (event) => {
     event.preventDefault();
     try {
       setSaving(true);
+      const template = shiftById(shifts, cell.shiftId);
+      const useTemplateClocks = clocksMatchTemplate(template, cell.customStartTime, cell.customEndTime);
       await apiClient.patch('/shifts/roster/day-override', {
         employeeId: cell.employeeId,
         date: cell.date,
         shiftId: cell.shiftId || null,
         isDayOff: cell.isDayOff,
-        customStartTime: cell.customStartTime || null,
-        customEndTime: cell.customEndTime || null,
+        customStartTime: cell.isDayOff || useTemplateClocks ? null : (cell.customStartTime || null),
+        customEndTime: cell.isDayOff || useTemplateClocks ? null : (cell.customEndTime || null),
         notes: cell.notes || '',
       });
       setCell(null);
       setFeedback({ ok: true, text: 'Roster day override saved.' });
       fetchRoster();
+      onRosterSaved?.();
     } catch (error) {
       setFeedback({ ok: false, text: error.response?.data?.message || 'Day override could not be saved. Check the details and try again.' });
     } finally {
@@ -139,6 +162,7 @@ export default function ShiftRosterPlanner() {
       setBulkOpen(false);
       setFeedback({ ok: true, text: response.data?.message || 'The roster was saved for the selected dates.' });
       fetchRoster();
+      onRosterSaved?.();
     } catch (error) {
       setFeedback({ ok: false, text: error.response?.data?.message || 'The roster could not be assigned. Check the employees and dates, then try again.' });
     } finally {
@@ -156,6 +180,7 @@ export default function ShiftRosterPlanner() {
       });
       setFeedback({ ok: true, text: viewMode === 'MONTH' ? 'Previous month roster copied.' : 'Previous week roster copied.' });
       fetchRoster();
+      onRosterSaved?.();
     } catch (error) {
       setFeedback({ ok: false, text: error.response?.data?.message || 'Last week roster could not be copied. Try again.' });
     } finally {
@@ -174,12 +199,12 @@ export default function ShiftRosterPlanner() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded border border-[#E4E7EC] bg-[#F8FAFC] p-1">
             {['WEEK', 'MONTH'].map((mode) => (
-              <button key={mode} type="button" onClick={() => setViewMode(mode)} className={`px-3 py-1.5 text-[10px] font-mono font-bold ${viewMode === mode ? 'bg-[#101828] text-white' : 'text-[#475467]'}`}>
+              <button key={mode} type="button" onClick={() => { setViewMode(mode); setAnchorIso(companyToday); }} className={`px-3 py-1.5 text-[10px] font-mono font-bold ${viewMode === mode ? 'bg-[#101828] text-white' : 'text-[#475467]'}`}>
                 {mode === 'WEEK' ? 'WEEKLY VIEW (7 DAYS)' : 'MONTHLY VIEW (FULL MONTH)'}
               </button>
             ))}
           </div>
-          <button type="button" onClick={() => setAnchorDate(new Date())} className="rounded border border-[#E4E7EC] px-3 py-1.5 text-[10px] font-mono font-bold text-[#1570EF]">TODAY</button>
+          <button type="button" onClick={() => setAnchorIso(companyToday)} className="rounded border border-[#E4E7EC] px-3 py-1.5 text-[10px] font-mono font-bold text-[#1570EF]">TODAY</button>
           <button type="button" onClick={() => moveRange(-1)} className="rounded border border-[#E4E7EC] px-3 py-1.5 text-[10px] font-mono font-bold">&lt; PREV</button>
           <button type="button" onClick={() => moveRange(1)} className="rounded border border-[#E4E7EC] px-3 py-1.5 text-[10px] font-mono font-bold">NEXT &gt;</button>
         </div>
@@ -223,7 +248,7 @@ export default function ShiftRosterPlanner() {
           <form onSubmit={saveCell} className="w-full max-w-md space-y-4 rounded-lg border border-[#E4E7EC] bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between"><h3 className="font-serif font-bold text-[#101828]">Override {cell.date}</h3><button type="button" onClick={() => setCell(null)} className="text-xl text-[#475467]">&times;</button></div>
             <label className="flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={cell.isDayOff} onChange={(event) => setCell({ ...cell, isDayOff: event.target.checked })} /> Day Off (Chutti)</label>
-            {!cell.isDayOff && <><SearchableSelect value={cell.shiftId} onChange={(event) => setCell({ ...cell, shiftId: event.target.value })} className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs"><option value="">Use custom/default timing</option>{shifts.map((shift) => <option key={shift._id} value={shift._id}>{shift.name} ({shift.startTime}-{shift.endTime})</option>)}</SearchableSelect><div className="grid grid-cols-2 gap-3"><input type="time" value={cell.customStartTime} onChange={(event) => setCell({ ...cell, customStartTime: event.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 font-mono text-xs" /><input type="time" value={cell.customEndTime} onChange={(event) => setCell({ ...cell, customEndTime: event.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 font-mono text-xs" /></div></>}
+            {!cell.isDayOff && <><SearchableSelect value={cell.shiftId} onChange={(event) => applyShiftTemplate(event.target.value)} className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs"><option value="">Use custom/default timing</option>{shifts.map((shift) => <option key={shift._id} value={shift._id}>{shift.name} ({shift.startTime}-{shift.endTime})</option>)}</SearchableSelect><div className="grid grid-cols-2 gap-3"><input type="time" value={cell.customStartTime} onChange={(event) => setCell({ ...cell, customStartTime: event.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 font-mono text-xs" /><input type="time" value={cell.customEndTime} onChange={(event) => setCell({ ...cell, customEndTime: event.target.value })} className="rounded border border-[#E4E7EC] px-3 py-2 font-mono text-xs" /></div></>}
             <input value={cell.notes} onChange={(event) => setCell({ ...cell, notes: event.target.value })} placeholder="Notes (optional)" className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs" />
             <button type="submit" disabled={saving} className="w-full rounded bg-[#1570EF] px-4 py-2 font-mono text-xs font-bold text-white disabled:opacity-50">SAVE OVERRIDE</button>
           </form>
