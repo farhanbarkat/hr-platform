@@ -3,6 +3,7 @@ import {
   applyTeamManagers,
   groupAssignmentsByIncharge,
   groupOverviewByShift,
+  overviewRowFromResolved,
   synthesizeShiftRows,
 } from './inchargeOverview.js';
 
@@ -100,6 +101,22 @@ describe('groupAssignmentsByIncharge', () => {
     const employee = groupOverviewByShift(groups)[0].incharges[0].employees[0];
     expect(employee.departmentName).toBe('Sales');
     expect(String(employee.departmentId)).toBe('d1');
+  });
+
+  test('puts a roster override employee on the resolved evening shift', () => {
+    const row = overviewRowFromResolved({
+      employee: { _id: 'e2', firstName: 'Sara', lastName: 'Noor' },
+      schedule: { shiftId: 's2', shiftName: 'Evening', startTime: '18:00', endTime: '02:00', isDayOff: false },
+      assignment: {
+        _id: 'a2',
+        inchargeId: { _id: 'i2', firstName: 'Fatima', lastName: 'Noor' },
+        shiftTemplateId: { _id: 's1', name: 'Morning' },
+      },
+      shift: { _id: 's2', name: 'Evening', startTime: '18:00', endTime: '02:00' },
+    });
+    const shifts = groupOverviewByShift(groupAssignmentsByIncharge([row]));
+    expect(shifts[0].name).toBe('Evening');
+    expect(shifts[0].incharges[0].employees[0].name).toBe('Sara Noor');
   });
 
   test('keeps employees who only have a default shift', () => {

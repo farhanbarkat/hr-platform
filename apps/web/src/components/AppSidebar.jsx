@@ -274,8 +274,8 @@ export default function AppSidebar() {
   );
 
   const sidebarContent = (
-    <aside className="flex h-full w-[260px] shrink-0 flex-col justify-between border-r border-[#1D2939] bg-[#0B1220] text-[#D0D5DD] select-none">
-      <div className="min-h-0 overflow-y-auto">
+    <aside className="flex h-screen w-[260px] shrink-0 flex-col justify-between overflow-hidden border-r border-[#1D2939] bg-[#0B1220] text-[#D0D5DD] select-none">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="border-b border-white/10 px-4 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-[#1570EF] text-sm font-semibold text-white">
@@ -377,7 +377,7 @@ export default function AppSidebar() {
         </button>
       </div>
 
-      <div className="hidden md:block">{sidebarContent}</div>
+      <div className="hidden h-screen shrink-0 md:block">{sidebarContent}</div>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
