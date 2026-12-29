@@ -531,6 +531,11 @@ export const getEmployees = asyncHandler(async (req, res) => {
       select: 'firstName lastName email designation employeeId',
       strictPopulate: false,
     })
+    .populate({
+      path: 'reportingManagerId',
+      select: 'firstName lastName email designation employeeId',
+      strictPopulate: false,
+    })
     .sort({ createdAt: -1 })
     .skip((Number(page) - 1) * Number(limit))
     .limit(Number(limit));

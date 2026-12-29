@@ -122,6 +122,25 @@ export function groupAssignmentsByIncharge(assignments = []) {
     });
 }
 
+export function overviewRowFromResolved({ employee, schedule, assignment = null, shift = null } = {}) {
+  if (!employee?._id || !schedule?.shiftId || schedule.isDayOff) return null;
+  return {
+    _id: assignment?._id || `resolved-${employee._id}`,
+    status: assignment?.status || 'ACTIVE',
+    startDate: assignment?.startDate || employee.dateOfJoining || employee.joiningDate || null,
+    endDate: assignment?.endDate || null,
+    employeeId: employee,
+    inchargeId: assignment?.inchargeId || null,
+    shiftTemplateId: shift || {
+      _id: schedule.shiftId,
+      name: schedule.shiftName,
+      startTime: schedule.startTime,
+      endTime: schedule.endTime,
+      gracePeriodOverride: schedule.graceMinutes ?? null,
+    },
+  };
+}
+
 export function groupOverviewByShift(incharges = []) {
   const shifts = new Map();
   for (const group of incharges) {

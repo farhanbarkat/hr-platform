@@ -17,11 +17,6 @@ import SearchableSelect from '../../components/SearchableSelect.jsx';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
 import useModuleAccess from '../../hooks/useModuleAccess.js';
 
-const rosterDateKey = (date) => {
-  const pad = (value) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-};
-
 export default function EmployeeDashboard() {
   const { user } = useAuth();
   const { hasModule } = useModuleAccess();
@@ -130,19 +125,24 @@ export default function EmployeeDashboard() {
 
   const fetchUpcomingSchedule = useCallback(async (employeeId) => {
     if (!employeeId) return;
-    const start = new Date();
-    const end = new Date(start);
-    end.setDate(end.getDate() + 6);
+    const timeZone = user?.company?.defaultTimezone || user?.company?.timezone || 'Asia/Karachi';
+    const start = zonedTodayIso(timeZone);
+    const endDate = new Date(`${start}T00:00:00.000Z`);
+    endDate.setUTCDate(endDate.getUTCDate() + 6);
+    const end = endDate.toISOString().slice(0, 10);
     try {
       const response = await apiClient.get(
-        `/shifts/roster?startDate=${rosterDateKey(start)}&endDate=${rosterDateKey(end)}`
+        `/shifts/roster?startDate=${start}&endDate=${end}`
       );
       const employees = response.data?.data?.employees || [];
-      setUpcomingSchedule(employees.find((entry) => entry.employee?._id === employeeId) || null);
+      setUpcomingSchedule(employees.find((entry) => (
+        String(entry.employee?._id) === String(employeeId)
+        || String(entry.employee?.employeeId) === String(employeeId)
+      )) || null);
     } catch (err) {
       console.warn('Upcoming schedule could not be loaded. Refresh the page and try again.', err);
     }
-  }, []);
+  }, [user?.company?.defaultTimezone, user?.company?.timezone]);
 
   const fetchUpcomingEvents = useCallback(async () => {
     try {
@@ -170,7 +170,9 @@ export default function EmployeeDashboard() {
   useLiveRefresh(() => {
     fetchDashboard({ silent: true });
     fetchMyLoans();
-  });
+    const employeeId = dashboardData?.profile?._id || user?.employeeId || user?._id;
+    if (employeeId) fetchUpcomingSchedule(employeeId);
+  }, { events: ['approvals:changed', 'notification:new', 'shift:schedule_changed'] });
 
   const dashboardEmployeeId = dashboardData?.profile?._id || user?.employeeId || user?._id;
 

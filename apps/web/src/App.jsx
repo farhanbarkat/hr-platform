@@ -101,18 +101,18 @@ function PublicOnlyRoute({ children }) {
 
 function CompanyAdminShell() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F4F7FB] md:flex-row">
+    <div className="flex h-screen flex-col overflow-hidden bg-[#F4F7FB] md:flex-row">
       <Suspense fallback={<RouteFallback />}>
         <AppSidebar />
       </Suspense>
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <ImpersonationBanner />
         <TopBar
           searchPlaceholder="Search workspace records..."
           showNotifications={false}
           actions={<NotificationCenter />}
         />
-        <main className="workspace-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main className="workspace-main min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <Suspense fallback={<RouteFallback />}>
             <Outlet />
           </Suspense>
@@ -124,18 +124,18 @@ function CompanyAdminShell() {
 
 function EmployeeShell() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F4F7FB] md:flex-row">
+    <div className="flex h-screen flex-col overflow-hidden bg-[#F4F7FB] md:flex-row">
       <Suspense fallback={<RouteFallback />}>
         <AppSidebar />
       </Suspense>
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <ImpersonationBanner />
         <TopBar
           searchPlaceholder="Search workspace records..."
           showNotifications={false}
           actions={<NotificationCenter />}
         />
-        <main className="workspace-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main className="workspace-main min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <Suspense fallback={<RouteFallback />}>
             <Outlet />
           </Suspense>
@@ -147,18 +147,18 @@ function EmployeeShell() {
 
 function HelpdeskShell() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F4F7FB] md:flex-row">
+    <div className="flex h-screen flex-col overflow-hidden bg-[#F4F7FB] md:flex-row">
       <Suspense fallback={<RouteFallback />}>
         <AppSidebar />
       </Suspense>
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <ImpersonationBanner />
         <TopBar
           searchPlaceholder="Search support tickets..."
           showNotifications={false}
           actions={<NotificationCenter />}
         />
-        <main className="workspace-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main className="workspace-main min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <Suspense fallback={<RouteFallback />}>
             <Outlet />
           </Suspense>

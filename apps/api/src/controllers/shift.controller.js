@@ -33,9 +33,10 @@ import {
   applyTeamManagers,
   groupAssignmentsByIncharge,
   groupOverviewByShift,
-  synthesizeShiftRows,
+  overviewRowFromResolved,
 } from '../utils/inchargeOverview.js';
 import { Team } from '../models/team.model.js';
+import { emitShiftScheduleChanged } from '../sockets/shiftSocket.js';
 
 const employeePopulate = (fields) => ({
   path: 'employeeId',
@@ -300,6 +301,7 @@ export const assignShift = asyncHandler(async (req, res) => {
   }
 
   const populated = await populateAssignment(assignment._id);
+  emitShiftScheduleChanged(companyId, { employeeId, source: 'ASSIGNMENT' });
 
   return res.status(201).json(
     new ApiResponse(201, populated, 'Shift assigned successfully.')
@@ -338,6 +340,7 @@ export const updateShiftAssignment = asyncHandler(async (req, res) => {
 
   await assignment.save();
   const populated = await populateAssignment(assignment._id);
+  emitShiftScheduleChanged(companyId, { employeeId: assignment.employeeId, source: 'ASSIGNMENT_UPDATE' });
   return res.status(200).json(new ApiResponse(200, populated, 'Shift assignment updated successfully.'));
 });
 
@@ -401,33 +404,32 @@ export const getInchargeOverview = asyncHandler(async (req, res) => {
   if (!canViewCompanyRoster(req) && !hasPermission(req, 'attendance.view_team')) {
     const actor = await resolveActorEmployee(req);
     query.employeeId = actor?._id || new mongoose.Types.ObjectId();
-  } else if (!canViewCompanyRoster(req)) {
+  }
+
+  const employeeQuery = {
+    companyId,
+    employmentStatus: { $in: ['ACTIVE', 'PROBATION', 'ON_LEAVE'] },
+  };
+  if (!canViewCompanyRoster(req) && !hasPermission(req, 'attendance.view_team')) {
     const actor = await resolveActorEmployee(req);
-    query.inchargeId = actor?._id || new mongoose.Types.ObjectId();
+    employeeQuery._id = actor?._id || new mongoose.Types.ObjectId();
+  } else if (!canViewCompanyRoster(req)) {
+    const scope = await visibleEmployeeFilter(req);
+    if (scope?.employeeId?.$in) employeeQuery._id = { $in: scope.employeeId.$in };
+    else if (scope?.employeeId) employeeQuery._id = scope.employeeId;
   }
 
   const [assignments, teams, employees, templates] = await Promise.all([
     ShiftAssignment.find(query)
-      .populate({
-        path: 'employeeId',
-        select: 'firstName lastName employeeId employeeCode designation email employmentStatus shiftId departmentId dateOfJoining joiningDate userId',
-        populate: [
-          { path: 'userId', select: 'status' },
-          { path: 'departmentId', select: 'name' },
-        ],
-      })
-      .populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride isNightShift isActive isFlexibleTiming requiredWorkMinutes weeklyOffDays')
       .populate('inchargeId', 'firstName lastName employeeId designation employmentStatus')
+      .sort({ startDate: -1 })
       .lean(),
     Team.find({ companyId, isActive: true })
       .populate('managerId', 'firstName lastName employeeId designation employmentStatus')
       .populate('members', 'firstName lastName employeeId employeeCode designation employmentStatus shiftId')
       .lean(),
-    Employee.find({
-      companyId,
-      employmentStatus: { $in: ['ACTIVE', 'PROBATION', 'ON_LEAVE'] },
-    })
-      .select('firstName lastName employeeId employeeCode designation employmentStatus shiftId departmentId dateOfJoining joiningDate userId')
+    Employee.find(employeeQuery)
+      .select('firstName lastName employeeId employeeCode designation employmentStatus shiftId departmentId dateOfJoining joiningDate userId managerId reportingManagerId')
       .populate('userId', 'status')
       .populate('departmentId', 'name')
       .lean(),
@@ -436,32 +438,52 @@ export const getInchargeOverview = asyncHandler(async (req, res) => {
       .lean(),
   ]);
 
-  const visible = assignments.filter((assignment) => (
-    assignment.employeeId && !hasLeftWorkforce(assignment.employeeId)
-  ));
-  const assignedEmployeeIds = new Set(visible.map((assignment) => String(assignment.employeeId._id)));
+  const visibleEmployees = employees.filter((employee) => !hasLeftWorkforce(employee));
   const shiftsById = new Map(templates.map((shift) => [String(shift._id), shift]));
+  const assignmentByEmployee = new Map();
+  for (const assignment of assignments) {
+    const employeeId = String(assignment.employeeId?._id || assignment.employeeId || '');
+    if (!employeeId) continue;
+    if (!assignmentByEmployee.has(employeeId)) assignmentByEmployee.set(employeeId, assignment);
+  }
+
+  const context = await loadScheduleContext(
+    companyId,
+    visibleEmployees.map((employee) => employee._id),
+    todayIso,
+    todayIso
+  );
+  await hydrateDefaultShifts(companyId, visibleEmployees, context);
+
+  const actor = !canViewCompanyRoster(req) ? await resolveActorEmployee(req) : null;
+  const resolvedRows = visibleEmployees
+    .map((employee) => {
+      const schedule = resolveScheduleFromContext(context, employee, todayIso);
+      const assignment = assignmentByEmployee.get(String(employee._id)) || null;
+      return overviewRowFromResolved({
+        employee,
+        schedule,
+        assignment,
+        shift: shiftsById.get(String(schedule?.shiftId || '')) || null,
+      });
+    })
+    .filter(Boolean)
+    .filter((row) => {
+      if (canViewCompanyRoster(req) || hasPermission(req, 'attendance.view_team')) return true;
+      if (!actor?._id) return false;
+      return String(row.inchargeId?._id || row.inchargeId || '') === String(actor._id)
+        || String(row.employeeId._id) === String(actor._id);
+    });
+
   const visibleTeams = canViewCompanyRoster(req)
     ? teams
     : teams.filter((team) => {
-      const actorId = String(query.inchargeId || query.employeeId || '');
+      const actorId = String(actor?._id || query.inchargeId || query.employeeId || '');
       return String(team.managerId?._id || team.managerId) === actorId
         || (team.members || []).some((member) => String(member._id || member) === actorId);
     });
 
-  const extras = canViewCompanyRoster(req)
-    ? synthesizeShiftRows({
-      employees: employees.filter((employee) => !hasLeftWorkforce(employee)),
-      assignedEmployeeIds,
-      shiftsById,
-    })
-    : [];
-
-  const teamMemberIds = new Set(
-    visibleTeams.flatMap((team) => (team.members || []).map((member) => String(member._id || member)))
-  );
-  const teamExtras = extras.filter((row) => teamMemberIds.has(String(row.employeeId._id)) || row.shiftTemplateId?._id);
-  const rows = applyTeamManagers([...visible, ...teamExtras], visibleTeams);
+  const rows = applyTeamManagers(resolvedRows, visibleTeams);
   const incharges = groupAssignmentsByIncharge(rows);
   const shifts = groupOverviewByShift(incharges);
   const seenShiftIds = new Set(shifts.map((shift) => String(shift.shiftId || '')));
@@ -645,6 +667,7 @@ export const bulkAssignRoster = asyncHandler(async (req, res) => {
     }
   }
   if (operations.length) await ShiftRoster.bulkWrite(operations);
+  emitShiftScheduleChanged(companyId, { employeeIds: validEmployeeIds, source: 'ROSTER_BULK' });
   return res.status(200).json(new ApiResponse(200, {
     assignedCount: operations.length,
     startDate: assignStartIso,
@@ -660,14 +683,32 @@ export const overrideRosterDay = asyncHandler(async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(employeeId)) throw new ApiError(400, 'This employee could not be opened. Refresh the page and try again.');
   await assertRosterEmployees(companyId, [employeeId]);
   await assertRosterEmployeeScope(req, [employeeId]);
-  if (shiftId && !await ShiftTemplate.exists({ _id: shiftId, companyId, isActive: true })) throw new ApiError(404, 'Shift template not found or inactive.');
+  const template = shiftId
+    ? await ShiftTemplate.findOne({ _id: shiftId, companyId, isActive: true }).select('startTime endTime')
+    : null;
+  if (shiftId && !template) throw new ApiError(404, 'Shift template not found or inactive.');
   validateTime(customStartTime, 'customStartTime');
   validateTime(customEndTime, 'customEndTime');
+  const clocksMatchTemplate = Boolean(
+    template
+    && customStartTime
+    && customEndTime
+    && customStartTime === template.startTime
+    && customEndTime === template.endTime
+  );
   const entry = await ShiftRoster.findOneAndUpdate(
     { companyId, employeeId, date },
-    { $set: { shiftId: isDayOff ? null : shiftId || null, isDayOff: Boolean(isDayOff), customStartTime: isDayOff ? null : customStartTime, customEndTime: isDayOff ? null : customEndTime, notes, assignedBy: req.user._id } },
+    { $set: {
+      shiftId: isDayOff ? null : shiftId || null,
+      isDayOff: Boolean(isDayOff),
+      customStartTime: isDayOff || clocksMatchTemplate ? null : customStartTime,
+      customEndTime: isDayOff || clocksMatchTemplate ? null : customEndTime,
+      notes,
+      assignedBy: req.user._id,
+    } },
     { upsert: true, new: true, runValidators: true }
   );
+  emitShiftScheduleChanged(companyId, { employeeId, date, source: 'ROSTER_OVERRIDE' });
   return res.status(200).json(new ApiResponse(200, entry, 'Roster day override saved successfully.'));
 });
 
@@ -732,6 +773,7 @@ export const copyPreviousWeekRoster = asyncHandler(async (req, res) => {
     };
   }).filter(Boolean);
   if (operations.length) await ShiftRoster.bulkWrite(operations);
+  emitShiftScheduleChanged(companyId, { source: 'ROSTER_COPY' });
   return res.status(200).json(new ApiResponse(200, {
     copiedCount: operations.length,
   }, isMonth ? 'Previous month roster copied successfully.' : 'Previous week roster copied successfully.'));
