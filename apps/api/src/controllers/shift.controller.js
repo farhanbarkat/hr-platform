@@ -31,6 +31,7 @@ import { coveredEmployeeIds, isHrOrAdmin, resolveActorEmployee, visibleEmployeeF
 import { hasLeftWorkforce } from '../utils/workforceVisibility.js';
 import {
   applyTeamManagers,
+  attachDesignatedIncharges,
   groupAssignmentsByIncharge,
   groupOverviewByShift,
   overviewRowFromResolved,
@@ -108,8 +109,20 @@ async function companyToday(companyId) {
 async function populateAssignment(id) {
   return ShiftAssignment.findById(id)
     .populate(employeePopulate('firstName lastName employeeId employeeCode designation email employmentStatus'))
-    .populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride isNightShift isActive')
+    .populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride isNightShift isActive inchargeId')
     .populate('inchargeId', 'firstName lastName employeeId designation employmentStatus');
+}
+
+const templateInchargePopulate = {
+  path: 'inchargeId',
+  select: 'firstName lastName employeeId designation employmentStatus',
+};
+
+async function resolveTemplateInchargeId(companyId, inchargeId) {
+  if (inchargeId === undefined) return undefined;
+  if (!inchargeId) return null;
+  await assertActiveCompanyEmployee(companyId, inchargeId, 'Shift incharge');
+  return inchargeId;
 }
 
 async function closeOverlappingAssignments({ companyId, employeeId, start, end, todayIso }) {
@@ -149,7 +162,7 @@ export const createShiftTemplate = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
   const {
     name, startTime, endTime, gracePeriodOverride, isNightShift,
-    weeklyOffDays, isFlexibleTiming, requiredWorkMinutes,
+    weeklyOffDays, isFlexibleTiming, requiredWorkMinutes, inchargeId,
   } = req.body;
 
   if (!name || !startTime || !endTime) {
@@ -169,6 +182,8 @@ export const createShiftTemplate = asyncHandler(async (req, res) => {
     resolvedOffDays = Array.isArray(company?.settings?.weeklyOffDays) ? company.settings.weeklyOffDays.map(Number) : [0, 6];
   }
 
+  const resolvedInchargeId = await resolveTemplateInchargeId(companyId, inchargeId || null);
+
   const template = await ShiftTemplate.create({
     companyId,
     name: name.trim(),
@@ -179,8 +194,10 @@ export const createShiftTemplate = asyncHandler(async (req, res) => {
     weeklyOffDays: resolvedOffDays,
     isFlexibleTiming: Boolean(isFlexibleTiming),
     requiredWorkMinutes: Number(requiredWorkMinutes) || 480,
+    inchargeId: resolvedInchargeId,
     createdBy: req.user._id,
   });
+  await template.populate(templateInchargePopulate);
 
   return res.status(201).json(
     new ApiResponse(201, template, 'Shift template created successfully.')
@@ -194,7 +211,7 @@ export const getShiftTemplates = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
   const query = { companyId };
   if (String(req.query.includeInactive || '') !== 'true') query.isActive = true;
-  const templates = await ShiftTemplate.find(query).sort({ createdAt: -1 });
+  const templates = await ShiftTemplate.find(query).populate(templateInchargePopulate).sort({ createdAt: -1 });
 
   return res.status(200).json(
     new ApiResponse(200, { templates }, 'Shift templates retrieved successfully.')
@@ -208,10 +225,11 @@ export const updateShiftTemplate = asyncHandler(async (req, res) => {
   const companyId = req.companyId;
   const { id } = req.params;
   const { name, startTime, endTime, gracePeriodOverride, isNightShift, isActive,
-    weeklyOffDays, isFlexibleTiming, requiredWorkMinutes } = req.body;
+    weeklyOffDays, isFlexibleTiming, requiredWorkMinutes, inchargeId } = req.body;
 
   if (startTime) validateTime(startTime, 'startTime');
   if (endTime) validateTime(endTime, 'endTime');
+  const resolvedInchargeId = await resolveTemplateInchargeId(companyId, inchargeId);
 
   const template = await ShiftTemplate.findOneAndUpdate(
     { _id: id, companyId },
@@ -226,10 +244,11 @@ export const updateShiftTemplate = asyncHandler(async (req, res) => {
         ...(weeklyOffDays !== undefined && { weeklyOffDays: weeklyOffDays.map(Number) }),
         ...(isFlexibleTiming !== undefined && { isFlexibleTiming: Boolean(isFlexibleTiming) }),
         ...(requiredWorkMinutes !== undefined && { requiredWorkMinutes: Number(requiredWorkMinutes) }),
+        ...(resolvedInchargeId !== undefined && { inchargeId: resolvedInchargeId }),
       },
     },
     { new: true }
-  );
+  ).populate(templateInchargePopulate);
 
   if (!template) {
     throw new ApiError(404, 'Shift template not found.');
@@ -269,8 +288,9 @@ export const assignShift = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Shift template not found or inactive.');
   }
 
-  if (inchargeId) {
-    await assertActiveCompanyEmployee(companyId, inchargeId, 'Shift incharge');
+  const resolvedInchargeId = inchargeId || shiftTemplate.inchargeId || null;
+  if (resolvedInchargeId) {
+    await assertActiveCompanyEmployee(companyId, resolvedInchargeId, 'Shift incharge');
   }
 
   const start = parseDate(startDate, 'startDate');
@@ -288,7 +308,7 @@ export const assignShift = asyncHandler(async (req, res) => {
     shiftTemplateId,
     startDate: start,
     endDate: end,
-    inchargeId: inchargeId || null,
+    inchargeId: resolvedInchargeId,
     status: end && toIsoDate(end) < todayIso ? 'COMPLETED' : 'ACTIVE',
     assignedBy: req.user._id,
   });
@@ -377,7 +397,7 @@ export const getShiftAssignments = asyncHandler(async (req, res) => {
 
   const assignments = await ShiftAssignment.find(query)
     .populate(employeePopulate('firstName lastName employeeId employeeCode designation email employmentStatus'))
-    .populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride isNightShift isActive')
+    .populate('shiftTemplateId', 'name startTime endTime gracePeriodOverride isNightShift isActive inchargeId')
     .populate('inchargeId', 'firstName lastName employeeId designation employmentStatus')
     .sort({ startDate: -1 });
 
@@ -434,7 +454,8 @@ export const getInchargeOverview = asyncHandler(async (req, res) => {
       .populate('departmentId', 'name')
       .lean(),
     ShiftTemplate.find({ companyId, isActive: true })
-      .select('name startTime endTime gracePeriodOverride isNightShift isFlexibleTiming requiredWorkMinutes weeklyOffDays')
+      .select('name startTime endTime gracePeriodOverride isNightShift isFlexibleTiming requiredWorkMinutes weeklyOffDays inchargeId')
+      .populate(templateInchargePopulate)
       .lean(),
   ]);
 
@@ -503,12 +524,13 @@ export const getInchargeOverview = asyncHandler(async (req, res) => {
       incharges: [],
     });
   }
-  shifts.sort((left, right) => left.name.localeCompare(right.name));
+  const shiftsWithIncharge = attachDesignatedIncharges(shifts, templates);
+  shiftsWithIncharge.sort((left, right) => left.name.localeCompare(right.name));
 
   return res.status(200).json(
     new ApiResponse(200, {
       incharges,
-      shifts,
+      shifts: shiftsWithIncharge,
       teams: visibleTeams.map((team) => ({
         _id: team._id,
         name: team.name,
@@ -623,28 +645,85 @@ export const bulkAssignRoster = asyncHandler(async (req, res) => {
   const { employeeIds, startDate, endDate, daysOfWeek, shiftId, isDayOff, notes = '' } = req.body;
   if (!Array.isArray(employeeIds) || employeeIds.length === 0) throw new ApiError(400, 'At least one employee is required.');
   if (!shiftId && !isDayOff) throw new ApiError(400, 'Provide shiftId or set isDayOff to true.');
-  const { start, end } = assertDateRange(startDate, endDate);
+  if (!startDate) throw new ApiError(400, 'startDate is required.');
+
+  await repairExitedShiftDuties(companyId);
   const todayIso = await companyToday(companyId);
+  await completeExpiredAssignments(companyId, todayIso);
+
+  const start = parseDate(startDate, 'startDate');
   const includePast = req.body.includePast === true || req.body.includePast === 'true';
   const assignStartIso = !includePast && toIsoDate(start) < todayIso ? todayIso : toIsoDate(start);
-  const assignEndIso = toIsoDate(end);
-  if (assignEndIso < assignStartIso) {
-    throw new ApiError(400, 'These dates are already past. Open the current week, or turn on past-day updates.');
+  const hasEndDate = Boolean(endDate);
+  const end = hasEndDate ? parseDate(endDate, 'endDate') : null;
+  if (end && toIsoDate(end) < assignStartIso) {
+    throw new ApiError(400, 'endDate cannot be earlier than startDate.');
   }
+  const assignEndIso = end ? toIsoDate(end) : null;
+
   const validEmployeeIds = employeeIds.map((id) => {
     if (!mongoose.Types.ObjectId.isValid(id)) throw new ApiError(400, 'This employee could not be opened. Refresh the page and try again.');
     return new mongoose.Types.ObjectId(id);
   });
   await assertRosterEmployees(companyId, validEmployeeIds);
   await assertRosterEmployeeScope(req, validEmployeeIds);
-  if (shiftId) {
-    if (!mongoose.Types.ObjectId.isValid(shiftId) || !await ShiftTemplate.exists({ _id: shiftId, companyId, isActive: true })) {
+
+  if (!isDayOff) {
+    if (!mongoose.Types.ObjectId.isValid(shiftId)) {
       throw new ApiError(404, 'Shift template not found or inactive.');
     }
+    const template = await ShiftTemplate.findOne({ _id: shiftId, companyId, isActive: true });
+    if (!template) throw new ApiError(404, 'Shift template not found or inactive.');
+    const resolvedInchargeId = template.inchargeId || null;
+    if (resolvedInchargeId) {
+      await assertActiveCompanyEmployee(companyId, resolvedInchargeId, 'Shift incharge');
+    }
+
+    const assignmentStart = parseDate(assignStartIso, 'startDate');
+    for (const employeeId of validEmployeeIds) {
+      const employee = await Employee.findOne({ companyId, _id: employeeId });
+      if (!employee) throw new ApiError(404, 'Employee not found in this company.');
+      if (isExitedEmployment(employee.employmentStatus)) {
+        throw new ApiError(400, 'This employee has left the company and cannot be assigned a shift.');
+      }
+      await closeOverlappingAssignments({ companyId, employeeId, start: assignmentStart, end, todayIso });
+      await ShiftAssignment.create({
+        companyId,
+        employeeId,
+        shiftTemplateId: template._id,
+        startDate: assignmentStart,
+        endDate: end,
+        inchargeId: resolvedInchargeId,
+        status: end && toIsoDate(end) < todayIso ? 'COMPLETED' : 'ACTIVE',
+        assignedBy: req.user._id,
+      });
+      if (assignStartIso <= todayIso && (!assignEndIso || assignEndIso >= todayIso)) {
+        employee.shiftId = template._id;
+        await employee.save();
+      }
+    }
+
+    await ShiftRoster.deleteMany({
+      companyId,
+      employeeId: { $in: validEmployeeIds },
+      date: assignEndIso ? { $gte: assignStartIso, $lte: assignEndIso } : { $gte: assignStartIso },
+    });
+
+    emitShiftScheduleChanged(companyId, { employeeIds: validEmployeeIds, source: 'ROSTER_BULK' });
+    return res.status(200).json(new ApiResponse(200, {
+      assignedCount: validEmployeeIds.length,
+      startDate: assignStartIso,
+      endDate: assignEndIso,
+      permanent: !assignEndIso,
+    }, assignEndIso
+      ? `Shift saved from ${assignStartIso} to ${assignEndIso}.`
+      : `Shift saved from ${assignStartIso} as a permanent assignment.`));
   }
+
+  const dayOffEndIso = assignEndIso || assignStartIso;
   const allowedDays = daysOfWeek?.length ? new Set(daysOfWeek.map(Number)) : null;
   const operations = [];
-  for (const date of dateRange(parseDate(assignStartIso, 'startDate'), parseDate(assignEndIso, 'endDate'))) {
+  for (const date of dateRange(parseDate(assignStartIso, 'startDate'), parseDate(dayOffEndIso, 'endDate'))) {
     const weekday = new Date(`${date}T00:00:00.000Z`).getUTCDay();
     if (allowedDays && !allowedDays.has(weekday)) continue;
     for (const employeeId of validEmployeeIds) {
@@ -653,8 +732,8 @@ export const bulkAssignRoster = asyncHandler(async (req, res) => {
           filter: { companyId, employeeId, date },
           update: {
             $set: {
-              shiftId: isDayOff ? null : shiftId,
-              isDayOff: Boolean(isDayOff),
+              shiftId: null,
+              isDayOff: true,
               notes,
               assignedBy: req.user._id,
               customStartTime: null,
@@ -671,8 +750,8 @@ export const bulkAssignRoster = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, {
     assignedCount: operations.length,
     startDate: assignStartIso,
-    endDate: assignEndIso,
-  }, `Roster saved from ${assignStartIso} to ${assignEndIso}.`));
+    endDate: dayOffEndIso,
+  }, `Roster saved from ${assignStartIso} to ${dayOffEndIso}.`));
 });
 
 export const overrideRosterDay = asyncHandler(async (req, res) => {

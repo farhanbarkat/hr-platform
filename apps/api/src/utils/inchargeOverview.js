@@ -130,7 +130,7 @@ export function overviewRowFromResolved({ employee, schedule, assignment = null,
     startDate: assignment?.startDate || employee.dateOfJoining || employee.joiningDate || null,
     endDate: assignment?.endDate || null,
     employeeId: employee,
-    inchargeId: assignment?.inchargeId || null,
+    inchargeId: assignment?.inchargeId || shift?.inchargeId || null,
     shiftTemplateId: shift || {
       _id: schedule.shiftId,
       name: schedule.shiftName,
@@ -159,6 +159,8 @@ export function groupOverviewByShift(incharges = []) {
           requiredWorkMinutes: shift.requiredWorkMinutes || null,
           employeeCount: 0,
           incharges: [],
+          designatedInchargeId: null,
+          designatedInchargeName: '',
         });
       }
       const bucket = shifts.get(key);
@@ -172,4 +174,28 @@ export function groupOverviewByShift(incharges = []) {
     }
   }
   return [...shifts.values()].sort((left, right) => left.name.localeCompare(right.name));
+}
+
+const inchargeNameOf = (incharge) => {
+  if (!incharge || typeof incharge !== 'object') return '';
+  return `${incharge.firstName || ''} ${incharge.lastName || ''}`.trim();
+};
+
+export function attachDesignatedIncharges(shifts = [], templates = []) {
+  const byId = new Map((templates || []).map((template) => [String(template._id), template]));
+  return (shifts || []).map((shift) => {
+    const template = byId.get(String(shift.shiftId || ''));
+    const designated = template?.inchargeId && typeof template.inchargeId === 'object' ? template.inchargeId : null;
+    const designatedInchargeId = designated?._id || template?.inchargeId || null;
+    const designatedInchargeName = inchargeNameOf(designated);
+    const assignedNames = [...new Set((shift.incharges || [])
+      .map((group) => group.inchargeName)
+      .filter((name) => name && name !== 'Direct admin oversight'))];
+    return {
+      ...shift,
+      designatedInchargeId,
+      designatedInchargeName,
+      cardInchargeName: designatedInchargeName || assignedNames.join(', ') || 'Not assigned',
+    };
+  });
 }
