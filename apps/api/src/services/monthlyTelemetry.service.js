@@ -5,7 +5,7 @@ import { LoanRepayment } from '../models/loanRepayment.model.js';
 import { ExpenseClaim } from '../models/expenseClaim.model.js';
 import { hydrateDefaultShifts, loadScheduleContext, resolveScheduleFromContext } from '../utils/shiftResolver.js';
 import { resolveReportDay } from '../utils/attendanceReportWindow.js';
-import { isOpenPastPunch } from './attendanceDisplay.service.js';
+import { isOpenPastPunch, overnightShiftStillOpen } from './attendanceDisplay.service.js';
 
 const toNumber = (value) => (value == null ? 0 : Number(value.toString()));
 
@@ -61,6 +61,7 @@ export function buildEmployeeReport({
   repayments = [],
   claims = [],
   includeDetails = false,
+  timezone = 'Asia/Karachi',
 }) {
   const attendanceByDate = new Map(attendance.map((record) => [record.date, record]));
   const approvedLeaves = leaves.filter((leave) => leave.status === 'APPROVED');
@@ -84,7 +85,9 @@ export function buildEmployeeReport({
       isWeeklyOff: Boolean(schedule?.isDayOff),
       hasHoliday: holidays.has(date),
       hasLeave: fullLeave || Boolean(leave && !record),
-      openPastPunch: isOpenPastPunch(record, date, todayKey),
+      openPastPunch: isOpenPastPunch(record, date, todayKey, { timezone }),
+      overnightStillOpen: overnightShiftStillOpen(record, date, todayKey, new Date(), timezone),
+      lateMinutes: record?.lateMinutes || 0,
     });
     if (resolved.include && leave && leave.dayType && leave.dayType !== 'FULL' && !record && resolved.status === 'ON_LEAVE') {
       resolved.status = 'HALF_DAY_LEAVE';
@@ -107,11 +110,16 @@ export function buildEmployeeReport({
     dailyTimeline.push({
       date,
       day: new Date(`${date}T00:00:00.000Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
-      scheduledShift: schedule?.shiftName || 'Unassigned',
+      scheduledShift: record?.scheduledStart && record?.scheduledEnd
+        ? `${schedule?.shiftName || 'Shift'} ${record.scheduledStart}-${record.scheduledEnd}`
+        : (schedule?.startTime && schedule?.endTime
+          ? `${schedule.shiftName || 'Unassigned'} ${schedule.startTime}-${schedule.endTime}`
+          : (schedule?.shiftName || 'Unassigned')),
       punchIn: record?.checkInTime || null,
       punchOut: record?.checkOutTime || null,
       workedMinutes: record?.totalWorkingMinutes || 0,
       lateMinutes: record?.lateMinutes || 0,
+      earlyLeaveMinutes: record?.earlyLeaveMinutes || 0,
       overtimeMinutes: record?.overtimeMinutes || 0,
       status,
     });
@@ -160,6 +168,7 @@ export async function loadMonthlyTelemetryReports({
   todayKey,
   holidays,
   includeDetails = false,
+  timezone = 'Asia/Karachi',
 }) {
   const employeeIds = employees.map((employee) => employee._id);
   if (!employeeIds.length) return [];
@@ -219,6 +228,7 @@ export async function loadMonthlyTelemetryReports({
       repayments: repaymentsByEmployee.get(key) || [],
       claims: claimsByEmployee.get(key) || [],
       includeDetails,
+      timezone,
     });
   });
 }

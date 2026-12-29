@@ -112,7 +112,7 @@ export default function ExecutiveOverview() {
           );
           const missingIds = new Set(
             todayRecords
-              .filter((record) => record.status === 'MISSING_CHECKOUT' || (record.checkInTime && !record.checkOutTime && String(record.date) < today))
+              .filter((record) => record.status === 'MISSING_CHECKOUT')
               .map(employeeKey)
               .filter(Boolean)
           );

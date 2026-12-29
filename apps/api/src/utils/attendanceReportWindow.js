@@ -34,6 +34,8 @@ export function resolveReportDay({
   hasLeave,
   hasHoliday,
   openPastPunch,
+  overnightStillOpen = false,
+  lateMinutes = 0,
 }) {
   const joinKey = calendarDateKey(joiningDate);
   const exitKey = calendarDateKey(lastWorkingDate);
@@ -48,7 +50,9 @@ export function resolveReportDay({
     return { include: true, status: 'HOLIDAY' };
   }
   if (recordStatus) {
-    const status = recordStatus === 'MISSING_CHECKOUT' || openPastPunch ? 'ABSENT' : recordStatus;
+    const status = overnightStillOpen && recordStatus === 'MISSING_CHECKOUT'
+      ? (Number(lateMinutes) > 0 ? 'LATE' : 'PRESENT')
+      : (recordStatus === 'MISSING_CHECKOUT' || openPastPunch ? 'ABSENT' : recordStatus);
     return { include: true, status };
   }
   if (isWeeklyOff) return { include: true, status: 'WEEKLY_OFF' };

@@ -19,6 +19,7 @@ import { expireCompanyTrialIfNeeded } from '../services/trialExpiry.service.js';
 import { LeaveType } from '../models/leaveType.model.js';
 import { applyAllotmentChange } from '../services/leaveBalance.service.js';
 import { companyTodayIso } from '../utils/companyCalendar.js';
+import { shiftDurationMinutes } from '../services/attendanceScheduleConfig.js';
 import { displayLogoUrl } from '../services/companyBrand.service.js';
 import { PlatformSupportTicket } from '../models/platformSupportTicket.model.js';
 
@@ -36,37 +37,13 @@ const parseCoordinate = (value, min, max, label) => {
 async function syncOperatingRules(company, previous, settings) {
   if (!settings || typeof settings !== 'object') return;
   const companyId = company._id;
-  const prevSettings = previous?.settings || {};
-  const nextSettings = company.settings || {};
 
-  if (Array.isArray(settings.weeklyOffDays)) {
-    const previousOffDays = Array.isArray(prevSettings.weeklyOffDays) ? prevSettings.weeklyOffDays.map(Number) : [0];
-    const nextOffDays = settings.weeklyOffDays.map(Number);
-    const sameDays = (left, right) => JSON.stringify([...left].map(Number).sort((a, b) => a - b))
-      === JSON.stringify([...right].map(Number).sort((a, b) => a - b));
-    const templates = await ShiftTemplate.find({ companyId, isActive: true }).select('weeklyOffDays').lean();
-    const staleIds = templates
-      .filter((template) => sameDays(template.weeklyOffDays || [0], previousOffDays))
-      .map((template) => template._id);
-    if (staleIds.length) {
-      await ShiftTemplate.updateMany(
-        { _id: { $in: staleIds } },
-        { $set: { weeklyOffDays: nextOffDays } }
-      );
-    }
-  }
+  // Company weekly offs are the organization default for employees with no shift.
+  // Shift templates keep their own weekly offs, including templates that happened
+  // to match the previous company weekend.
 
-  const prevStart = prevSettings.attendance?.shiftStart || prevSettings.workingHours?.start;
-  const prevEnd = prevSettings.attendance?.shiftEnd || prevSettings.workingHours?.end;
-  const nextStart = nextSettings.attendance?.shiftStart || nextSettings.workingHours?.start;
-  const nextEnd = nextSettings.attendance?.shiftEnd || nextSettings.workingHours?.end;
-  const grace = nextSettings.gracePeriodMinutes ?? nextSettings.attendance?.gracePeriodMinutes;
-  if (nextStart && nextEnd && prevStart && prevEnd) {
-    await ShiftTemplate.updateMany(
-      { companyId, isActive: true, startTime: prevStart, endTime: prevEnd },
-      { $set: { startTime: nextStart, endTime: nextEnd, ...(grace != null ? { gracePeriodOverride: Number(grace) } : {}) } }
-    );
-  }
+  // Company standard hours are the organization default and the fallback for
+  // employees with no assigned shift. They must not rewrite existing shift templates.
 
   const quotas = settings.leavePolicyDefaults;
   if (quotas) {
@@ -498,6 +475,15 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
     if (settings.unpaidLeaveFixedFine !== undefined &&
       (!Number.isFinite(Number(settings.unpaidLeaveFixedFine)) || Number(settings.unpaidLeaveFixedFine) < 0)) {
       throw new ApiError(400, 'Fixed unpaid leave fine must be a non-negative number.');
+    }
+    const nextStart = settings.workingHours?.start || settings.attendance?.shiftStart;
+    const nextEnd = settings.workingHours?.end || settings.attendance?.shiftEnd;
+    const duration = shiftDurationMinutes(nextStart, nextEnd);
+    if (duration) {
+      settings.workingHoursPerDay = Number((duration / 60).toFixed(2));
+      if (settings.attendance && typeof settings.attendance === 'object') {
+        settings.attendance.standardShiftMinutes = duration;
+      }
     }
     for (const [sectionKey, sectionVal] of Object.entries(settings)) {
       if (typeof sectionVal === 'object' && sectionVal !== null) {

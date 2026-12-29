@@ -2,9 +2,9 @@ import { AttendanceRecord } from '../models/attendance.model.js';
 import { LeaveRequest } from '../models/leaveRequest.model.js';
 import { Company } from '../models/company.model.js';
 import { ApiError } from '../utils/ApiError.js';
-import { companyTimeZone, companyTodayIso } from '../utils/companyCalendar.js';
+import { companyTodayIso } from '../utils/companyCalendar.js';
 import { calculateAttendanceRecord, calculateCheckIn } from './attendanceCalculations.js';
-import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
+import { resolveRecordConfig } from './attendanceScheduleConfig.js';
 import { holidaySetForRange } from './attendanceDisplay.service.js';
 
 const DAY_MS = 86400000;
@@ -101,7 +101,6 @@ export async function unmarkApprovedLeaveAttendance(request) {
   if (!request) return;
   const company = await Company.findById(request.companyId);
   const today = companyTodayIso(company);
-  const timezone = companyTimeZone(company);
   const dates = eachLeaveDate(request.startDate, request.endDate);
   for (const date of dates) {
     const existing = await AttendanceRecord.findOne({
@@ -114,15 +113,8 @@ export async function unmarkApprovedLeaveAttendance(request) {
       await existing.deleteOne();
       continue;
     }
-    const schedule = await resolveEmployeeScheduleForDate(request.employeeId, date, request.companyId);
-    const config = {
-      timezone,
-      ...(company?.settings?.attendance || {}),
-      shiftStart: schedule?.startTime,
-      shiftEnd: schedule?.endTime,
-      gracePeriodMinutes: schedule?.graceMinutes ?? company?.settings?.attendance?.gracePeriodMinutes,
-      isFlexibleTiming: Boolean(schedule?.isFlexibleTiming || company?.settings?.attendance?.isFlexibleTiming),
-    };
+    const { config, snapshot } = await resolveRecordConfig(company, request.employeeId, existing);
+    if (snapshot) Object.assign(existing, snapshot);
     if (existing.checkOutTime) {
       const metrics = calculateAttendanceRecord({
         checkInTime: existing.checkInTime,
@@ -133,6 +125,7 @@ export async function unmarkApprovedLeaveAttendance(request) {
       existing.lateMinutes = metrics.lateMinutes;
       existing.earlyLeaveMinutes = metrics.earlyLeaveMinutes;
       existing.overtimeMinutes = metrics.overtimeMinutes;
+      existing.overtimeStatus = Number(metrics.overtimeMinutes || 0) > 0 ? 'PENDING' : 'NONE';
       existing.totalWorkingMinutes = metrics.totalWorkingMinutes;
     } else {
       const checkIn = calculateCheckIn({ checkInTime: existing.checkInTime, config });

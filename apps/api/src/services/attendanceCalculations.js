@@ -6,7 +6,7 @@ import { DateTime } from 'luxon';
 export const DEFAULT_ATTENDANCE_SETTINGS = {
   timezone: 'Asia/Karachi',
   shiftStart: '09:00',
-  shiftEnd: '17:00',
+  shiftEnd: '18:00',
   gracePeriodMinutes: 15,
   standardShiftMinutes: 480,
   halfDayThresholdMinutes: 240,

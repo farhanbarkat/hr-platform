@@ -30,6 +30,7 @@ import {
 import { calculatePayrollTax } from '../utils/payrollTax.js';
 import { companyTodayIso, isoToUtcDate } from '../utils/companyCalendar.js';
 import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
+import { payrollMinuteRate } from './attendanceScheduleConfig.js';
 import { releasePayslipSideEffects } from './payrollOrchestration.service.js';
 import { sendEmail } from '../utils/sendEmail.js';
 import { finalSettlementEmail } from '../utils/emailTemplates.js';
@@ -185,7 +186,7 @@ export async function generateFinalSettlement({
       const dateKey = day.toISOString().slice(0, 10);
       const schedule = await resolveEmployeeScheduleForDate(employee._id, dateKey, companyId);
       const companyOff = (company.settings?.weeklyOffDays || [0]).includes(day.getUTCDay());
-      const unassignedOff = schedule?.shiftName === 'Unassigned' && companyOff;
+      const unassignedOff = (schedule?.source === 'COMPANY_FALLBACK' || schedule?.shiftName === 'Unassigned') && companyOff;
       if (schedule?.isDayOff || unassignedOff) dayOffDates.push(dateKey);
     }
     const deductionDays = calculatePayrollUnpaidDays({
@@ -193,7 +194,7 @@ export async function generateFinalSettlement({
       attendanceRecords,
       periodStart: windowStart,
       periodEnd: lwd,
-      companyConfig: company,
+      companyConfig: { ...(company?.toObject?.() ? company.toObject() : company), attendanceNow: new Date(), timezone: company?.defaultTimezone || company?.timezone },
       dayOffDates,
       asOfDate: lwd,
     });
@@ -230,6 +231,7 @@ export async function generateFinalSettlement({
     const presentDays = deductionDays.presentDays;
     const absentDays = deductionDays.absentDays;
     for (const record of attendanceRecords) {
+      if (!record.checkOutTime) continue;
       if (['PRESENT', 'LATE', 'HALF_DAY'].includes(record.status)) {
         lateMinutes += record.lateMinutes || 0;
         earlyMinutes += record.earlyLeaveMinutes || 0;
@@ -237,9 +239,8 @@ export async function generateFinalSettlement({
         if (overtimePayable) overtimeMinutes += record.overtimeMinutes || 0;
       }
     }
-    const shiftHours = company?.settings?.workingHoursPerDay || 8;
     const overtimeMultiplier = company?.settings?.overtimeMultiplier || 1.5;
-    const perMinuteRate = calculation.perDayRate / shiftHours / 60;
+    const perMinuteRate = payrollMinuteRate({ perDayRate: calculation.perDayRate, company });
     const attendanceDeduction = roundMoney((lateMinutes + earlyMinutes) * perMinuteRate);
     const overtimePay = roundMoney(overtimeMinutes * perMinuteRate * overtimeMultiplier);
 

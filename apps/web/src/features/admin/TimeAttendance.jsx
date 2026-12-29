@@ -72,7 +72,7 @@ export default function TimeAttendance() {
   // Metrics calculation
   const onFloorCount = records.filter((r) => r.checkInTime && !r.checkOutTime).length;
   const lateCount = records.filter((r) => Number(r.lateMinutes) > 0 || r.status === 'LATE').length;
-  const missingCount = records.filter((r) => r.status === 'MISSING_CHECKOUT' || (r.checkInTime && !r.checkOutTime && r.date < localTodayIso())).length;
+  const missingCount = records.filter((r) => r.status === 'MISSING_CHECKOUT').length;
 
   const filteredRecords = records.filter((rec) => {
     const term = search.toLowerCase();
@@ -235,14 +235,17 @@ export default function TimeAttendance() {
       </div>
 
       {/* 4. Ledger Table */}
-      <div className="bg-white border border-[#E4E7EC] rounded-lg overflow-hidden shadow-2xs">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg overflow-x-auto shadow-2xs">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[10px] font-mono uppercase tracking-wider text-[#475467]">
               <th className="py-3 px-4">Employee</th>
               <th className="py-3 px-4">Date</th>
+              <th className="py-3 px-4">Shift</th>
               <th className="py-3 px-4">Clock In</th>
               <th className="py-3 px-4">Clock Out</th>
+              <th className="py-3 px-4">Late</th>
+              <th className="py-3 px-4">Early</th>
               <th className="py-3 px-4">Total Hours</th>
               <th className="py-3 px-4">Source</th>
               <th className="py-3 px-4">Photo</th>
@@ -252,13 +255,13 @@ export default function TimeAttendance() {
           <tbody className="divide-y divide-[#F2F4F7] text-xs">
             {loading ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center font-mono text-xs text-[#475467]">
+                <td colSpan={11} className="py-8 text-center font-mono text-xs text-[#475467]">
                   Querying tenant attendance records...
                 </td>
               </tr>
             ) : filteredRecords.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center font-mono text-xs text-[#475467]">
+                <td colSpan={11} className="py-8 text-center font-mono text-xs text-[#475467]">
                   No attendance entries recorded for {selectedDate}.
                 </td>
               </tr>
@@ -266,7 +269,10 @@ export default function TimeAttendance() {
               filteredRecords.map((rec) => {
                 const inTime = rec.clockIn || rec.checkIn || rec.checkInTime;
                 const outTime = rec.clockOut || rec.checkOut || rec.checkOutTime;
-                const totalHours = rec.totalWorkHours || rec.workHours || (outTime && inTime ? ((new Date(outTime) - new Date(inTime)) / 36e5).toFixed(1) : '--');
+                const storedMinutes = Number(rec.totalWorkingMinutes);
+                const totalHours = Number.isFinite(storedMinutes) && storedMinutes > 0
+                  ? (storedMinutes / 60).toFixed(1)
+                  : (rec.totalWorkHours || rec.workHours || '--');
                 const isRemotePunch = ['REMOTE_ALLOWED', 'WORK_FROM_HOME'].includes(String(rec.locationMode || '').toUpperCase());
 
                 return (
@@ -286,12 +292,24 @@ export default function TimeAttendance() {
                       {rec.date || new Date(rec.createdAt).toLocaleDateString()}
                     </td>
 
+                    <td className="py-3.5 px-4 font-mono text-[#475467]">
+                      {rec.scheduledStart && rec.scheduledEnd ? `${rec.scheduledStart}–${rec.scheduledEnd}` : '--'}
+                    </td>
+
                     <td className="py-3.5 px-4 font-mono font-semibold text-[#101828]">
                       {formatTime(inTime)}
                     </td>
 
                     <td className="py-3.5 px-4 font-mono text-[#475467]">
                       {formatTime(outTime)}
+                    </td>
+
+                    <td className="py-3.5 px-4 font-mono text-[#101828]">
+                      {Number(rec.lateMinutes) > 0 ? `${rec.lateMinutes} min` : '0'}
+                    </td>
+
+                    <td className="py-3.5 px-4 font-mono text-[#101828]">
+                      {Number(rec.earlyLeaveMinutes) > 0 ? `${rec.earlyLeaveMinutes} min` : '0'}
                     </td>
 
                     <td className="py-3.5 px-4 font-mono text-[#101828]">

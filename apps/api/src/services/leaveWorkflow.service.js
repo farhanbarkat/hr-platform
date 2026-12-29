@@ -90,7 +90,7 @@ const employeeOffWeekdays = async (companyId, employeeId, startDate, endDate, fa
   for (let t = start; t <= end; t += DAY_MS) {
     const key = new Date(t).toISOString().slice(0, 10);
     const schedule = await resolveEmployeeScheduleForDate(employeeId, key, companyId);
-    if (schedule && schedule.shiftName !== 'Unassigned') {
+    if (schedule && schedule.source !== 'COMPANY_FALLBACK' && schedule.shiftName !== 'Unassigned') {
       sawShift = true;
       if (schedule.isDayOff) offKeys.add(key);
     } else if (fallbackOffs.includes(new Date(t).getUTCDay())) {

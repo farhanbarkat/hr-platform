@@ -4,8 +4,9 @@ import { Company } from '../models/company.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { companyTimeZone, companyTodayIso, parseCompanyLocalDateTime } from '../utils/companyCalendar.js';
+import { configForSchedule, resolveRecordConfig, shiftSnapshot } from '../services/attendanceScheduleConfig.js';
+import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { calendarDateKey } from '../utils/attendanceReportWindow.js';
 import { DateTime } from 'luxon';
 import { guardEmployeeCanRequest } from '../services/employmentGate.service.js';
@@ -151,15 +152,14 @@ export const reviewAttendanceCorrection = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Check-out time is required before a past day can be marked present.');
   }
 
-  const schedule = await resolveEmployeeScheduleForDate(correction.employeeId._id, correction.date, companyId);
-  const config = {
-    timezone: companyTimeZone(company),
-    ...(company?.settings?.attendance || {}),
-    shiftStart: schedule?.startTime,
-    shiftEnd: schedule?.endTime,
-    gracePeriodMinutes: schedule?.graceMinutes ?? company?.settings?.attendance?.gracePeriodMinutes,
-    isFlexibleTiming: Boolean(schedule?.isFlexibleTiming || company?.settings?.attendance?.isFlexibleTiming),
-  };
+  const resolved = record
+    ? await resolveRecordConfig(company, correction.employeeId._id, record)
+    : await (async () => {
+      const schedule = await resolveEmployeeScheduleForDate(correction.employeeId._id, correction.date, companyId);
+      const config = configForSchedule(company, schedule);
+      return { config, schedule, snapshot: shiftSnapshot(schedule, config) };
+    })();
+  const config = resolved.config;
   let corrected;
   try {
     corrected = buildCorrectedAttendance({
@@ -178,6 +178,7 @@ export const reviewAttendanceCorrection = asyncHandler(async (req, res) => {
     notes: `Corrected: ${correction.reason}`,
     checkInMethod: record?.checkInMethod || 'MANUAL',
     checkOutMethod: checkOutTime ? (record?.checkOutMethod || 'MANUAL') : null,
+    ...(resolved.snapshot || {}),
   };
 
   if (record) {

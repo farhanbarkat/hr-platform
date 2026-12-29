@@ -12,7 +12,7 @@ export default function ShiftInchargeDashboard() {
   // Active Tab: 'ROSTER' | 'SWAPS'
   const [activeTab, setActiveTab] = useState('ROSTER');
 
-  // Floor Telemetry States
+  // Today's shift supervision
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -45,7 +45,7 @@ export default function ShiftInchargeDashboard() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        'Incharge monitoring roster could not be loaded. Refresh the page and try again.'
+        'Today\'s shift list could not be loaded. Refresh the page and try again.'
       );
     } finally {
       setLoading(false);
@@ -153,13 +153,13 @@ export default function ShiftInchargeDashboard() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E4E7EC] gap-4">
         <div>
           <span className="text-[10px] font-mono tracking-widest text-[#475467] uppercase font-semibold">
-            FLOOR SUPERVISION // LIVE SHIFT TELEMETRY
+            TODAY'S SHIFTS
           </span>
           <h1 className="text-2xl font-serif font-bold tracking-tight text-[#101828] mt-0.5">
-            Shift Incharge Monitoring Desk
+            Shift Incharge Desk
           </h1>
           <p className="text-xs text-[#475467] mt-0.5">
-            Real-time floor presence, grace threshold breaches, and peer shift swap authorization.
+            See who is assigned to today's shifts, who is at work now, and who the shift incharge is.
           </p>
         </div>
 
@@ -168,7 +168,7 @@ export default function ShiftInchargeDashboard() {
             onClick={() => navigate('/company-admin/departments')}
             className="px-3 py-1.5 bg-white border border-[#E4E7EC] hover:bg-[#F8FAFC] text-[#101828] text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
           >
-            + MANAGE ROSTER & INCHARGES
+            Assign shifts and incharges
           </button>
           <button
             onClick={() => {
@@ -177,7 +177,7 @@ export default function ShiftInchargeDashboard() {
             }}
             className="px-3.5 py-1.5 bg-[#F8FAFC] hover:bg-[#EFF4FF] border border-[#E4E7EC] text-[#1570EF] text-xs font-mono font-bold rounded cursor-pointer transition-colors shadow-2xs"
           >
-            ↻ REFRESH POOL
+            Refresh
           </button>
         </div>
       </div>
@@ -189,46 +189,74 @@ export default function ShiftInchargeDashboard() {
         </div>
       )}
 
+      <div className="rounded-lg border border-[#E4E7EC] bg-white p-4">
+        <h2 className="text-sm font-bold text-[#101828]">How to read this desk</h2>
+        <div className="mt-3 grid gap-3 md:grid-cols-3">
+          <div>
+            <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#1570EF]">Today's shift</div>
+            <p className="mt-1 text-xs text-[#475467]">
+              This is the working window for today, such as Morning 09:00 to 18:00. The people on that shift are the people being watched here.
+            </p>
+          </div>
+          <div>
+            <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#1570EF]">Shift incharge</div>
+            <p className="mt-1 text-xs text-[#475467]">
+              The shift incharge is the floor manager for that shift. They watch attendance for the people assigned to them.
+            </p>
+          </div>
+          <div>
+            <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#1570EF]">People supervised</div>
+            <p className="mt-1 text-xs text-[#475467]">
+              {canSeeAllIncharges
+                ? 'This is every person assigned under every shift incharge today, across all of today\'s shifts.'
+                : 'This is every person assigned under you for today\'s shift.'}
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* 2. Real-Time Shift KPIs */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
         <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">SUPERVISED</span>
+          <span className="text-[9px] font-mono text-[#475467] uppercase tracking-wider block">People supervised</span>
           <div className="text-xl font-bold font-mono text-[#101828] mt-1">
             {shiftSummary?.totalAssigned ?? 0}
           </div>
-          <div className="text-[10px] text-[#475467] mt-0.5">Assigned to floor</div>
+          <div className="text-[10px] text-[#475467] mt-0.5">
+            {canSeeAllIncharges ? 'Assigned under all shift incharges today' : 'Assigned under you today'}
+          </div>
         </div>
 
         <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#1570EF] uppercase tracking-wider block">ON FLOOR</span>
+          <span className="text-[9px] font-mono text-[#1570EF] uppercase tracking-wider block">Currently at work</span>
           <div className="text-xl font-bold font-mono text-[#1570EF] mt-1">
             {shiftSummary?.presentCount ?? 0}
           </div>
-          <div className="text-[10px] text-[#1570EF] mt-0.5">Punched in & active</div>
+          <div className="text-[10px] text-[#1570EF] mt-0.5">Checked in and not yet checked out</div>
         </div>
 
         <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#1570EF] uppercase tracking-wider block">LATE ENTRIES</span>
+          <span className="text-[9px] font-mono text-[#1570EF] uppercase tracking-wider block">Late arrivals</span>
           <div className="text-xl font-bold font-mono text-[#1570EF] mt-1">
             {shiftSummary?.lateCount ?? 0}
           </div>
-          <div className="text-[10px] text-[#1570EF] mt-0.5">Grace period elapsed</div>
+          <div className="text-[10px] text-[#1570EF] mt-0.5">Checked in after the grace time</div>
         </div>
 
         <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#EE0000] uppercase tracking-wider block">ABSENT</span>
+          <span className="text-[9px] font-mono text-[#EE0000] uppercase tracking-wider block">Not checked in</span>
           <div className="text-xl font-bold font-mono text-[#EE0000] mt-1">
             {shiftSummary?.absentCount ?? 0}
           </div>
-          <div className="text-[10px] text-[#EE0000] mt-0.5">No punch recorded</div>
+          <div className="text-[10px] text-[#EE0000] mt-0.5">Grace time has passed, no check-in</div>
         </div>
 
         <div className="bg-white border border-[#E4E7EC] rounded-lg p-3.5 shadow-2xs">
-          <span className="text-[9px] font-mono text-[#7928CA] uppercase tracking-wider block">ON LEAVE</span>
+          <span className="text-[9px] font-mono text-[#7928CA] uppercase tracking-wider block">On leave</span>
           <div className="text-xl font-bold font-mono text-[#7928CA] mt-1">
             {shiftSummary?.onLeaveCount ?? 0}
           </div>
-          <div className="text-[10px] text-[#7928CA] mt-0.5">Approved absence</div>
+          <div className="text-[10px] text-[#7928CA] mt-0.5">Approved leave for today</div>
         </div>
       </div>
 
@@ -242,7 +270,7 @@ export default function ShiftInchargeDashboard() {
               : 'text-[#475467] hover:text-[#101828]'
           }`}
         >
-          LIVE FLOOR ROSTER ({roster.length})
+          Today's shift list ({roster.length})
         </button>
 
         <button
@@ -253,7 +281,7 @@ export default function ShiftInchargeDashboard() {
               : 'text-[#475467] hover:text-[#101828]'
           }`}
         >
-          <span>SHIFT SWAP OPERATIONS</span>
+          <span>Shift swap requests</span>
           {pendingApprovalsCount > 0 && (
             <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-[#EE0000] text-white font-mono">
               {pendingApprovalsCount}
@@ -270,7 +298,7 @@ export default function ShiftInchargeDashboard() {
             <div className="w-full sm:max-w-xs">
               <input
                 type="text"
-                placeholder="Search worker by name or code..."
+                placeholder="Search employee by name or code..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full px-3 py-1.5 border border-[#E4E7EC] rounded text-xs focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/40 font-sans"
@@ -284,25 +312,26 @@ export default function ShiftInchargeDashboard() {
                   onChange={(e) => setFilterIncharge(e.target.value)}
                   className="px-2.5 py-1.5 border border-[#E4E7EC] rounded text-xs font-mono focus:outline-none focus:border-[#1570EF] bg-white min-w-[180px]"
                 >
-                  <option value="ALL">ALL INCHARGES</option>
+                  <option value="ALL">All shift incharges</option>
                   {incharges.map((incharge) => (
                     <option key={incharge._id} value={incharge._id}>{incharge.name}</option>
                   ))}
                 </SearchableSelect>
               )}
-              <span className="text-[10px] font-mono uppercase text-[#475467]">Floor Status:</span>
+              <span className="text-[10px] font-mono uppercase text-[#475467]">Today's status:</span>
               <SearchableSelect
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
                 className="px-2.5 py-1.5 border border-[#E4E7EC] rounded text-xs font-mono focus:outline-none focus:border-[#1570EF] bg-white"
               >
-                <option value="ALL">ALL WORKERS</option>
-                <option value="CHECKED_IN">CHECKED IN (ON TIME)</option>
-                <option value="LATE">LATE</option>
-                <option value="EXPECTED">EXPECTED (PENDING)</option>
-                <option value="ABSENT">ABSENT</option>
-                <option value="ON_LEAVE">ON LEAVE</option>
-                <option value="WEEKLY_OFF">WEEKLY OFF</option>
+                <option value="ALL">All employees</option>
+                <option value="CHECKED_IN">At work, on time</option>
+                <option value="LATE">Late, still at work</option>
+                <option value="CHECKED_OUT">Checked out</option>
+                <option value="EXPECTED">Expected, not yet due</option>
+                <option value="ABSENT">Not checked in</option>
+                <option value="ON_LEAVE">On leave</option>
+                <option value="WEEKLY_OFF">Weekly off</option>
               </SearchableSelect>
             </div>
           </div>
@@ -312,36 +341,36 @@ export default function ShiftInchargeDashboard() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[10px] font-mono uppercase tracking-wider text-[#475467]">
-                  <th className="py-3 px-4">Supervised Personnel</th>
-                  <th className="py-3 px-4">Shift Incharge</th>
-                  <th className="py-3 px-4">Assigned Shift</th>
-                  <th className="py-3 px-4">Punch-In Timestamp</th>
-                  <th className="py-3 px-4">Punch-Out</th>
-                  <th className="py-3 px-4">Grace Policy</th>
-                  <th className="py-3 px-4 text-right">Floor Status</th>
+                  <th className="py-3 px-4">Employee</th>
+                  <th className="py-3 px-4">Shift incharge</th>
+                  <th className="py-3 px-4">Today's shift</th>
+                  <th className="py-3 px-4">Check-in</th>
+                  <th className="py-3 px-4">Check-out</th>
+                  <th className="py-3 px-4">Grace time</th>
+                  <th className="py-3 px-4 text-right">Today's status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F2F4F7] text-xs">
                 {loading ? (
                   <tr>
                     <td colSpan={7} className="py-8 text-center font-mono text-xs text-[#475467]">
-                      Polling floor telemetry records...
+                      Loading today's shift list...
                     </td>
                   </tr>
                 ) : filteredRoster.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-12 text-center select-none">
                       <div className="font-mono text-xs text-[#475467]">
-                        No active shift assignments found for today.
+                        No employees are assigned to a shift incharge for today.
                       </div>
                       <p className="text-[11px] text-[#667085] mt-1 max-w-md mx-auto">
-                        To monitor staff here, ensure employees have an active shift allocated with today's date in the roster.
+                        Assign each employee a shift and a shift incharge. The shift incharge is the floor manager who watches that shift today.
                       </p>
                       <button
                         onClick={() => navigate('/company-admin/departments')}
                         className="mt-3 px-3.5 py-1.5 bg-[#1570EF] hover:bg-[#175CD3] text-white font-mono text-xs font-bold rounded cursor-pointer transition-colors"
                       >
-                        Assign Staff in Roster &rarr;
+                        Assign shifts and incharges
                       </button>
                     </td>
                   </tr>
@@ -354,17 +383,27 @@ export default function ShiftInchargeDashboard() {
                     const statusBgMap = {
                       CHECKED_IN: 'bg-[#EFF4FF] text-[#1570EF] border-[#EFF4FF]',
                       LATE: 'bg-[#EFF4FF] text-[#1570EF] border-[#E4E7EC]',
+                      CHECKED_OUT: 'bg-[#F8FAFC] text-[#475467] border-[#E4E7EC]',
                       EXPECTED: 'bg-[#EFF4FF] text-[#175CD3] border-[#EFF4FF]',
                       ABSENT: 'bg-[#F7D4D6] text-[#EE0000] border-[#F7D4D6]',
                       ON_LEAVE: 'bg-[#D8CCF1] text-[#7928CA] border-[#D8CCF1]',
                       WEEKLY_OFF: 'bg-[#F8FAFC] text-[#475467] border-[#E4E7EC]',
+                    };
+                    const statusLabelMap = {
+                      CHECKED_IN: 'At work',
+                      LATE: 'Late, at work',
+                      CHECKED_OUT: 'Checked out',
+                      EXPECTED: 'Expected',
+                      ABSENT: 'Not checked in',
+                      ON_LEAVE: 'On leave',
+                      WEEKLY_OFF: 'Weekly off',
                     };
 
                     return (
                       <tr key={item.assignmentId} className="hover:bg-[#F8FAFC]/60 transition-colors">
                         <td className="py-3.5 px-4">
                           <div className="font-bold text-[#101828]">
-                            {emp?.name || 'Worker'}
+                            {emp?.name || 'Employee'}
                           </div>
                           <div className="text-[10px] font-mono text-[#475467]">
                             {emp?.designation || 'Staff'} • {emp?.employeeCode || 'EMP'}
@@ -372,8 +411,8 @@ export default function ShiftInchargeDashboard() {
                         </td>
 
                         <td className="py-3.5 px-4">
-                          <div className="font-bold text-[#101828]">{item.incharge?.name || 'Direct admin oversight'}</div>
-                          <div className="text-[10px] font-mono text-[#475467]">{item.incharge?.designation || 'No incharge'}</div>
+                          <div className="font-bold text-[#101828]">{item.incharge?.name || 'No shift incharge assigned'}</div>
+                          <div className="text-[10px] font-mono text-[#475467]">{item.incharge?.designation || 'Floor manager not set'}</div>
                         </td>
 
                         <td className="py-3.5 px-4">
@@ -401,7 +440,7 @@ export default function ShiftInchargeDashboard() {
                           <span className={`inline-block px-2.5 py-0.5 text-[9.5px] font-mono rounded font-bold uppercase border ${
                             statusBgMap[att?.status] || 'bg-gray-100 text-gray-700 border-gray-200'
                           }`}>
-                            {att?.status?.replace('_', ' ')}
+                            {statusLabelMap[att?.status] || att?.status?.replace('_', ' ')}
                           </span>
                         </td>
                       </tr>
@@ -441,11 +480,11 @@ export default function ShiftInchargeDashboard() {
 
           {swapsLoading ? (
             <div className="p-8 bg-white border border-[#E4E7EC] rounded-lg text-center text-xs font-mono text-[#475467]">
-              Loading shift exchange pool...
+              Loading shift swap requests...
             </div>
           ) : filteredSwaps.length === 0 ? (
             <div className="p-8 bg-white border border-[#E4E7EC] rounded-lg text-center text-xs font-mono text-[#475467]">
-              No shift swap requests found matching current filter.
+              No shift swap requests match this filter.
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3">
