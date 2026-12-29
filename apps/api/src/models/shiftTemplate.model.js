@@ -46,6 +46,11 @@ const shiftTemplateSchema = new Schema(
       type: Boolean,
       default: true,
     },
+    inchargeId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Employee',
+      default: null,
+    },
     createdBy: {
       type: Schema.Types.ObjectId,
       ref: 'User',

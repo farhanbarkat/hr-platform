@@ -32,6 +32,7 @@ const emptyShiftForm = () => ({
   weeklyOffDays: [0],
   isFlexibleTiming: false,
   requiredWorkMinutes: 480,
+  inchargeId: '',
 });
 
 async function fetchAllEmployees() {
@@ -124,9 +125,18 @@ export default function DepartmentsShifts() {
     }))
   )).filter((employee) => !rosterDepartmentId || String(employee.departmentId || '') === String(rosterDepartmentId));
 
+  const designatedInchargeIdForShift = (shiftTemplateId) => {
+    const template = shifts.find((item) => personId(item._id) === personId(shiftTemplateId));
+    const fromTemplate = personId(template?.inchargeId);
+    if (fromTemplate) return fromTemplate;
+    const overview = shiftOverview.find((item) => personId(item.shiftId) === personId(shiftTemplateId));
+    return personId(overview?.designatedInchargeId) || '';
+  };
+
   const inchargeIdsForShift = (shiftTemplateId) => {
+    const designated = designatedInchargeIdForShift(shiftTemplateId);
     const shift = shiftOverview.find((item) => personId(item.shiftId) === personId(shiftTemplateId));
-    return [...new Set((shift?.incharges || []).map((group) => personId(group.inchargeId)).filter(Boolean))];
+    return [...new Set([designated, ...(shift?.incharges || []).map((group) => personId(group.inchargeId))].filter(Boolean))];
   };
 
   const inchargeOptionsFor = (employeeId, shiftTemplateId) => {
@@ -304,6 +314,7 @@ export default function DepartmentsShifts() {
         weeklyOffDays: shiftForm.weeklyOffDays,
         isFlexibleTiming: Boolean(shiftForm.isFlexibleTiming),
         requiredWorkMinutes: Number(shiftForm.requiredWorkMinutes) || 480,
+        inchargeId: shiftForm.inchargeId || null,
       };
 
       await apiClient.post('/shifts/templates', payload);
@@ -337,6 +348,7 @@ export default function DepartmentsShifts() {
         weeklyOffDays: shiftForm.weeklyOffDays,
         isFlexibleTiming: Boolean(shiftForm.isFlexibleTiming),
         requiredWorkMinutes: Number(shiftForm.requiredWorkMinutes) || 480,
+        inchargeId: shiftForm.inchargeId || null,
       });
       setFeedback({ text: 'The shift details were saved.', ok: true });
       setIsShiftModalOpen(false);
@@ -370,6 +382,7 @@ export default function DepartmentsShifts() {
       weeklyOffDays: Array.isArray(shift.weeklyOffDays) ? shift.weeklyOffDays : [0],
       isFlexibleTiming: Boolean(shift.isFlexibleTiming),
       requiredWorkMinutes: shift.requiredWorkMinutes || 480,
+      inchargeId: shift.inchargeId?._id || shift.inchargeId || '',
     });
     setIsShiftModalOpen(true);
   };
@@ -700,7 +713,7 @@ export default function DepartmentsShifts() {
                   <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-[#475467]">
                     <div>Grace: {shift.gracePeriodOverride != null ? `${shift.gracePeriodOverride} mins` : 'Company default'}</div>
                     <div>Weekly off: {(shift.weeklyOffDays || []).map((day) => WEEKDAY_LABELS[day]).join(', ') || 'Company weekend'}</div>
-                    <div>Incharge: {(shift.incharges || []).map((group) => group.inchargeName).filter(Boolean).join(', ') || 'Not assigned'}</div>
+                    <div>Incharge: {shift.cardInchargeName || shift.designatedInchargeName || (shift.incharges || []).map((group) => group.inchargeName).filter(Boolean).join(', ') || 'Not assigned'}</div>
                     <div>{shift.employeeCount || 0} {shift.employeeCount === 1 ? 'employee' : 'employees'}</div>
                   </div>
                 </button>
@@ -728,9 +741,10 @@ export default function DepartmentsShifts() {
                   Weekly off {(selectedShift.weeklyOffDays || []).map((day) => WEEKDAY_LABELS[day]).join(', ') || 'company weekend'}
                   {selectedShift.isFlexibleTiming ? ` · Flexible ${selectedShift.requiredWorkMinutes || 0} mins` : ''}
                 </p>
-                <p className="mt-1 text-[11px] text-[#475467]">
-                  Incharge: {(selectedShift.incharges || []).map((group) => group.inchargeName).filter(Boolean).join(', ') || 'Not assigned'}
+                <p className="mt-3 text-sm font-bold text-[#101828]">
+                  Incharge: {selectedShift.cardInchargeName || selectedShift.designatedInchargeName || (selectedShift.incharges || []).map((group) => group.inchargeName).filter(Boolean).join(', ') || 'Not assigned'}
                 </p>
+                <p className="mt-1 text-[11px] text-[#475467]">Employees working this shift</p>
               </div>
               <SearchableSelect
                 value={rosterDepartmentId}
@@ -935,6 +949,7 @@ export default function DepartmentsShifts() {
               <tr className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[10px] font-mono uppercase tracking-wider text-[#475467]">
                 <th className="py-3 px-4">Shift Name</th>
                 <th className="py-3 px-4">Timing Window</th>
+                <th className="py-3 px-4">Incharge</th>
                 <th className="py-3 px-4">Grace Override</th>
                 <th className="py-3 px-4">Type</th>
                 <th className="py-3 px-4">Status</th>
@@ -955,6 +970,9 @@ export default function DepartmentsShifts() {
                     </div>
                   </td>
                   <td className="py-3.5 px-4 font-mono font-semibold text-[#1570EF]">{s.startTime} &rarr; {s.endTime}</td>
+                  <td className="py-3.5 px-4 text-[#475467]">
+                    {s.inchargeId ? `${s.inchargeId.firstName || ''} ${s.inchargeId.lastName || ''}`.trim() || 'Assigned' : 'Not assigned'}
+                  </td>
                   <td className="py-3.5 px-4 font-mono text-[#475467]">
                     {s.gracePeriodOverride !== null && s.gracePeriodOverride !== undefined ? `${s.gracePeriodOverride} mins` : 'Default (15m)'}
                   </td>
@@ -1111,7 +1129,9 @@ export default function DepartmentsShifts() {
                   value={assignForm.employeeId}
                   onChange={(e) => {
                     const employeeId = e.target.value;
-                    const defaultInchargeId = inchargeIdsForShift(assignForm.shiftTemplateId)[0] || '';
+                    const defaultInchargeId = designatedInchargeIdForShift(assignForm.shiftTemplateId)
+                      || managerIdsOf(activeEmployees.find((item) => personId(item._id) === personId(employeeId)))[0]
+                      || '';
                     setAssignForm({
                       ...assignForm,
                       employeeId,
@@ -1142,7 +1162,7 @@ export default function DepartmentsShifts() {
                     setAssignForm({
                       ...assignForm,
                       shiftTemplateId,
-                      inchargeId: inchargeIdsForShift(shiftTemplateId)[0] || '',
+                      inchargeId: designatedInchargeIdForShift(shiftTemplateId) || '',
                     });
                   }}
                   className="w-full px-3 py-2 border border-[#E4E7EC] rounded focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/30 font-sans text-xs"
@@ -1238,6 +1258,7 @@ export default function DepartmentsShifts() {
         }}
         onSubmit={handleSaveShift}
         submitting={submitting}
+        employees={activeEmployees}
         title={editingShift ? 'Edit Shift Template' : 'Configure Shift Template'}
         submitLabel={editingShift ? 'SAVE CHANGES' : 'SAVE SHIFT TEMPLATE'}
       />

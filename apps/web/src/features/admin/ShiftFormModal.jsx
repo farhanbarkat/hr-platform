@@ -1,6 +1,18 @@
+import SearchableSelect from '../../components/SearchableSelect.jsx';
+
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export default function ShiftFormModal({ isOpen, form, onChange, onClose, onSubmit, submitting, title = 'Configure Shift Template', submitLabel = 'SAVE SHIFT TEMPLATE' }) {
+export default function ShiftFormModal({
+  isOpen,
+  form,
+  onChange,
+  onClose,
+  onSubmit,
+  submitting,
+  employees = [],
+  title = 'Configure Shift Template',
+  submitLabel = 'SAVE SHIFT TEMPLATE',
+}) {
   if (!isOpen) return null;
 
   const toggleDay = (day) => {
@@ -30,6 +42,21 @@ export default function ShiftFormModal({ isOpen, form, onChange, onClose, onSubm
               <input type="time" required value={form.endTime} onChange={(event) => onChange({ ...form, endTime: event.target.value })} className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 font-mono" />
             </label>
           </div>
+          <label className="block text-[10px] font-mono font-semibold uppercase text-[#475467]">
+            Designated Shift Incharge
+            <SearchableSelect
+              value={form.inchargeId || ''}
+              onChange={(event) => onChange({ ...form, inchargeId: event.target.value })}
+              className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs"
+            >
+              <option value="">No incharge assigned</option>
+              {employees.map((employee) => (
+                <option key={employee._id} value={employee._id}>
+                  {employee.firstName} {employee.lastName} ({employee.designation || 'Staff'})
+                </option>
+              ))}
+            </SearchableSelect>
+          </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="text-[10px] font-mono font-semibold uppercase text-[#475467]">Grace Override (Mins)
               <input type="number" min="0" value={form.gracePeriodOverride} onChange={(event) => onChange({ ...form, gracePeriodOverride: event.target.value })} className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 font-mono" />
