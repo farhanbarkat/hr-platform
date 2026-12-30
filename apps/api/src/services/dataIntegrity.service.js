@@ -4,6 +4,7 @@ import { Company } from '../models/company.model.js';
 import { Offboarding } from '../models/offboarding.model.js';
 import { ShiftTemplate } from '../models/shiftTemplate.model.js';
 import { Payslip } from '../models/payslip.model.js';
+import { DeferredArrears } from '../models/deferredArrears.model.js';
 import { initializeCompanyDefaults } from './companyBootstrap.service.js';
 import { ensureEmployeeForUser, STAFF_ROLES } from './teamMember.service.js';
 
@@ -42,6 +43,11 @@ async function migratePayslipRunIndex() {
     log('Dropped legacy payslip (run, employee) unique index.');
   }
   await Payslip.createIndexes();
+}
+
+/** Recalculation and unlock must reuse the same source-month arrears row. */
+async function migrateDeferredArrearsIndex() {
+  await DeferredArrears.createIndexes();
 }
 
 /**
@@ -99,6 +105,8 @@ async function seedMissingCompanyDefaults() {
   const companies = await Company.find({}).select('_id country currency defaultTimezone').lean();
   let seeded = 0;
   for (const company of companies) {
+    const { ensureCompanyPolicy } = await import('./companyPolicy.service.js');
+    await ensureCompanyPolicy(company._id);
     if (await ShiftTemplate.exists({ companyId: company._id })) continue;
     try {
       await initializeCompanyDefaults(company._id, {
@@ -124,6 +132,7 @@ export async function runDataIntegrityChecks() {
   for (const [name, step] of [
     ['CNIC index', migrateCnicIndex],
     ['payslip run index', migratePayslipRunIndex],
+    ['deferred arrears index', migrateDeferredArrearsIndex],
     ['status repair', repairInvalidStatuses],
     ['staff employee backfill', backfillStaffEmployees],
     ['company defaults', seedMissingCompanyDefaults],

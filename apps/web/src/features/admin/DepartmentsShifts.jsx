@@ -139,6 +139,78 @@ export default function DepartmentsShifts() {
     return [...new Set([designated, ...(shift?.incharges || []).map((group) => personId(group.inchargeId))].filter(Boolean))];
   };
 
+  const personLabel = (person) => `${person?.firstName || ''} ${person?.lastName || ''}`.trim() || 'Employee';
+
+  const employeesWorkingShift = (shiftTemplateId) => {
+    const shiftId = personId(shiftTemplateId);
+    if (!shiftId) return [];
+    const byId = new Map();
+    const addPerson = (employee, extra = {}) => {
+      const id = personId(employee?._id || employee?.employeeId);
+      if (!id || byId.has(id)) return;
+      if (employee && typeof employee === 'object' && employee.firstName && !isActiveEmployee(employee) && employee.employmentStatus) return;
+      const fromDirectory = activeEmployees.find((item) => personId(item._id) === id);
+      const source = fromDirectory || employee || {};
+      byId.set(id, {
+        _id: id,
+        name: extra.name || personLabel(source),
+        designation: extra.designation || source.designation || 'Staff',
+        employeeCode: extra.employeeCode || source.employeeId || source.employeeCode || '',
+        inchargeName: extra.inchargeName || '',
+      });
+    };
+
+    const overview = shiftOverview.find((item) => personId(item.shiftId) === shiftId);
+    for (const group of overview?.incharges || []) {
+      for (const employee of group.employees || []) {
+        addPerson(employee, {
+          name: employee.name,
+          designation: employee.designation,
+          employeeCode: employee.employeeCode,
+          inchargeName: group.inchargeName && group.inchargeName !== 'Direct admin oversight' ? group.inchargeName : '',
+        });
+      }
+    }
+
+    for (const assignment of assignments) {
+      if (assignment.status !== 'ACTIVE') continue;
+      if (personId(assignment.shiftTemplateId) !== shiftId) continue;
+      if (!isActiveEmployee(assignment.employeeId)) continue;
+      addPerson(assignment.employeeId, {
+        inchargeName: assignment.inchargeId ? personLabel(assignment.inchargeId) : '',
+      });
+    }
+
+    const assignedIds = new Set(
+      assignments
+        .filter((assignment) => assignment.status === 'ACTIVE')
+        .map((assignment) => personId(assignment.employeeId))
+        .filter(Boolean)
+    );
+    for (const employee of activeEmployees) {
+      if (assignedIds.has(personId(employee._id))) continue;
+      if (personId(employee.shiftId) !== shiftId) continue;
+      addPerson(employee);
+    }
+
+    return [...byId.values()].sort((left, right) => left.name.localeCompare(right.name));
+  };
+
+  const inchargeDutyLabel = (employeeId) => {
+    const id = personId(employeeId);
+    if (!id) return '';
+    const duties = shifts
+      .filter((shift) => personId(shift.inchargeId) === id)
+      .map((shift) => shift.name)
+      .filter(Boolean);
+    return duties.length ? `Incharge of ${duties.join(', ')}` : '';
+  };
+
+  const shiftFormEmployees = activeEmployees.map((employee) => ({
+    ...employee,
+    inchargeDuty: inchargeDutyLabel(employee._id),
+  }));
+
   const inchargeOptionsFor = (employeeId, shiftTemplateId) => {
     const pinnedIds = [...new Set([...inchargeIdsForShift(shiftTemplateId), ...managerIdsOf(employees.find((item) => personId(item._id) === personId(employeeId)))])];
     const pinned = pinnedIds
@@ -1258,7 +1330,19 @@ export default function DepartmentsShifts() {
         }}
         onSubmit={handleSaveShift}
         submitting={submitting}
-        employees={activeEmployees}
+        employees={shiftFormEmployees}
+        assignedEmployees={editingShift ? employeesWorkingShift(editingShift._id) : []}
+        currentInchargeName={
+          shiftForm.inchargeId
+            ? (
+              (typeof editingShift?.inchargeId === 'object' && personId(editingShift.inchargeId) === personId(shiftForm.inchargeId)
+                ? personLabel(editingShift.inchargeId)
+                : '')
+              || personLabel(activeEmployees.find((employee) => personId(employee._id) === personId(shiftForm.inchargeId)))
+            )
+            : ''
+        }
+        showAssignedEmployees={Boolean(editingShift)}
         title={editingShift ? 'Edit Shift Template' : 'Configure Shift Template'}
         submitLabel={editingShift ? 'SAVE CHANGES' : 'SAVE SHIFT TEMPLATE'}
       />

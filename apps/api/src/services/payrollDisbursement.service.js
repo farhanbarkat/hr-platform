@@ -9,6 +9,7 @@ import { AuditLog } from '../models/auditLog.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { toMoney, toDecimal128, roundMoney } from '../utils/money.js';
 import { releasePayslipSideEffects } from './payrollOrchestration.service.js';
+import { DeferredArrears } from '../models/deferredArrears.model.js';
 import { sendEmail } from '../utils/sendEmail.js';
 import { salaryCreditedEmail } from '../utils/emailTemplates.js';
 
@@ -665,6 +666,14 @@ export async function reversePayrollRun(companyId, runId, actor, { reason } = {}
       .select('_id')
       .session(session);
     const slipIds = slips.map((s) => s._id);
+    const laterSettled = await DeferredArrears.exists({
+      companyId,
+      sourcePayslipId: { $in: slipIds },
+      status: 'SETTLED',
+    }).session(session);
+    if (laterSettled) {
+      throw new ApiError(400, 'Reverse is blocked because a later payroll run already settled deferred arrears from this month.');
+    }
     await releasePayslipSideEffects(companyId, slipIds, session);
 
     await Payslip.updateMany(

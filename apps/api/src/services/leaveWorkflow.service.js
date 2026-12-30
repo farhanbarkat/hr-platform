@@ -116,7 +116,7 @@ const releaseReservedQuota = async (request, session = null) => {
       leaveTypeId: request.leaveTypeId,
       year: new Date(request.startDate).getUTCFullYear(),
     },
-    [{ $set: { pending: { $max: [0, { $subtract: ['$pending', request.totalDays] }] } } }],
+    [{ $set: { pending: { $max: [0, { $subtract: ['$pending', request.reservedDays ?? request.paidDays ?? request.totalDays] }] } } }],
     { session }
   );
   request.quotaReserved = false;
@@ -186,7 +186,13 @@ export const submitLeaveRequest = async ({
 
   // 2. Check the quota and reserve the days atomically (balance is created on demand)
   const balance = await ensureLeaveBalance({ companyId, employeeId, leaveType, year: leaveYear });
+  const { ensureCompanyPolicy } = await import('./companyPolicy.service.js');
+  const policy = await ensureCompanyPolicy(companyId);
+  const splitUnpaid = policy?.leavePolicy?.insufficientBalanceMode === 'UNPAID_SPLIT' && leaveType.isPaid !== false;
   const allowNegative = leaveType.isPaid === false && company?.settings?.allowUnpaidNegativeBalance === true;
+  let paidDays = totalDays;
+  let unpaidDays = 0;
+  let reservedDays = totalDays;
   let reserved = null;
   if (!allowNegative) {
     reserved = await LeaveBalance.findOneAndUpdate(
@@ -199,11 +205,26 @@ export const submitLeaveRequest = async ({
     );
     if (!reserved) {
       const free = availableDays(balance);
-      throw new ApiError(
-        400,
-        `Not enough ${leaveType.name} left. You requested ${totalDays} day(s) but only ${free} day(s) are available` +
-          (balance.pending ? ` (${balance.pending} day(s) are waiting for approval).` : '.')
-      );
+      if (splitUnpaid && free > 0) {
+        paidDays = free;
+        unpaidDays = Number((totalDays - free).toFixed(2));
+        reservedDays = paidDays;
+        reserved = await LeaveBalance.findOneAndUpdate(
+          { _id: balance._id },
+          { $inc: { pending: reservedDays } },
+          { new: true }
+        );
+      } else if (splitUnpaid) {
+        paidDays = 0;
+        unpaidDays = totalDays;
+        reservedDays = 0;
+      } else {
+        throw new ApiError(
+          400,
+          `Not enough ${leaveType.name} left. You requested ${totalDays} day(s) but only ${free} day(s) are available` +
+            (balance.pending ? ` (${balance.pending} day(s) are waiting for approval).` : '.')
+        );
+      }
     }
   } else {
     await LeaveBalance.updateOne({ _id: balance._id }, { $inc: { pending: totalDays } });
@@ -229,10 +250,16 @@ export const submitLeaveRequest = async ({
       status: initialStatus,
       isEscalatedToHr: isEscalated,
       assignedManagerId: stage.assignedManagerId,
-      quotaReserved: true,
+      quotaReserved: reservedDays > 0,
+      paidDays,
+      unpaidDays,
+      reservedDays,
+      isUnpaidOverride: unpaidDays > 0 && paidDays <= 0,
     });
   } catch (error) {
-    await LeaveBalance.updateOne({ _id: balance._id }, { $inc: { pending: -totalDays } });
+    if (reservedDays > 0) {
+      await LeaveBalance.updateOne({ _id: balance._id }, { $inc: { pending: -reservedDays } });
+    }
     throw error;
   }
 };
@@ -317,9 +344,10 @@ export const approveByHr = async ({
     });
 
     // Days this request already holds in `pending` do not count against it.
-    const heldByThisRequest = request.quotaReserved ? request.totalDays : 0;
+    const debitDays = Number(request.paidDays ?? request.totalDays);
+    const heldByThisRequest = request.quotaReserved ? Number(request.reservedDays ?? request.paidDays ?? request.totalDays) : 0;
 
-    if (balance.remaining < request.totalDays) {
+    if (balance.remaining < debitDays) {
       if (!approveAsUnpaid) {
         throw new ApiError(
           400,
@@ -327,18 +355,20 @@ export const approveByHr = async ({
         );
       }
       request.isUnpaidOverride = true;
+      request.paidDays = 0;
+      request.unpaidDays = request.totalDays;
       await releaseReservedQuota(request, session);
-    } else {
+    } else if (debitDays > 0) {
       // Quota is consumed: used +days, remaining -days, release the reservation.
       const updatedBalance = await LeaveBalance.findOneAndUpdate(
         {
           _id: balance._id,
-          remaining: { $gte: request.totalDays },
+          remaining: { $gte: debitDays },
         },
         {
           $inc: {
-            used: request.totalDays,
-            remaining: -request.totalDays,
+            used: debitDays,
+            remaining: -debitDays,
             pending: -heldByThisRequest,
           },
         },
@@ -351,6 +381,8 @@ export const approveByHr = async ({
       if (updatedBalance.pending < 0) {
         await LeaveBalance.updateOne({ _id: updatedBalance._id }, { $set: { pending: 0 } }, { session });
       }
+      request.quotaReserved = false;
+    } else {
       request.quotaReserved = false;
     }
 
@@ -448,15 +480,18 @@ export const cancelApprovedLeave = async ({ requestId, companyId, actorEmployeeI
   await assertPayrollRangeUnlocked(companyId, request.startDate, request.endDate);
   if (!request.isUnpaidOverride) {
     const year = new Date(request.startDate).getUTCFullYear();
-    await LeaveBalance.updateOne(
-      {
-        companyId,
-        employeeId: request.employeeId,
-        leaveTypeId: request.leaveTypeId,
-        year,
-      },
-      { $inc: { used: -request.totalDays, remaining: request.totalDays } }
-    );
+    const restoreDays = Number(request.paidDays ?? request.totalDays);
+    if (restoreDays > 0) {
+      await LeaveBalance.updateOne(
+        {
+          companyId,
+          employeeId: request.employeeId,
+          leaveTypeId: request.leaveTypeId,
+          year,
+        },
+        { $inc: { used: -restoreDays, remaining: restoreDays } }
+      );
+    }
   }
   const { unmarkApprovedLeaveAttendance } = await import('./leaveAttendance.service.js');
   await unmarkApprovedLeaveAttendance(request);

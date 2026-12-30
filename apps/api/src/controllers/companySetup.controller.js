@@ -89,6 +89,8 @@ async function loadSetupState(companyId, req) {
     LeaveType.find({ companyId, code: { $in: ['ANNUAL', 'CASUAL', 'SICK'] } }).select('code defaultAllotment').lean(),
   ]);
   if (!company) throw new ApiError(404, 'Company not found.');
+  const { getActivePolicy } = await import('../services/companyPolicy.service.js');
+  const activePolicy = await getActivePolicy(companyId);
 
   const offDays = company.settings?.weeklyOffDays?.length ? company.settings.weeklyOffDays : [0, 6];
   const steps = company.onboardingSteps || {};
@@ -126,6 +128,7 @@ async function loadSetupState(companyId, req) {
         casual: quotaByCode.CASUAL ?? company.settings?.leavePolicyDefaults?.casualQuota ?? 10,
         sick: quotaByCode.SICK ?? company.settings?.leavePolicyDefaults?.sickQuota ?? 8,
       },
+      policyPreset: activePolicy?.preset || 'IT_AGENCY',
     },
     structure: {
       departments: departments.map((d) => ({ _id: d._id, name: d.name })),
@@ -209,7 +212,7 @@ export const saveIdentityStep = asyncHandler(async (req, res) => {
 
   const {
     officialAddress, phone, currency, timezone, payCycleDay,
-    workingDays, shiftStart, shiftEnd, office, holidays, leaveQuotas,
+    workingDays, shiftStart, shiftEnd, office, holidays, leaveQuotas, policyPreset,
   } = req.body || {};
   const errors = [];
 
@@ -350,6 +353,12 @@ export const saveIdentityStep = asyncHandler(async (req, res) => {
     }
   }
 
+  const preset = String(policyPreset || '').toUpperCase();
+  if (['IT_AGENCY', 'RETAIL_CHAIN', 'FACTORY_SHIFT', 'CUSTOM'].includes(preset)) {
+    const { applyPresetToCompany } = await import('../services/companyPolicy.service.js');
+    await applyPresetToCompany(companyId, preset, req.user?._id || req.user?.id);
+  }
+
   await seedDefaultLeaveTypes(companyId);
   const quotaMap = { ANNUAL: annualQuota, CASUAL: casualQuota, SICK: sickQuota };
   for (const [code, allotment] of Object.entries(quotaMap)) {
@@ -360,6 +369,18 @@ export const saveIdentityStep = asyncHandler(async (req, res) => {
     await leaveType.save();
     await applyAllotmentChange(leaveType, previousAllotment);
   }
+  const { ensureCompanyPolicy, updateActivePolicy } = await import('../services/companyPolicy.service.js');
+  const activePolicy = await ensureCompanyPolicy(companyId);
+  await updateActivePolicy(companyId, {
+    leaveBuckets: (activePolicy.leaveBuckets || []).map((bucket) => {
+      const code = String(bucket.code || '').toUpperCase();
+      const next = bucket.toObject?.() || bucket;
+      if (code === 'ANNUAL') return { ...next, annualQuota };
+      if (code === 'CASUAL') return { ...next, annualQuota: casualQuota };
+      if (code === 'SICK') return { ...next, annualQuota: sickQuota };
+      return next;
+    }),
+  }, req.user?._id || req.user?.id);
 
   await invalidateTenantCache(companyId);
   const state = await loadSetupState(companyId, req);

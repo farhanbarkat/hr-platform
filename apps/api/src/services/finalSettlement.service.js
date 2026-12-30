@@ -233,7 +233,7 @@ export async function generateFinalSettlement({
     for (const record of attendanceRecords) {
       if (!record.checkOutTime) continue;
       if (['PRESENT', 'LATE', 'HALF_DAY'].includes(record.status)) {
-        lateMinutes += record.lateMinutes || 0;
+        if (!record.lateWaived) lateMinutes += record.lateMinutes || 0;
         earlyMinutes += record.earlyLeaveMinutes || 0;
         const overtimePayable = !record.overtimeStatus || record.overtimeStatus === 'APPROVED';
         if (overtimePayable) overtimeMinutes += record.overtimeMinutes || 0;

@@ -233,6 +233,11 @@ export const checkIn = asyncHandler(async (req, res) => {
     ...snapshot,
   });
 
+  if (lateMinutes > 0) {
+    const { maybeIssueLateWarning } = await import('../services/latePolicy.service.js');
+    await maybeIssueLateWarning({ companyId, employeeId: employee._id, attendance });
+  }
+
   return res.status(201).json(
     new ApiResponse(
       201,
@@ -473,11 +478,13 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
       scheduledStart: record?.scheduledStart || resolveScheduleFromContext(scheduleContext, employee, date)?.startTime || null,
       scheduledEnd: record?.scheduledEnd || resolveScheduleFromContext(scheduleContext, employee, date)?.endTime || null,
       lateMinutes: Number(record?.lateMinutes || 0),
+      lateWaived: Boolean(record?.lateWaived),
+      lateWaiveReason: record?.lateWaiveReason || '',
       earlyLeaveMinutes: Number(record?.earlyLeaveMinutes || 0),
       overtimeMinutes: Number(record?.overtimeMinutes || 0),
       workedMinutes,
       workedHours: minutesToHours(workedMinutes),
-      isLate: Number(record?.lateMinutes || 0) > 0 || status === 'LATE',
+      isLate: Number(record?.lateMinutes || 0) > 0 && !record?.lateWaived || status === 'LATE' && !record?.lateWaived,
       isHalfDay: status === 'HALF_DAY' || status === 'HALF_DAY_LEAVE',
       dayType: leave?.dayType || (status === 'LEAVE' ? 'FULL' : null),
       locationMode: record?.locationMode || (['LEAVE', 'HALF_DAY_LEAVE', 'WEEKLY_OFF', 'HOLIDAY', 'UPCOMING', 'ABSENT', 'NOT_MARKED'].includes(status) ? null : 'ON_SITE'),

@@ -94,6 +94,10 @@ const attendanceRecordSchema = new Schema(
       type: Number,
       default: 0,
     },
+    lateWaived: { type: Boolean, default: false, index: true },
+    lateWaiveReason: { type: String, trim: true, default: '' },
+    lateWaivedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    lateWaivedAt: { type: Date, default: null },
 
     earlyLeaveMinutes: {
       type: Number,

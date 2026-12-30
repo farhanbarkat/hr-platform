@@ -120,6 +120,7 @@ export default function OnboardingWizard() {
         casual: data.identity.leaveQuotas?.casual ?? 10,
         sick: data.identity.leaveQuotas?.sick ?? 8,
       },
+      policyPreset: data.identity.policyPreset || 'IT_AGENCY',
     });
     setDepartments(data.structure.departments.length ? data.structure.departments.map((d) => d.name) : ['Human Resources', 'Operations']);
     setDesignations(data.structure.designations.length ? data.structure.designations : ['HR Manager', 'Team Lead']);
@@ -331,6 +332,27 @@ export default function OnboardingWizard() {
         <div className="space-y-6 rounded-lg border border-[#E4E7EC] bg-white p-6 shadow-sm">
           {step === 1 && (
             <>
+              <div>
+                <div className="text-xs font-semibold text-[#101828]">Company policy preset</div>
+                <p className="mt-1 text-[11px] text-[#666666]">Choose a starting point. Shifts, designations, salary components, and team invites stay editable.</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {[
+                    ['IT_AGENCY', 'IT / Agency'],
+                    ['RETAIL_CHAIN', 'Retail chain'],
+                    ['FACTORY_SHIFT', 'Factory shift'],
+                    ['CUSTOM', 'Custom'],
+                  ].map(([id, title]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setIdentity({ ...identity, policyPreset: id })}
+                      className={`rounded border p-3 text-left text-xs ${identity.policyPreset === id ? 'border-[#1570EF] bg-[#EFF4FF]' : 'border-[#E4E7EC] bg-white'}`}
+                    >
+                      <span className="font-semibold">{title}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="flex items-center gap-4">
                 <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-lg border border-[#E4E7EC] bg-[#F8FAFC]">
                   {identity.logo ? <img src={brandSrc(identity.logo, companyId)} alt="Company logo" className="h-full w-full object-contain" /> : <span className="text-[10px] text-[#666666]">No logo</span>}

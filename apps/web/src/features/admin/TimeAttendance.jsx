@@ -84,6 +84,19 @@ export default function TimeAttendance() {
     return matchesSearch && matchesStatus;
   });
 
+  const waiveLate = async (record) => {
+    const reason = window.prompt('Reason for waiving this late arrival');
+    if (!reason) return;
+    try {
+      setFeedback('');
+      await apiClient.post(`/attendance/${record._id}/waive-late`, { reason });
+      setFeedback('Late arrival waived. Payroll will ignore this late for the open month.');
+      await fetchAttendance({ silent: true });
+    } catch (err) {
+      setFeedback(err.response?.data?.message || 'Late arrival could not be waived.');
+    }
+  };
+
   const reviewCorrection = async (id, action, date) => {
     try {
       setFeedback('');
@@ -306,6 +319,15 @@ export default function TimeAttendance() {
 
                     <td className="py-3.5 px-4 font-mono text-[#101828]">
                       {Number(rec.lateMinutes) > 0 ? `${rec.lateMinutes} min` : '0'}
+                      {Number(rec.lateMinutes) > 0 && !rec.lateWaived ? (
+                        <span className="mt-1 block rounded border border-[#F5E6C8] bg-[#FFF8EB] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#8A6100]">Late warning</span>
+                      ) : null}
+                      {rec.lateWaived ? (
+                        <span className="mt-1 block rounded border border-[#A7F3D0] bg-[#ECFDF5] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#0F766E]">Waived</span>
+                      ) : null}
+                      {canManage && Number(rec.lateMinutes) > 0 && !rec.lateWaived && rec._id ? (
+                        <button type="button" onClick={() => waiveLate(rec)} className="mt-1 block text-[10px] font-bold text-[#1570EF]">Waive late</button>
+                      ) : null}
                     </td>
 
                     <td className="py-3.5 px-4 font-mono text-[#101828]">

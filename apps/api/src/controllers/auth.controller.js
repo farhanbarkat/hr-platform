@@ -28,6 +28,7 @@ import { ensureEmployeeForUser } from '../services/teamMember.service.js';
 import { displayLogoUrl } from '../services/companyBrand.service.js';
 import { autoSeedCompanyTaxPreset } from '../services/taxCalculation.service.js';
 import { seedDefaultLeaveTypes, ensureEmployeeLeaveBalances } from '../services/leaveBalance.service.js';
+import { seedCompanyPolicyBundle } from '../services/companyPolicy.service.js';
 import { sendEmail } from '../utils/sendEmail.js';
 import {
   frontendUrl,
@@ -297,6 +298,12 @@ export const registerCompany = asyncHandler(async (req, res) => {
         requiredWorkMinutes: 480,
         createdBy: adminUser._id,
       }], { session });
+
+      await seedCompanyPolicyBundle(company._id, {
+        session,
+        preset: 'IT_AGENCY',
+        createdBy: adminUser._id,
+      });
 
       permissions = await resolveUserPermissionsForToken(adminUser);
     });

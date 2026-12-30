@@ -1,6 +1,5 @@
 import { overnightShiftStillOpen } from '../services/attendanceDisplay.service.js';
-
-const roundMoney = (value) => parseFloat(Number(value || 0).toFixed(2));
+import { payrollMoney as roundMoney } from './money.js';
 
 export function calculatePayrollNetPay(grossPay, totalDeductions) {
   const calculatedNetPay = roundMoney(Number(grossPay) - Number(totalDeductions));
@@ -79,7 +78,9 @@ export function calculatePayrollUnpaidDays({
       throw new Error(`Approved leave request ${request._id || ''} has no valid leave type.`);
     }
 
-    const isUnpaid = request.isUnpaidOverride || request.leaveTypeId?.isPaid === false;
+    const splitUnpaidDays = Number(request.unpaidDays || 0);
+    const isUnpaid = request.isUnpaidOverride || request.leaveTypeId?.isPaid === false || (splitUnpaidDays > 0 && !(Number(request.paidDays) > 0));
+    let remainingPaidUnits = splitUnpaidDays > 0 ? Number(request.paidDays || 0) : null;
     const leaveStart = request.dayType === 'HALF_FIRST' || request.dayType === 'HALF_SECOND'
       ? requestStart
       : new Date(Math.max(requestStart.getTime(), start.getTime()));
@@ -96,7 +97,12 @@ export function calculatePayrollUnpaidDays({
       const key = dateKey(day);
       const dayLeave = leaveDaysByDate.get(key) || { paid: 0, unpaid: 0 };
       const units = request.dayType === 'HALF_FIRST' || request.dayType === 'HALF_SECOND' ? 0.5 : 1;
-      if (isUnpaid) dayLeave.unpaid = Math.max(dayLeave.unpaid, units);
+      let chargeUnpaid = isUnpaid;
+      if (remainingPaidUnits !== null && !isUnpaid) {
+        if (remainingPaidUnits >= units) remainingPaidUnits = Number((remainingPaidUnits - units).toFixed(2));
+        else chargeUnpaid = true;
+      }
+      if (chargeUnpaid) dayLeave.unpaid = Math.max(dayLeave.unpaid, units);
       else dayLeave.paid = Math.max(dayLeave.paid, units);
       leaveDaysByDate.set(key, dayLeave);
     }
