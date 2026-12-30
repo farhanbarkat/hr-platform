@@ -130,7 +130,7 @@ export default function TeamHubDesk() {
             Team Workspaces & Squad Dashboard
           </h1>
           <p className="text-xs text-[#475467] mt-0.5">
-            Monitor real-time squad attendance, track shared deliverables, and collaborate via persistent team discussions.
+            Squad lead is a Team Hub role. It is separate from the reporting manager and the shift incharge.
           </p>
         </div>
 

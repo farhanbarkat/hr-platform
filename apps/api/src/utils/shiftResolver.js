@@ -212,7 +212,7 @@ export async function loadScheduleContext(companyId, employeeIds, startDate, end
 export async function hydrateDefaultShifts(companyId, employees, context) {
   const missingIds = [...new Set(
     (employees || [])
-      .map((employee) => employee.shiftId)
+      .map((employee) => employee.shiftId?._id || employee.shiftId)
       .filter(Boolean)
       .map((id) => String(id))
   )];

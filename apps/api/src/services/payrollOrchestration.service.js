@@ -19,6 +19,19 @@ import { Loan } from '../models/loan.model.js';
 import { LoanRepayment } from '../models/loanRepayment.model.js';
 import { ExpenseClaim } from '../models/expenseClaim.model.js';
 import { LeaveRequest } from '../models/leaveRequest.model.js';
+import { LeaveBalance } from '../models/leaveBalance.model.js';
+import { LeaveType } from '../models/leaveType.model.js';
+import { DeferredArrears } from '../models/deferredArrears.model.js';
+import { ensureCompanyPolicy } from './companyPolicy.service.js';
+import {
+  applyNegativePayGuard,
+  computeLateDeduction,
+  computeTaxAmount,
+  countChargeableLates,
+  overtimeMultiplierForDay,
+  resolvedLatePenaltyMode,
+  shouldDeferNewJoiner,
+} from './payrollPolicyEngine.js';
 import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { getCompanyReadiness } from './companyReadiness.service.js';
 import {
@@ -32,7 +45,6 @@ import { calculatePayrollTax } from '../utils/payrollTax.js';
 import { roundMoney, toDecimal128, toMoneyNumber } from '../utils/money.js';
 import {
   calculateEmployeeMonthlyPayWithSalaryHistory,
-  calculatePayrollNetPay,
   calculatePayrollUnpaidDays,
   payrollEligibility,
   payrollSkipReason,
@@ -83,6 +95,80 @@ export const releasePayslipSideEffects = async (companyId, payslipIds, session =
     repayment.status = 'REVERSED';
     await repayment.save({ session });
   }
+
+  await DeferredArrears.updateMany(
+    {
+      companyId,
+      settledPayslipId: { $in: payslipIds },
+      status: 'SETTLED',
+    },
+    {
+      $set: {
+        status: 'PENDING',
+        settledPayslipId: null,
+        settledPayrollRunId: null,
+        settledAt: null,
+      },
+    },
+    { session }
+  );
+
+  const leaveDebits = await Payslip.find({
+    companyId,
+    _id: { $in: payslipIds },
+    leaveDeductApplied: true,
+    leaveDeductDays: { $gt: 0 },
+  }).session(session);
+  for (const slip of leaveDebits) {
+    const leaveType = await LeaveType.findOne({ companyId, code: slip.leaveDeductCode || 'CASUAL' }).session(session);
+    if (leaveType) {
+      const year = Number(slip.period?.year) || new Date().getUTCFullYear();
+      await LeaveBalance.updateOne(
+        { companyId, employeeId: slip.employeeId, leaveTypeId: leaveType._id, year },
+        { $inc: { used: -slip.leaveDeductDays, remaining: slip.leaveDeductDays } },
+        { session }
+      );
+    }
+    await Payslip.updateOne(
+      { _id: slip._id, companyId },
+      { $set: { leaveDeductApplied: false } },
+      { session, bypassImmutability: true }
+    );
+  }
+};
+
+const sourceArrearsKey = (companyId, employeeId, year, month) => ({
+  companyId,
+  employeeId,
+  sourceYear: year,
+  sourceMonth: month,
+});
+
+/** One ledger row per company + employee + source month, including recalculation. */
+const persistSourceDeferredArrears = async ({ companyId, employeeId, year, month, slip, session }) => {
+  const key = sourceArrearsKey(companyId, employeeId, year, month);
+  const existingArrears = await DeferredArrears.findOne(key).session(session);
+  if (existingArrears?.status === 'SETTLED') {
+    throw new ApiError(409, 'Cannot recalculate deferred arrears that a later payroll run already settled.');
+  }
+  const update = {
+    $set: {
+      deferredDays: slip.deferredDays || 0,
+      deferredAmount: slip.deferredAmount,
+      sourcePayslipId: slip._id,
+      status: 'PENDING',
+    },
+  };
+  try {
+    await DeferredArrears.findOneAndUpdate(key, update, { upsert: true, session });
+  } catch (error) {
+    if (error?.code !== 11000) throw error;
+    await DeferredArrears.findOneAndUpdate({ ...key, status: { $ne: 'SETTLED' } }, update, { session });
+  }
+  const count = await DeferredArrears.countDocuments(key).session(session);
+  if (count !== 1) {
+    throw new ApiError(409, 'Deferred arrears for this employee and month must stay unique.');
+  }
 };
 
 /**
@@ -112,6 +198,54 @@ export const applyPayslipSideEffects = async (companyId, payrollRunId, session =
       );
     }
 
+    if (payslip.settledArrearsIds?.length) {
+      await DeferredArrears.updateMany(
+        {
+          _id: { $in: payslip.settledArrearsIds },
+          companyId,
+          status: 'PENDING',
+        },
+        {
+          $set: {
+            status: 'SETTLED',
+            settledPayslipId: payslip._id,
+            settledPayrollRunId: payrollRunId,
+            settledAt: new Date(),
+          },
+        },
+        { session }
+      );
+    }
+
+    if (payslip.leaveDeductDays > 0 && !payslip.leaveDeductApplied) {
+      const leaveType = await LeaveType.findOne({
+        companyId,
+        code: payslip.leaveDeductCode || 'CASUAL',
+      }).session(session);
+      if (leaveType) {
+        const year = Number(payslip.period?.year) || new Date().getUTCFullYear();
+        const updated = await LeaveBalance.findOneAndUpdate(
+          {
+            companyId,
+            employeeId: payslip.employeeId,
+            leaveTypeId: leaveType._id,
+            year,
+            remaining: { $gte: payslip.leaveDeductDays },
+          },
+          { $inc: { used: payslip.leaveDeductDays, remaining: -payslip.leaveDeductDays } },
+          { new: true, session }
+        );
+        if (!updated) {
+          throw new ApiError(409, 'Cannot lock payroll because the late-penalty leave balance is no longer available.');
+        }
+      }
+      await Payslip.updateOne(
+        { _id: payslip._id, companyId },
+        { $set: { leaveDeductApplied: true } },
+        { session, bypassImmutability: true }
+      );
+    }
+
     const alreadyApplied = await LoanRepayment.exists({
       companyId,
       payslipId: payslip._id,
@@ -119,13 +253,16 @@ export const applyPayslipSideEffects = async (companyId, payrollRunId, session =
     }).session(session);
     if (alreadyApplied) continue;
 
-    let remainingEmi = toMoneyNumber(payslip.deductions?.loanEmiPlaceholder || 0, 'loan EMI');
+    const recoveredAmount = toMoneyNumber(payslip.recoveredLoanAndAdvance || 0, 'recovered loan');
+    const previewAmount = toMoneyNumber(payslip.deductions?.loanEmiPlaceholder || 0, 'loan EMI');
+    let remainingEmi = recoveredAmount > 0 ? recoveredAmount : previewAmount;
     if (!(remainingEmi > 0)) continue;
 
     const loans = await Loan.find({
       companyId,
       employeeId: payslip.employeeId,
       status: { $in: ['APPROVED', 'ACTIVE'] },
+      autoDeductInPayroll: { $ne: false },
       remainingBalance: { $gt: mongoose.Types.Decimal128.fromString('0.00') },
     }).sort({ createdAt: 1 }).session(session);
 
@@ -167,6 +304,13 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
   if (!company) throw new ApiError(404, 'Company not found.');
   const { startDate, endDate, year, month } = run.period;
   const payrollCompany = await payrollCompanyConfig(company, startDate, endDate);
+  const { applyDuePromotions } = await import('./promotionApply.service.js');
+  await applyDuePromotions(companyId);
+  const policyDoc = payrollCompany.activePolicy || await ensureCompanyPolicy(companyId);
+  const companyPolicy = policyDoc?.toObject?.() || policyDoc;
+  const latePolicy = companyPolicy.latePolicy || { penaltyMode: 'MINUTE' };
+  const overtimePolicy = companyPolicy.overtimePolicy || {};
+  const payrollPolicy = companyPolicy.payrollPolicy || {};
   const absenceDeductionEnabled = payrollCompany.settings.deductAbsentDays !== false;
   const companyToday = companyTodayIso(company);
   const asOfDate = companyTodayDate(company);
@@ -304,7 +448,9 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
   // 3. Calculation & Atomic Payslip Generation
   const standardWorkingDays = company?.settings?.workingDaysPerMonth || 26;
   const standardShiftHours = companyStandardHoursPerDay(company);
-  const overtimeMultiplier = company?.settings?.overtimeMultiplier || 1.5;
+  const overtimeMultiplier = overtimePolicy.weekdayMultiplier || company?.settings?.overtimeMultiplier || 1.5;
+  const holidayDates = (payrollCompany.settings?.holidays || []).map((holiday) => String(holiday).slice(0, 10));
+  const weeklyOffDays = payrollCompany.settings?.weeklyOffDays || [0, 6];
   const payslipBulkOps = [];
   const session = await mongoose.startSession();
   session.startTransaction();
@@ -331,6 +477,13 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
         },
         { session }
       );
+      await DeferredArrears.deleteMany({
+        companyId,
+        sourceYear: year,
+        sourceMonth: month,
+        status: 'PENDING',
+        employeeId: { $nin: validEmployeeProfiles.map((item) => item.emp._id) },
+      }).session(session);
     }
 
     for (const item of validEmployeeProfiles) {
@@ -355,6 +508,8 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
     let lateMinutesTotal = 0;
     let earlyLeaveMinutesTotal = 0;
     let overtimeMinutesTotal = 0;
+    let overtimePayRaw = 0;
+    const lateRecords = [];
 
     const windowStartStr = emp.payrollWindow.activeStart.toISOString().slice(0, 10);
     const windowEndStr = emp.payrollWindow.activeEnd.toISOString().slice(0, 10);
@@ -370,10 +525,18 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
       // Incomplete punches are not a completed working day, so they do not create late or early-leave pay lines.
       if (!record.checkOutTime) continue;
       if (record.status === 'PRESENT' || record.status === 'LATE' || record.status === 'HALF_DAY') {
-        lateMinutesTotal += record.lateMinutes || 0;
+        if (!record.lateWaived) {
+          lateMinutesTotal += record.lateMinutes || 0;
+          if (Number(record.lateMinutes) > 0) lateRecords.push(record);
+        }
         earlyLeaveMinutesTotal += record.earlyLeaveMinutes || 0;
-        const overtimePayable = !record.overtimeStatus || record.overtimeStatus === 'APPROVED';
-        if (overtimePayable) overtimeMinutesTotal += record.overtimeMinutes || 0;
+        const overtimePayable = overtimePolicy.requiresApproval === false
+          ? record.overtimeStatus !== 'REJECTED'
+          : (!record.overtimeStatus || record.overtimeStatus === 'APPROVED');
+        const overtimeMinutes = Number(record.overtimeMinutes || 0);
+        if (overtimePayable && overtimeMinutes >= Number(overtimePolicy.minThresholdMinutes || 0)) {
+          overtimeMinutesTotal += overtimeMinutes;
+        }
       }
     }
 
@@ -404,9 +567,13 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
       companyId,
       employeeId: emp._id,
       status: { $in: ['APPROVED', 'ACTIVE'] },
+      autoDeductInPayroll: { $ne: false },
       remainingBalance: { $gt: mongoose.Types.Decimal128.fromString('0.00') },
     }).sort({ createdAt: 1 }).session(session);
     const loanEmi = roundMoney(activeLoans.reduce((sum, loan) => {
+      const isAdvance = loan.requestType === 'SALARY_ADVANCE';
+      if (isAdvance && payrollPolicy.advanceAutoDeduct === false) return sum;
+      if (!isAdvance && payrollPolicy.loanAutoDeduct === false) return sum;
       const balance = toMoneyNumber(loan.remainingBalance, `${item.empName} loan balance`);
       const emi = toMoneyNumber(loan.monthlyEmi, `${item.empName} loan EMI`);
       return sum + Math.min(emi, balance);
@@ -443,10 +610,31 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
     const perDayRate = calculation.perDayRate;
     const perMinuteRate = payrollMinuteRate({ perDayRate, company: payrollCompany });
 
-    // TICKET-017 AC-2: Explicit itemized deductions for Late Arrival and Early Departure
-    const lateDeduction = roundMoney(lateMinutesTotal * perMinuteRate);
+    const lateCount = countChargeableLates(lateRecords);
+    const latePenalty = computeLateDeduction({
+      latePolicy,
+      lateMinutesTotal,
+      lateCount,
+      perMinuteRate,
+      perDayRate,
+    });
+    const lateDeduction = latePenalty.amount;
     const earlyLeaveDeduction = roundMoney(earlyLeaveMinutesTotal * perMinuteRate);
     const totalLateAndEarlyDeductions = roundMoney(lateDeduction + earlyLeaveDeduction);
+
+    const pendingArrears = await DeferredArrears.find({
+      companyId,
+      employeeId: emp._id,
+      status: 'PENDING',
+      $or: [
+        { sourceYear: { $lt: year } },
+        { sourceYear: year, sourceMonth: { $lt: month } },
+      ],
+    }).session(session);
+    const arrearsPay = roundMoney(
+      pendingArrears.reduce((sum, row) => sum + toMoneyNumber(row.deferredAmount, `${item.empName} deferred arrears`), 0)
+    );
+    const settledArrearsIds = pendingArrears.map((row) => row._id);
 
     const reasonByDate = new Map(
       (payrollDeductionDays.unpaidDaysByDate || []).map((entry) => [entry.date, entry.reason])
@@ -466,10 +654,29 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
       }
     }
     const unpaidLeaveDeduction = roundMoney(absenceDeduction + unpaidLeaveOnlyDeduction);
-    const overtimePay = roundMoney(overtimeMinutesTotal * perMinuteRate * overtimeMultiplier);
+    for (const record of attendanceRecords) {
+      const recordDay = String(record.date).slice(0, 10);
+      if (recordDay < windowStartStr || recordDay > windowEndStr) continue;
+      if (!record.checkOutTime) continue;
+      if (!['PRESENT', 'LATE', 'HALF_DAY'].includes(record.status)) continue;
+      const overtimePayable = overtimePolicy.requiresApproval === false
+        ? record.overtimeStatus !== 'REJECTED'
+        : (!record.overtimeStatus || record.overtimeStatus === 'APPROVED');
+      const overtimeMinutes = Number(record.overtimeMinutes || 0);
+      if (!overtimePayable || overtimeMinutes < Number(overtimePolicy.minThresholdMinutes || 0)) continue;
+      const multiplier = overtimeMultiplierForDay({
+        dateKey: recordDay,
+        weeklyOffDays,
+        holidays: holidayDates,
+        overtimePolicy,
+        fallback: overtimeMultiplier,
+      });
+      overtimePayRaw += overtimeMinutes * perMinuteRate * multiplier;
+    }
+    const overtimePay = roundMoney(overtimePayRaw);
 
     const earnedTaxableIncome = Math.max(0, roundMoney(
-      calculation.earnedGrossPay + overtimePay - totalLateAndEarlyDeductions - unpaidLeaveDeduction
+      calculation.earnedGrossPay + overtimePay + arrearsPay - totalLateAndEarlyDeductions - unpaidLeaveDeduction
     ));
     const taxCalc = await calculatePayrollTax({
       companyId,
@@ -480,8 +687,13 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
     });
     const taxableIncome = taxCalc.taxableIncome;
     const taxResult = taxCalc.taxResult || {};
-    const taxAmount = taxCalc.taxAmount;
-    const loanEmiPlaceholder = calculation.loanEmiDeduction;
+    const taxAmount = computeTaxAmount({
+      taxMode: payrollPolicy.taxMode || 'SLAB',
+      taxFlatPercent: payrollPolicy.taxFlatPercent,
+      taxableGross: earnedTaxableIncome,
+      slabTax: taxCalc.taxAmount,
+    });
+    const eobiAmount = payrollPolicy.eobiEnabled ? roundMoney(Number(payrollPolicy.eobiAmount || 0)) : 0;
 
     const queuedClaims = await ExpenseClaim.find({
       companyId,
@@ -494,11 +706,24 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
     );
     const reimbursedClaimIds = queuedClaims.map((claim) => claim._id);
 
-    const grossPay = roundMoney(calculation.earnedGrossPay + overtimePay + totalExpenseReimbursement);
-    const totalDeductions = roundMoney(
-      totalLateAndEarlyDeductions + unpaidLeaveDeduction + taxAmount + loanEmiPlaceholder
+    const grossPay = roundMoney(calculation.earnedGrossPay + overtimePay + totalExpenseReimbursement + arrearsPay);
+    const earningsAfterStatutory = roundMoney(
+      grossPay - totalLateAndEarlyDeductions - unpaidLeaveDeduction - taxAmount - eobiAmount
     );
-    const { netPay, needsReview } = calculatePayrollNetPay(grossPay, totalDeductions);
+    const deferJoiner = shouldDeferNewJoiner({ employee: emp, year, month, payrollPolicy });
+    const loanDue = deferJoiner ? 0 : loanEmi;
+    const guard = applyNegativePayGuard({
+      earningsAfterStatutory,
+      loanAndAdvanceDue: loanDue,
+      negativePayMode: payrollPolicy.negativePayMode || 'FLOOR_ZERO_CARRY_FORWARD',
+    });
+    const loanEmiPlaceholder = guard.recoveredLoanAndAdvance;
+    const deferredAmount = deferJoiner ? guard.netPay : 0;
+    const netPay = deferJoiner ? 0 : guard.netPay;
+    const needsReview = Boolean(guard.hold);
+    const totalDeductions = roundMoney(
+      totalLateAndEarlyDeductions + unpaidLeaveDeduction + taxAmount + eobiAmount + loanEmiPlaceholder
+    );
     const trace = [
       {
         step: 'salaryStructure',
@@ -525,7 +750,8 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
       },
       { step: 'hourlyRate', formula: 'basic/(workingDays*hours)', inputs: { basicSalary, standardWorkingDays, standardShiftHours }, result: roundMoney(perMinuteRate * 60) },
       { step: 'overtime', minutes: overtimeMinutesTotal, multiplier: overtimeMultiplier, result: overtimePay },
-      { step: 'latePenalty', minutes: lateMinutesTotal, result: lateDeduction },
+      { step: 'arrearsPay', ids: settledArrearsIds, result: arrearsPay },
+      { step: 'latePenalty', mode: resolvedLatePenaltyMode(latePolicy), minutes: lateMinutesTotal, lateCount, hits: latePenalty.hits, waivedExcluded: true, result: lateDeduction },
       { step: 'earlyPenalty', minutes: earlyLeaveMinutesTotal, result: earlyLeaveDeduction },
       {
         step: 'leaveAndAbsence',
@@ -548,7 +774,9 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
         taxYear: taxResult.taxYear || null,
         slabConfigured: taxResult.requiresManualConfig !== true,
       },
-      { step: 'net', gross: grossPay, deductions: totalDeductions, net: netPay, clamped: needsReview },
+      { step: 'eobi', enabled: Boolean(payrollPolicy.eobiEnabled), result: eobiAmount },
+      { step: 'loanAdvance', due: loanDue, recovered: loanEmiPlaceholder, unrecovered: guard.unrecoveredDeductions },
+      { step: 'net', gross: grossPay, deductions: totalDeductions, net: netPay, deferred: deferJoiner, hold: guard.hold },
     ];
 
     totalGrossSum += grossPay;
@@ -568,6 +796,26 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
             totalBasisDays: calculation.totalBasisDays,
             payableDays: calculation.payableDays,
             perDayRate: toDecimal128(calculation.perDayRate),
+            arrearsPay: toDecimal128(arrearsPay),
+            deferredDays: deferJoiner ? calculation.payableDays : 0,
+            deferredAmount: toDecimal128(deferredAmount),
+            settlementKind: deferJoiner ? 'DEFERRED_ARREARS' : 'REGULAR',
+            recoveredLoanAndAdvance: toDecimal128(loanEmiPlaceholder),
+            unrecoveredDeductions: toDecimal128(guard.unrecoveredDeductions),
+            carriedForwardBalance: toDecimal128(guard.carriedForwardBalance),
+            settledArrearsIds,
+            leaveDeductDays: latePenalty.leaveDays || 0,
+            leaveDeductCode: latePenalty.leaveCode || '',
+            leaveDeductApplied: false,
+            policySnapshot: companyPolicy,
+            calculationBreakdown: {
+              earnings: { basicSalary, allowances, overtimePay, arrearsPay, expenseReimbursement: totalExpenseReimbursement, grossPay },
+              deductions: { late: lateDeduction, early: earlyLeaveDeduction, absence: absenceDeduction, unpaidLeave: unpaidLeaveOnlyDeduction, tax: taxAmount, eobi: eobiAmount, loanAndAdvance: loanEmiPlaceholder, total: totalDeductions },
+              recoveredLoanAndAdvance: loanEmiPlaceholder,
+              unrecoveredDeductions: guard.unrecoveredDeductions,
+              netPay,
+              settlementKind: deferJoiner ? 'DEFERRED_ARREARS' : 'REGULAR',
+            },
             earnings: {
               basicSalary: toDecimal128(basicSalary),
               allowances: toDecimal128(allowances),
@@ -595,7 +843,7 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
               absenceDeductionEnabled,
             },
             status: needsReview ? 'NEEDS_REVIEW' : 'CALCULATED',
-            reviewReason: needsReview ? 'Deductions exceed gross pay.' : null,
+            reviewReason: needsReview ? 'Net pay is on hold because deductions exceed recoverable earnings.' : (deferJoiner ? 'Pay deferred to the next cycle as arrears.' : null),
             trace,
           },
         },
@@ -608,6 +856,24 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
   // Execute bulk payslips insertion atomically. Loan and expense balances
   // stay unchanged until the run is approved.
     await Payslip.bulkWrite(payslipBulkOps, { session });
+    const writtenSlips = await Payslip.find({ companyId, payrollRunId: run._id }).session(session);
+    for (const slip of writtenSlips) {
+      if (slip.settlementKind === 'DEFERRED_ARREARS') {
+        await persistSourceDeferredArrears({
+          companyId,
+          employeeId: slip.employeeId,
+          year,
+          month,
+          slip,
+          session,
+        });
+      } else {
+        await DeferredArrears.deleteOne({
+          ...sourceArrearsKey(companyId, slip.employeeId, year, month),
+          status: 'PENDING',
+        }).session(session);
+      }
+    }
 
     run.status = 'CALCULATED';
     run.calculatedThrough = isoToUtcDate(calculatedThroughIso(year, month, companyToday));

@@ -566,7 +566,7 @@ export default function App() {
           <Route
             path="salary-structures"
             element={(
-              <ProtectedRoute requiredPermission={PERMISSIONS.PAYROLL.READ}>
+              <ProtectedRoute checkAccess={(_user, _hasAny, hasPermission) => hasPermission(PERMISSIONS.PAYROLL.READ) && hasPermission(PERMISSIONS.EMPLOYEE.UPDATE)}>
                 <SalaryConfigurationDesk />
               </ProtectedRoute>
             )}
@@ -574,7 +574,7 @@ export default function App() {
           <Route
             path="promotions"
             element={(
-              <ProtectedRoute requiredPermission={PERMISSIONS.EMPLOYEE.READ}>
+              <ProtectedRoute requiredPermission={PERMISSIONS.EMPLOYEE.UPDATE}>
                 <PromotionWorkflowDesk />
               </ProtectedRoute>
             )}

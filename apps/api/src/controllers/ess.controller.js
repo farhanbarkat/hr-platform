@@ -19,6 +19,9 @@ import {
   resolveScheduleFromContext,
 } from '../utils/shiftResolver.js';
 import { flagPastOpenPunches, holidaySetForRange, isOpenPastPunch, overnightShiftStillOpen } from '../services/attendanceDisplay.service.js';
+import { LateWarning } from '../models/lateWarning.model.js';
+import { ensureCompanyPolicy } from '../services/companyPolicy.service.js';
+import { applyDuePromotions } from '../services/promotionApply.service.js';
 
 /**
  * Aggregated ESS Dashboard Endpoint
@@ -55,6 +58,10 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
 
   // New hires and newly added leave types get their quota before we read it.
   await ensureEmployeeLeaveBalances(companyId, employeeId, now.year);
+  await applyDuePromotions(companyId);
+  const policy = await ensureCompanyPolicy(companyId);
+  const latePolicy = policy?.latePolicy || {};
+  const payrollPolicy = policy?.payrollPolicy || {};
 
   // 2. Execute parallel server-side queries
   const [
@@ -70,7 +77,7 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
       companyId,
       date: { $gte: startOfMonth, $lte: endOfMonth },
     })
-      .select('date status checkInTime checkOutTime totalWorkingMinutes lateMinutes scheduledStart scheduledEnd')
+      .select('date status checkInTime checkOutTime totalWorkingMinutes lateMinutes lateWaived lateWaiveReason scheduledStart scheduledEnd')
       .sort({ date: -1 })
       .lean(),
 
@@ -100,9 +107,9 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
       employeeId,
       companyId,
       // Only released payslips; drafts (CALCULATED) are still under HR review.
-      status: { $in: ['PUBLISHED', 'APPROVED', 'PAID'] },
+      status: { $in: ['APPROVED', 'PAID', 'NEEDS_REVIEW', 'RETURNED'] },
     })
-      .select('payPeriodMonth payPeriodYear period payslipType netPay earnings expenseReimbursement totalDeductions deductions status generatedAt')
+      .select('payPeriodMonth payPeriodYear period payslipType netPay earnings expenseReimbursement totalDeductions deductions status generatedAt settlementKind deferredAmount arrearsPay unrecoveredDeductions carriedForwardBalance recoveredLoanAndAdvance')
       .sort({ 'period.year': -1, 'period.month': -1, payPeriodYear: -1, payPeriodMonth: -1 })
       .limit(6)
       .lean(),
@@ -147,6 +154,7 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
   let absentDays = 0;
   let leaveDays = 0;
   let lateDays = 0;
+  let waivedLateDays = 0;
   let halfDays = 0;
   for (let day = DateTime.fromISO(startOfMonth, { zone: timezone }); day <= now && day.toFormat('yyyy-MM') === now.toFormat('yyyy-MM'); day = day.plus({ days: 1 })) {
     const key = day.toFormat('yyyy-MM-dd');
@@ -181,7 +189,8 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
     if (displayStatus === 'ABSENT' || (displayStatus === 'MISSING_CHECKOUT' && !overnightOpen) || openPast) {
       absentDays += leave ? 0.5 : 1;
     }
-    if (record.lateMinutes > 0 && !openPast && displayStatus !== 'MISSING_CHECKOUT') lateDays += 1;
+    if (record.lateMinutes > 0 && !record.lateWaived && !openPast && displayStatus !== 'MISSING_CHECKOUT') lateDays += 1;
+    if (record.lateMinutes > 0 && record.lateWaived && !openPast && displayStatus !== 'MISSING_CHECKOUT') waivedLateDays += 1;
   }
 
   const attendanceSummary = {
@@ -190,9 +199,17 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
     absentDays,
     leaveDays,
     lateDays,
+    waivedLateDays,
     halfDays,
     currentMonthRecords: monthlyAttendance.slice(0, 7),
   };
+
+  const lateWarnings = await LateWarning.find({
+    companyId,
+    employeeId,
+    year: now.year,
+    month: now.month,
+  }).sort({ createdAt: -1 }).limit(5).lean();
 
   // Annotate overdue flags on tasks
   const tasksWithOverdue = activeTasks.map((t) => ({
@@ -225,6 +242,18 @@ export const getEssDashboard = asyncHandler(async (req, res) => {
         },
         timezone,
         attendance: attendanceSummary,
+        latePolicy: {
+          warningAfterLates: Number(latePolicy.warningAfterLates ?? 3),
+          penaltyMode: latePolicy.penaltyMode || 'MINUTE',
+          penaltyAfterLates: Number(latePolicy.penaltyAfterLates ?? 3),
+          everyNthLate: Number(latePolicy.everyNthLate ?? 1),
+          graceMinutes: Number(policy?.attendance?.graceMinutes ?? 15),
+        },
+        lateWarnings,
+        loanPolicy: {
+          loanAutoDeduct: payrollPolicy.loanAutoDeduct !== false,
+          advanceAutoDeduct: payrollPolicy.advanceAutoDeduct !== false,
+        },
         leaves: {
           balances: leaveBalances,
           recentRequests: recentLeaves,

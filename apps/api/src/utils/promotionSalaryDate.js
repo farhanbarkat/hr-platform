@@ -1,13 +1,23 @@
-import { companyTodayIso, isoToUtcDate } from './companyCalendar.js';
+import { DateTime } from 'luxon';
+import { isoToUtcDate } from './companyCalendar.js';
 
-/** New promotion pay starts the company-local calendar day after the employee accepts. */
-export function salaryEffectiveFromAcceptance(acceptedAt = new Date(), timeZone = 'Asia/Karachi') {
-  const accepted = new Date(acceptedAt);
-  if (Number.isNaN(accepted.getTime())) {
-    throw new Error('Promotion acceptance date is invalid.');
-  }
-  const acceptedDay = companyTodayIso({ timezone: timeZone }, accepted);
-  const next = isoToUtcDate(acceptedDay);
-  next.setUTCDate(next.getUTCDate() + 1);
-  return next;
+/** Calendar day of the promotion Starts from date, stored as UTC midnight. */
+export function promotionStartIso(effectiveDate) {
+  if (!effectiveDate) return null;
+  const raw = String(effectiveDate);
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+  const date = effectiveDate instanceof Date ? effectiveDate : new Date(effectiveDate);
+  if (Number.isNaN(date.getTime())) return null;
+  return DateTime.fromJSDate(date, { zone: 'utc' }).toISODate();
+}
+
+export function salaryEffectiveFromPromotion(effectiveDate) {
+  const startIso = promotionStartIso(effectiveDate);
+  if (!startIso) throw new Error('Promotion start date is invalid.');
+  return isoToUtcDate(startIso);
+}
+
+export function promotionIsDue(effectiveDate, todayIso) {
+  const startIso = promotionStartIso(effectiveDate);
+  return Boolean(startIso && todayIso && todayIso >= startIso);
 }

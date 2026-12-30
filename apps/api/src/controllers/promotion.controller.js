@@ -3,14 +3,17 @@ import { PromotionRecord } from '../models/promotionRecord.model.js';
 import { Employee } from '../models/employee.model.js';
 import { SalaryStructure } from '../models/salaryStructure.model.js';
 import { Company } from '../models/company.model.js';
-import { companyTimeZone } from '../utils/companyCalendar.js';
 import { Department } from '../models/department.model.js';
 import { LetterTemplateService } from '../services/letterTemplate.service.js';
 import { NotificationService } from '../services/notification.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { salaryEffectiveFromAcceptance } from '../utils/promotionSalaryDate.js';
+import { promotionIsDue, salaryEffectiveFromPromotion } from '../utils/promotionSalaryDate.js';
+import { applyDuePromotions, applyPromotionProfile } from '../services/promotionApply.service.js';
+import { companyTodayIso } from '../utils/companyCalendar.js';
+import { roundMoney } from '../utils/money.js';
+import { resolveSalaryTypeId } from '../services/salaryStructure.service.js';
 
 const adminRoles = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'ADMIN', 'HR', 'HR_MANAGER'];
 
@@ -40,6 +43,24 @@ export const createPromotion = asyncHandler(async (req, res) => {
   const newDepartment = newDepartmentId ? await Department.findOne({ _id: newDepartmentId, companyId }) : null;
   if (newDepartmentId && !newDepartment) throw new ApiError(404, 'New department not found in this company.');
   const previousSalary = await SalaryStructure.findOne({ companyId, employeeId }).sort({ effectiveFrom: -1 });
+  const incomingAllowances = Array.isArray(proposedSalary.allowances)
+    ? proposedSalary.allowances.filter((allowance) => String(allowance?.name || '').trim())
+    : [];
+  const allowances = incomingAllowances.length
+    ? incomingAllowances
+    : (previousSalary?.allowances || []).map((allowance) => ({
+      name: allowance.name,
+      amount: Number(allowance.amount?.toString?.() ?? allowance.amount ?? 0),
+      isTaxable: allowance.isTaxable !== false,
+    }));
+  const salaryTypeId = await resolveSalaryTypeId({
+    companyId,
+    employeeId,
+    salaryTypeId: proposedSalary.salaryTypeId || previousSalary?.salaryTypeId || null,
+    keepCurrent: true,
+  });
+  const allowanceTotal = allowances.reduce((sum, allowance) => sum + Number(allowance.amount || 0), 0);
+  const grossSalary = roundMoney(Number(proposedSalary.baseSalary) + allowanceTotal);
 
   const record = await PromotionRecord.create({
     companyId,
@@ -49,7 +70,13 @@ export const createPromotion = asyncHandler(async (req, res) => {
     previousDepartmentId: employee.departmentId?._id || employee.departmentId || null,
     newDepartmentId: newDepartment?._id || null,
     previousSalaryStructureId: previousSalary?._id || null,
-    proposedSalary,
+    proposedSalary: {
+      ...proposedSalary,
+      allowances,
+      salaryTypeId,
+      grossSalary,
+      netSalary: grossSalary,
+    },
     effectiveDate: new Date(effectiveDate),
     initiatedBy: req.user._id,
     justification: justification || '',
@@ -60,6 +87,7 @@ export const createPromotion = asyncHandler(async (req, res) => {
 
 export const listPromotions = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user.companyId;
+  await applyDuePromotions(companyId);
   const filter = { companyId };
   if (req.query.status) filter.status = req.query.status;
   const records = await PromotionRecord.find(filter)
@@ -73,6 +101,7 @@ export const listPromotions = asyncHandler(async (req, res) => {
 
 export const listEmployeePromotions = asyncHandler(async (req, res) => {
   const companyId = req.companyId || req.user.companyId;
+  await applyDuePromotions(companyId);
   const employee = await getEmployee(companyId, req.params.employeeId);
   const viewer = await getUserEmployee(req);
   const isAdmin = adminRoles.includes(String(req.user.role || '').toUpperCase());
@@ -153,29 +182,39 @@ export const respondToPromotion = asyncHandler(async (req, res) => {
 
     const acceptedAt = new Date();
     const company = await Company.findById(companyId).select('timezone defaultTimezone').session(session).lean();
+    const previousSalary = record.previousSalaryStructureId
+      ? await SalaryStructure.findById(record.previousSalaryStructureId).session(session)
+      : await SalaryStructure.findOne({ companyId, employeeId: employee._id }).sort({ effectiveFrom: -1 }).session(session);
+    const allowances = (record.proposedSalary.allowances || []).length
+      ? record.proposedSalary.allowances
+      : (previousSalary?.allowances || []);
     const newSalary = await SalaryStructure.create([{
       companyId,
       employeeId: employee._id,
-      effectiveFrom: salaryEffectiveFromAcceptance(acceptedAt, companyTimeZone(company)),
+      effectiveFrom: salaryEffectiveFromPromotion(record.effectiveDate),
       basicPay: record.proposedSalary.baseSalary,
-      allowances: record.proposedSalary.allowances || [],
-      salaryTypeId: record.proposedSalary.salaryTypeId || null,
+      allowances,
+      salaryTypeId: await resolveSalaryTypeId({
+        companyId,
+        employeeId: employee._id,
+        salaryTypeId: record.proposedSalary.salaryTypeId || previousSalary?.salaryTypeId || null,
+        keepCurrent: true,
+      }),
       currency: record.proposedSalary.currency || 'PKR',
       createdBy: req.user._id,
       notes: `Created from promotion ${record._id}`,
     }], { session });
-    await Employee.updateOne(
-      { _id: employee._id, companyId },
-      { $set: { designation: record.newDesignation, ...(record.newDepartmentId ? { departmentId: record.newDepartmentId } : {}) } },
-      { session }
-    );
     record.status = 'accepted';
     record.newSalaryStructureId = newSalary[0]._id;
     record.employeeResponseDate = acceptedAt;
     record.employeeRemarks = remarks;
+    record.profileApplied = false;
     await record.save({ session });
+    if (promotionIsDue(record.effectiveDate, companyTodayIso(company, acceptedAt))) {
+      await applyPromotionProfile(record, session);
+    }
     await session.commitTransaction();
-    return res.status(200).json(new ApiResponse(200, record, 'Promotion accepted and employee profile updated.'));
+    return res.status(200).json(new ApiResponse(200, record, 'Promotion accepted. Designation and salary start on the Starts from date.'));
   } catch (error) {
     await session.abortTransaction();
     throw error;

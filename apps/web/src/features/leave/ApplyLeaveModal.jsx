@@ -22,6 +22,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess }) {
   const [error, setError] = useState(null);
   const [leaveTypes, setLeaveTypes] = useState([]);
   const [balances, setBalances] = useState({});
+  const [bucketSummary, setBucketSummary] = useState([]);
 
   const [formData, setFormData] = useState({
     leaveTypeId: '',
@@ -58,6 +59,11 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess }) {
 
       setLeaveTypes(types);
       setBalances(byType);
+      setBucketSummary(types.map((type) => {
+        const row = byType[String(type._id)];
+        const left = row ? Math.max(0, (row.remaining ?? 0) - (row.pending ?? 0)) : (type.defaultAllotment ?? 0);
+        return `${type.code || type.name}: ${left} left`;
+      }));
       setFormData((prev) => ({
         ...prev,
         leaveTypeId: types.some((t) => t._id === prev.leaveTypeId) ? prev.leaveTypeId : types[0]?._id || '',
@@ -165,6 +171,10 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess }) {
             <div className="p-3 bg-[#F7D4D6] border border-[#F7D4D6] text-[#EE0000] rounded font-mono text-[11px]">
               ⚠️ {error}
             </div>
+          )}
+
+          {bucketSummary.length > 0 && (
+            <p className="text-[11px] text-[#475467]">Leave buckets: {bucketSummary.join(' · ')}</p>
           )}
 
           {/* Quota overview */}

@@ -28,6 +28,7 @@ import { ensureEmployeeForUser } from '../services/teamMember.service.js';
 import { displayLogoUrl } from '../services/companyBrand.service.js';
 import { autoSeedCompanyTaxPreset } from '../services/taxCalculation.service.js';
 import { seedDefaultLeaveTypes, ensureEmployeeLeaveBalances } from '../services/leaveBalance.service.js';
+import { seedCompanyPolicyBundle } from '../services/companyPolicy.service.js';
 import { sendEmail } from '../utils/sendEmail.js';
 import {
   frontendUrl,
@@ -114,6 +115,17 @@ const attachProfileStatus = async (userResponse, user) => {
   const status = await resolveProfileStatus(user);
   userResponse.profileComplete = status.profileComplete;
   if (status.employeeId) userResponse.employeeId = status.employeeId;
+  const companyId = user.companyId?._id || user.companyId;
+  if (companyId) {
+    const employee = await Employee.findOne({
+      companyId,
+      $or: [{ userId: user._id }, ...(status.employeeId ? [{ _id: status.employeeId }] : [])],
+    }).select('designation jobTitle').lean();
+    if (employee) {
+      userResponse.designation = employee.designation || employee.jobTitle || '';
+      userResponse.jobTitle = employee.jobTitle || employee.designation || '';
+    }
+  }
   return userResponse;
 };
 
@@ -297,6 +309,12 @@ export const registerCompany = asyncHandler(async (req, res) => {
         requiredWorkMinutes: 480,
         createdBy: adminUser._id,
       }], { session });
+
+      await seedCompanyPolicyBundle(company._id, {
+        session,
+        preset: 'IT_AGENCY',
+        createdBy: adminUser._id,
+      });
 
       permissions = await resolveUserPermissionsForToken(adminUser);
     });

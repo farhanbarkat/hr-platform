@@ -36,7 +36,6 @@ export default function PromotionWorkflowDesk() {
     [form.allowances]
   );
   const grossSalary = money(form.baseSalary) + allowanceTotal;
-  const netSalary = grossSalary;
 
   const loadData = async () => {
     try {
@@ -45,7 +44,7 @@ export default function PromotionWorkflowDesk() {
         apiClient.get('/employees?limit=200'),
         apiClient.get('/departments'),
         apiClient.get('/promotions'),
-        apiClient.get('/salary-types'),
+        apiClient.get('/salary-types').catch(() => ({ data: { data: [] } })),
       ]);
       const employeePayload = employeeResponse.data?.data || employeeResponse.data || [];
       const employeeList = Array.isArray(employeePayload) ? employeePayload : employeePayload.employees || [];
@@ -92,7 +91,7 @@ export default function PromotionWorkflowDesk() {
         proposedSalary: {
           baseSalary: form.baseSalary,
           grossSalary,
-          netSalary,
+          netSalary: grossSalary,
           currency: form.currency,
           salaryTypeId: form.salaryTypeId || null,
           allowances: form.allowances
@@ -175,7 +174,7 @@ export default function PromotionWorkflowDesk() {
             </div>
           )}
           <p className="mt-4 text-[11px] leading-relaxed text-[#475467]">
-            After approval, the employee accepts the offer. Then their job title and salary update.
+            After approval, the employee accepts the offer. Designation and salary both start on the Starts from date.
           </p>
         </section>
 
@@ -258,7 +257,7 @@ export default function PromotionWorkflowDesk() {
                   + Add allowance
                 </button>
               </div>
-              <p className="mb-2 text-[11px] text-[#475467]">Leave empty if this promotion does not include extras.</p>
+              <p className="mb-2 text-[11px] text-[#475467]">Leave empty to keep this employee's current allowances.</p>
               {form.allowances.length === 0 ? (
                 <p className="text-[11px] text-[#475467]">No allowances.</p>
               ) : form.allowances.map((allowance, index) => (
@@ -299,27 +298,25 @@ export default function PromotionWorkflowDesk() {
                 <p className="mt-1 text-[11px] text-[#475467]">Basic salary + allowances.</p>
               </div>
               <div>
-                <p className="text-[10px] font-mono font-bold uppercase text-[#475467]">Net pay</p>
-                <p className="mt-1 font-mono font-bold">{form.currency} {netSalary.toLocaleString()}</p>
-                <p className="mt-1 text-[11px] text-[#475467]">Take-home before tax. Payroll subtracts tax and other deductions later.</p>
+                <p className="text-[10px] font-mono font-bold uppercase text-[#475467]">Payroll take-home</p>
+                <p className="mt-1 font-mono font-bold">Calculated in payroll</p>
+                <p className="mt-1 text-[11px] text-[#475467]">Payroll subtracts tax, late, leave, loans, and other deductions from this gross.</p>
               </div>
             </div>
 
-            {salaryTypes.length > 0 && (
-              <label className="block text-[10px] font-mono font-bold uppercase text-[#475467]">
-                How pay is calculated
-                <SearchableSelect
-                  value={form.salaryTypeId}
-                  onChange={(event) => setForm({ ...form, salaryTypeId: event.target.value })}
-                  className="mt-1 w-full rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-sans"
-                >
-                  <option value="">Keep current / fixed monthly</option>
-                  {salaryTypes.map((salaryType) => (
-                    <option key={salaryType._id} value={salaryType._id}>{salaryType.name}</option>
-                  ))}
-                </SearchableSelect>
-              </label>
-            )}
+            <label className="block text-[10px] font-mono font-bold uppercase text-[#475467]">
+              How pay is calculated
+              <SearchableSelect
+                value={form.salaryTypeId}
+                onChange={(event) => setForm({ ...form, salaryTypeId: event.target.value })}
+                className="mt-1 w-full rounded border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-sans"
+              >
+                <option value="">Keep current / fixed monthly</option>
+                {salaryTypes.map((salaryType) => (
+                  <option key={salaryType._id} value={salaryType._id}>{salaryType.name}</option>
+                ))}
+              </SearchableSelect>
+            </label>
 
             <label className="block text-[10px] font-mono font-bold uppercase text-[#475467]">
               Why this promotion

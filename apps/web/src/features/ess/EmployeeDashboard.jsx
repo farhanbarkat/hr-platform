@@ -16,9 +16,13 @@ import EventLinkControls, { EventModeBadge } from '../calendar/EventLinkControls
 import SearchableSelect from '../../components/SearchableSelect.jsx';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh.js';
 import useModuleAccess from '../../hooks/useModuleAccess.js';
+import { PERMISSIONS } from '../../config/permissions.js';
 
 export default function EmployeeDashboard() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const canOpenAdminView = ['COMPANY_ADMIN', 'ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase())
+    || Boolean(user?.isCompanyOwner)
+    || Boolean(hasPermission?.(PERMISSIONS.EMPLOYEE.READ));
   const { hasModule } = useModuleAccess();
   const navigate = useNavigate();
 
@@ -72,6 +76,7 @@ export default function EmployeeDashboard() {
               absentDays: summary.absentDays || 0,
               leaveDays: summary.leaveDays || 0,
               lateDays: summary.lateDays || 0,
+              waivedLateDays: summary.waivedLateDays || attendance?.waivedLateDays || 0,
               halfDays: summary.halfDays || 0,
               totalLoggedDays: summary.totalWorkingDays || 0,
             };
@@ -237,17 +242,17 @@ export default function EmployeeDashboard() {
           <h2 className="text-base font-bold text-[#EE0000]">Portal Access Notice</h2>
           <p className="text-xs text-[#475467] font-mono">{error}</p>
           <button
-            onClick={() => navigate('/company-admin/overview')}
+            onClick={() => navigate(canOpenAdminView ? '/company-admin/overview' : '/employee/dashboard')}
             className="px-4 py-2 bg-[#1570EF] hover:bg-[#175CD3] text-white text-xs font-mono font-bold rounded cursor-pointer transition-colors"
           >
-            &larr; Return to Admin Overview
+            &larr; Return to dashboard
           </button>
         </div>
       </div>
     );
   }
 
-  const { profile, attendance, leaves, payslips, tasks } = dashboardData || {};
+  const { profile, attendance, leaves, payslips, tasks, latePolicy, lateWarnings, loanPolicy } = dashboardData || {};
   const basicSalary = Number(
     profile?.basicSalary ||
     profile?.salaryStructure?.basicSalary ||
@@ -287,6 +292,8 @@ export default function EmployeeDashboard() {
             {profile?.designation || 'Staff'}
             <span className="text-[#98A2B3]"> · </span>
             {profile?.department || 'Unassigned'}
+            <span className="text-[#98A2B3]"> · </span>
+            Role {String(user?.role || 'EMPLOYEE').replaceAll('_', ' ')}
           </p>
         </div>
 
@@ -300,12 +307,14 @@ export default function EmployeeDashboard() {
           >
             Raise a ticket
           </button>
+          {canOpenAdminView && (
           <button
             onClick={() => navigate('/company-admin/overview')}
             className="rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 font-semibold text-[#1570EF] cursor-pointer transition-colors hover:bg-[#F8FAFC]"
           >
             Admin View &rarr;
           </button>
+          )}
         </div>
       </div>
 
@@ -401,6 +410,22 @@ export default function EmployeeDashboard() {
           <div className="text-[11px] text-[#475467] flex justify-between pt-2.5 border-t border-[#F2F4F7]">
             <span>Half Days: <b className="font-mono text-[#101828]">{attendance?.halfDays ?? 0}</b></span>
             <span className="font-mono text-[10px] text-[#1570EF]">Telemetry Live Synced ✓</span>
+          </div>
+          <div className="mt-3 rounded border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-[11px] text-[#475467] space-y-1">
+            <p>
+              Late policy: warning after <b className="text-[#101828]">{latePolicy?.warningAfterLates ?? 3}</b> lates,
+              {' '}penalty <b className="text-[#101828]">{String(latePolicy?.penaltyMode || 'MINUTE').replaceAll('_', ' ')}</b>
+              {' '}after <b className="text-[#101828]">{latePolicy?.penaltyAfterLates ?? 3}</b>.
+              {' '}Grace {latePolicy?.graceMinutes ?? 15} mins.
+            </p>
+            <p>
+              Chargeable late days: <b className="text-[#101828]">{attendance?.lateDays ?? 0}</b>
+              {' · '}
+              Waived late days: <b className="text-[#101828]">{attendance?.waivedLateDays ?? 0}</b>
+            </p>
+            {(lateWarnings || []).length > 0 && (
+              <p>Latest warning: {lateWarnings[0].message || `Late count ${lateWarnings[0].lateCount}`}</p>
+            )}
           </div>
         </div>
 
@@ -700,6 +725,13 @@ export default function EmployeeDashboard() {
             >
               Audit Ledger &rarr;
             </button>
+            <p className="w-full text-[11px] text-[#475467]">
+              Payroll auto-deduct:
+              {' '}
+              loans {loanPolicy?.loanAutoDeduct === false ? 'off' : 'on'}
+              {' · '}
+              advances {loanPolicy?.advanceAutoDeduct === false ? 'off' : 'on'}
+            </p>
             {hasModule('LOANS_ADVANCES') && (
             <button
               onClick={() => setIsLoanModalOpen(true)}
@@ -789,6 +821,21 @@ export default function EmployeeDashboard() {
                   </div>
                   <div className="text-[10px] font-mono text-[#475467] mt-0.5">
                     Net: <b className="text-[#101828]">{formatAmount(slip.netPay)} PKR</b>
+                    {slip.settlementKind === 'DEFERRED_ARREARS' && (
+                      <span className="block text-[#175CD3]">Deferred arrears: {formatAmount(slip.deferredAmount)} PKR</span>
+                    )}
+                    {Number(slip.arrearsPay || 0) > 0 && (
+                      <span className="block text-[#175CD3]">Arrears paid: {formatAmount(slip.arrearsPay)} PKR</span>
+                    )}
+                    {Number(slip.unrecoveredDeductions || 0) > 0 && (
+                      <span className="block">Unrecovered: {formatAmount(slip.unrecoveredDeductions)} PKR</span>
+                    )}
+                    {Number(slip.carriedForwardBalance || 0) > 0 && (
+                      <span className="block">Carried forward: {formatAmount(slip.carriedForwardBalance)} PKR</span>
+                    )}
+                    {slip.status === 'NEEDS_REVIEW' && (
+                      <span className="block text-[#B54708]">Held for review</span>
+                    )}
                     {Number(slip.expenseReimbursement || 0) > 0 && (
                       <span className="block text-[#175CD3]">
                         Expense Reimbursement: {Number(slip.expenseReimbursement).toLocaleString()} PKR
@@ -833,7 +880,9 @@ export default function EmployeeDashboard() {
           <div className="bg-white rounded-lg border border-[#E4E7EC] p-6 max-w-md w-full shadow-lg font-sans">
             <h3 className="text-sm font-bold text-[#101828]">Apply for Salary Advance / Loan</h3>
             <p className="text-xs text-[#475467] mt-1 font-mono">
-              Auto-repaid via payroll installments across selected tenure months.
+              {loanPolicy?.advanceAutoDeduct === false && loanPolicy?.loanAutoDeduct === false
+                ? 'Company policy currently keeps loan and advance recovery outside payroll.'
+                : 'Payroll recovery follows the company loan and advance auto-deduct policy.'}
             </p>
 
             <form onSubmit={handleApplyLoan} className="space-y-4 mt-4 text-xs">
@@ -925,9 +974,11 @@ export default function EmployeeDashboard() {
                     {(parseFloat(loanForm.principal) / parseInt(loanForm.tenureMonths, 10)).toFixed(2)}{' '}
                     PKR / Month
                   </span>
-                  {loanForm.requestType === 'SALARY_ADVANCE' && (
+                    {loanForm.requestType === 'SALARY_ADVANCE' && (
                     <span className="block mt-1 text-[10px] text-[#475467]">
-                      Full amount will be deducted from your next salary.
+                      {loanPolicy?.advanceAutoDeduct === false
+                        ? 'Company policy currently keeps advance recovery outside payroll.'
+                        : 'Full amount will be deducted from your next salary.'}
                     </span>
                   )}
                 </div>

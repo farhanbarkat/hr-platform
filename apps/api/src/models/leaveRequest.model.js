@@ -94,6 +94,9 @@ const leaveRequestSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    paidDays: { type: Number, default: null },
+    unpaidDays: { type: Number, default: 0 },
+    reservedDays: { type: Number, default: null },
     // True while totalDays are held in LeaveBalance.pending for this request
     // (set on submit, cleared when it is approved, rejected or cancelled).
     quotaReserved: {

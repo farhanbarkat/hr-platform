@@ -32,7 +32,8 @@ export async function loadCompanyHolidayDates(companyId, rangeStart, rangeEnd, t
 
 /** Company config payroll actually calculates with: settings holidays plus calendar holidays. */
 export async function payrollCompanyConfig(company, rangeStart, rangeEnd) {
-  const base = company?.toObject?.() ? company.toObject() : { ...(company || {}) };
+  const { overlayCompanyWithPolicy } = await import('./companyPolicy.service.js');
+  const base = await overlayCompanyWithPolicy(company);
   const settings = { ...(base.settings?.toObject?.() || base.settings || {}) };
   const absence = payrollAbsenceSettings(settings);
   const timeZone = companyTimeZone(base);
