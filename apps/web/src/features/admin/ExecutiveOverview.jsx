@@ -167,7 +167,7 @@ export default function ExecutiveOverview() {
     };
   }, [canReadAttendance, canReadEmployees, canReadPendingLeaves, timeZone, today, liveTick]);
 
-  const designation = user?.jobTitle || user?.designation || 'Company administrator';
+  const designation = user?.designation || user?.jobTitle || String(user?.role || 'Staff').replaceAll('_', ' ');
   const openAttendance = () => navigate(`/company-admin/attendance?date=${today}`);
 
   return (
@@ -289,7 +289,7 @@ export default function ExecutiveOverview() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {can(PERMISSIONS.ATTENDANCE.CHECK_IN) && <AttendanceClockWidget />}
 
-          {can(PERMISSIONS.COMPANY.READ) && <QuickShiftAssignmentWidget />}
+          {(can(PERMISSIONS.DEPARTMENT.READ) || can(PERMISSIONS.CALENDAR.MANAGE)) && <QuickShiftAssignmentWidget />}
 
           {canAny([PERMISSIONS.LEAVE.APPROVE_MANAGER, PERMISSIONS.LEAVE.APPROVE_HR, PERMISSIONS.LEAVE.VIEW_TEAM]) && (
             <LeaveApprovalQueueWidget count={pendingLeaves} />

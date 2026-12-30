@@ -300,7 +300,7 @@ export default function AttendancePunchCard({ onRecordUpdated }) {
           <div>
             <span className="text-[#475467] block text-[9.5px] uppercase">Status:</span>
             <span className={`font-bold ${todayRecord.lateMinutes > 0 ? 'text-[#EE0000]' : 'text-[#1570EF]'}`}>
-              {todayRecord.status} {todayRecord.lateMinutes > 0 ? `(${todayRecord.lateMinutes}m Late)` : ''}
+              {todayRecord.status} {todayRecord.lateMinutes > 0 ? (todayRecord.lateWaived ? `(${todayRecord.lateMinutes}m Late, waived)` : `(${todayRecord.lateMinutes}m Late)`) : ''}
             </span>
           </div>
           {isCheckedOut && (

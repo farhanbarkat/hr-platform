@@ -125,7 +125,7 @@ export default function ShiftSwapDesk({ isManagerView = false }) {
       <div className="flex justify-between items-center pb-2 border-b border-[#E4E7EC]">
         <div>
           <span className="text-[10px] font-mono tracking-widest text-[#475467] uppercase font-bold">
-            SHIFT EXCHANGE // SQUAD ROSTER
+            SHIFT EXCHANGE // SHIFT ROSTER
           </span>
           <h2 className="text-lg font-serif font-bold text-[#101828]">
             Shift Swap Operations

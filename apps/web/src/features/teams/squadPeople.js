@@ -30,7 +30,7 @@ export async function fetchSquadDirectory(apiClient) {
   let page = 1;
   let total = Infinity;
   while (collected.length < total && page <= 20) {
-    const response = await apiClient.get('/employees', { params: { limit: 100, page } });
+    const response = await apiClient.get('/employees', { params: { limit: 100, page, directory: 'squad' } });
     const raw = response.data?.data || {};
     const list = raw.employees || (Array.isArray(raw) ? raw : []);
     collected.push(...list);

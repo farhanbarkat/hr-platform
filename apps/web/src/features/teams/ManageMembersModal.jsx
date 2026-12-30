@@ -99,7 +99,7 @@ export default function ManageMembersModal({
         <div className="flex justify-between items-start pb-3 border-b border-[#E4E7EC]">
           <div>
             <span className="text-[9px] font-mono tracking-widest text-[#475467] uppercase font-bold">
-              SQUAD ROSTER // {team.name}
+              SQUAD MEMBERS // {team.name}
             </span>
             <h3 className="text-base font-serif font-bold text-[#101828]">
               Manage Squad Members

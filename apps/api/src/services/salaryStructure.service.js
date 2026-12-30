@@ -1,7 +1,35 @@
 import mongoose from 'mongoose';
 import { SalaryStructure } from '../models/salaryStructure.model.js';
+import { SalaryType } from '../models/salaryType.model.js';
+import { Company } from '../models/company.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { assertSalaryEffectiveFromAllowed } from './salaryEffectiveDate.service.js';
+
+const moneyOf = (value) => Number(value?.toString?.() ?? value ?? 0);
+
+export async function resolveSalaryTypeId({
+  companyId,
+  employeeId,
+  salaryTypeId,
+  keepCurrent = false,
+} = {}) {
+  if (salaryTypeId) return salaryTypeId;
+  if (keepCurrent && employeeId) {
+    const previous = await SalaryStructure.findOne({ companyId, employeeId })
+      .sort({ effectiveFrom: -1 })
+      .select('salaryTypeId')
+      .lean();
+    if (previous?.salaryTypeId) return previous.salaryTypeId;
+  }
+  const company = await Company.findById(companyId).select('payrollDefaults').lean();
+  const defaultId = company?.payrollDefaults?.defaultSalaryTypeId || null;
+  if (defaultId) {
+    const defaultType = await SalaryType.findOne({ _id: defaultId, companyId }).select('_id type').lean();
+    if (defaultType && (keepCurrent || defaultType.type === 'FIXED')) return defaultType._id;
+  }
+  const fixedType = await SalaryType.findOne({ companyId, type: 'FIXED' }).select('_id').lean();
+  return fixedType?._id || defaultId || null;
+}
 
 export class SalaryStructureService {
   /**
@@ -18,6 +46,7 @@ export class SalaryStructureService {
     currency = 'PKR',
     notes = '',
     createdBy,
+    keepCurrentPayMethod = true,
   }) {
     if (!companyId || !employeeId || !effectiveFrom || basicPay === undefined) {
       throw new ApiError(
@@ -31,13 +60,31 @@ export class SalaryStructureService {
       effectiveFrom
     );
 
+    const previous = await SalaryStructure.findOne({ companyId, employeeId })
+      .sort({ effectiveFrom: -1 })
+      .lean();
+    const incomingAllowances = Array.isArray(allowances) ? allowances.filter((item) => String(item?.name || '').trim()) : [];
+    const resolvedAllowances = incomingAllowances.length
+      ? incomingAllowances
+      : (previous?.allowances || []).map((item) => ({
+        name: item.name,
+        amount: moneyOf(item.amount),
+        isTaxable: item.isTaxable !== false,
+      }));
+    const resolvedSalaryTypeId = await resolveSalaryTypeId({
+      companyId,
+      employeeId,
+      salaryTypeId,
+      keepCurrent: keepCurrentPayMethod,
+    });
+
     // Convert basicPay to Decimal128
     const decimalBasicPay = mongoose.Types.Decimal128.fromString(
       basicPay.toString()
     );
 
     // Convert all allowance amounts to Decimal128
-    const formattedAllowances = allowances.map((item) => {
+    const formattedAllowances = resolvedAllowances.map((item) => {
       if (!item.name || item.amount === undefined) {
         throw new ApiError(400, 'Each allowance must have a name and amount.');
       }
@@ -67,7 +114,7 @@ export class SalaryStructureService {
     const newStructure = await SalaryStructure.create({
       companyId,
       employeeId,
-      salaryTypeId: salaryTypeId || null,
+      salaryTypeId: resolvedSalaryTypeId,
       effectiveFrom: effectiveDate,
       basicPay: decimalBasicPay,
       allowances: formattedAllowances,

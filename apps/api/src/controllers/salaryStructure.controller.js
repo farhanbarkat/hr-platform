@@ -27,7 +27,8 @@ export const createSalaryStructure = asyncHandler(async (req, res) => {
     allowances,
     currency,
     notes,
-    salaryTypeId: salaryTypeId || null, // Nullable for standard fixed structure
+    salaryTypeId: salaryTypeId || null,
+    keepCurrentPayMethod: !salaryTypeId,
     createdBy: req.user._id,
   });
 

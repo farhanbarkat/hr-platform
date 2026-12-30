@@ -37,6 +37,12 @@ import {
   canEditEmployeePay,
 } from '../services/employmentPatch.service.js';
 import { excludeCompanyOwners } from '../utils/workforceScope.js';
+import { companyTodayIso } from '../utils/companyCalendar.js';
+import {
+  hydrateDefaultShifts,
+  loadScheduleContext,
+  resolveScheduleFromContext,
+} from '../utils/shiftResolver.js';
 import {
   applyOrRequestBankDetails,
   reviewBankChangeRequest,
@@ -443,6 +449,34 @@ export const createEmployee = asyncHandler(async (req, res) => {
   );
 });
 
+const todayShiftOf = (schedule) => ({
+  name: schedule?.shiftName || 'Company standard hours',
+  startTime: schedule?.startTime || null,
+  endTime: schedule?.endTime || null,
+  isDayOff: Boolean(schedule?.isDayOff),
+  source: schedule?.source || 'COMPANY_FALLBACK',
+});
+
+const attachTodayShifts = async (companyId, employees = []) => {
+  const plain = employees.map((employee) => (
+    typeof employee?.toObject === 'function' ? employee.toObject() : employee
+  ));
+  if (!plain.length) return [];
+  const company = await Company.findById(companyId).select('timezone defaultTimezone').lean();
+  const todayIso = companyTodayIso(company);
+  const context = await loadScheduleContext(
+    companyId,
+    plain.map((employee) => employee._id),
+    todayIso,
+    todayIso
+  );
+  await hydrateDefaultShifts(companyId, plain, context);
+  return plain.map((employee) => ({
+    ...employee,
+    currentShift: todayShiftOf(resolveScheduleFromContext(context, employee, todayIso)),
+  }));
+};
+
 /**
  * @desc    Get All Employees (Scoped to Tenant, with Org Manager Info)
  * @route   GET /api/v1/employees
@@ -460,6 +494,12 @@ export const getEmployees = asyncHandler(async (req, res) => {
   query.$and = [];
 
   const viewerRole = String(req.user?.role || '').toUpperCase();
+  const squadDirectory = String(req.query.directory || '') === 'squad'
+    && (
+      isHrOrAdmin(req.user)
+      || viewerRole === 'MANAGER'
+      || (Array.isArray(req.user?.permissions) && (req.user.permissions.includes('*') || req.user.permissions.includes('team.create')))
+    );
   if (viewerRole === 'EMPLOYEE') {
     // buildScopedFilter scopes child collections by `employeeId` (ObjectId);
     // on the Employee collection that field is the string employee code.
@@ -467,7 +507,7 @@ export const getEmployees = asyncHandler(async (req, res) => {
     delete query.employeeId;
     delete query.userId;
     query.$and.push(selfId ? { _id: selfId } : { userId: req.user._id });
-  } else if (viewerRole === 'MANAGER') {
+  } else if (viewerRole === 'MANAGER' && !squadDirectory) {
     const self = await Employee.findOne({
       companyId,
       $or: [{ userId: req.user._id }, { email: req.user.email }],
@@ -541,12 +581,13 @@ export const getEmployees = asyncHandler(async (req, res) => {
     .limit(Number(limit));
 
   const total = await Employee.countDocuments(query);
+  const employeesWithShift = await attachTodayShifts(companyId, employees);
 
   return res.status(200).json(
     new ApiResponse(
       200,
       {
-        employees,
+        employees: employeesWithShift,
         total,
         page: Number(page),
         limit: Number(limit),
@@ -744,8 +785,10 @@ export const getEmployeeById = asyncHandler(async (req, res) => {
   })
     .select('firstName lastName email designation employeeId employmentStatus');
 
+  const [employeeWithShift] = await attachTodayShifts(companyId, [employee]);
+
   return res.status(200).json(
-    new ApiResponse(200, { employee, directReports }, 'Employee details and direct reports retrieved.')
+    new ApiResponse(200, { employee: employeeWithShift, directReports }, 'Employee details and direct reports retrieved.')
   );
 });
 

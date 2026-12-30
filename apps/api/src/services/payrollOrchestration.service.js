@@ -304,6 +304,8 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
   if (!company) throw new ApiError(404, 'Company not found.');
   const { startDate, endDate, year, month } = run.period;
   const payrollCompany = await payrollCompanyConfig(company, startDate, endDate);
+  const { applyDuePromotions } = await import('./promotionApply.service.js');
+  await applyDuePromotions(companyId);
   const policyDoc = payrollCompany.activePolicy || await ensureCompanyPolicy(companyId);
   const companyPolicy = policyDoc?.toObject?.() || policyDoc;
   const latePolicy = companyPolicy.latePolicy || { penaltyMode: 'MINUTE' };

@@ -115,6 +115,17 @@ const attachProfileStatus = async (userResponse, user) => {
   const status = await resolveProfileStatus(user);
   userResponse.profileComplete = status.profileComplete;
   if (status.employeeId) userResponse.employeeId = status.employeeId;
+  const companyId = user.companyId?._id || user.companyId;
+  if (companyId) {
+    const employee = await Employee.findOne({
+      companyId,
+      $or: [{ userId: user._id }, ...(status.employeeId ? [{ _id: status.employeeId }] : [])],
+    }).select('designation jobTitle').lean();
+    if (employee) {
+      userResponse.designation = employee.designation || employee.jobTitle || '';
+      userResponse.jobTitle = employee.jobTitle || employee.designation || '';
+    }
+  }
   return userResponse;
 };
 

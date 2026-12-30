@@ -109,6 +109,10 @@ const promotionRecordSchema = new Schema(
       type: String,
       default: '',
     },
+    profileApplied: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,

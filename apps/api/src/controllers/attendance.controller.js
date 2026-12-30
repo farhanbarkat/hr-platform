@@ -500,7 +500,8 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
   }
 
   const presentOnTimeDays = days.filter((day) => day.status === 'PRESENT').length;
-  const lateDays = days.filter((day) => day.status === 'LATE' || day.lateMinutes > 0).length;
+  const lateDays = days.filter((day) => !day.lateWaived && (day.status === 'LATE' || day.lateMinutes > 0)).length;
+  const waivedLateDays = days.filter((day) => day.lateWaived && (day.status === 'LATE' || day.lateMinutes > 0)).length;
   const halfDays = days.filter((day) => day.status === 'HALF_DAY').length;
   const absentDays = days.filter((day) => day.status === 'ABSENT').length;
   const weeklyOffDays = days.filter((day) => day.status === 'WEEKLY_OFF').length;
@@ -533,6 +534,7 @@ export const getMyAttendance = asyncHandler(async (req, res) => {
           holidayDays: days.filter((day) => day.status === 'HOLIDAY').length,
           presentOnTimeDays,
           lateDays,
+          waivedLateDays,
           totalLateMinutes,
           halfDays,
           absentDays,

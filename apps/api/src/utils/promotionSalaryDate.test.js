@@ -1,14 +1,14 @@
-import { salaryEffectiveFromAcceptance } from './promotionSalaryDate.js';
+import { promotionIsDue, promotionStartIso, salaryEffectiveFromPromotion } from './promotionSalaryDate.js';
 
-describe('salaryEffectiveFromAcceptance', () => {
-  test('acceptance on the 15th keeps that day on the old salary', () => {
-    const effectiveFrom = salaryEffectiveFromAcceptance('2026-12-15T18:40:00.000Z', 'Asia/Karachi');
-    expect(effectiveFrom.toISOString()).toBe('2026-12-16T00:00:00.000Z');
+describe('promotion Starts from date', () => {
+  test('pay and title use the Starts from day, including the same calendar day', () => {
+    expect(promotionStartIso('2026-12-31')).toBe('2026-12-31');
+    expect(salaryEffectiveFromPromotion('2026-12-31').toISOString()).toBe('2026-12-31T00:00:00.000Z');
+    expect(promotionIsDue('2026-12-31', '2026-12-31')).toBe(true);
   });
 
-  test('a Karachi acceptance after midnight uses the local day, not the UTC day', () => {
-    // 16 Dec 2026 01:00 in Karachi is still 15 Dec in UTC.
-    const effectiveFrom = salaryEffectiveFromAcceptance('2026-12-15T20:00:00.000Z', 'Asia/Karachi');
-    expect(effectiveFrom.toISOString()).toBe('2026-12-17T00:00:00.000Z');
+  test('a future Starts from date waits until that company day', () => {
+    expect(promotionIsDue('2027-01-05', '2026-12-31')).toBe(false);
+    expect(salaryEffectiveFromPromotion(new Date('2027-01-05T00:00:00.000Z')).toISOString()).toBe('2027-01-05T00:00:00.000Z');
   });
 });

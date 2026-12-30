@@ -659,7 +659,7 @@ export default function DepartmentsShifts() {
               : 'border-transparent text-[#475467] hover:text-[#101828]'
           }`}
         >
-          INCHARGE TEAMS ({companyTeams.length})
+          SQUAD TEAMS ({companyTeams.length})
         </button>
         <button
           onClick={() => setActiveTab('PLANNER')}
@@ -699,20 +699,35 @@ export default function DepartmentsShifts() {
         <div className="space-y-4">
           <div className="flex flex-col gap-3 rounded-lg border border-[#E4E7EC] bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-sm font-bold text-[#101828]">Team Hub teams</h2>
-              <p className="text-[11px] text-[#475467]">These are Team Hub teams and their managers. Shift staffing, timing, and incharge lists are on Active Roster & Incharges.</p>
+              <h2 className="text-sm font-bold text-[#101828]">Team Hub squads</h2>
+              <p className="text-[11px] text-[#475467]">Squad lead is not the reporting manager or the shift incharge. Shift staffing and incharge lists stay on Active Roster & Incharges.</p>
             </div>
             <input
               value={inchargeSearch}
               onChange={(event) => setInchargeSearch(event.target.value)}
-              placeholder="Search incharge, shift, team, or employee..."
+              placeholder="Search squad, squad lead, incharge, or employee..."
               className="w-full rounded border border-[#E4E7EC] px-3 py-2 text-xs sm:max-w-xs"
             />
           </div>
           {loading ? (
-            <div className="rounded-lg border border-[#E4E7EC] bg-white p-8 text-center text-xs font-mono text-[#475467]">Loading incharge teams...</div>
+            <div className="rounded-lg border border-[#E4E7EC] bg-white p-8 text-center text-xs font-mono text-[#475467]">Loading squad teams...</div>
           ) : (
             <>
+              <div className="rounded-lg border border-[#E4E7EC] bg-white p-4">
+                <h3 className="text-xs font-bold text-[#101828]">Shift incharge groups</h3>
+                <p className="mt-1 text-[11px] text-[#475467]">These groups come from Active Roster incharges, not Team Hub squad leads.</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {inchargeOverview.map((group) => (
+                    <div key={String(group.inchargeId?._id || group.inchargeId || group.inchargeName)} className="rounded border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2">
+                      <div className="text-xs font-bold text-[#101828]">{group.inchargeName || 'Unassigned incharge'}</div>
+                      <div className="text-[10px] font-mono text-[#475467]">{group.employeeCount ?? (group.employees || []).length} people supervised</div>
+                    </div>
+                  ))}
+                  {!inchargeOverview.length && (
+                    <p className="text-[11px] text-[#475467]">No shift incharge groups on today's roster.</p>
+                  )}
+                </div>
+              </div>
               {companyTeams.filter((team) => {
                 const term = inchargeSearch.trim().toLowerCase();
                 if (!term) return true;
@@ -721,7 +736,7 @@ export default function DepartmentsShifts() {
                 <div key={team._id} className="overflow-hidden rounded-lg border border-[#E4E7EC] bg-white shadow-2xs">
                   <div className="border-b border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3">
                     <div className="text-sm font-bold text-[#101828]">{team.name}</div>
-                    <div className="text-[10px] font-mono text-[#475467]">Team manager: {team.managerName} · {(team.members || []).length} members</div>
+                    <div className="text-[10px] font-mono text-[#475467]">Squad lead: {team.managerName} · {(team.members || []).length} members</div>
                   </div>
                   <div className="grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-3">
                     {(team.members || []).map((member) => (
@@ -735,7 +750,7 @@ export default function DepartmentsShifts() {
               ))}
               {!companyTeams.length && (
                 <div className="rounded-lg border border-[#E4E7EC] bg-white p-8 text-center text-xs text-[#475467]">
-                  Create a Team Hub team with a manager and members. Shift staffing is on Active Roster & Incharges.
+                  No Team Hub squads yet. Shift incharges are listed above and on Active Roster & Incharges.
                 </div>
               )}
             </>
