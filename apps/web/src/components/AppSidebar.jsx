@@ -202,11 +202,11 @@ export default function AppSidebar() {
     { group: 'People', label: 'Workforce Directory', path: '/company-admin/employees', Icon: Icons.Workforce, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.READ) },
     { group: 'People', label: 'Departments & Shifts', path: '/company-admin/departments', Icon: Icons.Departments, moduleKey: 'SHIFTS_ROSTER', isAccessible: checkAccess(PERMISSIONS.DEPARTMENT.READ) || checkAccess(PERMISSIONS.CALENDAR.MANAGE) },
     { group: 'People', label: 'Squads & Teams', path: '/company-admin/teams', Icon: Icons.Team, isAccessible: checkAccess('tasks.read') || checkAccess('employee.read') },
-    { group: 'People', label: 'Promotion Workflow', path: '/company-admin/promotions', Icon: Icons.Workforce, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.READ) },
+    { group: 'People', label: 'Promotion Workflow', path: '/company-admin/promotions', Icon: Icons.Workforce, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.UPDATE) },
     { group: 'People', label: 'Asset Register', path: '/company-admin/assets', Icon: Icons.Workforce, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.UPDATE) },
     { group: 'People', label: 'Exit & Offboarding', path: '/company-admin/offboarding', Icon: Icons.SignOut, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.UPDATE) },
     { group: 'Pay', label: 'Payroll & Compensation', path: '/company-admin/payroll', Icon: Icons.Payroll, moduleKey: 'PAYROLL', isAccessible: checkAccess(PERMISSIONS.PAYROLL.READ) },
-    { group: 'Pay', label: 'Salary Structures', path: '/company-admin/salary-structures', Icon: Icons.Payroll, isAccessible: checkAccess(PERMISSIONS.PAYROLL.READ) },
+    { group: 'Pay', label: 'Salary Structures', path: '/company-admin/salary-structures', Icon: Icons.Payroll, isAccessible: checkAccess(PERMISSIONS.PAYROLL.READ) && checkAccess(PERMISSIONS.EMPLOYEE.UPDATE) },
     { group: 'Pay', label: 'Income Tax & Presets', path: '/company-admin/tax', Icon: Icons.Tax, isAccessible: checkAccess(PERMISSIONS.PAYROLL.READ) },
     { group: 'Pay', label: 'Loan & Advances', path: usesCompanyWorkspace ? '/company-admin/loans' : '/employee/loans', Icon: Icons.Loan, moduleKey: 'LOANS_ADVANCES', isAccessible: checkAnyAccess([PERMISSIONS.FINANCE.VIEW_DASHBOARD, PERMISSIONS.FINANCE.VIEW_OWN]) },
     { group: 'Pay', label: 'Expense Claims', path: usesCompanyWorkspace ? '/company-admin/finance' : '/employee/expenses', Icon: Icons.Ledger, moduleKey: 'EXPENSES', isAccessible: checkAnyAccess([PERMISSIONS.FINANCE.VIEW_DASHBOARD, PERMISSIONS.FINANCE.VIEW_OWN, PERMISSIONS.FINANCE.CREATE_EXPENSE]) },
@@ -214,7 +214,7 @@ export default function AppSidebar() {
     { group: 'Workplace', label: 'Task & Workspace', path: usesCompanyWorkspace ? '/company-admin/tasks' : '/employee/tasks', Icon: Icons.Tasks, moduleKey: 'TASKS', isAccessible: checkAnyAccess(['task.read', 'tasks.read']) },
     { group: 'Workplace', label: 'Direct Chat Desk', path: usesCompanyWorkspace ? '/company-admin/communication' : '/employee/chat', Icon: Icons.Chat, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.VIEW_OWN) || checkAccess(PERMISSIONS.EMPLOYEE.READ) },
     { group: 'Workplace', label: 'Helpdesk Triage', path: '/company-admin/helpdesk', Icon: Icons.Chat, moduleKey: 'HELPDESK', isAccessible: checkAccess('helpdesk.read') },
-    { group: 'Workplace', label: 'Monthly Reports', path: '/company-admin/monthly-reports', Icon: Icons.Ledger, moduleKey: 'REPORTS', isAccessible: checkAnyAccess([PERMISSIONS.ATTENDANCE.READ, PERMISSIONS.ATTENDANCE.VIEW_TEAM, PERMISSIONS.ATTENDANCE.VIEW_OWN]) },
+    { group: 'Workplace', label: 'Monthly Reports', path: '/company-admin/monthly-reports', Icon: Icons.Ledger, moduleKey: 'REPORTS', isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.READ) },
     { group: 'Workplace', label: 'Fingerprint Attendance', path: usesCompanyWorkspace ? '/company-admin/attendance-kiosk' : '/employee/attendance-kiosk', Icon: Icons.Attendance, moduleKey: 'ATTENDANCE', isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.CHECK_IN) || checkAccess(PERMISSIONS.ATTENDANCE.MARK_FOR_OTHERS) || checkAccess(PERMISSIONS.ATTENDANCE.UPDATE) },
     { group: 'Workplace', label: 'Gate Devices', path: usesCompanyWorkspace ? '/company-admin/biometric-devices' : '/employee/biometric-devices', Icon: Icons.Attendance, moduleKey: 'ATTENDANCE', isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.MANAGE_BIOMETRIC) },
     { group: 'My account', label: 'My Dashboard', path: '/employee/dashboard', Icon: Icons.Overview, isAccessible: checkAccess(PERMISSIONS.EMPLOYEE.VIEW_OWN) },
@@ -292,9 +292,10 @@ export default function AppSidebar() {
               </h2>
 
               <span className="mt-1 inline-block max-w-[170px] truncate rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-[#D0D5DD]">
-                {user?.jobTitle ||
-                  user?.designation ||
-                  (user?.role ? String(user.role).replace('_', ' ') : 'Staff')}
+                {user?.designation || user?.jobTitle || 'Staff'}
+              </span>
+              <span className="mt-1 block truncate text-[10px] uppercase tracking-wide text-[#98A2B3]">
+                Role {String(user?.role || 'EMPLOYEE').replaceAll('_', ' ')}
               </span>
             </div>
           </div>

@@ -24,6 +24,11 @@ import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { requirePermission } from '../middlewares/rbac.middleware.js';
 import { PERMISSIONS } from '../config/permissions.js';
 import { requireRole } from '../middlewares/rbac.middleware.js';
+import {
+  applyCompanyPolicyPreset,
+  getCompanyPolicy,
+  updateCompanyPolicy,
+} from '../controllers/companyPolicy.controller.js';
 
 const router = Router();
 
@@ -77,6 +82,11 @@ router.put('/setup/structure', ...setupGuard, saveStructureStep);
 router.put('/setup/payroll', ...setupGuard, savePayrollStep);
 router.post('/setup/team', ...setupGuard, saveTeamStep);
 router.post('/setup/complete', ...setupGuard, completeSetup);
+
+router.get('/policy', verifyJWT, tenantMiddleware, requirePermission(PERMISSIONS.COMPANY.READ), getCompanyPolicy);
+router.put('/policy', verifyJWT, tenantMiddleware, requireRole(['COMPANY_ADMIN', 'ADMIN']), updateCompanyPolicy);
+router.patch('/policy', verifyJWT, tenantMiddleware, requireRole(['COMPANY_ADMIN', 'ADMIN']), updateCompanyPolicy);
+router.post('/policy/preset', verifyJWT, tenantMiddleware, requireRole(['COMPANY_ADMIN', 'ADMIN']), applyCompanyPolicyPreset);
 
 // Admin-only configurable settings
 router

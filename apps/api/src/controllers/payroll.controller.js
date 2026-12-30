@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { PayrollRun } from '../models/payrollRun.model.js';
 import { Payslip } from '../models/payslip.model.js';
 import { applyPayslipSideEffects, calculatePayrollRunOrchestrator } from '../services/payrollOrchestration.service.js';
@@ -179,18 +180,33 @@ export const approvePayrollRun = asyncHandler(async (req, res) => {
     throw new ApiError(400, `${needsReview} payslip(s) still need review before Approve & Lock.`);
   }
 
-  await applyPayslipSideEffects(companyId, run._id);
-
-  run.status = 'APPROVED';
-  run.approvedBy = req.user._id || req.user.id;
-  run.lockedAt = new Date();
-  await run.save();
-
-  await Payslip.updateMany(
-    { payrollRunId: run._id, companyId, status: { $in: ['CALCULATED', 'DRAFT'] } },
-    { $set: { status: 'APPROVED' } },
-    { bypassImmutability: true }
-  );
+  const session = await mongoose.startSession();
+  try {
+    session.startTransaction();
+    const lockedRun = await PayrollRun.findOne({ _id: run._id, companyId }).session(session);
+    if (!lockedRun || lockedRun.status !== 'CALCULATED') {
+      throw new ApiError(409, 'This payroll run is no longer waiting for Approve & Lock.');
+    }
+    await applyPayslipSideEffects(companyId, lockedRun._id, session);
+    lockedRun.status = 'APPROVED';
+    lockedRun.approvedBy = req.user._id || req.user.id;
+    lockedRun.lockedAt = new Date();
+    await lockedRun.save({ session });
+    await Payslip.updateMany(
+      { payrollRunId: lockedRun._id, companyId, status: { $in: ['CALCULATED', 'DRAFT'] } },
+      { $set: { status: 'APPROVED', 'policySnapshot.lockedAt': new Date() } },
+      { session, bypassImmutability: true }
+    );
+    await session.commitTransaction();
+    run.status = 'APPROVED';
+    run.approvedBy = lockedRun.approvedBy;
+    run.lockedAt = lockedRun.lockedAt;
+  } catch (error) {
+    await session.abortTransaction();
+    throw error;
+  } finally {
+    session.endSession();
+  }
 
   await snapshotPayslipsForRun(companyId, run, req.user._id || req.user.id);
 

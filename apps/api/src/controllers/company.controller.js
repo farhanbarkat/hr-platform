@@ -361,7 +361,8 @@ export const getCurrentCompany = asyncHandler(async (req, res) => {
   company.normalizeSaasEntitlements();
   if (company.isModified()) await company.save();
 
-  const payload = company.toObject();
+  const { overlayCompanyWithPolicy } = await import('../services/companyPolicy.service.js');
+  const payload = await overlayCompanyWithPolicy(company, { createIfMissing: true });
   payload.logo = displayLogoUrl(company, req);
   const officeLat = company.worksiteLocation?.latitude;
   const officeLng = company.worksiteLocation?.longitude;
@@ -525,15 +526,39 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
     );
   }
 
-  // FIX 2: Invalidate stale Redis cache on mutation
+  const {
+    ensureCompanyPolicy,
+    policyPatchFromSettings,
+    updateActivePolicy,
+    syncPolicyToCompanySettings,
+    overlayCompanyWithPolicy,
+  } = await import('../services/companyPolicy.service.js');
+  const policy = await ensureCompanyPolicy(companyId);
+  const policyPatch = policyPatchFromSettings(settings || {});
+  if (policyPatch.leavePolicyDefaults) {
+    policyPatch.leaveBuckets = (policy.leaveBuckets || []).map((bucket) => {
+      const code = String(bucket.code || '').toUpperCase();
+      if (code === 'ANNUAL') return { ...bucket.toObject?.() || bucket, annualQuota: Number(policyPatch.leavePolicyDefaults.annualQuota ?? bucket.annualQuota) };
+      if (code === 'CASUAL') return { ...bucket.toObject?.() || bucket, annualQuota: Number(policyPatch.leavePolicyDefaults.casualQuota ?? bucket.annualQuota) };
+      if (code === 'SICK') return { ...bucket.toObject?.() || bucket, annualQuota: Number(policyPatch.leavePolicyDefaults.sickQuota ?? bucket.annualQuota) };
+      return bucket.toObject?.() || bucket;
+    });
+    delete policyPatch.leavePolicyDefaults;
+  }
+  if (Object.keys(policyPatch).length) {
+    await updateActivePolicy(companyId, policyPatch, req.user?._id || req.user?.id);
+  } else {
+    await syncPolicyToCompanySettings(companyId, policy);
+  }
+
+  const refreshed = await Company.findById(companyId);
+  const payload = await overlayCompanyWithPolicy(refreshed || company);
+  payload.logo = displayLogoUrl(refreshed || company, req);
   try {
     await redis.del(`tenant:${companyId}`);
   } catch (cacheDelErr) {
     console.warn('[Redis Del Error]:', cacheDelErr.message);
   }
-
-  const payload = company.toObject();
-  payload.logo = displayLogoUrl(company, req);
   return res.status(200).json(
     new ApiResponse(200, payload, 'Company settings updated successfully.')
   );

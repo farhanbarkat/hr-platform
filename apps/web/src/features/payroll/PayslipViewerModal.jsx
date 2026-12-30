@@ -33,8 +33,11 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
   const lateDeduction = firstAmount(deductions.lateDeductions, deductions.attendanceDeduction, slip.attendanceDeduction);
   const absenceDeduction = parseAmount(deductions.absenceDeductions);
   const unpaidLeaveDeduction = firstAmount(deductions.unpaidLeaveDeductions, deductions.unpaidLeaveDeduction, slip.unpaidLeavesDeduction);
-  const loanEmi = firstAmount(deductions.loanEmiPlaceholder, deductions.loanEmi);
+  const loanEmi = firstAmount(slip.recoveredLoanAndAdvance, deductions.loanEmiPlaceholder, deductions.loanEmi);
   const tax = firstAmount(deductions.taxPlaceholder, deductions.tax);
+  const arrearsPay = parseAmount(slip.arrearsPay);
+  const unrecovered = parseAmount(slip.unrecoveredDeductions);
+  const deferredAmount = parseAmount(slip.deferredAmount);
   const totalDeductions = firstAmount(slip.totalDeductions, deductions.totalDeductions) ||
     lateDeduction + absenceDeduction + unpaidLeaveDeduction + loanEmi + tax;
   const employedDays = slip.payableDays ?? 0;
@@ -146,6 +149,21 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
               This payslip needs review{slip.reviewReason ? `: ${slip.reviewReason}` : '.'}
             </div>
           )}
+          {slip.settlementKind === 'DEFERRED_ARREARS' && (
+            <div className="rounded border border-[#EFF4FF] bg-[#EFF4FF] p-3 text-xs text-[#1570EF]">
+              DEFERRED_ARREARS: this cycle pays 0 and carries {formatAmount(deferredAmount)} PKR into the next payroll as Arrears Pay.
+            </div>
+          )}
+          {arrearsPay > 0 && (
+            <div className="rounded border border-[#EFF4FF] bg-[#EFF4FF] p-3 text-xs text-[#1570EF]">
+              Arrears Pay from an earlier deferred cycle: {formatAmount(arrearsPay)} PKR. Settlement happens only on Approve & Lock.
+            </div>
+          )}
+          {unrecovered > 0 && (
+            <div className="rounded border border-[#F5E6C8] bg-[#FFF8EB] p-3 text-xs text-[#8A6100]">
+              Unrecovered deductions carried forward: {formatAmount(unrecovered)} PKR. Net pay stays at or above 0.
+            </div>
+          )}
 
           {/* Metadata Ribbon */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#F8FAFC] p-3.5 rounded border border-[#E4E7EC]">
@@ -254,6 +272,12 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
                   <span className="font-semibold text-[#101828]">{formatAmount(expenseReimbursement)}</span>
                 </div>
               )}
+              {arrearsPay > 0 && (
+                <div className="flex justify-between font-mono text-xs">
+                  <span className="text-[#475467]">Arrears Pay</span>
+                  <span className="font-semibold text-[#101828]">{formatAmount(arrearsPay)}</span>
+                </div>
+              )}
 
               <div className="pt-2 border-t border-[#F2F4F7] flex justify-between font-mono font-bold text-[#1570EF]">
                 <span>Pay before deductions</span>
@@ -283,17 +307,17 @@ export default function PayslipViewerModal({ slip, onClose, onAdjustmentTriggere
                 <span className="font-semibold text-[#EE0000]">-{formatAmount(lateDeduction)}</span>
               </div>
 
-              {loanEmi > 0 && (
-                <div className="flex justify-between font-mono text-xs">
-                  <span className="text-[#475467]">Loan EMI Auto-Recovery</span>
-                  <span className="font-semibold text-[#EE0000]">-{formatAmount(loanEmi)}</span>
-                </div>
-              )}
-
               <div className="flex justify-between font-mono text-xs">
                 <span className="text-[#475467]">Tax on salary</span>
                 <span className="font-semibold text-[#EE0000]">-{formatAmount(tax)}</span>
               </div>
+
+              {loanEmi > 0 && (
+                <div className="flex justify-between font-mono text-xs">
+                  <span className="text-[#475467]">Loan / advance recovered</span>
+                  <span className="font-semibold text-[#EE0000]">-{formatAmount(loanEmi)}</span>
+                </div>
+              )}
 
               <div className="pt-2 border-t border-[#F2F4F7] flex justify-between font-mono font-bold text-[#EE0000]">
                 <span>Total Deductions</span>

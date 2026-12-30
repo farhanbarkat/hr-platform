@@ -42,9 +42,13 @@ const loanSchema = new Schema(
       trim: true,
       default: '',
     },
+    autoDeductInPayroll: {
+      type: Boolean,
+      default: true,
+    },
     status: {
       type: String,
-      enum: ['PENDING', 'APPLIED', 'PENDING_MANAGER', 'PENDING_HR', 'APPROVED', 'ACTIVE', 'REJECTED', 'COMPLETED', 'CANCELLED'],
+      enum: ['PENDING', 'APPLIED', 'PENDING_MANAGER', 'PENDING_HR', 'APPROVED', 'ACTIVE', 'PAUSED', 'REJECTED', 'COMPLETED', 'CANCELLED'],
       default: 'PENDING_HR',
       index: true,
     },

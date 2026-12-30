@@ -79,5 +79,23 @@ router.get('/corrections', listAttendanceCorrections);
 router.patch('/corrections/:id', reviewAttendanceCorrection);
 router.get('/overtime/pending', listPendingOvertime);
 router.patch('/:id/overtime', reviewOvertime);
+router.post(
+  '/:id/waive-late',
+  requirePermission(PERMISSIONS.ATTENDANCE.UPDATE),
+  async (req, res, next) => {
+    try {
+      const { waiveLateAttendance } = await import('../services/latePolicy.service.js');
+      const record = await waiveLateAttendance({
+        companyId: req.companyId,
+        attendanceId: req.params.id,
+        reason: req.body?.reason,
+        actor: req.user,
+      });
+      return res.status(200).json({ success: true, statusCode: 200, data: record, message: 'Late arrival waived.' });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 export default router;

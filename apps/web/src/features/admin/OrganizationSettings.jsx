@@ -4,6 +4,7 @@ import { brandSrc } from '../../lib/brandSrc.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import WorksiteMapPicker from './WorksiteMapPicker.jsx';
 import SearchableSelect from '../../components/SearchableSelect.jsx';
+import CompanyPoliciesPanel from './CompanyPoliciesPanel.jsx';
 
 const PREVIEW_SAMPLES = {
   offerLetter: {
@@ -62,7 +63,7 @@ export default function OrganizationSettings() {
   const companyId = user?.companyId || user?.company?._id;
   const companyLogo = brandSrc(user?.company?.logo || '', companyId);
   const [logoUploading, setLogoUploading] = useState(false);
-  const [activeTab, setActiveTab] = useState('templates'); // 'templates' | 'tax' | 'hours' | 'announcements' | 'location'
+  const [activeTab, setActiveTab] = useState('templates'); // 'templates' | 'tax' | 'hours' | 'policies' | 'announcements' | 'location'
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionStatus, setActionStatus] = useState('');
@@ -754,6 +755,17 @@ export default function OrganizationSettings() {
         >
           <span>⏱️</span>
           <span>Working Hours & Grace Periods</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('policies')}
+          className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
+            activeTab === 'policies'
+              ? 'border-b-2 border-[#1570EF] text-[#101828] font-bold'
+              : 'text-[#475467] hover:text-[#101828]'
+          }`}
+        >
+          <span>Policies</span>
         </button>
 
         <button
@@ -1822,6 +1834,8 @@ export default function OrganizationSettings() {
           </div>
         </div>
       )}
+
+      {activeTab === 'policies' && <CompanyPoliciesPanel />}
 
       {/* ============================================================= */}
       {/* TAB 4: BROADCAST ANNOUNCEMENTS FEED                           */}

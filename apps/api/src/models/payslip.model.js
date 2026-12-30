@@ -62,6 +62,38 @@ const payslipSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Decimal128,
       default: mongoose.Types.Decimal128.fromString('0.00'),
     },
+    arrearsPay: {
+      type: mongoose.Schema.Types.Decimal128,
+      default: mongoose.Types.Decimal128.fromString('0.00'),
+    },
+    deferredDays: { type: Number, default: 0 },
+    deferredAmount: {
+      type: mongoose.Schema.Types.Decimal128,
+      default: mongoose.Types.Decimal128.fromString('0.00'),
+    },
+    settlementKind: {
+      type: String,
+      enum: ['REGULAR', 'DEFERRED_ARREARS'],
+      default: 'REGULAR',
+    },
+    recoveredLoanAndAdvance: {
+      type: mongoose.Schema.Types.Decimal128,
+      default: mongoose.Types.Decimal128.fromString('0.00'),
+    },
+    unrecoveredDeductions: {
+      type: mongoose.Schema.Types.Decimal128,
+      default: mongoose.Types.Decimal128.fromString('0.00'),
+    },
+    carriedForwardBalance: {
+      type: mongoose.Schema.Types.Decimal128,
+      default: mongoose.Types.Decimal128.fromString('0.00'),
+    },
+    settledArrearsIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'DeferredArrears' }],
+    leaveDeductDays: { type: Number, default: 0 },
+    leaveDeductCode: { type: String, default: '' },
+    leaveDeductApplied: { type: Boolean, default: false },
+    policySnapshot: { type: mongoose.Schema.Types.Mixed, default: null },
+    calculationBreakdown: { type: mongoose.Schema.Types.Mixed, default: null },
     earnings: {
       basicSalary: {
         type: mongoose.Schema.Types.Decimal128,

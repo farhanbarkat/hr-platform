@@ -1,6 +1,7 @@
 import { Company } from '../models/company.model.js';
 import { LeaveType } from '../models/leaveType.model.js';
 import { ShiftTemplate } from '../models/shiftTemplate.model.js';
+import { seedCompanyPolicyBundle } from './companyPolicy.service.js';
 
 const DEFAULT_SETTINGS = {
   workingDaysPerMonth: 26,
@@ -61,6 +62,12 @@ export async function initializeCompanyDefaults(companyId, options = {}) {
       createdBy: options.createdBy || undefined,
     }], { session });
   }
+
+  await seedCompanyPolicyBundle(company._id, {
+    session,
+    preset: options.preset || 'IT_AGENCY',
+    createdBy: options.createdBy || null,
+  });
 
   return company;
 }

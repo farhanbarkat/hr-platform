@@ -203,7 +203,7 @@ export default function LoanManagementDesk() {
             Loan & Advance Management
           </h1>
           <p className="text-xs text-[#475467] mt-0.5">
-            Administer enterprise loan sanctions, contract expiry risk evaluations, and automatic monthly EMI payroll deductions.
+            Administer enterprise loan sanctions, contract expiry risk evaluations, and payroll recovery according to company auto-deduct policy.
           </p>
         </div>
 
@@ -458,7 +458,7 @@ export default function LoanManagementDesk() {
           <div className="bg-white rounded-lg border border-[#E4E7EC] p-5 shadow-2xs">
             <h3 className="text-sm font-bold text-[#101828]">Active & Historical Advances</h3>
             <p className="text-xs text-[#475467] mt-0.5 font-mono">
-              Monthly EMIs are automatically deducted from your payroll during the monthly salary run.
+              Payroll recovery follows the company loan and advance auto-deduct setting.
             </p>
 
             <div className="mt-4 space-y-3">

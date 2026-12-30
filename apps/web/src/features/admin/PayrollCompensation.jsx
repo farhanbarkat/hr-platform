@@ -930,6 +930,15 @@ export default function PayrollCompensation() {
                         {slip.status === 'NEEDS_REVIEW' && slip.reviewReason && (
                           <p className="mt-1 max-w-[180px] text-[10px] text-[#8A6100]">{slip.reviewReason}</p>
                         )}
+                        {slip.settlementKind === 'DEFERRED_ARREARS' && (
+                          <span className="mt-1 block text-[9px] font-bold uppercase text-[#1570EF]">DEFERRED_ARREARS</span>
+                        )}
+                        {parseAmount(slip.arrearsPay) > 0 && (
+                          <span className="mt-1 block text-[9px] font-bold uppercase text-[#1570EF]">Arrears Pay</span>
+                        )}
+                        {parseAmount(slip.unrecoveredDeductions) > 0 && (
+                          <span className="mt-1 block text-[9px] font-bold uppercase text-[#8A6100]">Unrecovered {formatAmount(slip.unrecoveredDeductions)}</span>
+                        )}
                       </td>
 
                       {/* Actions: Inspect & PDF */}

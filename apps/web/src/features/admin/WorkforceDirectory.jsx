@@ -20,6 +20,7 @@ export default function WorkforceDirectory() {
   const [salaryLoading, setSalaryLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('ALL');
+  const [shiftFilter, setShiftFilter] = useState('ALL');
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const [savingEmployee, setSavingEmployee] = useState(false);
@@ -55,7 +56,6 @@ export default function WorkforceDirectory() {
       const params = new URLSearchParams({ limit: '200' });
       if (departmentFilter !== 'ALL')
         params.set('department', departmentFilter);
-      if (search.trim()) params.set('search', search.trim());
       const res = await apiClient.get(`/employees?${params.toString()}`);
       if (!res?.data) throw new Error('Access denied or data unavailable');
       const raw = res.data?.data || res.data || [];
@@ -85,11 +85,6 @@ export default function WorkforceDirectory() {
     }, 0);
     return () => clearTimeout(timeout);
   }, [departmentFilter]);
-
-  useEffect(() => {
-    const timeout = setTimeout(() => fetchEmployees(), 250);
-    return () => clearTimeout(timeout);
-  }, [search]);
 
   // Deep link: /company-admin/employees?employeeId=...
   useEffect(() => {
@@ -282,6 +277,22 @@ export default function WorkforceDirectory() {
     }
   };
 
+  const shiftLabel = (emp) => {
+    const shift = emp.currentShift;
+    if (!shift?.name) return 'Shift not assigned';
+    const hours = shift.startTime && shift.endTime ? ` · ${shift.startTime}–${shift.endTime}` : '';
+    if (shift.isDayOff) {
+      return shift.name && shift.name !== 'Day Off' ? `Day off · ${shift.name}` : 'Day off';
+    }
+    return `${shift.name}${hours}`;
+  };
+
+  const shiftOptions = [...new Set(
+    employees
+      .map((emp) => emp.currentShift?.name)
+      .filter(Boolean)
+  )].sort((left, right) => left.localeCompare(right));
+
   const filteredEmployees = employees.filter((emp) => {
     const term = search.toLowerCase();
     const fullName =
@@ -293,15 +304,18 @@ export default function WorkforceDirectory() {
       emp.departmentId?.name ||
       ''
     ).toLowerCase();
+    const shift = `${emp.currentShift?.name || ''} ${shiftLabel(emp)}`.toLowerCase();
     const employeeDepartment =
       emp.department?._id || emp.departmentId?._id || emp.departmentId;
-    return (
-      fullName.includes(term) ||
-      email.includes(term) ||
-      designation.includes(term) ||
-      (dept.includes(term) &&
-        (departmentFilter === 'ALL' || employeeDepartment === departmentFilter))
-    );
+    const matchesSearch = !term
+      || fullName.includes(term)
+      || email.includes(term)
+      || designation.includes(term)
+      || dept.includes(term)
+      || shift.includes(term);
+    const matchesDepartment = departmentFilter === 'ALL' || employeeDepartment === departmentFilter;
+    const matchesShift = shiftFilter === 'ALL' || emp.currentShift?.name === shiftFilter;
+    return matchesSearch && matchesDepartment && matchesShift;
   });
 
   return (
@@ -408,7 +422,7 @@ export default function WorkforceDirectory() {
         <div className="flex-1 max-w-md">
           <input
             type="text"
-            placeholder="Search by name, corporate email, or designation..."
+            placeholder="Search by name, email, designation, or shift..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full px-3 py-1.5 border border-[#E4E7EC] rounded text-xs focus:outline-none focus:border-[#1570EF] bg-[#F8FAFC]/50 font-sans"
@@ -430,19 +444,33 @@ export default function WorkforceDirectory() {
             </option>
           ))}
         </SearchableSelect>
+        <SearchableSelect
+          value={shiftFilter}
+          onChange={(event) => setShiftFilter(event.target.value)}
+          className="min-w-44 px-3 py-1.5 border border-[#E4E7EC] rounded text-xs bg-white text-[#101828] focus:outline-none focus:border-[#1570EF]"
+          aria-label="Filter employees by shift"
+        >
+          <option value="ALL">All shifts</option>
+          {shiftOptions.map((shiftName) => (
+            <option key={shiftName} value={shiftName}>
+              {shiftName}
+            </option>
+          ))}
+        </SearchableSelect>
         <span className="text-[11px] font-mono text-[#475467]">
           Showing {filteredEmployees.length} of {employees.length}
         </span>
       </div>
 
       {/* Directory Table */}
-      <div className="bg-white border border-[#E4E7EC] rounded-lg overflow-hidden shadow-2xs">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg overflow-x-auto shadow-2xs">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[10px] font-mono uppercase tracking-wider text-[#475467]">
               <th className="py-3 px-4">Staff Member</th>
               <th className="py-3 px-4">Designation / Role</th>
               <th className="py-3 px-4">Department</th>
+              <th className="py-3 px-4">Today's shift</th>
               <th className="py-3 px-4">Status</th>
               <th className="py-3 px-4 text-right">Actions</th>
             </tr>
@@ -451,7 +479,7 @@ export default function WorkforceDirectory() {
             {loading ? (
               <tr>
                 <td
-                  colSpan={5}
+                  colSpan={6}
                   className="py-8 text-center font-mono text-xs text-[#475467]"
                 >
                   Querying workforce directory...
@@ -460,7 +488,7 @@ export default function WorkforceDirectory() {
             ) : filteredEmployees.length === 0 ? (
               <tr>
                 <td
-                  colSpan={5}
+                  colSpan={6}
                   className="py-8 text-center font-mono text-xs text-[#475467]"
                 >
                   No workforce records found.
@@ -493,6 +521,16 @@ export default function WorkforceDirectory() {
                     {emp.department?.name ||
                       emp.departmentId?.name ||
                       'General Operations'}
+                  </td>
+                  <td className="py-3.5 px-4">
+                    <span className="font-medium text-[#101828]">{emp.currentShift?.name || 'Shift not assigned'}</span>
+                    <span className="block text-[10px] font-mono text-[#475467]">
+                      {emp.currentShift?.isDayOff
+                        ? 'Day off today'
+                        : (emp.currentShift?.startTime && emp.currentShift?.endTime
+                          ? `${emp.currentShift.startTime}–${emp.currentShift.endTime}`
+                          : 'Hours not set')}
+                    </span>
                   </td>
                   <td className="py-3.5 px-4">
                     <span className="inline-block px-2 py-0.5 text-[9px] font-mono rounded font-bold bg-[#EFF4FF] text-[#1570EF] border border-[#EFF4FF]">
@@ -594,6 +632,9 @@ export default function WorkforceDirectory() {
                 <h2 className="mt-1 text-xl font-serif font-bold text-[#101828]">
                   {selectedEmployee.firstName} {selectedEmployee.lastName}
                 </h2>
+                <p className="mt-1 text-[11px] font-mono text-[#475467]">
+                  Today's shift: {shiftLabel(selectedEmployee)}
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 {canEditEmployee && (
@@ -686,6 +727,7 @@ export default function WorkforceDirectory() {
                       </span>
                     )}
                   </div>
+                  {canManage && (
                   <button
                     type="button"
                     onClick={(e) => {
@@ -699,6 +741,7 @@ export default function WorkforceDirectory() {
                   >
                     MANAGE SALARY &rarr;
                   </button>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_280px]">

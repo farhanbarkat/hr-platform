@@ -10,6 +10,9 @@ export default function ShiftFormModal({
   onSubmit,
   submitting,
   employees = [],
+  assignedEmployees = [],
+  currentInchargeName = '',
+  showAssignedEmployees = false,
   title = 'Configure Shift Template',
   submitLabel = 'SAVE SHIFT TEMPLATE',
 }) {
@@ -24,12 +27,36 @@ export default function ShiftFormModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-lg overflow-hidden rounded-lg border border-[#E4E7EC] bg-white shadow-xl">
+      <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-[#E4E7EC] bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-[#E4E7EC] bg-[#F8FAFC] px-5 py-4">
           <h2 className="text-sm font-bold text-[#101828]">{title}</h2>
           <button type="button" onClick={onClose} className="text-lg text-[#475467]">&times;</button>
         </div>
-        <form onSubmit={onSubmit} className="space-y-4 p-5 text-xs">
+        <form onSubmit={onSubmit} className="space-y-4 overflow-y-auto p-5 text-xs">
+          {showAssignedEmployees && (
+            <div className="rounded border border-[#E4E7EC] bg-[#F8FAFC] p-3">
+              <p className="text-[10px] font-mono font-semibold uppercase text-[#475467]">Employees on this shift</p>
+              <p className="mt-1 text-[11px] text-[#475467]">
+                {assignedEmployees.length
+                  ? `${assignedEmployees.length} employee${assignedEmployees.length === 1 ? '' : 's'} currently ${assignedEmployees.length === 1 ? 'works' : 'work'} this shift.`
+                  : 'No employee is currently assigned to this shift.'}
+              </p>
+              {assignedEmployees.length > 0 && (
+                <ul className="mt-2 max-h-36 space-y-1 overflow-y-auto">
+                  {assignedEmployees.map((employee) => (
+                    <li key={employee._id} className="rounded border border-[#E4E7EC] bg-white px-2 py-1.5">
+                      <div className="font-semibold text-[#101828]">{employee.name}</div>
+                      <div className="text-[10px] font-mono text-[#475467]">
+                        {employee.designation || 'Staff'}
+                        {employee.employeeCode ? ` • ${employee.employeeCode}` : ''}
+                        {employee.inchargeName ? ` • Incharge: ${employee.inchargeName}` : ''}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <label className="block text-[10px] font-mono font-semibold uppercase text-[#475467]">
             Shift Template Name *
             <input required value={form.name} onChange={(event) => onChange({ ...form, name: event.target.value })} className="mt-1 w-full rounded border border-[#E4E7EC] px-3 py-2 font-sans normal-case" />
@@ -53,9 +80,15 @@ export default function ShiftFormModal({
               {employees.map((employee) => (
                 <option key={employee._id} value={employee._id}>
                   {employee.firstName} {employee.lastName} ({employee.designation || 'Staff'})
+                  {employee.inchargeDuty ? ` — ${employee.inchargeDuty}` : ''}
                 </option>
               ))}
             </SearchableSelect>
+            <span className="mt-1 block font-sans text-[11px] font-normal normal-case text-[#475467]">
+              {currentInchargeName
+                ? `Current incharge: ${currentInchargeName}`
+                : 'Pick who leads this shift. Names already marked as incharge show the shift they lead.'}
+            </span>
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="text-[10px] font-mono font-semibold uppercase text-[#475467]">Grace Override (Mins)

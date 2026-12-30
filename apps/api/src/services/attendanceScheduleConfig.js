@@ -66,6 +66,8 @@ export function configForSchedule(company, schedule) {
 }
 
 export async function resolvePunchSchedule(company, employeeId, punchTime) {
+  const { overlayCompanyWithPolicy } = await import('./companyPolicy.service.js');
+  company = await overlayCompanyWithPolicy(company);
   const fallback = companyAttendanceFallback(company);
   const initial = calculateCheckIn({ checkInTime: punchTime, config: fallback });
   let schedule = await resolveEmployeeScheduleForDate(employeeId, initial.dateStr, company._id);

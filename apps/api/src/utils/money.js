@@ -17,6 +17,12 @@ export function toDecimal128(value, fieldName = 'amount') {
   return mongoose.Types.Decimal128.fromString(roundMoney(value).toFixed(2));
 }
 
+/** Same 2-decimal amount after the Decimal128 conversion used on payslips. */
+export function payrollMoney(value = 0) {
+  const amount = value === null || value === undefined || value === '' ? 0 : value;
+  return toMoneyNumber(toDecimal128(amount));
+}
+
 
 /**
  * Plain number from a Decimal128, a serialized { $numberDecimal }, a numeric

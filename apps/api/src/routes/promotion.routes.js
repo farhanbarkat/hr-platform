@@ -13,7 +13,7 @@ import {
 const router = Router();
 router.use(verifyJWT, tenantMiddleware);
 
-router.get('/', requirePermission('employee.read'), listPromotions);
+router.get('/', requirePermission('employee.update'), listPromotions);
 router.post('/', requirePermission('employee.update'), createPromotion);
 router.get('/employee/:employeeId', requirePermission('employee.view_own'), listEmployeePromotions);
 router.patch('/:id/approve', requirePermission('employee.update'), approvePromotion);
