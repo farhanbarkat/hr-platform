@@ -10,6 +10,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { toMoney, toDecimal128, roundMoney } from '../utils/money.js';
 import { releasePayslipSideEffects } from './payrollOrchestration.service.js';
 import { DeferredArrears } from '../models/deferredArrears.model.js';
+import { writeAuditLog } from './auditMeta.service.js';
 import { sendEmail } from '../utils/sendEmail.js';
 import { salaryCreditedEmail } from '../utils/emailTemplates.js';
 
@@ -700,19 +701,16 @@ export async function reversePayrollRun(companyId, runId, actor, { reason } = {}
     run.validationErrors = [];
     await run.save({ session });
 
-    await AuditLog.create(
-      [
-        {
-          companyId,
-          performedBy: actor._id || actor.id,
-          action: 'PAYROLL_RUN_REVERSED',
-          targetResource: 'PayrollRun',
-          targetId: run._id,
-          details: { reason: why, period: run.period, slipCount: slipIds.length },
-        },
-      ],
-      { session }
-    );
+    await writeAuditLog({
+      companyId,
+      actor,
+      action: 'PAYROLL_RUN_REVERSED',
+      targetResource: 'PayrollRun',
+      targetId: run._id,
+      reason: why,
+      details: { period: run.period, slipCount: slipIds.length },
+      session,
+    });
 
     await session.commitTransaction();
   } catch (error) {

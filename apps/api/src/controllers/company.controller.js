@@ -546,7 +546,17 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
     delete policyPatch.leavePolicyDefaults;
   }
   if (Object.keys(policyPatch).length) {
-    await updateActivePolicy(companyId, policyPatch, req.user?._id || req.user?.id);
+    const updatedPolicy = await updateActivePolicy(companyId, policyPatch, req.user?._id || req.user?.id);
+    const { writeAuditLog } = await import('../services/auditMeta.service.js');
+    await writeAuditLog({
+      companyId,
+      actor: req.user,
+      action: 'COMPANY_POLICY_UPDATED',
+      targetResource: 'CompanyPolicy',
+      targetId: updatedPolicy?._id,
+      reason: req.body?.reason || 'Company settings synced to policy',
+      details: { version: updatedPolicy?.version, source: 'company.settings' },
+    });
   } else {
     await syncPolicyToCompanySettings(companyId, policy);
   }

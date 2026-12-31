@@ -31,6 +31,12 @@ import { calculatePayrollTax } from '../utils/payrollTax.js';
 import { companyTodayIso, isoToUtcDate } from '../utils/companyCalendar.js';
 import { resolveEmployeeScheduleForDate } from '../utils/shiftResolver.js';
 import { payrollMinuteRate } from './attendanceScheduleConfig.js';
+import {
+  computeLateDeductionForRecords,
+  computeMinuteDeductionForRecords,
+  computeOvertimePayForRecords,
+  ratesForAttendanceDate,
+} from './payrollPolicyEngine.js';
 import { releasePayslipSideEffects } from './payrollOrchestration.service.js';
 import { sendEmail } from '../utils/sendEmail.js';
 import { finalSettlementEmail } from '../utils/emailTemplates.js';
@@ -230,19 +236,48 @@ export async function generateFinalSettlement({
     let overtimeMinutes = 0;
     const presentDays = deductionDays.presentDays;
     const absentDays = deductionDays.absentDays;
+    const payableAttendance = [];
     for (const record of attendanceRecords) {
       if (!record.checkOutTime) continue;
       if (['PRESENT', 'LATE', 'HALF_DAY'].includes(record.status)) {
+        payableAttendance.push(record);
         if (!record.lateWaived) lateMinutes += record.lateMinutes || 0;
         earlyMinutes += record.earlyLeaveMinutes || 0;
         const overtimePayable = !record.overtimeStatus || record.overtimeStatus === 'APPROVED';
         if (overtimePayable) overtimeMinutes += record.overtimeMinutes || 0;
       }
     }
-    const overtimeMultiplier = company?.settings?.overtimeMultiplier || 1.5;
-    const perMinuteRate = payrollMinuteRate({ perDayRate: calculation.perDayRate, company });
-    const attendanceDeduction = roundMoney((lateMinutes + earlyMinutes) * perMinuteRate);
-    const overtimePay = roundMoney(overtimeMinutes * perMinuteRate * overtimeMultiplier);
+    const companyPolicy = company?.activePolicy || {};
+    const latePolicy = companyPolicy.latePolicy || { penaltyMode: 'MINUTE' };
+    const overtimePolicy = companyPolicy.overtimePolicy || {};
+    const rateForDate = (dateKey) => ratesForAttendanceDate({
+      rateByDate: calculation.rateByDate,
+      dateKey,
+      fallbackPerDayRate: calculation.perDayRate,
+      minuteRateForDay: (dayRate) => payrollMinuteRate({ perDayRate: dayRate, company }),
+    });
+    const latePenalty = computeLateDeductionForRecords({
+      records: payableAttendance,
+      latePolicy,
+      rateForDate,
+    });
+    const lateDeduction = latePenalty.amount;
+    const earlyLeaveDeduction = computeMinuteDeductionForRecords({
+      records: payableAttendance,
+      minutesField: 'earlyLeaveMinutes',
+      rateForDate,
+    });
+    const attendanceDeduction = roundMoney(lateDeduction + earlyLeaveDeduction);
+    const overtimeResult = computeOvertimePayForRecords({
+      records: payableAttendance,
+      overtimePolicy,
+      fallbackMultiplier: company?.settings?.overtimeMultiplier || 1.5,
+      weeklyOffDays: company?.settings?.weeklyOffDays || [],
+      holidays: (company?.settings?.holidays || []).map((day) => String(day).slice(0, 10)),
+      rateForDate,
+    });
+    overtimeMinutes = overtimeResult.overtimeMinutesTotal;
+    const overtimePay = overtimeResult.overtimePay;
 
     // 3. Approved expense claims waiting for payroll
     const queuedClaims = await ExpenseClaim.find({

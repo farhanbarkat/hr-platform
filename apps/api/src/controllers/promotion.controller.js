@@ -14,6 +14,7 @@ import { applyDuePromotions, applyPromotionProfile } from '../services/promotion
 import { companyTodayIso } from '../utils/companyCalendar.js';
 import { roundMoney } from '../utils/money.js';
 import { resolveSalaryTypeId } from '../services/salaryStructure.service.js';
+import { writeAuditLog } from '../services/auditMeta.service.js';
 
 const adminRoles = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'ADMIN', 'HR', 'HR_MANAGER'];
 
@@ -82,6 +83,16 @@ export const createPromotion = asyncHandler(async (req, res) => {
     justification: justification || '',
   });
 
+  await writeAuditLog({
+    companyId,
+    actor: req.user,
+    action: 'PROMOTION_PROPOSED',
+    targetResource: 'PromotionRecord',
+    targetId: record._id,
+    reason: justification || 'Promotion proposed',
+    details: { employeeId, newDesignation: record.newDesignation, effectiveDate: record.effectiveDate },
+  });
+
   return res.status(201).json(new ApiResponse(201, record, 'Promotion proposal created.'));
 });
 
@@ -144,6 +155,15 @@ export const approvePromotion = asyncHandler(async (req, res) => {
   record.letterArtifactUrl = letter.fileUrl;
   record.letterHtmlContent = letter.html;
   await record.save();
+  await writeAuditLog({
+    companyId,
+    actor: req.user,
+    action: 'PROMOTION_APPROVED',
+    targetResource: 'PromotionRecord',
+    targetId: record._id,
+    reason: req.body?.reason || 'Promotion approved and offer sent',
+    details: { employeeId: employee._id, newDesignation: record.newDesignation },
+  });
 
   if (employee.userId) {
     await NotificationService.sendNotification({
@@ -176,6 +196,16 @@ export const respondToPromotion = asyncHandler(async (req, res) => {
       record.employeeResponseDate = new Date();
       record.employeeRemarks = remarks;
       await record.save({ session });
+      await writeAuditLog({
+        companyId,
+        actor: req.user,
+        action: 'PROMOTION_DECLINED',
+        targetResource: 'PromotionRecord',
+        targetId: record._id,
+        reason: remarks || 'Promotion offer declined',
+        details: { employeeId: employee._id },
+        session,
+      });
       await session.commitTransaction();
       return res.status(200).json(new ApiResponse(200, record, 'Promotion offer declined.'));
     }
@@ -183,7 +213,7 @@ export const respondToPromotion = asyncHandler(async (req, res) => {
     const acceptedAt = new Date();
     const company = await Company.findById(companyId).select('timezone defaultTimezone').session(session).lean();
     const previousSalary = record.previousSalaryStructureId
-      ? await SalaryStructure.findById(record.previousSalaryStructureId).session(session)
+      ? await SalaryStructure.findOne({ _id: record.previousSalaryStructureId, companyId }).session(session)
       : await SalaryStructure.findOne({ companyId, employeeId: employee._id }).sort({ effectiveFrom: -1 }).session(session);
     const allowances = (record.proposedSalary.allowances || []).length
       ? record.proposedSalary.allowances
@@ -213,6 +243,16 @@ export const respondToPromotion = asyncHandler(async (req, res) => {
     if (promotionIsDue(record.effectiveDate, companyTodayIso(company, acceptedAt))) {
       await applyPromotionProfile(record, session);
     }
+    await writeAuditLog({
+      companyId,
+      actor: req.user,
+      action: 'PROMOTION_ACCEPTED',
+      targetResource: 'PromotionRecord',
+      targetId: record._id,
+      reason: remarks || 'Promotion accepted',
+      details: { employeeId: employee._id, effectiveDate: record.effectiveDate, salaryStructureId: record.newSalaryStructureId },
+      session,
+    });
     await session.commitTransaction();
     return res.status(200).json(new ApiResponse(200, record, 'Promotion accepted. Designation and salary start on the Starts from date.'));
   } catch (error) {

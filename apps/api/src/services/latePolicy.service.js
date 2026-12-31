@@ -1,7 +1,7 @@
 import { AttendanceRecord } from '../models/attendance.model.js';
 import { Employee } from '../models/employee.model.js';
 import { LateWarning } from '../models/lateWarning.model.js';
-import { AuditLog } from '../models/auditLog.model.js';
+import { writeAuditLog } from './auditMeta.service.js';
 import { NotificationService } from './notification.service.js';
 import { ensureCompanyPolicy } from './companyPolicy.service.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -74,13 +74,14 @@ export async function waiveLateAttendance({ companyId, attendanceId, reason, act
   record.lateWaivedAt = new Date();
   await record.save();
 
-  await AuditLog.create({
+  await writeAuditLog({
     companyId,
-    performedBy: actor?._id || actor?.id,
+    actor,
     action: 'ATTENDANCE_LATE_WAIVED',
     targetResource: 'AttendanceRecord',
     targetId: record._id,
-    details: { reason: why, date: record.date, lateMinutes: record.lateMinutes, employeeId: record.employeeId },
+    reason: why,
+    details: { date: record.date, lateMinutes: record.lateMinutes, employeeId: record.employeeId },
   });
   return record;
 }

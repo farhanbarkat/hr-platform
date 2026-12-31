@@ -1,9 +1,13 @@
 import {
   applyNegativePayGuard,
   computeLateDeduction,
+  computeLateDeductionForRecords,
+  computeOvertimePayForRecords,
   computeTaxAmount,
   countChargeableLates,
+  dayRateForDate,
   latePenaltyHits,
+  ratesForAttendanceDate,
   resolvedLatePenaltyMode,
   shouldDeferNewJoiner,
 } from './payrollPolicyEngine.js';
@@ -109,6 +113,60 @@ describe('policy engine payroll rules', () => {
       perDayRate: 1000,
     });
     expect(fourthCut.amount).toBe(1000);
+  });
+
+  test('(d2) mid-month promotion uses the salary rate on each late and overtime date', () => {
+    const rateByDate = new Map([
+      ['2026-12-10', { dayRate: 1000 }],
+      ['2026-12-20', { dayRate: 2000 }],
+    ]);
+    const rateForDate = (dateKey) => ratesForAttendanceDate({
+      rateByDate,
+      dateKey,
+      fallbackPerDayRate: 3000,
+      minuteRateForDay: (dayRate) => dayRate / 8 / 60,
+    });
+
+    expect(dayRateForDate({ rateByDate, dateKey: '2026-12-10', fallbackPerDayRate: 3000 })).toBe(1000);
+    expect(dayRateForDate({ rateByDate, dateKey: '2026-12-20', fallbackPerDayRate: 3000 })).toBe(2000);
+
+    const late = computeLateDeductionForRecords({
+      records: [
+        { date: '2026-12-10', lateMinutes: 8 },
+        { date: '2026-12-20', lateMinutes: 8 },
+      ],
+      latePolicy: { penaltyMode: 'MINUTE' },
+      rateForDate,
+    });
+    expect(late.amount).toBe(roundMoney(8 * (1000 / 8 / 60) + 8 * (2000 / 8 / 60)));
+    expect(late.amount).not.toBe(roundMoney(16 * (3000 / 8 / 60)));
+
+    const overtime = computeOvertimePayForRecords({
+      records: [
+        { date: '2026-12-10', overtimeMinutes: 60, overtimeStatus: 'APPROVED' },
+        { date: '2026-12-20', overtimeMinutes: 60, overtimeStatus: 'APPROVED' },
+      ],
+      overtimePolicy: { weekdayMultiplier: 1, requiresApproval: true },
+      fallbackMultiplier: 1,
+      weeklyOffDays: [],
+      holidays: [],
+      rateForDate,
+    });
+    expect(overtime.overtimePay).toBe(roundMoney(60 * (1000 / 8 / 60) + 60 * (2000 / 8 / 60)));
+    expect(overtime.overtimePay).not.toBe(roundMoney(120 * (3000 / 8 / 60)));
+
+    const dayCut = computeLateDeductionForRecords({
+      records: [
+        { date: '2026-12-10', lateMinutes: 5 },
+        { date: '2026-12-11', lateMinutes: 5 },
+        { date: '2026-12-12', lateMinutes: 5 },
+        { date: '2026-12-20', lateMinutes: 5 },
+      ],
+      latePolicy: { penaltyMode: 'DAY_CUT', penaltyAfterLates: 3, everyNthLate: 1, penaltyUnitDays: 1 },
+      rateForDate,
+    });
+    expect(dayCut.amount).toBe(2000);
+    expect(dayCut.amount).not.toBe(3000);
   });
 
   test('(e) leave bucket debit uses remaining minus pending', () => {
