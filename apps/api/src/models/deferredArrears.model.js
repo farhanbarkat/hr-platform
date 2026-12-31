@@ -22,4 +22,9 @@ deferredArrearsSchema.index(
   { unique: true }
 );
 
+// Unique index is created only after startup/backfill deduplicates legacy rows.
+if (process.env.NODE_ENV !== 'test') {
+  deferredArrearsSchema.set('autoIndex', false);
+}
+
 export const DeferredArrears = mongoose.model('DeferredArrears', deferredArrearsSchema);

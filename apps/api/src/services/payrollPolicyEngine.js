@@ -129,3 +129,134 @@ export function computeTaxAmount({ taxMode = 'SLAB', taxFlatPercent = 0, taxable
   if (taxMode === 'FLAT_PERCENT') return roundMoney(Math.max(0, taxableGross) * Number(taxFlatPercent || 0) / 100);
   return roundMoney(Math.max(0, slabTax));
 }
+
+const dateKeyOf = (value) => String(value || '').slice(0, 10);
+
+/** Day rate active on an attendance/OT date. Falls back only when that date has no segment. */
+export function dayRateForDate({ rateByDate, dateKey, fallbackPerDayRate = 0 } = {}) {
+  const key = dateKeyOf(dateKey);
+  const info = key && rateByDate?.get?.(key);
+  if (info && info.dayRate != null && Number.isFinite(Number(info.dayRate))) {
+    return Number(info.dayRate);
+  }
+  return Number(fallbackPerDayRate || 0);
+}
+
+export function ratesForAttendanceDate({
+  rateByDate,
+  dateKey,
+  fallbackPerDayRate = 0,
+  minuteRateForDay,
+} = {}) {
+  const perDayRate = dayRateForDate({ rateByDate, dateKey, fallbackPerDayRate });
+  const perMinuteRate = typeof minuteRateForDay === 'function'
+    ? Number(minuteRateForDay(perDayRate) || 0)
+    : 0;
+  return { perDayRate, perMinuteRate };
+}
+
+/**
+ * Late penalties use the salary rate effective on each late date.
+ * MINUTE: each late day's minutes × that day's minute rate.
+ * DAY_CUT / LEAVE_DEDUCT: each penalty hit uses the day rate of the late that triggered it.
+ */
+export function computeLateDeductionForRecords({
+  records = [],
+  latePolicy = {},
+  rateForDate,
+} = {}) {
+  const chargeable = records
+    .filter((record) => Number(record.lateMinutes) > 0 && !record.lateWaived)
+    .sort((a, b) => dateKeyOf(a.date).localeCompare(dateKeyOf(b.date)));
+  const lateCount = chargeable.length;
+  const lateMinutesTotal = chargeable.reduce((sum, record) => sum + Number(record.lateMinutes || 0), 0);
+  const mode = resolvedLatePenaltyMode(latePolicy);
+  const ratesOn = (record) => {
+    if (typeof rateForDate !== 'function') return { perDayRate: 0, perMinuteRate: 0 };
+    return rateForDate(dateKeyOf(record?.date), record) || { perDayRate: 0, perMinuteRate: 0 };
+  };
+
+  if (mode === 'NONE') return { mode, amount: 0, hits: 0, leaveDays: 0, leaveCode: '', lateCount, lateMinutesTotal };
+
+  if (mode === 'MINUTE') {
+    const amount = chargeable.reduce((sum, record) => {
+      const { perMinuteRate } = ratesOn(record);
+      return sum + Number(record.lateMinutes || 0) * Number(perMinuteRate || 0);
+    }, 0);
+    return { mode, amount: roundMoney(amount), hits: 0, leaveDays: 0, leaveCode: '', lateCount, lateMinutesTotal };
+  }
+
+  const hits = latePenaltyHits(lateCount, latePolicy);
+  const after = Number(latePolicy.penaltyAfterLates ?? latePolicy.warningAfterLates ?? 0);
+  const nth = Math.max(1, Number(latePolicy.everyNthLate || 1));
+  const unitDays = Number(latePolicy.penaltyUnitDays || 1);
+  let amount = 0;
+  let leaveDays = 0;
+  for (let hit = 1; hit <= hits; hit += 1) {
+    const record = chargeable[after + hit * nth - 1];
+    if (mode === 'FIXED_AMOUNT') {
+      amount += Number(latePolicy.penaltyFixedAmount || 0);
+      continue;
+    }
+    const { perDayRate } = ratesOn(record);
+    leaveDays += unitDays;
+    amount += unitDays * Number(perDayRate || 0);
+  }
+
+  return {
+    mode,
+    amount: roundMoney(amount),
+    hits,
+    leaveDays: mode === 'LEAVE_DEDUCT' ? leaveDays : 0,
+    leaveCode: mode === 'LEAVE_DEDUCT' ? String(latePolicy.penaltyLeaveCode || 'CASUAL').toUpperCase() : '',
+    lateCount,
+    lateMinutesTotal,
+  };
+}
+
+export function computeMinuteDeductionForRecords({
+  records = [],
+  minutesField = 'earlyLeaveMinutes',
+  rateForDate,
+} = {}) {
+  return roundMoney(records.reduce((sum, record) => {
+    const minutes = Number(record?.[minutesField] || 0);
+    if (minutes <= 0) return sum;
+    const rates = typeof rateForDate === 'function' ? rateForDate(dateKeyOf(record.date), record) : { perMinuteRate: 0 };
+    return sum + minutes * Number(rates?.perMinuteRate || 0);
+  }, 0));
+}
+
+export function computeOvertimePayForRecords({
+  records = [],
+  overtimePolicy = {},
+  fallbackMultiplier = 1.5,
+  weeklyOffDays = [],
+  holidays = [],
+  rateForDate,
+} = {}) {
+  let overtimeMinutesTotal = 0;
+  let overtimePayRaw = 0;
+  for (const record of records) {
+    const overtimePayable = overtimePolicy.requiresApproval === false
+      ? record.overtimeStatus !== 'REJECTED'
+      : (!record.overtimeStatus || record.overtimeStatus === 'APPROVED');
+    const overtimeMinutes = Number(record.overtimeMinutes || 0);
+    if (!overtimePayable || overtimeMinutes < Number(overtimePolicy.minThresholdMinutes || 0)) continue;
+    const dateKey = dateKeyOf(record.date);
+    const multiplier = overtimeMultiplierForDay({
+      dateKey,
+      weeklyOffDays,
+      holidays,
+      overtimePolicy,
+      fallback: fallbackMultiplier,
+    });
+    const rates = typeof rateForDate === 'function' ? rateForDate(dateKey, record) : { perMinuteRate: 0 };
+    overtimeMinutesTotal += overtimeMinutes;
+    overtimePayRaw += overtimeMinutes * Number(rates?.perMinuteRate || 0) * multiplier;
+  }
+  return {
+    overtimeMinutesTotal,
+    overtimePay: roundMoney(overtimePayRaw),
+  };
+}

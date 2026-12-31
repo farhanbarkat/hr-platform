@@ -560,6 +560,7 @@ export function calculateEmployeeMonthlyPayWithSalaryHistory({
       }),
       salarySegments: [],
       unpaidLeaveLines: [],
+      rateByDate: new Map(),
     };
   }
 
@@ -630,6 +631,7 @@ export function calculateEmployeeMonthlyPayWithSalaryHistory({
       }),
       salarySegments: segmented.segments,
       unpaidLeaveLines: [],
+      rateByDate: segmented.rateByDate,
     };
   }
 
@@ -665,6 +667,7 @@ export function calculateEmployeeMonthlyPayWithSalaryHistory({
       netPay: roundMoney(Math.max(0, classic.earnedGrossPay - unpaidLeaveDeduction - loanEmiDeduction)),
       salarySegments: segmented.segments,
       unpaidLeaveLines,
+      rateByDate: segmented.rateByDate,
     };
   }
 
@@ -689,6 +692,7 @@ export function calculateEmployeeMonthlyPayWithSalaryHistory({
     netPay,
     salarySegments: segmented.segments,
     unpaidLeaveLines,
+    rateByDate: segmented.rateByDate,
   };
 }
 

@@ -18,7 +18,7 @@ import { setRealtimeServer } from './sockets/realtime.js';
 
 import app from '../app.js';
 import connectDB  from './db/db.js';
-import { runDataIntegrityChecks } from './services/dataIntegrity.service.js';
+import { migrateDeferredArrearsIndex, runDataIntegrityChecks } from './services/dataIntegrity.service.js';
 
 const PORT = process.env.PORT || 5000;
 const httpServer = createServer(app);
@@ -44,7 +44,13 @@ initTaxCertificateWorker();
 
 // Database Connection then Server Init
 connectDB()
-  .then(() => {
+  .then(async () => {
+    try {
+      // Deduplicate legacy arrears before the unique index is built.
+      await migrateDeferredArrearsIndex();
+    } catch (err) {
+      console.error('[Data Integrity] Deferred arrears index prep failed:', err.message);
+    }
     httpServer.listen(PORT, () => {
       console.log(`⚙️  Server is running at http://localhost:${PORT}`);
     });

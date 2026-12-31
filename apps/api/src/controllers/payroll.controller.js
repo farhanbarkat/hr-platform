@@ -16,6 +16,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { Company } from '../models/company.model.js';
+import { writeAuditLog } from '../services/auditMeta.service.js';
 import { Employee } from '../models/employee.model.js';
 import { sendEmail } from '../utils/sendEmail.js';
 import { payslipReadyEmail } from '../utils/emailTemplates.js';
@@ -209,6 +210,15 @@ export const approvePayrollRun = asyncHandler(async (req, res) => {
   }
 
   await snapshotPayslipsForRun(companyId, run, req.user._id || req.user.id);
+  await writeAuditLog({
+    companyId,
+    actor: req.user,
+    action: 'PAYROLL_RUN_LOCKED',
+    targetResource: 'PayrollRun',
+    targetId: run._id,
+    reason: req.body?.reason || 'Approve and lock',
+    details: { period: run.period, status: run.status },
+  });
 
   // Payslip ready only — Salary credited is sent later on Mark as Paid.
   void notifyPayslipsReady(companyId, run);

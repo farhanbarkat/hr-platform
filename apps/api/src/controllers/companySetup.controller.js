@@ -370,8 +370,9 @@ export const saveIdentityStep = asyncHandler(async (req, res) => {
     await applyAllotmentChange(leaveType, previousAllotment);
   }
   const { ensureCompanyPolicy, updateActivePolicy } = await import('../services/companyPolicy.service.js');
+  const { writeAuditLog } = await import('../services/auditMeta.service.js');
   const activePolicy = await ensureCompanyPolicy(companyId);
-  await updateActivePolicy(companyId, {
+  const updatedPolicy = await updateActivePolicy(companyId, {
     leaveBuckets: (activePolicy.leaveBuckets || []).map((bucket) => {
       const code = String(bucket.code || '').toUpperCase();
       const next = bucket.toObject?.() || bucket;
@@ -381,6 +382,15 @@ export const saveIdentityStep = asyncHandler(async (req, res) => {
       return next;
     }),
   }, req.user?._id || req.user?.id);
+  await writeAuditLog({
+    companyId,
+    actor: req.user,
+    action: 'COMPANY_POLICY_UPDATED',
+    targetResource: 'CompanyPolicy',
+    targetId: updatedPolicy?._id,
+    reason: req.body?.reason || 'Company setup saved leave quotas and policy',
+    details: { version: updatedPolicy?.version, source: 'company.setup', preset: preset || null },
+  });
 
   await invalidateTenantCache(companyId);
   const state = await loadSetupState(companyId, req);
