@@ -75,8 +75,14 @@ export default function CompanyPoliciesPanel() {
     <div className="space-y-5">
       <div className="rounded border border-[#EFF4FF] bg-[#EFF4FF] p-3 text-xs text-[#1570EF]">
         Policy changes apply to future attendance punches and payroll runs. Locked payslips keep the snapshot from Approve & Lock.
+        CompanyPolicy is the source of truth for grace minutes, half-day hours, leave quotas, and payroll proration. Working Hours only stores the company clock and weekly offs.
         Existing companies keep minute-based late deductions until DAY_CUT, FIXED_AMOUNT, or LEAVE_DEDUCT is selected.
       </div>
+      {!canEdit && (
+        <div className="rounded border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-xs text-[#475467]">
+          HR can review these policies. Only a Company Admin can change them. Any later save applies to future punches and payroll runs; locked payslips keep their snapshot.
+        </div>
+      )}
       {feedback && (
         <div className={`rounded border p-3 text-xs ${feedback.ok ? 'border-[#EFF4FF] bg-[#EFF4FF] text-[#1570EF]' : 'border-[#F7D4D6] bg-[#F7D4D6] text-[#EE0000]'}`}>
           {feedback.text}
@@ -100,10 +106,12 @@ export default function CompanyPoliciesPanel() {
 
       <div className="grid gap-4 rounded-lg border border-[#E4E7EC] bg-white p-5 md:grid-cols-2">
         <label className="text-xs font-semibold">Grace minutes
-          <input type="number" min="0" disabled={!canEdit} value={attendance.graceMinutes ?? 15} onChange={(e) => patch('attendance', 'graceMinutes', Number(e.target.value))} className={field} />
+          <input type="number" min="0" max="180" step="1" disabled={!canEdit} value={attendance.graceMinutes ?? 15} onChange={(e) => patch('attendance', 'graceMinutes', Number(e.target.value))} className={field} />
+          <span className="mt-1 block font-normal text-[11px] text-[#475467]">Whole minutes after shift start. Example: 15, not 0.25 hours.</span>
         </label>
-        <label className="text-xs font-semibold">Half-day minimum hours
-          <input type="number" min="0" step="0.5" disabled={!canEdit} value={attendance.halfDayMinHours ?? 4} onChange={(e) => patch('attendance', 'halfDayMinHours', Number(e.target.value))} className={field} />
+        <label className="text-xs font-semibold">Half-day minimum (hours)
+          <input type="number" min="0.5" max="12" step="0.5" disabled={!canEdit} value={attendance.halfDayMinHours ?? 4} onChange={(e) => patch('attendance', 'halfDayMinHours', Number(e.target.value))} className={field} />
+          <span className="mt-1 block font-normal text-[11px] text-[#475467]">Hours, not minutes. 4 means four hours and syncs as 240 minutes.</span>
         </label>
         <label className="text-xs font-semibold">Warning after lates
           <input type="number" min="0" disabled={!canEdit} value={late.warningAfterLates ?? 3} onChange={(e) => patch('latePolicy', 'warningAfterLates', Number(e.target.value))} className={field} />
@@ -128,6 +136,16 @@ export default function CompanyPoliciesPanel() {
         </label>
         <label className="text-xs font-semibold">Weekend OT multiplier
           <input type="number" min="0" step="0.1" disabled={!canEdit} value={overtime.weekendMultiplier ?? 2} onChange={(e) => patch('overtimePolicy', 'weekendMultiplier', Number(e.target.value))} className={field} />
+        </label>
+        <label className="text-xs font-semibold">Proration basis
+          <SearchableSelect disabled={!canEdit} value={payroll.prorationBasis || 'CALENDAR'} onChange={(e) => patch('payrollPolicy', 'prorationBasis', e.target.value)} className={field}>
+            <option value="CALENDAR">Calendar days (28/29/30/31)</option>
+            <option value="WORKING_DAYS">Working days (exclude offs and holidays)</option>
+          </SearchableSelect>
+        </label>
+        <label className="text-xs font-semibold">Payroll cycle days
+          <input type="number" min="1" max="31" step="1" disabled={!canEdit} value={payroll.cycleDays ?? 30} onChange={(e) => patch('payrollPolicy', 'cycleDays', Number(e.target.value))} className={field} />
+          <span className="mt-1 block font-normal text-[11px] text-[#475467]">1 to 31. Calendar proration still uses the actual month length; this does not replace working-day offs.</span>
         </label>
         <label className="text-xs font-semibold">New joiner cutoff day
           <input type="number" min="1" max="31" disabled={!canEdit} value={payroll.newJoinerCutoffDay ?? 31} onChange={(e) => patch('payrollPolicy', 'newJoinerCutoffDay', Number(e.target.value))} className={field} />
@@ -183,7 +201,7 @@ export default function CompanyPoliciesPanel() {
           {saving ? 'Saving...' : 'Save policies'}
         </button>
       ) : (
-        <p className="text-xs text-[#475467]">HR can review these policies. Only a Company Admin can change them.</p>
+        <p className="text-xs text-[#475467]">HR can review these policies. Only a Company Admin can change them. Saved changes apply to future payroll runs.</p>
       )}
     </div>
   );

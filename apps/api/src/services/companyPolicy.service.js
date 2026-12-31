@@ -4,6 +4,7 @@ import { LeaveType } from '../models/leaveType.model.js';
 import { applyAllotmentChange } from './leaveBalance.service.js';
 import { SalaryType } from '../models/salaryType.model.js';
 import { ShiftTemplate } from '../models/shiftTemplate.model.js';
+import { ApiError } from '../utils/ApiError.js';
 
 export const POLICY_PRESETS = ['IT_AGENCY', 'RETAIL_CHAIN', 'FACTORY_SHIFT', 'CUSTOM'];
 
@@ -131,7 +132,9 @@ export async function syncPolicyToCompanySettings(companyId, policy, session = n
 
 export function applyPolicyToCompany(company, policy) {
   const plain = asObject(company);
-  if (!policy) return { ...plain, settings: { ...(plain.settings?.toObject?.() || plain.settings || {}) } };
+  if (!policy) {
+    return { ...plain, settings: { ...(plain.settings?.toObject?.() || plain.settings || {}) } };
+  }
   const settings = { ...(plain.settings?.toObject?.() || plain.settings || {}) };
   const patch = settingsPatchFromPolicy(policy);
   settings.gracePeriodMinutes = patch.gracePeriodMinutes;
@@ -152,40 +155,55 @@ export async function getActivePolicy(companyId, session = null) {
   return CompanyPolicy.findOne({ companyId, isActive: true }).session(session || null);
 }
 
-export function policyPatchFromSettings(settings = {}) {
-  const patch = {};
-  const grace = settings.attendance?.gracePeriodMinutes ?? settings.gracePeriodMinutes;
-  if (grace !== undefined && Number.isFinite(Number(grace))) {
-    patch.attendance = { ...(patch.attendance || {}), graceMinutes: Number(grace) };
+/** Settings writes must not overwrite CompanyPolicy. Policy remains one-way source of truth. */
+export function policyPatchFromSettings() {
+  return {};
+}
+
+export function stripPolicyOwnedSettings(settings = {}) {
+  const next = { ...settings };
+  delete next.gracePeriodMinutes;
+  delete next.salaryCalculationBasis;
+  delete next.leavePolicyDefaults;
+  delete next.overtimeMultiplier;
+  delete next.lateRule;
+  if (next.attendance && typeof next.attendance === 'object') {
+    next.attendance = { ...next.attendance };
+    delete next.attendance.gracePeriodMinutes;
+    delete next.attendance.halfDayThresholdMinutes;
+    delete next.attendance.overtimeMinimumMinutes;
   }
-  const halfDayMinutes = settings.attendance?.halfDayThresholdMinutes;
-  if (halfDayMinutes !== undefined && Number.isFinite(Number(halfDayMinutes)) && Number(halfDayMinutes) > 0) {
-    patch.attendance = { ...(patch.attendance || {}), halfDayMinHours: Number((Number(halfDayMinutes) / 60).toFixed(2)) };
+  return next;
+}
+
+export function assertPolicyUnits(policy = {}, company = null) {
+  const grace = Number(policy.attendance?.graceMinutes);
+  if (!Number.isInteger(grace) || grace < 0 || grace > 180) {
+    throw new ApiError(400, 'Grace period must be a whole number of minutes between 0 and 180.');
   }
-  if (settings.overtimeMultiplier !== undefined && Number.isFinite(Number(settings.overtimeMultiplier))) {
-    patch.overtimePolicy = { ...(patch.overtimePolicy || {}), weekdayMultiplier: Number(settings.overtimeMultiplier) };
+  const halfDayHours = Number(policy.attendance?.halfDayMinHours);
+  if (!Number.isFinite(halfDayHours) || halfDayHours <= 0 || halfDayHours > 12) {
+    throw new ApiError(400, 'Half-day minimum must be in hours, greater than 0 and at most 12. Use 4 for four hours, not 240.');
   }
-  if (settings.attendance?.overtimeMinimumMinutes !== undefined && Number.isFinite(Number(settings.attendance.overtimeMinimumMinutes))) {
-    patch.overtimePolicy = {
-      ...(patch.overtimePolicy || {}),
-      minThresholdMinutes: Number(settings.attendance.overtimeMinimumMinutes),
-    };
+  const workingHours = Number(company?.settings?.workingHoursPerDay);
+  if (Number.isFinite(workingHours) && workingHours > 0 && halfDayHours > workingHours) {
+    throw new ApiError(400, `Half-day minimum cannot exceed the company standard working day of ${workingHours} hours.`);
   }
-  if (settings.salaryCalculationBasis) {
-    patch.payrollPolicy = {
-      prorationBasis: String(settings.salaryCalculationBasis).toUpperCase() === 'WORKING_DAYS' ? 'WORKING_DAYS' : 'CALENDAR',
-    };
+  const cycleDays = Number(policy.payrollPolicy?.cycleDays ?? 30);
+  if (!Number.isInteger(cycleDays) || cycleDays < 1 || cycleDays > 31) {
+    throw new ApiError(400, 'Payroll cycle days must be a whole number between 1 and 31.');
   }
-  if (settings.leavePolicyDefaults) {
-    patch.leavePolicyDefaults = settings.leavePolicyDefaults;
+  const basis = String(policy.payrollPolicy?.prorationBasis || 'CALENDAR').toUpperCase();
+  if (!['CALENDAR', 'WORKING_DAYS'].includes(basis)) {
+    throw new ApiError(400, 'Proration basis must be CALENDAR or WORKING_DAYS.');
   }
-  return patch;
 }
 
 export async function overlayCompanyWithPolicy(company, options = {}) {
   if (!company) return company;
   const companyId = company._id || company.id;
-  const policy = options.createIfMissing
+  const createIfMissing = options.createIfMissing !== false;
+  const policy = createIfMissing
     ? await ensureCompanyPolicy(companyId, options)
     : await getActivePolicy(companyId, options.session || null);
   return applyPolicyToCompany(company, policy);
@@ -353,6 +371,11 @@ export async function updateActivePolicy(companyId, patch = {}, actorId = null) 
       ]),
     },
   };
+  merged.attendance.graceMinutes = Number(merged.attendance.graceMinutes);
+  merged.attendance.halfDayMinHours = Number(merged.attendance.halfDayMinHours);
+  merged.payrollPolicy.cycleDays = Number(merged.payrollPolicy.cycleDays);
+  const company = await Company.findById(companyId).select('settings.workingHoursPerDay settings.workingHours settings.attendance').lean();
+  assertPolicyUnits(merged, company);
 
   current.isActive = false;
   await current.save();

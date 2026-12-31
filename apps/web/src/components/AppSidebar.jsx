@@ -222,7 +222,7 @@ export default function AppSidebar() {
     { group: 'My account', label: 'Attendance Requests', path: '/employee/requests', Icon: Icons.Attendance, isAccessible: checkAccess(PERMISSIONS.ATTENDANCE.CHECK_IN) },
     { group: 'My account', label: 'My Helpdesk', path: myHelpdeskPath, Icon: Icons.Chat, moduleKey: 'HELPDESK', isAccessible: true },
     { group: 'My account', label: 'Delegated Approvals', path: '/employee/delegated-approvals', Icon: Icons.Roles, isAccessible: true },
-    { group: 'Company', label: 'Organization Settings', path: '/company-admin/settings', Icon: Icons.Settings, isAccessible: checkAccess(PERMISSIONS.SETTINGS.READ) },
+    { group: 'Company', label: 'Organization Settings', path: '/company-admin/settings', Icon: Icons.Settings, isAccessible: checkAccess(PERMISSIONS.SETTINGS.READ) || (String(user?.role || '').toUpperCase() === 'HR' && checkAccess(PERMISSIONS.COMPANY.READ)) },
     { group: 'Company', label: 'Roles & Delegation', path: '/company-admin/roles-capabilities', Icon: Icons.Roles, isAccessible: checkAccess(PERMISSIONS.COMPANY.MANAGE_ROLES) },
     { group: 'Company', label: 'Subscription & Billing', path: '/company-admin/subscription', Icon: Icons.Finance, isAccessible: ['COMPANY_ADMIN', 'ADMIN'].includes(String(user?.role || '').toUpperCase()) },
   ];

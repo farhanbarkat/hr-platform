@@ -624,8 +624,8 @@ export default function App() {
             path="settings"
             element={(
               <ProtectedRoute
-                allowedRoles={['COMPANY_ADMIN', 'ADMIN']}
-                requiredPermission={PERMISSIONS.COMPANY.UPDATE}
+                allowedRoles={['COMPANY_ADMIN', 'ADMIN', 'HR']}
+                requiredPermission={PERMISSIONS.COMPANY.READ}
               >
                 <OrganizationSettings />
               </ProtectedRoute>

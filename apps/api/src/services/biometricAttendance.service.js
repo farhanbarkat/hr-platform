@@ -14,7 +14,11 @@ import { NotificationService } from './notification.service.js';
 import { guardEmployeeCanPunch } from './employmentGate.service.js';
 import { assertNotOnFullDayLeave } from './leaveAttendance.service.js';
 
-const attendanceConfigFor = (company) => companyAttendanceFallback(company);
+const attendanceConfigFor = async (company) => {
+  const { overlayCompanyWithPolicy } = await import('./companyPolicy.service.js');
+  const overlaid = company?._id ? await overlayCompanyWithPolicy(company) : company;
+  return companyAttendanceFallback(overlaid || {});
+};
 
 const canPunch = (employee) => !['TERMINATED', 'RESIGNED'].includes(String(employee?.employmentStatus || '').toUpperCase());
 
@@ -40,7 +44,7 @@ async function findOpenPunch(companyId, employeeId, dateStr) {
 }
 
 export async function hasOpenBiometricPunch(companyId, employeeId, punchedAt, company) {
-  const config = attendanceConfigFor(company);
+  const config = await attendanceConfigFor(company);
   const { dateStr } = calculateCheckIn({ checkInTime: punchedAt, config });
   const open = await findOpenPunch(companyId, employeeId, dateStr);
   return Boolean(open);
@@ -245,7 +249,7 @@ export async function findEmployeeByDevicePin(companyId, pin) {
 export async function attachDevicePhoto({ companyId, employee, photoBuffer, capturedAt = new Date() }) {
   if (!employee || !photoBuffer?.length) return null;
   const company = await Company.findById(companyId);
-  const config = attendanceConfigFor(company || {});
+  const config = await attendanceConfigFor(company || {});
   const { dateStr } = calculateCheckIn({ checkInTime: capturedAt, config });
   let attendance = await AttendanceRecord.findOne({ companyId, employeeId: employee._id, date: dateStr });
   if (!attendance) {

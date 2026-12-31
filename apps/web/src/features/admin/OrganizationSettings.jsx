@@ -59,11 +59,13 @@ const PREVIEW_SAMPLES = {
 
 export default function OrganizationSettings() {
   const { user, refreshUser } = useAuth();
+  const role = String(user?.role || '').toUpperCase();
+  const isHrViewer = role === 'HR';
   const companyName = user?.company?.name || user?.companyName || 'Company';
   const companyId = user?.companyId || user?.company?._id;
   const companyLogo = brandSrc(user?.company?.logo || '', companyId);
   const [logoUploading, setLogoUploading] = useState(false);
-  const [activeTab, setActiveTab] = useState('templates'); // 'templates' | 'tax' | 'hours' | 'policies' | 'announcements' | 'location'
+  const [activeTab, setActiveTab] = useState(isHrViewer ? 'policies' : 'templates'); // 'templates' | 'tax' | 'hours' | 'policies' | 'announcements' | 'location'
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionStatus, setActionStatus] = useState('');
@@ -197,41 +199,52 @@ export default function OrganizationSettings() {
     }
   }, [countryCode]);
 
+  const applyCompanyOperatingParams = useCallback((company = {}) => {
+    const settings = company.settings || {};
+    const attendance = settings.attendance || {};
+    const workingHours = settings.workingHours || {};
+    const policy = company.activePolicy || {};
+    const policyAttendance = policy.attendance || {};
+    const buckets = Array.isArray(policy.leaveBuckets) ? policy.leaveBuckets : [];
+    const quota = (code, fallback) => {
+      const match = buckets.find((bucket) => String(bucket.code || '').toUpperCase() === code);
+      return match?.annualQuota ?? fallback;
+    };
+    const timezone = company.defaultTimezone || 'Asia/Karachi';
+
+    setOperatingParams((prev) => ({
+      ...prev,
+      workingHoursStart: workingHours.start || attendance.shiftStart || prev.workingHoursStart,
+      workingHoursEnd: workingHours.end || attendance.shiftEnd || prev.workingHoursEnd,
+      gracePeriodMinutes: policyAttendance.graceMinutes ?? prev.gracePeriodMinutes,
+      annualQuota: quota('ANNUAL', prev.annualQuota),
+      casualQuota: quota('CASUAL', prev.casualQuota),
+      sickQuota: quota('SICK', prev.sickQuota),
+      salaryCalculationBasis: policy.payrollPolicy?.prorationBasis === 'WORKING_DAYS'
+        ? 'WORKING_DAYS'
+        : (policy.payrollPolicy?.prorationBasis === 'CALENDAR' ? 'CALENDAR_DAYS' : prev.salaryCalculationBasis),
+      weeklyOffDays: settings.weeklyOffDays || prev.weeklyOffDays,
+      holidays: (settings.holidays || []).map((date) => String(date).slice(0, 10)),
+      missingAttendancePolicy: settings.missingAttendancePolicy || 'warn',
+      unpaidLeaveFineType: settings.unpaidLeaveFineType || prev.unpaidLeaveFineType,
+      unpaidLeaveFixedFine: settings.unpaidLeaveFixedFine ?? prev.unpaidLeaveFixedFine,
+      allowUnpaidNegativeBalance: settings.allowUnpaidNegativeBalance ?? prev.allowUnpaidNegativeBalance,
+      requireStaffTwoFactor: Boolean(settings.requireStaffTwoFactor),
+      currency: company.currency || prev.currency,
+      timezone,
+    }));
+    setOriginalTimezone(timezone);
+  }, []);
+
   // 3. Load Operating Parameters
   const loadOperatingParams = useCallback(async () => {
     try {
       const res = await apiClient.get('/companies/me');
-      const company = res.data?.data || res.data || {};
-      const settings = company.settings || {};
-      const attendance = settings.attendance || {};
-      const workingHours = settings.workingHours || {};
-      const leaveDefaults = settings.leavePolicyDefaults || {};
-      const timezone = company.defaultTimezone || 'Asia/Karachi';
-
-      setOperatingParams((prev) => ({
-        ...prev,
-        workingHoursStart: workingHours.start || attendance.shiftStart || prev.workingHoursStart,
-        workingHoursEnd: workingHours.end || attendance.shiftEnd || prev.workingHoursEnd,
-        gracePeriodMinutes: settings.gracePeriodMinutes ?? attendance.gracePeriodMinutes ?? prev.gracePeriodMinutes,
-        annualQuota: leaveDefaults.annualQuota ?? prev.annualQuota,
-        casualQuota: leaveDefaults.casualQuota ?? prev.casualQuota,
-        sickQuota: leaveDefaults.sickQuota ?? prev.sickQuota,
-        salaryCalculationBasis: settings.salaryCalculationBasis || prev.salaryCalculationBasis,
-        weeklyOffDays: settings.weeklyOffDays || prev.weeklyOffDays,
-        holidays: (settings.holidays || []).map((date) => String(date).slice(0, 10)),
-        missingAttendancePolicy: settings.missingAttendancePolicy || 'warn',
-        unpaidLeaveFineType: settings.unpaidLeaveFineType || prev.unpaidLeaveFineType,
-        unpaidLeaveFixedFine: settings.unpaidLeaveFixedFine ?? prev.unpaidLeaveFixedFine,
-        allowUnpaidNegativeBalance: settings.allowUnpaidNegativeBalance ?? prev.allowUnpaidNegativeBalance,
-        requireStaffTwoFactor: Boolean(settings.requireStaffTwoFactor),
-        currency: company.currency || prev.currency,
-        timezone,
-      }));
-      setOriginalTimezone(timezone);
+      applyCompanyOperatingParams(res.data?.data || res.data || {});
     } catch (err) {
       setActionError(err.response?.data?.message || 'Company settings could not be loaded. Refresh the page and try again.');
     }
-  }, []);
+  }, [applyCompanyOperatingParams]);
 
   // 4. Load Announcements
   const loadAnnouncements = useCallback(async () => {
@@ -286,6 +299,10 @@ export default function OrganizationSettings() {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (isHrViewer) setActiveTab('policies');
+  }, [isHrViewer]);
 
   useEffect(() => {
     setActionError('');
@@ -474,7 +491,7 @@ export default function OrganizationSettings() {
       let standardShiftMinutes = (endHour * 60 + endMinute) - (startHour * 60 + startMinute);
       if (standardShiftMinutes <= 0) standardShiftMinutes += 24 * 60;
 
-      await apiClient.put('/companies/settings', {
+      const res = await apiClient.put('/companies/settings', {
         currency: operatingParams.currency,
         defaultTimezone: operatingParams.timezone,
         settings: {
@@ -482,19 +499,11 @@ export default function OrganizationSettings() {
             start: operatingParams.workingHoursStart,
             end: operatingParams.workingHoursEnd,
           },
-          gracePeriodMinutes: Number(operatingParams.gracePeriodMinutes),
           attendance: {
             shiftStart: operatingParams.workingHoursStart,
             shiftEnd: operatingParams.workingHoursEnd,
-            gracePeriodMinutes: Number(operatingParams.gracePeriodMinutes),
             standardShiftMinutes,
           },
-          leavePolicyDefaults: {
-            annualQuota: Number(operatingParams.annualQuota),
-            casualQuota: Number(operatingParams.casualQuota),
-            sickQuota: Number(operatingParams.sickQuota),
-          },
-          salaryCalculationBasis: operatingParams.salaryCalculationBasis,
           weeklyOffDays: operatingParams.weeklyOffDays,
           holidays: operatingParams.holidays,
           missingAttendancePolicy: operatingParams.missingAttendancePolicy,
@@ -504,6 +513,7 @@ export default function OrganizationSettings() {
           requireStaffTwoFactor: Boolean(operatingParams.requireStaffTwoFactor),
         },
       });
+      applyCompanyOperatingParams(res.data?.data || res.data || {});
       setOriginalTimezone(operatingParams.timezone);
       setActionStatus('Company attendance and weekly-off settings were saved.');
     } catch (err) {
@@ -671,6 +681,7 @@ export default function OrganizationSettings() {
         </div>
 
         <div className="flex items-center gap-2.5 font-mono text-xs">
+          {!isHrViewer && (
           <a
             href="/onboarding"
             className="px-3 py-1.5 rounded border border-[#1570EF] text-[#1570EF] font-bold hover:bg-[#F0F7FF]"
@@ -678,6 +689,7 @@ export default function OrganizationSettings() {
           >
             Edit setup basics
           </a>
+          )}
           <button
             onClick={() => {
               if (activeTab === 'templates') loadTemplates();
@@ -691,6 +703,7 @@ export default function OrganizationSettings() {
             <span>↺</span>
             <span>Discard Changes</span>
           </button>
+          {!isHrViewer && (
           <button
             onClick={() => {
               if (activeTab === 'templates') handleSaveTemplate();
@@ -704,6 +717,7 @@ export default function OrganizationSettings() {
             <span>💾</span>
             <span>Save All Policies</span>
           </button>
+          )}
         </div>
       </div>
 
@@ -721,6 +735,8 @@ export default function OrganizationSettings() {
 
       {/* Main Tabs Navigation */}
       <div className="flex items-center gap-6 border-b border-[#E4E7EC] px-1 text-xs font-mono">
+        {!isHrViewer && (
+        <>
         <button
           onClick={() => setActiveTab('templates')}
           className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
@@ -746,7 +762,10 @@ export default function OrganizationSettings() {
         </button>
 
         <button
-          onClick={() => setActiveTab('hours')}
+          onClick={() => {
+            setActiveTab('hours');
+            loadOperatingParams();
+          }}
           className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
             activeTab === 'hours'
               ? 'border-b-2 border-[#1570EF] text-[#101828] font-bold'
@@ -754,18 +773,7 @@ export default function OrganizationSettings() {
           }`}
         >
           <span>⏱️</span>
-          <span>Working Hours & Grace Periods</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('policies')}
-          className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
-            activeTab === 'policies'
-              ? 'border-b-2 border-[#1570EF] text-[#101828] font-bold'
-              : 'text-[#475467] hover:text-[#101828]'
-          }`}
-        >
-          <span>Policies</span>
+          <span>Working Hours</span>
         </button>
 
         <button
@@ -791,9 +799,22 @@ export default function OrganizationSettings() {
           <span>⌖</span>
           <span>Worksite &amp; Geofence Location</span>
         </button>
+        </>
+        )}
+
+        <button
+          onClick={() => setActiveTab('policies')}
+          className={`pb-2.5 flex items-center gap-2 cursor-pointer transition-all ${
+            activeTab === 'policies'
+              ? 'border-b-2 border-[#1570EF] text-[#101828] font-bold'
+              : 'text-[#475467] hover:text-[#101828]'
+          }`}
+        >
+          <span>Policies</span>
+        </button>
       </div>
 
-      {activeTab === 'location' && (
+      {!isHrViewer && activeTab === 'location' && (
         <form onSubmit={handleSaveWorksiteSettings} className="bg-white rounded-lg border border-[#E4E7EC] p-6 space-y-6 shadow-xs">
           <div className="space-y-1 border-b border-[#F2F4F7] pb-3">
             <div className="flex items-center gap-2 text-sm font-bold text-[#101828]">
@@ -1001,7 +1022,7 @@ export default function OrganizationSettings() {
       {/* ============================================================= */}
       {/* TAB 1: MICROSOFT WORD-STYLE LETTER TEMPLATES DESIGNER         */}
       {/* ============================================================= */}
-      {activeTab === 'templates' && (
+      {!isHrViewer && activeTab === 'templates' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           
           {/* Left Categories Menu */}
@@ -1339,7 +1360,7 @@ export default function OrganizationSettings() {
       {/* ============================================================= */}
       {/* TAB 2: INCOME TAX SLABS & PRESETS                             */}
       {/* ============================================================= */}
-      {activeTab === 'tax' && (
+      {!isHrViewer && activeTab === 'tax' && (
         <div className="space-y-4">
           <div className="bg-[#101828] rounded-lg border border-[#101828] p-5 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
             <div className="flex items-start gap-4">
@@ -1561,7 +1582,7 @@ export default function OrganizationSettings() {
       {/* ============================================================= */}
       {/* TAB 3: WORKING HOURS & GRACE PERIODS                         */}
       {/* ============================================================= */}
-      {activeTab === 'hours' && (
+      {!isHrViewer && activeTab === 'hours' && (
         <div className="bg-white rounded-lg border border-[#E4E7EC] p-6 space-y-6 shadow-xs">
           <div className="space-y-1 border-b border-[#F2F4F7] pb-3">
             <div className="flex items-center gap-2 text-sm font-bold text-[#101828]">
@@ -1604,21 +1625,13 @@ export default function OrganizationSettings() {
 
               <div className="space-y-3 border border-[#E4E7EC] rounded-lg p-4 bg-[#F8FAFC]">
                 <div>
-                  <h3 className="text-xs font-bold text-[#101828]">Salary calculation & settlement</h3>
-                  <p className="text-[11px] text-[#475467]">Choose the monthly denominator used for prorated pay and unpaid days.</p>
+                  <h3 className="text-xs font-bold text-[#101828]">Weekly offs, holidays, and unpaid fines</h3>
+                  <p className="text-[11px] text-[#475467]">Weekly offs stay here. Payroll cycle days and calendar vs working-day proration live on Company Policies.</p>
                 </div>
+                <p className="text-[11px] text-[#475467]">
+                  Salary proration basis, grace minutes, half-day hours, and leave quotas are owned by Company Policies and sync one-way into these settings.
+                </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <label className="text-[10px] font-mono uppercase text-[#475467] font-bold">
-                    CALCULATION BASIS
-                    <SearchableSelect
-                      value={operatingParams.salaryCalculationBasis}
-                      onChange={(e) => setOperatingParams({ ...operatingParams, salaryCalculationBasis: e.target.value })}
-                      className="mt-1 w-full bg-white border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#101828]"
-                    >
-                      <option value="CALENDAR_DAYS">Calendar Days (28/29/30/31)</option>
-                      <option value="WORKING_DAYS">Working Days (exclude offs/holidays)</option>
-                    </SearchableSelect>
-                  </label>
                   <label className="text-[10px] font-mono uppercase text-[#475467] font-bold">
                     UNPAID DAY-OFF FINE
                     <SearchableSelect
@@ -1692,17 +1705,24 @@ export default function OrganizationSettings() {
 
             <div className="space-y-1.5">
               <label className="text-[10px] font-mono uppercase text-[#475467] font-bold block">
-                GLOBAL CHECK-IN GRACE PERIOD
+                GRACE PERIOD (FROM COMPANY POLICY)
               </label>
               <div className="flex items-center gap-3">
                 <input
                   type="number"
+                  readOnly
                   value={operatingParams.gracePeriodMinutes}
-                  onChange={(e) => setOperatingParams({ ...operatingParams, gracePeriodMinutes: Number(e.target.value) })}
-                  className="w-full bg-[#F8FAFC] border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#101828] outline-none focus:border-[#1570EF]"
+                  className="w-full bg-[#F2F4F7] border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#101828] outline-none"
                 />
                 <span className="text-xs font-mono text-[#475467] whitespace-nowrap">Minutes</span>
               </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('policies')}
+                className="text-[11px] font-semibold text-[#1570EF]"
+              >
+                Edit grace, half-day hours, and payroll basis on the Policies tab
+              </button>
             </div>
           </div>
 
@@ -1766,7 +1786,7 @@ export default function OrganizationSettings() {
           <div className="space-y-3">
             <div>
               <h3 className="text-xs font-bold text-[#101828]">Leave policy defaults</h3>
-              <p className="text-[11px] text-[#475467]">These defaults apply when new employee leave balances are created.</p>
+              <p className="text-[11px] text-[#475467]">Leave quotas live on Company Policies and sync here after a policy save.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
@@ -1778,10 +1798,9 @@ export default function OrganizationSettings() {
                   {label}
                   <input
                     type="number"
-                    min="0"
+                    readOnly
                     value={operatingParams[field]}
-                    onChange={(e) => setOperatingParams({ ...operatingParams, [field]: Number(e.target.value) })}
-                    className="mt-1 w-full bg-[#F8FAFC] border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#101828] outline-none focus:border-[#1570EF]"
+                    className="mt-1 w-full bg-[#F2F4F7] border border-[#E4E7EC] rounded px-3 py-2 text-xs font-mono text-[#101828] outline-none"
                   />
                 </label>
               ))}
@@ -1840,7 +1859,7 @@ export default function OrganizationSettings() {
       {/* ============================================================= */}
       {/* TAB 4: BROADCAST ANNOUNCEMENTS FEED                           */}
       {/* ============================================================= */}
-      {activeTab === 'announcements' && (
+      {!isHrViewer && activeTab === 'announcements' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-6 bg-white rounded-lg border border-[#E4E7EC] p-5 space-y-4 shadow-xs">
             <div className="flex items-center gap-2 border-b border-[#F2F4F7] pb-3">

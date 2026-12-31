@@ -459,6 +459,10 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
 
   // Support comprehensive settings payload without wiping existing keys
   if (settings && typeof settings === 'object') {
+    const { stripPolicyOwnedSettings } = await import('../services/companyPolicy.service.js');
+    const cleanedSettings = stripPolicyOwnedSettings(settings);
+    for (const key of Object.keys(settings)) delete settings[key];
+    Object.assign(settings, cleanedSettings);
     if (settings.weeklyOffDays !== undefined &&
       (!Array.isArray(settings.weeklyOffDays) ||
         settings.weeklyOffDays.some((day) => !Number.isInteger(Number(day)) || Number(day) < 0 || Number(day) > 6))) {
@@ -528,38 +532,11 @@ export const updateCompanySettings = asyncHandler(async (req, res) => {
 
   const {
     ensureCompanyPolicy,
-    policyPatchFromSettings,
-    updateActivePolicy,
     syncPolicyToCompanySettings,
     overlayCompanyWithPolicy,
   } = await import('../services/companyPolicy.service.js');
   const policy = await ensureCompanyPolicy(companyId);
-  const policyPatch = policyPatchFromSettings(settings || {});
-  if (policyPatch.leavePolicyDefaults) {
-    policyPatch.leaveBuckets = (policy.leaveBuckets || []).map((bucket) => {
-      const code = String(bucket.code || '').toUpperCase();
-      if (code === 'ANNUAL') return { ...bucket.toObject?.() || bucket, annualQuota: Number(policyPatch.leavePolicyDefaults.annualQuota ?? bucket.annualQuota) };
-      if (code === 'CASUAL') return { ...bucket.toObject?.() || bucket, annualQuota: Number(policyPatch.leavePolicyDefaults.casualQuota ?? bucket.annualQuota) };
-      if (code === 'SICK') return { ...bucket.toObject?.() || bucket, annualQuota: Number(policyPatch.leavePolicyDefaults.sickQuota ?? bucket.annualQuota) };
-      return bucket.toObject?.() || bucket;
-    });
-    delete policyPatch.leavePolicyDefaults;
-  }
-  if (Object.keys(policyPatch).length) {
-    const updatedPolicy = await updateActivePolicy(companyId, policyPatch, req.user?._id || req.user?.id);
-    const { writeAuditLog } = await import('../services/auditMeta.service.js');
-    await writeAuditLog({
-      companyId,
-      actor: req.user,
-      action: 'COMPANY_POLICY_UPDATED',
-      targetResource: 'CompanyPolicy',
-      targetId: updatedPolicy?._id,
-      reason: req.body?.reason || 'Company settings synced to policy',
-      details: { version: updatedPolicy?.version, source: 'company.settings' },
-    });
-  } else {
-    await syncPolicyToCompanySettings(companyId, policy);
-  }
+  await syncPolicyToCompanySettings(companyId, policy);
 
   const refreshed = await Company.findById(companyId);
   const payload = await overlayCompanyWithPolicy(refreshed || company);

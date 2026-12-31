@@ -20,12 +20,17 @@ export async function loadCompanyScheduleDefaults(companyId) {
   const company = await Company.findById(companyId)
     .select('settings.weeklyOffDays settings.workingHours settings.attendance settings.gracePeriodMinutes')
     .lean();
-  const days = Array.isArray(company?.settings?.weeklyOffDays)
-    ? normalizeWeeklyOffDays(company.settings.weeklyOffDays, [])
+  const { overlayCompanyWithPolicy } = await import('../services/companyPolicy.service.js');
+  const overlaid = company ? await overlayCompanyWithPolicy(company) : null;
+  const days = Array.isArray(overlaid?.settings?.weeklyOffDays)
+    ? normalizeWeeklyOffDays(overlaid.settings.weeklyOffDays, [])
     : [0, 6];
-  const start = company?.settings?.workingHours?.start || company?.settings?.attendance?.shiftStart || '09:00';
-  const end = company?.settings?.workingHours?.end || company?.settings?.attendance?.shiftEnd || '18:00';
-  const grace = company?.settings?.attendance?.gracePeriodMinutes ?? company?.settings?.gracePeriodMinutes ?? 15;
+  const start = overlaid?.settings?.workingHours?.start || overlaid?.settings?.attendance?.shiftStart || '09:00';
+  const end = overlaid?.settings?.workingHours?.end || overlaid?.settings?.attendance?.shiftEnd || '18:00';
+  const grace = overlaid?.activePolicy?.attendance?.graceMinutes
+    ?? overlaid?.settings?.attendance?.gracePeriodMinutes
+    ?? overlaid?.settings?.gracePeriodMinutes
+    ?? 15;
   const defaults = { days, start, end, grace: Number(grace) };
   companyOffCache.set(key, { defaults, expires: Date.now() + 30000 });
   return defaults;

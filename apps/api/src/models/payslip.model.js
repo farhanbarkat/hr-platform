@@ -266,6 +266,10 @@ const pathAllowedWhileLocked = (path) =>
   path.startsWith('payoutSnapshot.') ||
   path.startsWith('arrears.');
 
+export function lockedPayslipAllowsPath(path) {
+  return pathAllowedWhileLocked(String(path || ''));
+}
+
 // Clean Async Hook without next()
 payslipSchema.pre('save', async function () {
   if (!this.isNew && this.isModified()) {

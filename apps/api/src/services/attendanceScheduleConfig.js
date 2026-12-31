@@ -83,6 +83,8 @@ export async function resolvePunchSchedule(company, employeeId, punchTime) {
 export async function resolveRecordConfig(company, employeeId, record) {
   const stored = configFromStoredShift(company, record);
   if (stored) return { config: stored, schedule: null, snapshot: null };
+  const { overlayCompanyWithPolicy } = await import('./companyPolicy.service.js');
+  company = await overlayCompanyWithPolicy(company);
   const schedule = await resolveEmployeeScheduleForDate(employeeId, record.date, company._id);
   const config = configForSchedule(company, schedule);
   return { config, schedule, snapshot: shiftSnapshot(schedule, config) };
