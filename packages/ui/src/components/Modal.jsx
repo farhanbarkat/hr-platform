@@ -29,13 +29,13 @@ export const Modal = ({
   return (
     <div
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#101828]/60 backdrop-blur-[2px]"
+      className="app-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
     >
       <div
         role="dialog"
         aria-modal="true"
         className={cn(
-          'w-full bg-white border border-[#E4E7EC] rounded-[12px] shadow-[0_8px_24px_rgba(0,0,0,0.16)] flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150',
+          'app-modal w-full rounded-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150',
           size === 'sm' ? 'max-w-[480px]' : 'max-w-[720px]'
         )}
       >

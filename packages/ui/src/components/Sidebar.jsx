@@ -42,8 +42,8 @@ export const Sidebar = ({
 
   const sidebarContent = (
     <aside
-      style={{ width: '260px', minWidth: '260px', backgroundColor: '#0B1220' }}
-      className={`w-[260px] min-w-[260px] h-full flex flex-col justify-between bg-[#0B1220] text-[#D0D5DD] select-none border-r border-[#1D2939] ${className}`}
+      style={{ width: '256px', minWidth: '256px' }}
+      className={`app-sidebar w-[256px] min-w-[256px] h-full flex flex-col justify-between text-[#D0D5DD] select-none ${className}`}
     >
       {/* Top Section */}
       <div className="flex flex-col flex-1 overflow-y-auto">

@@ -52,7 +52,7 @@ export default function SeoHead({
 
     upsertMeta('meta[name="description"]', { name: 'description', content: pageDescription });
     upsertMeta('meta[name="robots"]', { name: 'robots', content: robots });
-    upsertMeta('meta[name="theme-color"]', { name: 'theme-color', content: '#F6F5F1' });
+    upsertMeta('meta[name="theme-color"]', { name: 'theme-color', content: '#F4F7FB' });
 
     upsertLink('canonical', canonical);
     upsertLink('icon', '/favicon.png', { type: 'image/png' });

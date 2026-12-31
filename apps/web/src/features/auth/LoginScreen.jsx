@@ -234,8 +234,8 @@ export default function LoginScreen() {
   };
 
   return (
-    <div className="auth-screen min-h-screen bg-[#F4F7FB] text-[#101828] lg:grid lg:grid-cols-[minmax(320px,0.92fr)_minmax(420px,1.08fr)]">
-      <aside className="hidden lg:flex flex-col justify-between bg-[#0B1220] px-12 py-12 text-white">
+    <div className="auth-screen min-h-screen text-[#101828] lg:grid lg:grid-cols-[minmax(320px,0.92fr)_minmax(420px,1.08fr)]">
+      <aside className="app-sidebar hidden lg:flex flex-col justify-between px-12 py-12 text-white">
         <div>
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1570EF] text-sm font-semibold">OD</div>
@@ -259,7 +259,7 @@ export default function LoginScreen() {
       </aside>
 
       <div className="flex min-h-screen items-center justify-center px-4 py-8 sm:px-8">
-      <div className="w-full max-w-[440px] rounded-2xl border border-[#E4E7EC] bg-white p-6 shadow-[0_18px_50px_rgba(16,24,40,0.08)] sm:p-8">
+      <div className="app-glass w-full max-w-[440px] rounded-2xl border border-[#E4E7EC] bg-white p-6 sm:p-8">
         <div className="space-y-5">
           <div className="flex items-center justify-between lg:hidden">
             <div className="flex items-center gap-3">
