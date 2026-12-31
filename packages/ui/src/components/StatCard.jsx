@@ -30,7 +30,7 @@ export const StatCard = ({
 
   return (
     <div
-      className={`relative rounded-2xl p-5 bg-white border border-[#E4E7EC] shadow-[0_1px_2px_rgba(16,24,40,0.04)] space-y-2 ${className}`}
+      className={`app-glass relative rounded-2xl p-6 bg-white border border-[#E4E7EC] space-y-2 ${className}`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-mono tracking-wider text-[#475467] uppercase truncate">

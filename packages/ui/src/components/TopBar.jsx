@@ -39,7 +39,7 @@ export const TopBar = ({
 
   return (
     <header
-      className={`sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#E4E7EC] bg-white/90 px-4 backdrop-blur sm:px-6 ${className}`}
+      className={`app-topbar sticky top-0 z-30 flex h-16 items-center justify-between gap-4 px-4 sm:px-6 ${className}`}
     >
       {/* Left Slot: Optional Leading element (e.g., Breadcrumb or mobile toggle) */}
       <div className="flex items-center gap-4 min-w-0">

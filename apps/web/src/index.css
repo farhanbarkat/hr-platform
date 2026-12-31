@@ -29,6 +29,45 @@
   --color-cyan: #0E9384;
   --font-sans: 'IBM Plex Sans', sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
+  --spacing-grid: 8px;
+}
+
+:root {
+  --od-ink: #101828;
+  --od-paper: #F4F7FB;
+  --od-slate: #475467;
+  --od-muted: #667085;
+  --od-blue: #1570EF;
+  --od-blue-deep: #175CD3;
+  --od-cyan: #0E9384;
+  --od-violet: #6941C6;
+  --od-line: #E4E7EC;
+  --od-deep: #0B1220;
+  --od-space-half: 4px;
+  --od-space-1: 8px;
+  --od-space-2: 16px;
+  --od-space-3: 24px;
+  --od-space-4: 32px;
+  --od-space-5: 40px;
+  --od-space-6: 48px;
+  --od-space-8: 64px;
+  --od-font-caption: 12px;
+  --od-font-body: 14px;
+  --od-font-subtitle: 16px;
+  --od-font-section: 20px;
+  --od-font-title: 24px;
+  --od-font-page: 32px;
+  --od-glass: rgba(255, 255, 255, 0.68);
+  --od-glass-strong: rgba(255, 255, 255, 0.82);
+  --od-glass-line: rgba(255, 255, 255, 0.72);
+  --od-float:
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    0 8px 24px rgba(16, 24, 40, 0.08),
+    0 24px 48px rgba(21, 112, 239, 0.08);
+  --od-float-raised:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 12px 32px rgba(16, 24, 40, 0.12),
+    0 32px 64px rgba(21, 112, 239, 0.1);
 }
 
 html,
@@ -40,72 +79,240 @@ body,
 body {
   margin: 0;
   overflow-x: hidden;
-  background-color: #F4F7FB;
-  color: #101828;
+  background-color: var(--od-paper);
+  color: var(--od-ink);
   font-family: 'IBM Plex Sans', sans-serif;
+  font-size: var(--od-font-body);
+  font-weight: 400;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+}
+
+.app-shell,
+.auth-screen {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--od-paper);
+  color: var(--od-ink);
+}
+
+.app-shell::before,
+.auth-screen::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 52% 42% at 8% 0%, rgba(21, 112, 239, 0.22), transparent 62%),
+    radial-gradient(ellipse 40% 36% at 92% 8%, rgba(14, 147, 132, 0.16), transparent 60%),
+    radial-gradient(ellipse 46% 40% at 78% 92%, rgba(105, 65, 198, 0.12), transparent 64%),
+    radial-gradient(ellipse 36% 28% at 28% 78%, rgba(21, 112, 239, 0.08), transparent 70%);
+}
+
+.app-shell > *,
+.auth-screen > * {
+  position: relative;
+  z-index: 1;
 }
 
 .workspace-main,
 .auth-screen {
-  color: #101828;
+  color: var(--od-ink);
+  font-family: 'IBM Plex Sans', sans-serif;
 }
 
-.workspace-main h1 {
-  font-size: 1.75rem;
-  font-weight: 600;
-  line-height: 1.2;
+.workspace-main {
+  padding: var(--od-space-2);
+}
+
+@media (min-width: 640px) {
+  .workspace-main {
+    padding: var(--od-space-3);
+  }
+}
+
+@media (min-width: 1024px) {
+  .workspace-main {
+    padding: var(--od-space-4);
+  }
 }
 
 .workspace-main h1,
-.workspace-main h2,
-.workspace-main .font-serif,
 .auth-screen h1,
+.workspace-main h2,
 .auth-screen h2,
+.workspace-main h3,
+.auth-screen h3 {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.workspace-main h1,
+.auth-screen h1 {
+  line-height: 1.25;
+}
+
+.workspace-main h2,
+.auth-screen h2,
+.workspace-main h3,
+.auth-screen h3 {
+  line-height: 1.35;
+}
+
+.workspace-main .text-4xl,
+.auth-screen .text-4xl {
+  font-size: var(--od-font-page);
+  line-height: 1.25;
+}
+
+.workspace-main p,
+.auth-screen p {
+  line-height: 1.5;
+}
+
+.workspace-main .font-serif,
 .auth-screen .font-serif {
   font-family: 'IBM Plex Sans', sans-serif;
   letter-spacing: -0.03em;
 }
 
 .workspace-main .font-mono,
-.auth-screen .font-mono {
-  font-family: 'IBM Plex Sans', sans-serif;
+.auth-screen .font-mono,
+.app-shell .font-mono {
+  font-family: 'IBM Plex Mono', monospace;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
 
 .workspace-main .uppercase,
 .auth-screen .uppercase {
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
+  font-weight: 500;
 }
 
 .workspace-main .text-\[9px\],
 .workspace-main .text-\[10px\],
+.workspace-main .text-\[11px\],
 .auth-screen .text-\[9px\],
-.auth-screen .text-\[10px\] {
-  font-size: 11px;
+.auth-screen .text-\[10px\],
+.auth-screen .text-\[11px\],
+.app-sidebar .text-\[10px\],
+.app-sidebar .text-\[11px\] {
+  font-size: var(--od-font-caption);
+  line-height: 1.35;
+}
+
+.workspace-main .text-3xl,
+.auth-screen .text-3xl {
+  font-size: var(--od-font-page);
+  line-height: 1.25;
+}
+
+.workspace-main .text-2xl,
+.auth-screen .text-2xl {
+  font-size: var(--od-font-title);
+  line-height: 1.3;
+}
+
+.workspace-main .text-xl,
+.auth-screen .text-xl {
+  font-size: var(--od-font-section);
   line-height: 1.35;
 }
 
 .workspace-main .rounded,
-.auth-screen .rounded {
-  border-radius: 10px;
-}
-
+.auth-screen .rounded,
 .workspace-main .rounded-md,
 .auth-screen .rounded-md {
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .workspace-main .rounded-lg,
 .auth-screen .rounded-lg {
-  border-radius: 14px;
+  border-radius: 16px;
+}
+
+.workspace-main .p-5,
+.workspace-main .px-5,
+.auth-screen .p-5,
+.auth-screen .px-5 {
+  padding: var(--od-space-3);
+}
+
+.workspace-main .py-5,
+.auth-screen .py-5 {
+  padding-top: var(--od-space-3);
+  padding-bottom: var(--od-space-3);
+}
+
+.workspace-main .p-3\.5,
+.auth-screen .p-3\.5 {
+  padding: var(--od-space-2);
+}
+
+.workspace-main .gap-5,
+.workspace-main .gap-x-5,
+.workspace-main .gap-y-5,
+.auth-screen .gap-5 {
+  gap: var(--od-space-3);
+}
+
+.workspace-main .space-y-5 > :not([hidden]) ~ :not([hidden]),
+.auth-screen .space-y-5 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: var(--od-space-3);
+}
+
+.workspace-main .gap-1\.5,
+.workspace-main .space-x-1\.5,
+.auth-screen .gap-1\.5 {
+  gap: var(--od-space-1);
+}
+
+.workspace-main .py-1\.5,
+.auth-screen .py-1\.5 {
+  padding-top: var(--od-space-1);
+  padding-bottom: var(--od-space-1);
+}
+
+.app-sidebar {
+  background: rgba(11, 18, 32, 0.78);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 8px 0 32px rgba(11, 18, 32, 0.18);
+  backdrop-filter: blur(24px) saturate(1.25);
+  -webkit-backdrop-filter: blur(24px) saturate(1.25);
+}
+
+.app-shell aside.app-sidebar {
+  width: 256px;
+}
+
+.app-topbar {
+  height: 64px;
+  background: rgba(255, 255, 255, 0.62);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.04);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
 }
 
 .workspace-main .bg-white.border,
-.auth-screen .bg-white.border {
-  border-color: #E4E7EC;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+.workspace-main .bg-white[class*="border-"],
+.auth-screen .bg-white.border,
+.auth-screen .bg-white[class*="border-"],
+.app-glass {
+  background: var(--od-glass);
+  border-color: var(--od-glass-line);
+  box-shadow: var(--od-float);
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+}
+
+.workspace-main .bg-white.border:hover,
+.workspace-main .bg-white[class*="border-"]:hover,
+.app-glass:hover {
+  box-shadow: var(--od-float-raised);
 }
 
 .workspace-main input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='hidden']),
@@ -114,9 +321,13 @@ body {
 .auth-screen input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='hidden']),
 .auth-screen select,
 .auth-screen textarea {
-  border-radius: 10px;
+  min-height: 40px;
+  border-radius: 8px;
   border-color: #D0D5DD;
-  color: #101828;
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--od-ink);
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: var(--od-font-body);
 }
 
 .workspace-main input:focus,
@@ -126,7 +337,7 @@ body {
 .auth-screen select:focus,
 .auth-screen textarea:focus {
   outline: none;
-  border-color: #1570EF;
+  border-color: var(--od-blue);
   box-shadow: 0 0 0 4px rgba(21, 112, 239, 0.12);
 }
 
@@ -137,14 +348,35 @@ body {
 }
 
 .workspace-main thead th {
-  background: #F8FAFC;
-  color: #475467;
+  background: rgba(248, 250, 252, 0.72);
+  color: var(--od-slate);
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--od-font-caption);
+  letter-spacing: 0.04em;
+  padding: 12px 16px;
+}
+
+.workspace-main tbody td {
+  padding: 12px 16px;
+  font-size: var(--od-font-body);
 }
 
 .workspace-main tbody tr:hover {
-  background: #F8FAFC;
+  background: rgba(239, 244, 255, 0.55);
+}
+
+.app-modal-backdrop {
+  background: rgba(11, 18, 32, 0.48);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.app-modal {
+  background: var(--od-glass-strong);
+  border: 1px solid var(--od-glass-line);
+  box-shadow: var(--od-float-raised);
+  backdrop-filter: blur(24px) saturate(1.3);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3);
 }
 
 ::selection {

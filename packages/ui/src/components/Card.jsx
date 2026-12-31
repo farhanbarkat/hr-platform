@@ -5,7 +5,7 @@ import { cn } from '../utils/utils.js';
 export const Card = ({ children, className = '', ...props }) => (
   <div
     className={cn(
-      'bg-white border border-[#E4E7EC] rounded-[10px] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.08)]',
+      'app-glass bg-white border border-[#E4E7EC] rounded-2xl p-6',
       className
     )}
     {...props}
@@ -25,7 +25,7 @@ export const NotchedStatCard = ({
 }) => (
   <div
     className={cn(
-      'relative bg-white border border-[#E4E7EC] rounded-[10px] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.08)]',
+      'app-glass relative bg-white border border-[#E4E7EC] rounded-2xl p-6',
       className
     )}
     {...props}
@@ -67,7 +67,7 @@ export const ListItemCard = ({
   return (
     <div
       className={cn(
-        'bg-white border border-[#E4E7EC] border-l-[3px] rounded-[10px] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.08)]',
+        'app-glass bg-white border border-[#E4E7EC] border-l-[3px] rounded-2xl p-4',
         statusBars[status],
         className
       )}
