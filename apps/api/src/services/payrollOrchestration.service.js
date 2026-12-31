@@ -25,10 +25,12 @@ import { DeferredArrears } from '../models/deferredArrears.model.js';
 import { ensureCompanyPolicy } from './companyPolicy.service.js';
 import {
   applyNegativePayGuard,
-  computeLateDeduction,
+  computeLateDeductionForRecords,
+  computeMinuteDeductionForRecords,
+  computeOvertimePayForRecords,
   computeTaxAmount,
   countChargeableLates,
-  overtimeMultiplierForDay,
+  ratesForAttendanceDate,
   resolvedLatePenaltyMode,
   shouldDeferNewJoiner,
 } from './payrollPolicyEngine.js';
@@ -508,7 +510,6 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
     let lateMinutesTotal = 0;
     let earlyLeaveMinutesTotal = 0;
     let overtimeMinutesTotal = 0;
-    let overtimePayRaw = 0;
     const lateRecords = [];
 
     const windowStartStr = emp.payrollWindow.activeStart.toISOString().slice(0, 10);
@@ -609,17 +610,32 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
         : item.allowances;
     const perDayRate = calculation.perDayRate;
     const perMinuteRate = payrollMinuteRate({ perDayRate, company: payrollCompany });
+    const rateForDate = (dateKey) => ratesForAttendanceDate({
+      rateByDate: calculation.rateByDate,
+      dateKey,
+      fallbackPerDayRate: perDayRate,
+      minuteRateForDay: (dayRate) => payrollMinuteRate({ perDayRate: dayRate, company: payrollCompany }),
+    });
 
     const lateCount = countChargeableLates(lateRecords);
-    const latePenalty = computeLateDeduction({
+    const latePenalty = computeLateDeductionForRecords({
+      records: lateRecords,
       latePolicy,
-      lateMinutesTotal,
-      lateCount,
-      perMinuteRate,
-      perDayRate,
+      rateForDate,
     });
     const lateDeduction = latePenalty.amount;
-    const earlyLeaveDeduction = roundMoney(earlyLeaveMinutesTotal * perMinuteRate);
+    const payableAttendance = attendanceRecords.filter((record) => {
+      const recordDay = String(record.date).slice(0, 10);
+      return recordDay >= windowStartStr
+        && recordDay <= windowEndStr
+        && record.checkOutTime
+        && ['PRESENT', 'LATE', 'HALF_DAY'].includes(record.status);
+    });
+    const earlyLeaveDeduction = computeMinuteDeductionForRecords({
+      records: payableAttendance,
+      minutesField: 'earlyLeaveMinutes',
+      rateForDate,
+    });
     const totalLateAndEarlyDeductions = roundMoney(lateDeduction + earlyLeaveDeduction);
 
     const pendingArrears = await DeferredArrears.find({
@@ -654,26 +670,16 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
       }
     }
     const unpaidLeaveDeduction = roundMoney(absenceDeduction + unpaidLeaveOnlyDeduction);
-    for (const record of attendanceRecords) {
-      const recordDay = String(record.date).slice(0, 10);
-      if (recordDay < windowStartStr || recordDay > windowEndStr) continue;
-      if (!record.checkOutTime) continue;
-      if (!['PRESENT', 'LATE', 'HALF_DAY'].includes(record.status)) continue;
-      const overtimePayable = overtimePolicy.requiresApproval === false
-        ? record.overtimeStatus !== 'REJECTED'
-        : (!record.overtimeStatus || record.overtimeStatus === 'APPROVED');
-      const overtimeMinutes = Number(record.overtimeMinutes || 0);
-      if (!overtimePayable || overtimeMinutes < Number(overtimePolicy.minThresholdMinutes || 0)) continue;
-      const multiplier = overtimeMultiplierForDay({
-        dateKey: recordDay,
-        weeklyOffDays,
-        holidays: holidayDates,
-        overtimePolicy,
-        fallback: overtimeMultiplier,
-      });
-      overtimePayRaw += overtimeMinutes * perMinuteRate * multiplier;
-    }
-    const overtimePay = roundMoney(overtimePayRaw);
+    const overtimeResult = computeOvertimePayForRecords({
+      records: payableAttendance,
+      overtimePolicy,
+      fallbackMultiplier: overtimeMultiplier,
+      weeklyOffDays,
+      holidays: holidayDates,
+      rateForDate,
+    });
+    overtimeMinutesTotal = overtimeResult.overtimeMinutesTotal;
+    const overtimePay = overtimeResult.overtimePay;
 
     const earnedTaxableIncome = Math.max(0, roundMoney(
       calculation.earnedGrossPay + overtimePay + arrearsPay - totalLateAndEarlyDeductions - unpaidLeaveDeduction
@@ -748,10 +754,10 @@ export const calculatePayrollRunOrchestrator = async (companyId, payrollRunId) =
         salarySegments: calculation.salarySegments || [],
         result: calculation.earnedGrossPay,
       },
-      { step: 'hourlyRate', formula: 'basic/(workingDays*hours)', inputs: { basicSalary, standardWorkingDays, standardShiftHours }, result: roundMoney(perMinuteRate * 60) },
-      { step: 'overtime', minutes: overtimeMinutesTotal, multiplier: overtimeMultiplier, result: overtimePay },
+      { step: 'hourlyRate', formula: 'dateEffectiveDayRate/(hours*60); blended fallback only when a date has no salary segment', inputs: { basicSalary, standardWorkingDays, standardShiftHours, salarySegments: (calculation.salarySegments || []).length }, result: roundMoney(perMinuteRate * 60) },
+      { step: 'overtime', minutes: overtimeMinutesTotal, multiplier: overtimeMultiplier, rateBasis: 'attendanceDate', result: overtimePay },
       { step: 'arrearsPay', ids: settledArrearsIds, result: arrearsPay },
-      { step: 'latePenalty', mode: resolvedLatePenaltyMode(latePolicy), minutes: lateMinutesTotal, lateCount, hits: latePenalty.hits, waivedExcluded: true, result: lateDeduction },
+      { step: 'latePenalty', mode: resolvedLatePenaltyMode(latePolicy), minutes: lateMinutesTotal, lateCount, hits: latePenalty.hits, waivedExcluded: true, rateBasis: 'attendanceDate', result: lateDeduction },
       { step: 'earlyPenalty', minutes: earlyLeaveMinutesTotal, result: earlyLeaveDeduction },
       {
         step: 'leaveAndAbsence',

@@ -17,6 +17,7 @@ import {
   visibleEmployeeFilter,
 } from '../services/teamScope.service.js';
 import { notifyEmployee, notifyHr, notifyManagerAndDelegate } from '../services/approvalNotify.service.js';
+import { writeAuditLog } from '../services/auditMeta.service.js';
 
 const OPEN_LOAN_STATUSES = ['PENDING', 'APPLIED', 'PENDING_MANAGER', 'PENDING_HR'];
 const FINAL_LOAN_STATUSES = ['PENDING', 'APPLIED', 'PENDING_HR'];
@@ -200,9 +201,10 @@ export const getMyLoans = asyncHandler(async (req, res) => {
 });
 
 const assertLoanReviewer = async (req, loan) => {
-  const employee = loan.employeeId?._id
-    ? await Employee.findById(loan.employeeId._id)
-    : await Employee.findById(loan.employeeId);
+  const employee = await Employee.findOne({
+    _id: loan.employeeId?._id || loan.employeeId,
+    companyId: req.companyId,
+  });
   const actor = await resolveActorEmployee(req);
   const hrReviewer = canReviewCompanyLoans(req.user);
   if (hrReviewer) return { employee, actor, hrReviewer };
@@ -297,7 +299,10 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
   }
 
   const { hrReviewer } = await assertLoanReviewer(req, loan);
-  const applicant = await Employee.findById(loan.employeeId?._id || loan.employeeId).select('userId email');
+  const applicant = await Employee.findOne({
+    _id: loan.employeeId?._id || loan.employeeId,
+    companyId: req.companyId,
+  }).select('userId email');
   const selfByUser = applicant?.userId && String(applicant.userId) === String(req.user._id);
   const selfByEmail = applicant?.email && String(applicant.email).toLowerCase() === String(req.user.email || '').toLowerCase();
   if (selfByUser || selfByEmail) {
@@ -310,6 +315,15 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
     loan.approvedBy = req.user._id;
     loan.approvedAt = new Date();
     await loan.save();
+    await writeAuditLog({
+      companyId: req.companyId,
+      actor: req.user,
+      action: 'LOAN_REJECTED',
+      targetResource: 'Loan',
+      targetId: loan._id,
+      reason: loan.rejectionReason,
+      details: { employeeId: loan.employeeId?._id || loan.employeeId, decision },
+    });
     await notifyEmployee(req.companyId, loan.employeeId?._id || loan.employeeId, 'Loan request rejected', 'Your loan or salary advance was rejected.');
 
     return res.status(200).json(
@@ -318,9 +332,10 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
   }
 
   if (loan.status === 'PENDING_MANAGER') {
-    const applicantEmployee = loan.employeeId?._id
-      ? await Employee.findById(loan.employeeId._id)
-      : await Employee.findById(loan.employeeId);
+    const applicantEmployee = await Employee.findOne({
+      _id: loan.employeeId?._id || loan.employeeId,
+      companyId: req.companyId,
+    });
     const actor = await resolveActorEmployee(req);
     const allowed = await canApproveForEmployee(req.companyId, actor, applicantEmployee);
     if (!allowed) {
@@ -329,6 +344,15 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
     loan.status = 'PENDING_HR';
     loan.managerApprovedBy = req.user._id;
     await loan.save();
+    await writeAuditLog({
+      companyId: req.companyId,
+      actor: req.user,
+      action: 'LOAN_MANAGER_APPROVED',
+      targetResource: 'Loan',
+      targetId: loan._id,
+      reason: req.body?.reason || 'Manager approved loan or salary advance',
+      details: { employeeId: loan.employeeId?._id || loan.employeeId, decision },
+    });
     await notifyHr(req.companyId, 'Loan request ready for HR', 'A manager approved a loan or salary advance. Finance review is next.');
     return res.status(200).json(
       new ApiResponse(200, loan, 'Loan approved by manager and sent to HR.')
@@ -367,6 +391,15 @@ export const processLoanApproval = asyncHandler(async (req, res) => {
   loan.approvalFlags = flags;
 
   await loan.save();
+  await writeAuditLog({
+    companyId: req.companyId,
+    actor: req.user,
+    action: 'LOAN_APPROVED',
+    targetResource: 'Loan',
+    targetId: loan._id,
+    reason: req.body?.reason || 'Loan or salary advance approved',
+    details: { employeeId: loan.employeeId?._id || loan.employeeId, decision, flags },
+  });
   await notifyEmployee(req.companyId, loan.employeeId?._id || loan.employeeId, 'Loan request approved', 'Your loan or salary advance was approved.');
 
   return res.status(200).json(
@@ -431,7 +464,7 @@ export const getLoanRepaymentHistory = asyncHandler(async (req, res) => {
   if (!loan) throw new ApiError(404, 'Loan application not found for this company.');
   if (!canReviewCompanyLoans(req.user)) {
     const actor = await resolveActorEmployee(req);
-    const target = await Employee.findById(loan.employeeId);
+    const target = await Employee.findOne({ _id: loan.employeeId, companyId });
     const self = actor && String(actor._id) === String(loan.employeeId);
     const team = await canApproveForEmployee(companyId, actor, target);
     if (!self && !team) {

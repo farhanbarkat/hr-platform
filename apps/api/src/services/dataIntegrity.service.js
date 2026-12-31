@@ -4,9 +4,14 @@ import { Company } from '../models/company.model.js';
 import { Offboarding } from '../models/offboarding.model.js';
 import { ShiftTemplate } from '../models/shiftTemplate.model.js';
 import { Payslip } from '../models/payslip.model.js';
-import { DeferredArrears } from '../models/deferredArrears.model.js';
 import { initializeCompanyDefaults } from './companyBootstrap.service.js';
 import { ensureEmployeeForUser, STAFF_ROLES } from './teamMember.service.js';
+import {
+  backfillMissingCompanyPolicies,
+  cleanNullPayMethods,
+  dedupeDeferredArrears,
+  ensureDeferredArrearsUniqueIndex,
+} from './preproductionBackfill.service.js';
 
 const log = (msg) => console.log(`[Data Integrity] ${msg}`);
 
@@ -46,8 +51,9 @@ async function migratePayslipRunIndex() {
 }
 
 /** Recalculation and unlock must reuse the same source-month arrears row. */
-async function migrateDeferredArrearsIndex() {
-  await DeferredArrears.createIndexes();
+export async function migrateDeferredArrearsIndex() {
+  await dedupeDeferredArrears();
+  await ensureDeferredArrearsUniqueIndex();
 }
 
 /**
@@ -133,6 +139,8 @@ export async function runDataIntegrityChecks() {
     ['CNIC index', migrateCnicIndex],
     ['payslip run index', migratePayslipRunIndex],
     ['deferred arrears index', migrateDeferredArrearsIndex],
+    ['company policy backfill', backfillMissingCompanyPolicies],
+    ['null pay method cleanup', cleanNullPayMethods],
     ['status repair', repairInvalidStatuses],
     ['staff employee backfill', backfillStaffEmployees],
     ['company defaults', seedMissingCompanyDefaults],

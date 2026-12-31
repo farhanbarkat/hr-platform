@@ -7,6 +7,7 @@
     "dev": "nodemon --exec node --experimental-json-modules src/server.js",
     "start": "node --experimental-json-modules src/server.js",
     "seed:superadmin": "node src/scripts/seedSuperAdmin.js",
+    "backfill:preproduction": "node --experimental-json-modules src/scripts/preproductionBackfill.js",
     "reset:superadmin-password": "node src/scripts/resetSuperAdminPassword.js",
     "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --detectOpenHandles --forceExit",
     "test:watch": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --watch",
