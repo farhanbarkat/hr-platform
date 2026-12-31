@@ -250,7 +250,7 @@ export default function AppSidebar() {
       to={path}
       onClick={() => setMobileOpen(false)}
       className={({ isActive }) =>
-        `flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-colors ${
+        `flex items-center gap-2 rounded-lg px-4 py-2 text-sm transition-colors ${
           isActive
             ? 'bg-[#1570EF] font-medium text-white'
             : 'text-[#D0D5DD] hover:bg-white/10 hover:text-white'
@@ -274,7 +274,7 @@ export default function AppSidebar() {
   );
 
   const sidebarContent = (
-    <aside className="flex h-screen w-[260px] shrink-0 flex-col justify-between overflow-hidden border-r border-[#1D2939] bg-[#0B1220] text-[#D0D5DD] select-none">
+    <aside className="app-sidebar flex h-screen w-[256px] shrink-0 flex-col justify-between overflow-hidden text-[#D0D5DD] select-none">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="border-b border-white/10 px-4 py-4">
           <div className="flex items-center gap-3">
@@ -362,7 +362,7 @@ export default function AppSidebar() {
 
   return (
     <>
-      <div className="flex items-center justify-between border-b border-[#1D2939] bg-[#0B1220] p-3 md:hidden">
+      <div className="app-sidebar flex items-center justify-between p-4 md:hidden">
         <span className="truncate text-sm font-semibold text-white">
           {resolvedCompanyName}
         </span>
